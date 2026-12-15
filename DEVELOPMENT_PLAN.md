@@ -4,7 +4,7 @@
 
 **第一次可玩交付在阶段 4。** 两人从不同客户端进入同一个世界，坐在一张桌子旁完成原创四色牌对局，能续局、结算并重开。先用简易界面验证玩法，待联机和存档可靠后再集中制作美术。
 
-[PROGRESS.md](PROGRESS.md) 记录实际进度和验收结果。本计划按相同编号列出执行步骤。子任务完成后勾选，整阶段通过验收后再更新进度表。产品决定见 [讨论清单](DISCUSSIONS.md)，技术边界见 [工程架构](ARCHITECTURE.md)，操作体验见 [玩法设计](GAME_DESIGN.md)。
+[PROGRESS.md](PROGRESS.md) 记录实际进度和验收结果。本计划按相同编号列出执行步骤。子任务完成后勾选，整阶段通过验收后再更新进度表。产品决定见 [讨论清单](DISCUSSIONS.md)，技术边界见 [工程架构](ARCHITECTURE.md)，操作体验见 [玩法设计](GAME_DESIGN.md)。各阶段在参考项目 MChjong 中可借鉴的代码见 [MChjong 可借鉴代码索引](MCHJONG_REFERENCE.md)，仅供借鉴，是否采用自行判断，拿不准时询问用户。
 
 ## 如何安排工作
 
@@ -25,23 +25,15 @@
 **起点**　Mac 已装 Java 17 和 21，默认使用 21。Cursor 已有 Java 和 Gradle 扩展。首发使用 Minecraft 1.20.1、Forge 47.4.28、Java 17。
 
 - [x] 1.1 检查工作区，保留全部文档。确定模组 ID、Java 包名和起始版本。初始化 Git，排除本地缓存、运行目录、存档、日志和构建产物。
-  - Git 状态：2026-12-15 完成本地首次提交，包含源码、构建脚本、Gradle Wrapper 和文档。构建产物、运行目录、日志、存档和本机 IDE 设置都已忽略。尚未设置远程仓库。
 - [x] 1.2 下载并核验对应版本的官方 MDK，保留 Gradle Wrapper。先验证最小工程，再替换示例入口、模组描述和资源命名空间。
 - [x] 1.3 验证纯 Java engine 可独立测试，确定 common 与 forge 的编译布局。检查最终单个 JAR 包含所需类和资源。暂不创建未来游戏和加载器的空工程。
-- [x] 1.4 为本项目配置 JDK 17。分别核对终端与 Cursor 启动的 Gradle JVM，生成客户端和独立服务端运行配置。命令示例见 [接手指南](AGENTS.md)。
-  - 终端用 `scripts/gradle17` 只为当前进程选择 JDK 17。Cursor 任务调用同一脚本；Cursor Java 扩展的 Gradle 导入通过 `.vscode/settings.json` 指向 JDK 17，实际进程也运行在 JDK 17 上。`build.gradle` 中有 client、server 两个运行配置。
-  - `runServer` 已配置转发标准输入，可以在控制台输入 `stop` 停服。之前缺少这项配置时，输入不会送到服务端。
+- [x] 1.4 为本项目配置 JDK 17。分别核对终端与 Cursor 启动的 Gradle JVM，生成客户端和独立服务端运行配置。命令见 [README](README.md#本地开发)。
 - [x] 1.5 构建并启动开发客户端，进入新测试世界。独立服务端如需接受 EULA，由用户决定。另用干净的 Forge 环境验证构建产物。
-  - 开发客户端：模组列表显示 Game Plat 0.1.0-SNAPSHOT，主菜单显示 3 mods loaded。新建单人世界 `New World` 后正常进入，保存退出并关闭游戏，Gradle 报告构建成功。
-  - 开发客户端前三次启动失败：Gradle 缓存中的 zip 损坏（`zip END header not found`）、下载时网络超时（`SocketTimeoutException`）、连上了来自已删除的 `.local/gradle-8.8` 的旧 Gradle 守护进程（`NoSuchFileException`）。前两次重试后自行恢复；第三次在结束那个空闲的旧守护进程后解决。
-  - 开发服务端 `runServer`：Game Plat 初始化，出现 `Done`，控制台 `stop` 后正常保存并停服，退出码 0。
-  - 干净 Forge 环境：用 Forge 1.20.1-47.4.28 安装器搭建的服务端只加载发布 JAR，出现初始化日志和 `Done`，已正常停服。尚未用干净的 Forge **客户端**加载发布 JAR。
-  - EULA：`run/server/eula.txt` 与 `.local/server/eula.txt` 均为 `eula=true`，用户已确认是本人接受的。
 - [x] 1.6 在 README 补充实际可复现的启动、测试、打包命令和产物位置，记录版本、文件大小与校验值。
 
 **交付与验收**　从 Cursor 能找到 Game Plat 并进入世界。独立服务端无需客户端类或女仆模组也能启动。两端可加载同一 JAR，退出后系统默认 Java 仍为 21。
 
-**验收结果（2026-12-15）**　已通过：开发客户端进入世界、开发服务端与干净服务端启动并停服、没有女仆模组也能启动、退出后默认 Java 仍是 21.0.7。说明：客户端是从终端用 Gradle 的 `runClient` 在 JDK 17 下启动的，Cursor 任务调用的是同样的 `scripts/gradle17 runClient`，但没有单独从 Cursor 的「运行任务」菜单点击启动过；"两端加载同一发布 JAR"目前只验证了服务端，干净客户端留到阶段 7 前补测。
+阶段 1 已通过验收。其中"从 Cursor 启动"改为从终端用同一脚本启动来验证，"干净客户端加载发布 JAR"留待补测。实测结果、失败记录和补测项见 [进度表的阶段 1 验证记录](PROGRESS.md#阶段-1-验证记录)。
 
 ### 阶段 2 · 放下第一张桌子
 
