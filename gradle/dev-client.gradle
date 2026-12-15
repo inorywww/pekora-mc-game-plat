@@ -1,0 +1,63 @@
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption
+
+// Keep the normal Forge runs and release inputs unchanged.
+def play = project.hasProperty('play')
+def automation = project.hasProperty('automation')
+def debugPlay = project.hasProperty('debugPlay')
+if (play && automation) throw new GradleException('Choose either -Pplay or -Pautomation.')
+if (debugPlay && !play) throw new GradleException('-PdebugPlay requires -Pplay.')
+if (!play && !automation) return
+
+def clientDir = file(play ? 'run/play' : 'run/automation')
+def world = play ? 'Playground' : 'Automation'
+def liveMod = file('run/play/runtime/mod')
+def liveAssets = file('run/play/runtime/resources')
+def clientRun = minecraft.runs.getByName('client')
+clientRun.workingDirectory(clientDir)
+if (new File(clientDir, "saves/${world}/level.dat").isFile()) {
+    clientRun.args '--quickPlaySingleplayer', world
+}
+if (debugPlay) {
+    clientRun.jvmArg '-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005'
+}
+if (!play) return
+
+// Freeze class files for this session. Only the reloadable resource trees stay live.
+// Keep links outside the Sync destination so Gradle cannot clean the source tree.
+def snapshot = tasks.register('preparePlaySnapshot', Sync) {
+    dependsOn tasks.named('classes'), project(':engine').tasks.named('classes')
+    into liveMod
+    from sourceSets.main.output
+    from project(':engine').sourceSets.main.output
+    exclude 'assets/**', 'data/**'
+    outputs.upToDateWhen { false }
+    doFirst {
+        // A second launch must not replace classes under a running single-player session.
+        def session = new File(clientDir, "saves/${world}/session.lock")
+        if (session.isFile()) {
+            FileChannel.open(session.toPath(), StandardOpenOption.WRITE).withCloseable { channel ->
+                def lock = channel.tryLock()
+                if (lock == null) throw new GradleException('试玩世界已打开。请切回当前窗口，或先保存退出再重启。')
+                lock.release()
+            }
+        }
+    }
+    doLast {
+        liveAssets.mkdirs()
+        for (String name : ['assets', 'data']) {
+            def source = file("src/main/resources/${name}").toPath()
+            def link = liveAssets.toPath().resolve(name)
+            if (!Files.isDirectory(source)) continue
+            if (Files.isSymbolicLink(link) && Files.isSameFile(source, link)) continue
+            Files.createSymbolicLink(link, source)
+        }
+    }
+}
+clientRun.environment 'MOD_CLASSES', [liveMod, liveAssets].collect {
+    "${mod_id}%%${it.absolutePath}"
+}.join(File.pathSeparator)
+tasks.matching { it.name == 'runClient' }.configureEach {
+    dependsOn snapshot
+}

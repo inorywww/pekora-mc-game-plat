@@ -52,6 +52,49 @@
         "command": "${workspaceFolder}/gradlew.bat"
       },
       "problemMatcher": []
+    },
+    {
+      "label": "Pekora Game Plat · 固定试玩（资源热更新）",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/gradle17",
+      "args": [
+        "--offline",
+        "-Pplay",
+        "runClient"
+      ],
+      "windows": {
+        "command": "${workspaceFolder}/gradlew.bat"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pekora Game Plat · 固定试玩（允许附加调试）",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/gradle17",
+      "args": [
+        "--offline",
+        "-Pplay",
+        "-PdebugPlay",
+        "runClient"
+      ],
+      "windows": {
+        "command": "${workspaceFolder}/gradlew.bat"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pekora Game Plat · 隔离测试客户端",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/gradle17",
+      "args": [
+        "--offline",
+        "-Pautomation",
+        "runClient"
+      ],
+      "windows": {
+        "command": "${workspaceFolder}/gradlew.bat"
+      },
+      "problemMatcher": []
     }
   ]
 }

@@ -14,11 +14,11 @@ bin/
 *.launch
 .DS_Store
 .vscode/settings.json
-.vscode/launch.json
 *.log
 *.log.gz
 crash-reports/
 saves/
 world/
+!src/main/java/dev/gameplat/common/world/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar

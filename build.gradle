@@ -35,6 +35,8 @@ minecraft {
     }
 }
 
+apply from: 'gradle/dev-client.gradle'
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation project(':engine')

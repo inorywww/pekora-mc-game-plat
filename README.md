@@ -2,9 +2,15 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft Java 版中实现的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-目前处于早期开发阶段，还不能游玩。当前进度和已验证范围见 [开发进度](PROGRESS.md)。
+## 试玩桌椅
 
-## 第一次试玩
+1. 进入创造模式，按 E 搜索「四色牌桌」和「桌游椅」。
+2. 找一块 3×3 的空地，上方再留一格。站在范围外，对准中心地面放下桌子。
+3. 在四条桌边的正中外侧放椅子，椅子和桌心相距两格，地面等高。可以任选两边或三边摆放，也可以摆满四边。
+
+桌面反馈、右键入座和首局对战分别安排在阶段 2、3、4。试玩前可查看[开发进度](PROGRESS.md)确认哪些操作已经可用。
+
+## 首局试玩目标
 
 首款游戏计划采用颜色与符号匹配的出牌玩法，使用原创卡面。第一次试玩的标准是两名玩家能在独立服务器上完成一局，并在同一张桌子上再开一局。
 
@@ -26,7 +32,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 | 工具 | JDK 17、Cursor、Forge MDK 自带的 Gradle Wrapper |
 | 测试计划 | 先在 Mac 上运行独立服务端和两个客户端，再到 Windows 的目标整合包中验证 |
 
-计划尽量兼容 Forge 47.2.x～47.4.x。开发基线不代表最低要求，目前没有经过验证的兼容版本。《剑与王国》是首个适配目标，基础玩法计划可独立运行。
+计划尽量兼容 Forge 47.2.x～47.4.x。开发和测试使用 47.4.28，其他小版本和最低兼容版本待验证。《剑与王国》是首个适配目标，基础玩法计划可独立运行。
 
 ## 从哪里开始
 
@@ -34,6 +40,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 - 想了解模块、网络同步和存档，查看 [工程架构](ARCHITECTURE.md)。
 - 回顾已确认和待定的选择，查看 [设计讨论清单](DISCUSSIONS.md)。
 - 想知道下一步能体验什么，查看 [开发进度与验收标准](PROGRESS.md)。
+- 在 Cursor 中打开 [当前任务看板](TASKS.md)，查看当前步骤、验证结果、阻塞和下一项。
 - 查看每阶段的任务、依赖和交付条件，打开 [详细开发计划](DEVELOPMENT_PLAN.md)。
 - 接手开发或开启新会话，先读 [项目接手指南](AGENTS.md)，再核对实际进度。
 - 想看参考项目 MChjong 中可以借鉴的代码，查看 [MChjong 可借鉴代码索引](MCHJONG_REFERENCE.md)。仅供借鉴，不是实现规范。
@@ -55,15 +62,31 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 
 Windows 在 JDK 17 环境用 `gradlew.bat` 替代脚本。发布时只取根目录 `build/libs` 下的模组 JAR，engine 子工程无需额外安装。
 
+### 固定试玩与热更新
+
+在 Cursor 的「终端 → 运行任务」中选择下表中的任务。已有的「启动开发客户端」仍打开普通开发目录。新任务默认离线，首次在新机器上使用前先完成普通客户端的依赖下载。
+
+| Pekora Game Plat 任务 | 终端命令 | 用途 |
+| --- | --- | --- |
+| 固定试玩（资源热更新） | `./scripts/gradle17 --offline -Pplay runClient` | 日常试玩，进入 `run/play/saves/Playground` |
+| 固定试玩（允许附加调试） | `./scripts/gradle17 --offline -Pplay -PdebugPlay runClient` | 同一份试玩世界，额外开启本机 Java 调试 |
+| 隔离测试客户端 | `./scripts/gradle17 --offline -Pautomation runClient` | 使用 `run/automation/saves/Automation`，自动化脚本另行指定 |
+
+两个试玩任务二选一。启动后保留游戏窗口和运行任务的终端。切回 Cursor 时，单人世界可能自动暂停，回到游戏继续即可。要重启时先保存退出，再关闭客户端。运行目录不进 Git。若目标世界不存在，会进入菜单，可在相应目录创建同名创造世界。
+
+- **模型、贴图和语言**　试玩启动时将资源目录链接到 `src/main/resources/assets`。保存后在游戏中按 **F3 + T**，Mac 可能要按 **fn + F3 + T**。无需再运行 Gradle。原版资源重载会短暂显示加载画面。
+- **数据包**　当 `src/main/resources/data` 已存在于启动时，试玩端也会链接它。有权限时可用 `/reload` 刷新配方等数据。首次新增整个资源根目录需重启。使用符号链接的平台需要创建链接的权限。
+- **Java 方法体**　用「允许附加调试」启动，再在 Cursor「运行和调试」选择「Pekora Game Plat · 附加到试玩客户端」。保存且编译通过后用 Java 调试器的 Hot Code Replace 操作应用修改。仅调试模式监听 `127.0.0.1:5005`。普通构建不会自动替换已加载的类。
+- **必须重启的情形**　新增字段或方法、变更注册、依赖、启动参数或初始化时缓存的状态。调试器拒绝替换或效果不符时也要重启。试玩端启动时复制编译结果，隔离测试端使用独立的存档、配置与日志。
+
 ### 构建产物
 
 | 项目 | 当前值 |
 | --- | --- |
 | 版本 | Minecraft 1.20.1 · Forge 47.4.28 · Gradle 8.8 · ForgeGradle 6.0.42 · JDK 17 |
-| 产物 | `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar`，3,307 字节 |
-| SHA-256 | `e40391f132c3262674e3f82d8afefce7d352e54b8f941dcf130936b604912870` |
+| 产物 | `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` |
 
-构建是可复现的：源码不变时，重新构建得到相同的校验值。
+在 Mac 上可用 `shasum -a 256 build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` 核对本次构建与测试服使用的文件是否一致。
 
 ### 常见问题
 

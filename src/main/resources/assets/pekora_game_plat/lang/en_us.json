@@ -1,0 +1,11 @@
+{
+  "block.pekora_game_plat.color_cards_table": "Four-Color Card Table",
+  "block.pekora_game_plat.game_chair": "Game Chair",
+  "message.pekora_game_plat.table.height": "The table needs two blocks of space within the build height.",
+  "message.pekora_game_plat.table.border": "The table cannot extend beyond the world border.",
+  "message.pekora_game_plat.table.support": "Place the center of the table on a solid surface.",
+  "message.pekora_game_plat.table.fluid": "Remove fluids from the table area.",
+  "message.pekora_game_plat.table.blocked": "Clear a 3×3 area with one extra block of headroom.",
+  "message.pekora_game_plat.table.protected": "You cannot build on part of this table site.",
+  "message.pekora_game_plat.table.occupied": "Move out of the table area before placing it."
+}

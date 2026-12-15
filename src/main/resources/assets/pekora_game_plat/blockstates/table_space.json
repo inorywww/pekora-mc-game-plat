@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "pekora_game_plat:block/table_space" }
+  }
+}

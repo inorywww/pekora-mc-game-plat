@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "pekora_game_plat:block/game_chair" },
+    "facing=east":  { "model": "pekora_game_plat:block/game_chair", "y": 90 },
+    "facing=south": { "model": "pekora_game_plat:block/game_chair", "y": 180 },
+    "facing=west":  { "model": "pekora_game_plat:block/game_chair", "y": 270 }
+  }
+}

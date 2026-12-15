@@ -1,0 +1,11 @@
+{
+  "block.pekora_game_plat.color_cards_table": "四色牌桌",
+  "block.pekora_game_plat.game_chair": "桌游椅",
+  "message.pekora_game_plat.table.height": "桌子需要两格高的空间，请在建筑高度范围内放置。",
+  "message.pekora_game_plat.table.border": "桌子不能超出世界边界。",
+  "message.pekora_game_plat.table.support": "桌子中心下方需要稳固的支撑。",
+  "message.pekora_game_plat.table.fluid": "请清除桌子范围内的液体。",
+  "message.pekora_game_plat.table.blocked": "请为桌子留出 3×3 的空间，上方还需空一格。",
+  "message.pekora_game_plat.table.protected": "没有权限在这里放置整张桌子。",
+  "message.pekora_game_plat.table.occupied": "桌子的位置被占用，请让开后再放置。"
+}
