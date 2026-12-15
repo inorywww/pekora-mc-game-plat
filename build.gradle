@@ -1,0 +1,59 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '6.0.42'
+}
+
+group = 'dev.gameplat'
+version = mod_version
+base.archivesName = mod_id
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+evaluationDependsOn(':engine')
+def engineSources = project(':engine').sourceSets.main
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+    runs {
+        configureEach {
+            workingDirectory project.file("run/$name")
+            property 'forge.logging.console.level', 'info'
+            mods {
+                game_plat {
+                    source sourceSets.main
+                    source engineSources
+                }
+            }
+        }
+        client {
+            if (System.getProperty('os.name').startsWith('Mac')) {
+                jvmArg '-XstartOnFirstThread'
+            }
+        }
+        server {
+            args '--nogui'
+        }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation project(':engine')
+}
+
+tasks.matching { it.name == 'runServer' }.configureEach {
+    standardInput = System.in
+}
+
+tasks.named('processResources') {
+    def metadata = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version,
+                    minecraft_version: minecraft_version]
+    inputs.properties metadata
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) { expand metadata }
+}
+
+tasks.named('jar') {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from engineSources.output
+    finalizedBy 'reobfJar'
+}
