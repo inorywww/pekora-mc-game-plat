@@ -1,8 +1,13 @@
-# Game Plat 更新日志
+# Pekora Game Plat 更新日志
 
 这里记录已经发生的变化。尚未发布的改动归入「未发布」，正式发布时再按版本和日期归档。计划与验收状态见 [开发进度](PROGRESS.md)。
 
 ## 未发布
+
+### 2026-12-15 · 模组改名
+
+- 模组 ID 由 `game_plat` 改为 `pekora_game_plat`，显示名由 Game Plat 改为 Pekora Game Plat。构建产物改名为 `pekora_game_plat-0.1.0-SNAPSHOT.jar`。Java 包名 `dev.gameplat` 不变。
+- 文档标题、Cursor 任务名与 README 中的产物信息同步更新。
 
 ### 2026-12-15 · 参考索引与文档整理
 

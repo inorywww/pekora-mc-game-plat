@@ -1,4 +1,4 @@
-# Game Plat 工程架构
+# Pekora Game Plat 工程架构
 
 设计基线 · 2026-12-15 · 实际进度见 [进度表](PROGRESS.md)
 
@@ -8,7 +8,7 @@
 
 首发目标为 Minecraft Java 1.20.1、Forge 47.4.28、JDK 17。每个游戏版本和加载器组合只发布一个包含全部内置游戏的 JAR。玩家无需逐款安装。
 
-下表定义逻辑边界。阶段 1 已按此落地：`engine/` 是独立的 Java 子工程，单独编译和测试；common 与 forge 由根目录的 Forge 工程一起编译。根工程的 `jar` 任务把 engine 的类并入同一个模组 JAR，开发运行配置也把 engine 源码算作 `game_plat` 模组的一部分。没有为尚未支持的加载器或游戏创建空模块。
+下表定义逻辑边界。阶段 1 已按此落地：`engine/` 是独立的 Java 子工程，单独编译和测试；common 与 forge 由根目录的 Forge 工程一起编译。根工程的 `jar` 任务把 engine 的类并入同一个模组 JAR，开发运行配置也把 engine 源码算作 `pekora_game_plat` 模组的一部分。没有为尚未支持的加载器或游戏创建空模块。
 
 | 边界 | 负责 | 不应依赖 |
 | --- | --- | --- |

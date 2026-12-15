@@ -1,4 +1,4 @@
-# Game Plat 项目接手指南
+# Pekora Game Plat 项目接手指南
 
 ## 接手顺序
 
@@ -8,7 +8,7 @@
 
 ## 项目与实现边界
 
-Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。首个可玩目标是两人在独立服务端完成一局原创四色牌并原桌重开。下一款是斗地主，然后为两款游戏接入内置 AI 和可选的 Touhou Little Maid，再做飞行棋。完整顺序见讨论清单 6.4。
+Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。首个可玩目标是两人在独立服务端完成一局原创四色牌并原桌重开。下一款是斗地主，然后为两款游戏接入内置 AI 和可选的 Touhou Little Maid，再做飞行棋。完整顺序见讨论清单 6.4。
 
 - 每类专属桌共用底层框架，可支持多个规则。卡牌与麻将使用单一世界视角和智能鼠标，棋盘使用微缩桌面与俯视操作界面。中世纪主题可由资源包替换。
 - 对局数据绑定逻辑席位，操作者可换。接替后旧操作者的动作和私人数据访问必须立即失效。部分真人离开继续计时，全员离开暂停。重新加载先暂停，按当前绑定归位，到齐自动恢复，未齐可手动恢复。
@@ -20,7 +20,7 @@ Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。首个可玩�
 - 公共引擎以状态机和各席位合法操作驱动，支持多人响应与独立选择。组件按需提取，真人和未来 AI 共用操作接口。测试可固定随机种子，不做回放。
 - 每款游戏在代码中固定倒计时。先用默认规则，自定义规则低优先级。只使用虚拟积分和筹码，不关联 MC 经济或物品。新对局重置局内资产，续局保留。正式结算按唯一结算 ID 去重，战绩独立于桌子存档永久保存。各游戏单独排名，指标见讨论清单。
 
-- Minecraft Java 1.20.1，Forge 47.4.28，Java 17。用 Forge MDK 自带的 Gradle Wrapper。项目目录为 game_plat，模组 ID 为 `game_plat`，包名前缀为 `dev.gameplat`。
+- Minecraft Java 1.20.1，Forge 47.4.28，Java 17。用 Forge MDK 自带的 Gradle Wrapper。项目目录为 game_plat，模组 ID 为 `pekora_game_plat`，显示名为 Pekora Game Plat，包名前缀为 `dev.gameplat`。模组 ID 和显示名只在 `gradle.properties` 与入口类 `GamePlat.MOD_ID` 中定义，两处需保持一致。
 - 兼容目标为 Forge 47.2.x～47.4.x。构建依赖版本、声明允许加载的版本、实测通过的版本分别记录。不要把 47.2.0 当成已验证下限，也不要仅凭开发版本限制玩家必须安装完全相同的小版本。
 - 用户实际使用的《剑与王国》版本未知。拿到对应发布包后，查 ZIP 中 `manifest.json` 的 `minecraft.modLoaders` 或 MRPACK 中 `modrinth.index.json` 的 `dependencies.forge`。不能用发布页最新版本代替用户版本。
 - 用户第一次开发 MC 模组，有前端经验。用中文说明步骤、可见结果和未验证部分。使用 Cursor，不安装 IDEA。Mac 磁盘空间有限，初期无需完整整合包、虚拟机或全局 Gradle。

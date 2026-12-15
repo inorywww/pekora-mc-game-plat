@@ -1,6 +1,6 @@
-# Game Plat
+# Pekora Game Plat
 
-Game Plat 是一个计划在 Minecraft Java 版中实现的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
+Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft Java 版中实现的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
 目前处于早期开发阶段，还不能游玩。当前进度和已验证范围见 [开发进度](PROGRESS.md)。
 
@@ -41,7 +41,7 @@ Game Plat 是一个计划在 Minecraft Java 版中实现的多人桌游模组。
 
 ## 本地开发
 
-在项目根目录使用 Cursor 的「终端 → 运行任务」选择 Game Plat 任务。macOS 上也可运行下列命令。脚本只为当前进程选择 JDK 17，不修改其他项目的环境。
+在项目根目录使用 Cursor 的「终端 → 运行任务」选择 Pekora Game Plat 任务。macOS 上也可运行下列命令。脚本只为当前进程选择 JDK 17，不修改其他项目的环境。
 
 ```sh
 ./scripts/gradle17 --version
@@ -60,8 +60,8 @@ Windows 在 JDK 17 环境用 `gradlew.bat` 替代脚本。发布时只取根目�
 | 项目 | 当前值 |
 | --- | --- |
 | 版本 | Minecraft 1.20.1 · Forge 47.4.28 · Gradle 8.8 · ForgeGradle 6.0.42 · JDK 17 |
-| 产物 | `build/libs/game_plat-0.1.0-SNAPSHOT.jar`，3,281 字节 |
-| SHA-256 | `e5ee84d681c15994b540f71c683fe664587fa51b4e1e3272bb8ac2941c7f5a41` |
+| 产物 | `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar`，3,307 字节 |
+| SHA-256 | `e40391f132c3262674e3f82d8afefce7d352e54b8f941dcf130936b604912870` |
 
 构建是可复现的：源码不变时，重新构建得到相同的校验值。
 

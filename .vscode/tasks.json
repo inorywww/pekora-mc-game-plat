@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Game Plat · 构建与测试",
+      "label": "Pekora Game Plat · 构建与测试",
       "type": "process",
       "command": "${workspaceFolder}/scripts/gradle17",
       "args": [
@@ -18,7 +18,7 @@
       }
     },
     {
-      "label": "Game Plat · 纯 Java 引擎测试",
+      "label": "Pekora Game Plat · 纯 Java 引擎测试",
       "type": "process",
       "command": "${workspaceFolder}/scripts/gradle17",
       "args": [
@@ -30,7 +30,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Game Plat · 启动开发客户端",
+      "label": "Pekora Game Plat · 启动开发客户端",
       "type": "process",
       "command": "${workspaceFolder}/scripts/gradle17",
       "args": [
@@ -42,7 +42,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Game Plat · 启动独立服务端",
+      "label": "Pekora Game Plat · 启动独立服务端",
       "type": "process",
       "command": "${workspaceFolder}/scripts/gradle17",
       "args": [

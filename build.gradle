@@ -18,7 +18,7 @@ minecraft {
             workingDirectory project.file("run/$name")
             property 'forge.logging.console.level', 'info'
             mods {
-                game_plat {
+                "${mod_id}" {
                     source sourceSets.main
                     source engineSources
                 }

@@ -1,4 +1,4 @@
-# Game Plat 开发进度
+# Pekora Game Plat 开发进度
 
 更新于 2026-12-15 · 核心设计 7/7 已确认，第 1 阶段已通过验收，下一步是第 2 阶段 · 放下桌子
 
@@ -32,7 +32,7 @@
 
 | 完成 | 阶段 | 你能看到什么 | 如何验收 |
 | --- | --- | --- | --- |
-| [x] | 1 · 启动模组 | 从 Cursor 启动 MC，在模组列表找到 Game Plat | 能进入测试世界、生成模组 JAR，独立服务端也能启动。退出后默认 Java 仍是 21。客户端是从终端用同一脚本启动的，另有干净客户端待补测，见下方验证记录的「未覆盖」 |
+| [x] | 1 · 启动模组 | 从 Cursor 启动 MC，在模组列表找到 Pekora Game Plat | 能进入测试世界、生成模组 JAR，独立服务端也能启动。退出后默认 Java 仍是 21。客户端是从终端用同一脚本启动的，另有干净客户端待补测，见下方验证记录的「未覆盖」 |
 | [ ] | 2 · 放下桌子 | 从创造模式物品栏拿到桌子，右键有反馈 | 放置两张桌子，分别交互，重进世界后仍能使用，拆除其中一张不影响另一张 |
 | [ ] | 3 · 两人入座 | 在同一台 Mac 上开两个游戏窗口，连接同一个独立服务端 | 两人都能看到谁已入座、谁已准备。不能抢占同一座位，开局前离开可释放座位 |
 | [ ] | 4 · 玩完第一局 | 用简易界面体验原创四色出牌游戏 | 两人完成发牌、摸牌、出牌、结算和重开。不能偷看对方手牌或抢回合，断线后能按约定恢复或结束对局 |
@@ -75,6 +75,8 @@
 
 ## 阶段 1 验证记录
 
+下表中的构建产物、干净服务端、开发客户端和开发服务端四行，是改名前用旧模组 ID `game_plat`、显示名 Game Plat 测得的结果。改名后的复测见「改名复测」一行。
+
 | 项目 | 本机结果 |
 | --- | --- |
 | 开发工具 | macOS 15.5 ARM64，Gradle 8.8，ForgeGradle 6.0.42，项目 JVM 17.0.21.1，系统默认 Java 21.0.7 |
@@ -85,6 +87,7 @@
 | 干净服务端 | Forge 安装器创建的本机服务端，仅加载上述模组 JAR。日志出现 Game Plat 初始化和 Done，已正常停服。记录在本机 `.local/server/final.log` |
 | 开发客户端 | `runClient` 启动后，模组列表显示 Game Plat 0.1.0-SNAPSHOT，主菜单显示 3 mods loaded。新建单人世界并进入，保存退出后关闭游戏，Gradle 报告构建成功 |
 | 开发服务端 | `runServer` 中 Game Plat 初始化，`Done (2.389s)`。控制台输入 `stop` 后保存并停服，退出码 0。此前 `runServer` 不转发控制台输入，已在 `build.gradle` 补上 |
+| 改名复测 | 23:05 模组 ID 改为 `pekora_game_plat`、显示名改为 Pekora Game Plat。`build` 与 `--rerun-tasks` 复测均通过，产物为 `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar`，3,307 字节，SHA-256 `e40391f132c3262674e3f82d8afefce7d352e54b8f941dcf130936b604912870`，两次一致。JAR 内 mods.toml 的 modId 与 displayName 为新值。`runServer` 日志出现 Pekora Game Plat 初始化和 Done，`stop` 后正常停服。开发客户端和干净服务端尚未用新 ID 复测 |
 | 默认 Java | 测试结束后 `java -version` 仍为 21.0.7 |
 | Gradle JVM | 终端经 `scripts/gradle17` 使用 JDK 17；Cursor 任务调用同一脚本；Cursor Java 扩展的 Gradle 导入经 `.vscode/settings.json` 指向 JDK 17，实际进程运行在 JDK 17 上 |
 | 失败记录 | 开发客户端前三次启动失败：Gradle 缓存 zip 损坏、下载网络超时、连上来自已删除的 `.local/gradle-8.8` 的旧守护进程。前两次重试后恢复；第三次结束该空闲守护进程后解决。日志在本机 `.local/client*.log` |

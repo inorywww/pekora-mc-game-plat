@@ -1,4 +1,4 @@
-# Game Plat 玩法设计
+# Pekora Game Plat 玩法设计
 
 设计基线 · 2026-12-15 · 这些是计划中的体验，实际完成情况见 [开发进度](PROGRESS.md)。
 
