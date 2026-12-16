@@ -1,6 +1,9 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.network.ReadyRequest;
+import dev.gameplat.common.network.RoomUpdate.Panel;
 import dev.gameplat.common.network.RoomView;
+import dev.gameplat.common.network.StartRequest;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,17 +12,61 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
 /** 服务端只订阅当前乘坐或主动查看的桌子，不遍历世界里的所有桌子。 */
 public final class RoomViews {
     private static final int VIEW_DISTANCE = 8;
     private static final Map<ServerPlayer, WeakReference<TableBlockEntity>> WATCHING = new WeakHashMap<>();
+    private record PanelRequest(UUID tableId, Panel panel) {}
+    private static final Map<ServerPlayer, PanelRequest> PENDING = new WeakHashMap<>();
 
     private RoomViews() {}
 
     static void inspect(ServerPlayer player, TableBlockEntity table) {
-        if (!player.isPassenger()) WATCHING.put(player, new WeakReference<>(table));
+        if (player.isPassenger()) {
+            if (!(player.getVehicle() instanceof SeatEntity seat) || !seat.belongsTo(table)
+                    || seat.getFirstPassenger() != player) return;
+        } else {
+            WATCHING.put(player, new WeakReference<>(table));
+        }
+        PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
+    }
+
+    static void seated(ServerPlayer player, TableBlockEntity table) {
+        // 即使刚才正在旁观同一张桌子，入座也要回到自由视角。
+        WATCHING.remove(player);
+        PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
+    }
+
+    // 操作与 tick 末发送之间可能换桌或离座，只对最终通过现场校验的同一张桌子生效。
+    public static Panel consumePanel(ServerPlayer player, Optional<RoomView> view) {
+        var requested = PENDING.remove(player);
+        if (view.isEmpty()) return Panel.CLOSE;
+        return requested != null && requested.tableId().equals(view.get().tableId())
+                ? requested.panel() : Panel.KEEP;
+    }
+
+    public static void handleReady(ServerPlayer player, ReadyRequest request) {
+        if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)
+                || seat.readyRevision() != request.revision()) return;
+        var table = seat.table();
+        if (table == null || !table.tableId().equals(request.tableId())) return;
+        // 重新验证世界、实际乘坐和本人当前允许的操作，不能信任客户端缓存的按钮。
+        if (current(player).flatMap(ReadyRequest::from).filter(request::equals).isEmpty()) return;
+        if (!table.room().setReady(player.getUUID(), request.ready())) return;
+        seat.advanceReadyRevision();
+        if (request.ready()) PENDING.put(player, new PanelRequest(request.tableId(), Panel.CLOSE));
+    }
+
+    public static void handleStart(ServerPlayer player, StartRequest request) {
+        if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)) return;
+        var table = seat.table();
+        if (table == null || !table.tableId().equals(request.tableId())) return;
+        // 从实际乘坐重新投影，校验本桌全部物理席位，不能只按旧视图里的房主身份放行。
+        if (current(player).flatMap(StartRequest::from).filter(request::equals).isEmpty()) return;
+        table.room().requestStart(player.getUUID(), request.revision());
     }
 
     public static Optional<RoomView> current(ServerPlayer player) {
@@ -51,6 +98,7 @@ public final class RoomViews {
         var room = table.room();
         var members = new ArrayList<RoomView.Member>();
         var action = RoomView.Action.NONE;
+        boolean seated = false;
         for (var member : room.members()) {
             var id = member.playerId();
             boolean host = room.host().filter(id::equals).isPresent();
@@ -63,11 +111,20 @@ public final class RoomViews {
             String name = rider.getGameProfile().getName();
             members.add(new RoomView.Member(id, name, member.chairIndex(), host, ready));
             if (rider == player) {
+                seated = true;
                 if (!host) action = ready ? RoomView.Action.CANCEL_READY : RoomView.Action.READY;
-                else if (room.checkStart(id) == GameRoom.StartCheck.ALLOWED) action = RoomView.Action.START;
+                else if (room.checkStart(id) == GameRoom.StartCheck.ALLOWED) {
+                    action = room.startAccepted() ? RoomView.Action.START_ACCEPTED : RoomView.Action.START;
+                }
             }
         }
+        if (player.isPassenger() && !seated) return Optional.empty();
+        long revision = switch (action) {
+            case START -> room.startRevision();
+            case READY, CANCEL_READY -> ((SeatEntity) player.getVehicle()).readyRevision();
+            case NONE, START_ACCEPTED -> 0;
+        };
         return Optional.of(new RoomView(player.level().dimension().location(), table.getBlockPos(),
-                table.tableId(), table.game().id(), table.game().maxPlayers(), mask, members, action));
+                table.tableId(), table.game().id(), table.game().maxPlayers(), mask, members, action, revision));
     }
 }

@@ -21,6 +21,16 @@ public final class RoomPanel {
 
     private RoomPanel() {}
 
+    public static void drawReadyHint(GuiGraphics g, RoomView room) {
+        var font = Minecraft.getInstance().font;
+        var text = Component.translatable("game.pekora_game_plat." + room.game().value())
+                .append(" · ").append(Component.translatable("gui.pekora_game_plat.room.count",
+                        room.members().size(), room.capacity()))
+                .append(" · ").append(label("ready"));
+        g.fill(PADDING, PADDING, PADDING + font.width(text) + 12, PADDING + font.lineHeight + 10, 0xC9211F1B);
+        g.drawString(font, text, PADDING + 6, PADDING + 5, GREEN);
+    }
+
     public static void draw(GuiGraphics g, RoomView room) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !room.dimension().equals(mc.player.level().dimension().location())) return;
@@ -90,6 +100,7 @@ public final class RoomPanel {
             case READY -> "prepare";
             case CANCEL_READY -> "cancel";
             case START -> "start";
+            case START_ACCEPTED -> "start_accepted";
             case NONE -> host ? "wait_players" : "watching";
         };
         int top = box.buttonTop();
@@ -97,12 +108,12 @@ public final class RoomPanel {
         int color = switch (action) {
             case START, READY -> 0xFF496C32;
             case CANCEL_READY -> 0xFF775535;
-            case NONE -> 0x403F403D;
+            case NONE, START_ACCEPTED -> 0x403F403D;
         };
         g.fill(left, top, right, top + BUTTON_HEIGHT, color);
         g.fill(left, top, right, top + 1, 0x38FFFFFF);
         g.drawCenteredString(font, label(key), (left + right) / 2, top + 6,
-                action == RoomView.Action.NONE ? MUTED : TEXT);
+                action == RoomView.Action.NONE ? MUTED : action == RoomView.Action.START_ACCEPTED ? GREEN : TEXT);
     }
 
     private static Component label(String key) {

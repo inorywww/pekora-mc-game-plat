@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** 仅提供物理乘坐位置，房间身份与对局数据不随实体保存。 */
 public final class SeatEntity extends Entity {
@@ -21,9 +22,20 @@ public final class SeatEntity extends Entity {
     private static final double SITTING_OFFSET = 0.65;
 
     @Nullable private TableBlockEntity table;
+    // 只在服务端使用。新座位随机起号，换座或确认准备操作后旧请求失效。
+    private long readyRevision;
+
+    long readyRevision() {
+        return readyRevision;
+    }
+
+    void advanceReadyRevision() {
+        readyRevision++;
+    }
 
     void bind(@Nullable TableBlockEntity table) {
         this.table = table;
+        readyRevision = ThreadLocalRandom.current().nextLong();
     }
 
     @Nullable
@@ -36,6 +48,7 @@ public final class SeatEntity extends Entity {
     }
 
     void changeChair(ServerPlayer player, @Nullable TableBlockEntity target, BlockPos chair, Direction facing) {
+        advanceReadyRevision();
         if (table != target) {
             if (table != null) table.release(this, player.getUUID());
             table = target;

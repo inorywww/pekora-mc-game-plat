@@ -1,0 +1,153 @@
+package dev.gameplat.common.client;
+
+import dev.gameplat.common.client.room.RoomPanelLayout;
+import dev.gameplat.common.network.ReadyRequest;
+import dev.gameplat.common.network.RoomUpdate;
+import dev.gameplat.common.network.RoomUpdate.Panel;
+import dev.gameplat.common.network.RoomView;
+import dev.gameplat.common.network.StartRequest;
+import dev.gameplat.engine.GameId;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.After;
+import org.junit.Test;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.Assert.*;
+
+public class ClientRoomTest {
+    private final UUID table = UUID.randomUUID();
+
+    @After
+    public void logout() {
+        ClientRoom.replace(Optional.empty(), Panel.CLOSE);
+    }
+
+    @Test
+    public void initialSyncAndSeatingDoNotRequestCursor() {
+        receive(view(table, 1), Panel.KEEP);
+        assertFalse(ClientRoom.expanded());
+        receive(view(table, 1), Panel.CLOSE);
+        assertFalse(ClientRoom.expanded());
+        assertTrue(ClientRoom.current().isPresent());
+    }
+
+    @Test
+    public void sittingAfterInspectingSameTableRestoresFreeLook() {
+        receive(view(table, 1), Panel.OPEN);
+        receive(view(table, 3), Panel.KEEP);
+        assertTrue(ClientRoom.expanded());
+        receive(view(table, 3), Panel.CLOSE);
+        assertFalse(ClientRoom.expanded());
+    }
+
+    @Test
+    public void ordinaryChangesDoNotReopenButExplicitInspectionDoes() {
+        receive(view(table, 1), Panel.OPEN);
+        assertTrue(ClientRoom.expanded());
+        ClientRoom.collapse();
+        receive(view(table, 3), Panel.KEEP);
+        assertFalse(ClientRoom.expanded());
+        assertEquals(3, ClientRoom.current().orElseThrow().chairMask());
+        receive(view(table, 3), Panel.OPEN);
+        assertTrue(ClientRoom.expanded());
+    }
+
+    @Test
+    public void replacementAtSamePositionDoesNotInheritExpandedState() {
+        receive(view(table, 3), Panel.OPEN);
+        receive(view(UUID.randomUUID(), 3), Panel.KEEP);
+        assertFalse(ClientRoom.expanded());
+    }
+
+    @Test
+    public void revocationClearsViewAndOpenState() {
+        receive(view(table, 1), Panel.OPEN);
+        receive(Optional.empty(), Panel.CLOSE);
+        assertFalse(ClientRoom.expanded());
+        assertTrue(ClientRoom.current().isEmpty());
+    }
+
+    @Test
+    public void onlyGuestActionsProduceReadyRequests() {
+        assertTrue(ReadyRequest.from(view(table, 3, RoomView.Action.NONE)).isEmpty());
+        assertTrue(ReadyRequest.from(view(table, 3, RoomView.Action.START)).isEmpty());
+        for (var action : List.of(RoomView.Action.READY, RoomView.Action.CANCEL_READY)) {
+            receive(Optional.of(view(table, 3, action)), Panel.OPEN);
+            var request = ClientRoom.current().flatMap(ReadyRequest::from).orElseThrow();
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                request.encode(buffer);
+                assertEquals(new ReadyRequest(table, 42, action == RoomView.Action.READY), ReadyRequest.decode(buffer));
+                assertEquals(0, buffer.readableBytes());
+                assertTrue(ClientRoom.expanded());
+            } finally {
+                buffer.release();
+            }
+        }
+    }
+
+    @Test
+    public void onlyStartActionCarriesAUsableStartRequest() {
+        for (var action : RoomView.Action.values()) {
+            receive(Optional.of(view(table, 3, action)), Panel.OPEN);
+            var request = ClientRoom.current().flatMap(StartRequest::from);
+            if (action != RoomView.Action.START) {
+                assertTrue(request.isEmpty());
+                continue;
+            }
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                request.orElseThrow().encode(buffer);
+                assertEquals(new StartRequest(table, 42), StartRequest.decode(buffer));
+                assertEquals(0, buffer.readableBytes());
+            } finally {
+                buffer.release();
+            }
+        }
+    }
+
+    @Test
+    public void scaledHitBoxMatchesButtonAndExcludesEdges() {
+        for (int width : List.of(320, 854, 1920, 2560)) {
+            var box = RoomPanelLayout.fit(width, width * 3 / 4, 4);
+            int left = (box.left() + RoomPanelLayout.PADDING) * box.scale();
+            int top = box.buttonTop() * box.scale();
+            int right = (box.right() - RoomPanelLayout.PADDING) * box.scale();
+            int bottom = top + RoomPanelLayout.BUTTON_HEIGHT * box.scale();
+            assertTrue(box.onButton(left, top));
+            assertTrue(box.onButton(right - 0.1, bottom - 0.1));
+            assertFalse(box.onButton(left - 0.1, top));
+            assertFalse(box.onButton(right, top));
+            assertFalse(box.onButton(left, bottom));
+        }
+    }
+
+    private static Optional<RoomView> view(UUID id, int mask) {
+        return Optional.of(view(id, mask, RoomView.Action.NONE));
+    }
+
+    private static RoomView view(UUID id, int mask, RoomView.Action action) {
+        return new RoomView(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
+                id, new GameId("color_cards"), 4, mask, List.of(), action, 42);
+    }
+
+    private static void receive(Optional<RoomView> view, Panel panel) {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            var sent = new RoomUpdate(view, panel);
+            sent.encode(buffer);
+            var update = RoomUpdate.decode(buffer);
+            assertEquals(sent, update);
+            assertEquals(0, buffer.readableBytes());
+            ClientRoom.replace(update.view(), update.panel());
+        } finally {
+            buffer.release();
+        }
+    }
+}

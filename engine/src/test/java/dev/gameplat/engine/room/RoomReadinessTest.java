@@ -18,6 +18,58 @@ public class RoomReadinessTest {
     private final GameRoom room = new GameRoom(ColorCards.GAME, 4);
 
     @Test
+    public void startRequestChecksAuthorityAndConsumesOneOpportunity() {
+        room.join(A, 0);
+        assertFalse(room.requestStart(A, room.startRevision()));
+        room.join(B, 1);
+        assertFalse(room.requestStart(A, room.startRevision()));
+        room.setReady(B, true);
+        long revision = room.startRevision();
+        assertFalse(room.requestStart(B, revision));
+        assertFalse(room.requestStart(C, revision));
+        assertTrue(room.requestStart(A, revision));
+        assertFalse(room.requestStart(A, revision));
+        assertFalse(room.setReady(B, true));
+        assertFalse(room.requestStart(A, room.startRevision()));
+        assertTrue(room.startAccepted());
+        assertTrue(room.isReady(B));
+    }
+
+    @Test
+    public void restoringSameReadinessDoesNotReviveEarlierStart() {
+        room.join(A, 0);
+        room.join(B, 1);
+        room.setReady(B, true);
+        long old = room.startRevision();
+        room.setReady(B, false);
+        room.setReady(B, true);
+        assertFalse(room.requestStart(A, old));
+        assertTrue(room.requestStart(A, room.startRevision()));
+        room.resetReadiness();
+        assertFalse(room.startAccepted());
+        assertFalse(room.requestStart(A, room.startRevision()));
+    }
+
+    @Test
+    public void chairAndHostChangesInvalidateTheStartOpportunity() {
+        room.join(A, 0);
+        room.join(B, 1);
+        room.setReady(B, true);
+        long old = room.startRevision();
+        room.changeChair(B, 2);
+        assertFalse(room.requestStart(A, old));
+        assertTrue(room.requestStart(A, room.startRevision()));
+        room.join(C, 1);
+        assertFalse(room.startAccepted());
+        room.setReady(C, true);
+        long beforeTransfer = room.startRevision();
+        room.leave(A);
+        assertFalse(room.requestStart(B, beforeTransfer));
+        assertFalse(room.requestStart(A, room.startRevision()));
+        assertTrue(room.requestStart(B, room.startRevision()));
+    }
+
+    @Test
     public void onlyHostCanStartAndOnlyGuestsCanReady() {
         assertEquals(NOT_HOST, room.checkStart(A));
         room.join(A, 3);

@@ -56,7 +56,7 @@
 - 面板靠右，目标宽度为屏幕的 20%～25%，半透明背景，不模糊世界。原型用矩形与原版字体，优先保证不同 GUI 缩放下文字清晰。
 - 顶部展示玩法、规则和人数。中部使用玩家皮肤头像、名称、房主及准备状态，空位单独表示。状态同时用文字表达，避免只靠颜色区分。
 - 底部按身份展示准备、取消准备、开始游戏或等待提示，并显示 Esc 收起提示。旁观者只读。面板收起后，等待提示作为独立元素绘制。
-- 布局层提供按钮边界与头像位置，绘制和点击使用同一区域。换皮时保留这些区域。程序绘制的矩形需要接入材质读取才能被 PNG 覆盖。后续接入交互时，鼠标坐标需先除以面板的整数缩放倍数。
+- 布局层提供按钮边界与头像位置，绘制和点击使用同一区域。换皮时保留这些区域。程序绘制的矩形需要接入材质读取才能被 PNG 覆盖。`RoomPanelLayout.onButton` 将鼠标坐标除以面板的整数缩放倍数后判断命中。
 
 ### 房间面板原型替换入口
 
@@ -65,7 +65,9 @@
 | 面板布局 | [RoomPanelLayout](src/main/java/dev/gameplat/common/client/room/RoomPanelLayout.java) 按缩放后的 GUI 宽度取约 23%，窄屏至少 110 个布局单位。高分辨率时再整数倍绘制。四人布局以 320×240 GUI 单位为最小检查尺寸 |
 | 面板底板与边框 | [RoomPanel](src/main/java/dev/gameplat/common/client/room/RoomPanel.java) 用矩形绘制半透明暗底、金色顶边和行分隔。内边距 8，标题区高 42，席位行高 21～34，底部操作区高 20。换皮时保持边框厚度，避免拉伸四角 |
 | 头像与文字 | 头像为 12 或 16 单位正方形，优先使用玩家皮肤，缺失时按 UUID 回退原版头像。名称超宽时保留状态列并截短名称。游戏名用 `game.pekora_game_plat.color_cards`，其他文字用 `gui.pekora_game_plat.room.*` |
-| 渲染入口 | [RoomPanelOverlay](src/main/java/dev/gameplat/forge/client/RoomPanelOverlay.java) 读取客户端房间视图。程序绘制的区域暂无独立 PNG 资源键，后续贴图接入时在此表补录 |
+| 渲染入口 | [RoomPanelScreen](src/main/java/dev/gameplat/common/client/room/RoomPanelScreen.java) 仅在面板处于前台时读取客户端房间视图，HUD 不重复绘制。程序绘制的区域暂无独立 PNG 资源键，后续贴图接入时在此表补录 |
+| 已准备提示 | `RoomClientEvents.drawReadyHint` 调用 `RoomPanel.drawReadyHint`，左上角留 8 个 GUI 单位，暗底绿字显示玩法、人数和已准备。原型为项目自行绘制，复用原版字体和房间翻译，无外部素材；后续换皮保留文字自适应和矩形回退 |
+| 开局校验反馈 | `RoomPanel.drawAction` 在原按钮区域绘制不可点击的暗底绿字，复用原版字体和 `gui.pekora_game_plat.room.start_accepted`，无需新增贴图 |
 
 ## 后续制作清单
 

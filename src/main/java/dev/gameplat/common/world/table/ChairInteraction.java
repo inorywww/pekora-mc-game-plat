@@ -62,6 +62,7 @@ final class ChairInteraction {
         }
         if (current != null) {
             current.changeChair(player, table, chair, facing);
+            if (table != null) RoomViews.seated(player, table);
             return;
         }
 
@@ -70,7 +71,10 @@ final class ChairInteraction {
             mount.alignTo(chair, facing);
             mount.bind(table);
             // 玩家未乘坐且实体为新建，允许刚起身的玩家跳过原版骑乘冷却。
-            if (level.addFreshEntity(mount) && player.startRiding(mount, true)) return;
+            if (level.addFreshEntity(mount) && player.startRiding(mount, true)) {
+                if (table != null) RoomViews.seated(player, table);
+                return;
+            }
             mount.discard();
         }
         if (table != null && !table.isRemoved()) table.room().leave(player.getUUID());

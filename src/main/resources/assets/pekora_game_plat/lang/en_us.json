@@ -11,6 +11,7 @@
   "gui.pekora_game_plat.room.missing": "No chair",
   "gui.pekora_game_plat.room.cancel": "Cancel ready",
   "gui.pekora_game_plat.room.start": "Start game",
+  "gui.pekora_game_plat.room.start_accepted": "Start validated",
   "gui.pekora_game_plat.room.wait_players": "Waiting",
   "gui.pekora_game_plat.room.watching": "Spectating",
   "message.pekora_game_plat.chair.unavailable": "This seat is unavailable.",

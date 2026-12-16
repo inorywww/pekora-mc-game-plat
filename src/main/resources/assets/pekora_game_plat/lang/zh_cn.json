@@ -11,6 +11,7 @@
   "gui.pekora_game_plat.room.missing": "未放椅子",
   "gui.pekora_game_plat.room.cancel": "取消准备",
   "gui.pekora_game_plat.room.start": "开始游戏",
+  "gui.pekora_game_plat.room.start_accepted": "开局校验通过",
   "gui.pekora_game_plat.room.wait_players": "等待玩家准备",
   "gui.pekora_game_plat.room.watching": "旁观中",
   "message.pekora_game_plat.chair.unavailable": "这个座位暂时不可用。",

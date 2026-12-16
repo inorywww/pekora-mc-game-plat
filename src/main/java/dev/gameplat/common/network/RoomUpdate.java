@@ -7,10 +7,13 @@ import java.util.ArrayList;
 import java.util.Optional;
 
 /** 空更新撤销之前的视图，包括离座前可用的操作。 */
-public record RoomUpdate(Optional<RoomView> view) {
+public record RoomUpdate(Optional<RoomView> view, Panel panel) {
+    public enum Panel { KEEP, OPEN, CLOSE }
+
     public void encode(FriendlyByteBuf out) {
         out.writeBoolean(view.isPresent());
         if (view.isEmpty()) return;
+        out.writeEnum(panel);
         RoomView room = view.get();
         out.writeResourceLocation(room.dimension());
         out.writeBlockPos(room.center());
@@ -27,10 +30,12 @@ public record RoomUpdate(Optional<RoomView> view) {
             out.writeBoolean(member.ready());
         }
         out.writeEnum(room.action());
+        out.writeLong(room.actionRevision());
     }
 
     public static RoomUpdate decode(FriendlyByteBuf in) {
-        if (!in.readBoolean()) return new RoomUpdate(Optional.empty());
+        if (!in.readBoolean()) return new RoomUpdate(Optional.empty(), Panel.CLOSE);
+        Panel panel = in.readEnum(Panel.class);
         var dimension = in.readResourceLocation();
         var center = in.readBlockPos();
         var tableId = in.readUUID();
@@ -48,6 +53,6 @@ public record RoomUpdate(Optional<RoomView> view) {
         }
         var action = in.readEnum(RoomView.Action.class);
         return new RoomUpdate(Optional.of(new RoomView(dimension, center, tableId, game,
-                capacity, mask, members, action)));
+                capacity, mask, members, action, in.readLong())), panel);
     }
 }

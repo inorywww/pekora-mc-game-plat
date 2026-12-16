@@ -18,7 +18,6 @@ bin/
 *.log.gz
 crash-reports/
 saves/
-world/
-!src/main/java/dev/gameplat/common/world/
+/world/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar

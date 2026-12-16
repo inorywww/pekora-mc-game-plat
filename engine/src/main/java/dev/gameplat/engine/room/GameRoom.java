@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** 一张桌子的开局前房间，由服务端线程串行操作。实际椅子是否存在由世界层检查。 */
 public final class GameRoom {
@@ -28,6 +29,9 @@ public final class GameRoom {
     // 始终按加入顺序保存。首位自然接任房主，和椅位、出牌顺序无关。
     private final List<Member> members = new ArrayList<>();
     private final Set<UUID> readyPlayers = new HashSet<>();
+    // 同一张桌子卸载后可能重建准备房间，不能从固定序号重新开始。
+    private long startRevision = ThreadLocalRandom.current().nextLong();
+    private boolean startAccepted;
 
     public GameRoom(GameDefinition game, int chairCount) {
         this.game = Objects.requireNonNull(game, "game");
@@ -54,6 +58,7 @@ public final class GameRoom {
         if (members.size() >= game.maxPlayers()) return JoinResult.FULL;
 
         members.add(new Member(playerId, chairIndex, nextSeatId()));
+        invalidateStart();
         return JoinResult.JOINED;
     }
 
@@ -65,6 +70,7 @@ public final class GameRoom {
             Member current = members.get(index);
             if (current.playerId().equals(playerId)) {
                 members.set(index, new Member(playerId, target, current.seatId()));
+                invalidateStart();
                 return true;
             }
         }
@@ -76,6 +82,7 @@ public final class GameRoom {
         readyPlayers.remove(playerId);
         // 新房主直接控制开局，不再显示之前的准备标记。
         host().ifPresent(readyPlayers::remove);
+        invalidateStart();
         return true;
     }
 
@@ -86,12 +93,35 @@ public final class GameRoom {
     /** 仅非房主成员可以修改本人的准备状态。返回值表示状态是否发生变化。 */
     public boolean setReady(UUID playerId, boolean ready) {
         if (members.stream().skip(1).noneMatch(m -> m.playerId().equals(playerId))) return false;
-        return ready ? readyPlayers.add(playerId) : readyPlayers.remove(playerId);
+        boolean changed = ready ? readyPlayers.add(playerId) : readyPlayers.remove(playerId);
+        if (changed) invalidateStart();
+        return changed;
     }
 
     /** 更改规则或结算后保留原有席位，要求所有非房主成员重新确认。 */
     public void resetReadiness() {
         readyPlayers.clear();
+        invalidateStart();
+    }
+
+    private void invalidateStart() {
+        startRevision++;
+        startAccepted = false;
+    }
+
+    public long startRevision() {
+        return startRevision;
+    }
+
+    public boolean startAccepted() {
+        return startAccepted;
+    }
+
+    /** 同一组席位与准备状态只接受一次。此处仅确认请求，不创建对局。 */
+    public boolean requestStart(UUID playerId, long revision) {
+        if (startAccepted || revision != startRevision || checkStart(playerId) != StartCheck.ALLOWED) return false;
+        startAccepted = true;
+        return true;
     }
 
     /** 只检查当前房间，真正处理开局请求时仍需重新校验。 */

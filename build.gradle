@@ -36,10 +36,14 @@ minecraft {
 }
 
 apply from: 'gradle/dev-client.gradle'
+apply from: 'gradle/dev-pair.gradle'
+
+repositories { mavenCentral() }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation project(':engine')
+    testImplementation 'junit:junit:4.13.2'
 }
 
 tasks.matching { it.name == 'runServer' }.configureEach {

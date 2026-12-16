@@ -54,6 +54,30 @@
       "problemMatcher": []
     },
     {
+      "label": "Pekora Game Plat · 双人测试服（仅本机）",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/gradle17",
+      "args": ["--offline", "-Ppair=server", "runServer"],
+      "windows": { "command": "${workspaceFolder}/gradlew.bat" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pekora Game Plat · 双人测试客户端 A",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/gradle17",
+      "args": ["--offline", "-Ppair=a", "runClient"],
+      "windows": { "command": "${workspaceFolder}/gradlew.bat" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Pekora Game Plat · 双人测试客户端 B",
+      "type": "process",
+      "command": "${workspaceFolder}/scripts/gradle17",
+      "args": ["--offline", "-Ppair=b", "runClient"],
+      "windows": { "command": "${workspaceFolder}/gradlew.bat" },
+      "problemMatcher": []
+    },
+    {
       "label": "Pekora Game Plat · 固定试玩（资源热更新）",
       "type": "process",
       "command": "${workspaceFolder}/scripts/gradle17",

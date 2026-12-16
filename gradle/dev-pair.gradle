@@ -1,0 +1,72 @@
+import java.nio.file.Files
+
+// 双客户端仅供本机测试。默认 runServer、固定试玩和自动化世界均不使用这些目录。
+if (!project.hasProperty('pair')) return
+def role = project.property('pair')
+if (!(role in ['server', 'a', 'b']) || ['play', 'automation', 'debugPlay'].any { project.hasProperty(it) }) {
+    throw new GradleException('单独使用 -Ppair=server、-Ppair=a 或 -Ppair=b。')
+}
+
+def server = role == 'server'
+def taskName = server ? 'runServer' : 'runClient'
+def dir = file("run/pair/$role")
+def host = '127.0.0.1'
+def port = '25566'
+def launch = minecraft.runs.getByName(server ? 'server' : 'client')
+launch.workingDirectory(dir)
+tasks.matching { it.name == (server ? 'runClient' : 'runServer') }.configureEach {
+    doFirst { throw new GradleException("-Ppair=$role 需要使用 $taskName。") }
+}
+
+// 仅本机双人联调编译登录辅助类，三个进程共用相同的编译输入。
+sourceSets.main.java.srcDir('src/pair/java')
+tasks.named('jar') { exclude 'dev/gameplat/devpair/**' }
+
+if (!server) {
+    launch.args '--username', (role == 'a' ? 'TableA' : 'TableB'),
+            '--quickPlayMultiplayer', "${host}:${port}".toString()
+    return
+}
+
+def readProperties = { File source ->
+    def values = new Properties()
+    source.withInputStream { values.load(it) }
+    values
+}
+def accepted = file('run/server/eula.txt')
+tasks.matching { it.name == 'runServer' }.configureEach {
+    doFirst {
+        dir.mkdirs()
+        // 不代用户接受 EULA。只在首次启动时复用本项目已有的本人确认文件。
+        def eula = new File(dir, 'eula.txt')
+        if (!eula.exists() && accepted.isFile() && readProperties(accepted)['eula'] == 'true') {
+            Files.copy(accepted.toPath(), eula.toPath())
+        }
+        if (!eula.isFile() || readProperties(eula)['eula'] != 'true') {
+            throw new GradleException('请先阅读 Minecraft EULA，并自行在 run/pair/server/eula.txt 确认。')
+        }
+        def config = new File(dir, 'server.properties')
+        def required = ['server-ip': host, 'server-port': port, 'online-mode': 'false',
+                        'enable-rcon': 'false', 'enable-query': 'false', 'level-name': 'world']
+        if (!config.exists()) {
+            def defaults = new Properties()
+            defaults.putAll(required)
+            defaults.putAll(['gamemode': 'creative', 'difficulty': 'peaceful', 'max-players': '2',
+                             'view-distance': '4', 'simulation-distance': '4', 'spawn-protection': '0'])
+            config.withOutputStream { defaults.store(it, 'Local two-client development only') }
+        }
+        // 离线开发身份不得对外开放。已有配置仅校验，不覆盖。
+        def actual = readProperties(config)
+        required.each { key, value ->
+            if (actual[key] != value) {
+                throw new GradleException("双人测试服要求 run/pair/server/server.properties 中 $key=$value。")
+            }
+        }
+        // Forge 的局域网发现独立于游戏端口。仅预设本测试世界，其他字段由 Forge 补齐。
+        def forgeConfig = new File(dir, 'world/serverconfig/forge-server.toml')
+        if (!forgeConfig.exists()) {
+            forgeConfig.parentFile.mkdirs()
+            forgeConfig.setText('[server]\nadvertiseDedicatedServerToLan = false\n', 'UTF-8')
+        }
+    }
+}
