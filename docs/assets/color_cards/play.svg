@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" font-family="PingFang SC, Heiti SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="600">
+<defs>
+<linearGradient id="felt" x2="0" y2="1"><stop stop-color="#27685e"/><stop offset="1" stop-color="#0d3236"/></linearGradient>
+<linearGradient id="shade" x2="0" y2="1"><stop stop-color="#0c1821" stop-opacity="0"/><stop offset="1" stop-color="#08131d"/></linearGradient>
+<pattern id="wood" width="190" height="62" patternUnits="userSpaceOnUse"><rect width="190" height="62" fill="#35252a"/><path fill="#493331" d="M0 2H188V30H0Z M0 33H91V60H0Z M94 33H190V60H94Z"/><path fill="#573c34" d="M0 3H188V6H0Z M27 42H84V46H27Z M120 21H170V24H120Z"/></pattern></defs>
+<title>四色牌 · 同点连出</title>
+<rect x="0" y="0" width="1200" height="675" fill="url(#wood)" stroke="none" stroke-width="1"/>
+<rect x="60" y="0" width="48" height="400" fill="#241c23" stroke="none" stroke-width="1"/>
+<rect x="68" y="0" width="27" height="400" fill="#634334" stroke="none" stroke-width="1"/>
+<rect x="68" y="0" width="5" height="400" fill="#87573d" stroke="none" stroke-width="1"/>
+<rect x="318" y="0" width="48" height="400" fill="#241c23" stroke="none" stroke-width="1"/>
+<rect x="326" y="0" width="27" height="400" fill="#634334" stroke="none" stroke-width="1"/>
+<rect x="326" y="0" width="5" height="400" fill="#87573d" stroke="none" stroke-width="1"/>
+<rect x="852" y="0" width="48" height="400" fill="#241c23" stroke="none" stroke-width="1"/>
+<rect x="860" y="0" width="27" height="400" fill="#634334" stroke="none" stroke-width="1"/>
+<rect x="860" y="0" width="5" height="400" fill="#87573d" stroke="none" stroke-width="1"/>
+<rect x="1110" y="0" width="48" height="400" fill="#241c23" stroke="none" stroke-width="1"/>
+<rect x="1118" y="0" width="27" height="400" fill="#634334" stroke="none" stroke-width="1"/>
+<rect x="1118" y="0" width="5" height="400" fill="#87573d" stroke="none" stroke-width="1"/>
+<rect x="189" y="0" width="6" height="102" fill="#241d26" stroke="none" stroke-width="1"/>
+<rect x="162" y="91" width="60" height="82" fill="#261b20" stroke="none" stroke-width="1"/>
+<rect x="168" y="100" width="48" height="62" fill="#de7b36" stroke="none" stroke-width="1"/>
+<rect x="175" y="107" width="34" height="47" fill="#ffdf80" stroke="none" stroke-width="1"/>
+<rect x="184" y="119" width="16" height="35" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="984" y="0" width="6" height="102" fill="#241d26" stroke="none" stroke-width="1"/>
+<rect x="957" y="91" width="60" height="82" fill="#261b20" stroke="none" stroke-width="1"/>
+<rect x="963" y="100" width="48" height="62" fill="#de7b36" stroke="none" stroke-width="1"/>
+<rect x="970" y="107" width="34" height="47" fill="#ffdf80" stroke="none" stroke-width="1"/>
+<rect x="979" y="119" width="16" height="35" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="414" y="0" width="372" height="208" fill="#201e26" stroke="none" stroke-width="1"/>
+<rect x="422" y="0" width="356" height="200" fill="#294553" stroke="none" stroke-width="1"/>
+<path d="M422 119H460V80H514V110H656V128H720V92H778V200H422Z" fill="#172e39"/>
+<rect x="453" y="80" width="4" height="4" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="531" y="44" width="4" height="4" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="630" y="29" width="4" height="4" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="668" y="67" width="4" height="4" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="745" y="30" width="4" height="4" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="488" y="0" width="14" height="200" fill="#282128" stroke="none" stroke-width="1"/>
+<rect x="590" y="0" width="14" height="200" fill="#282128" stroke="none" stroke-width="1"/>
+<rect x="703" y="0" width="14" height="200" fill="#282128" stroke="none" stroke-width="1"/>
+<rect x="0" y="197" width="1200" height="10" fill="#704733" stroke="none" stroke-width="1"/>
+<rect x="0" y="208" width="1200" height="10" fill="#2c2326" stroke="none" stroke-width="1"/>
+<rect x="506" y="163" width="188" height="112" fill="#1e3d57" stroke="none" stroke-width="1"/>
+<rect x="552" y="85" width="96" height="98" fill="#dc976c" stroke="none" stroke-width="1"/>
+<rect x="552" y="85" width="96" height="29" fill="#432837" stroke="none" stroke-width="1"/>
+<rect x="552" y="113" width="23" height="17" fill="#432837" stroke="none" stroke-width="1"/>
+<rect x="625" y="113" width="23" height="17" fill="#432837" stroke="none" stroke-width="1"/>
+<rect x="570" y="136" width="17" height="9" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="575" y="136" width="9" height="9" fill="#111d26" stroke="none" stroke-width="1"/>
+<rect x="613" y="136" width="17" height="9" fill="#fff4d6" stroke="none" stroke-width="1"/>
+<rect x="618" y="136" width="9" height="9" fill="#111d26" stroke="none" stroke-width="1"/>
+<rect x="588" y="161" width="25" height="5" fill="#9f5147" stroke="none" stroke-width="1"/>
+<rect x="584" y="184" width="32" height="35" fill="#c28445" stroke="none" stroke-width="1"/>
+<rect x="512" y="183" width="45" height="37" fill="#ce855e" stroke="none" stroke-width="1"/>
+<rect x="642" y="183" width="45" height="37" fill="#ce855e" stroke="none" stroke-width="1"/>
+<rect x="508" y="26" width="184" height="42" fill="#0a131a" stroke="none" stroke-width="1"/>
+<rect x="508" y="22" width="184" height="42" fill="#111d26" stroke="#82765d" stroke-width="2"/>
+<text x="600" y="50" font-size="20" text-anchor="middle" fill="#fff4d6">TableB   ·   5 张</text>
+<rect x="426" y="196" width="42" height="53" fill="#273047" stroke="#c0975d" stroke-width="2"/>
+<text x="446" y="228" font-size="16" text-anchor="middle" fill="#ffda84">◆</text>
+<rect x="455" y="196" width="42" height="53" fill="#273047" stroke="#c0975d" stroke-width="2"/>
+<text x="475" y="228" font-size="16" text-anchor="middle" fill="#ffda84">◆</text>
+<rect x="484" y="196" width="42" height="53" fill="#273047" stroke="#c0975d" stroke-width="2"/>
+<text x="504" y="228" font-size="16" text-anchor="middle" fill="#ffda84">◆</text>
+<rect x="513" y="196" width="42" height="53" fill="#273047" stroke="#c0975d" stroke-width="2"/>
+<text x="533" y="228" font-size="16" text-anchor="middle" fill="#ffda84">◆</text>
+<rect x="542" y="196" width="42" height="53" fill="#273047" stroke="#c0975d" stroke-width="2"/>
+<text x="562" y="228" font-size="16" text-anchor="middle" fill="#ffda84">◆</text>
+<g transform="translate(0 36)">
+<path d="M308 232H892V250H988V280H1080V330H1150V450H1080V515H940V560H260V515H120V450H50V330H120V280H212V250H308Z" fill="#241c23"/>
+</g>
+<g transform="translate(0 16)">
+<path d="M308 232H892V250H988V280H1080V330H1150V450H1080V515H940V560H260V515H120V450H50V330H120V280H212V250H308Z" fill="#805035"/>
+</g>
+<g transform="translate(0 0)">
+<path d="M308 232H892V250H988V280H1080V330H1150V450H1080V515H940V560H260V515H120V450H50V330H120V280H212V250H308Z" fill="#d79a53"/>
+</g>
+<path d="M315 242H885V260H978V290H1068V340H1137V441H1068V505H928V550H272V505H132V441H63V340H132V290H222V260H315Z" fill="url(#felt)"/>
+<rect x="505" y="289" width="78" height="99" fill="#2a354e" stroke="#ffda84" stroke-width="2"/>
+<rect x="505" y="285" width="78" height="99" fill="#2a354e" stroke="#ffda84" stroke-width="2"/>
+<rect x="505" y="281" width="78" height="99" fill="#2a354e" stroke="#ffda84" stroke-width="2"/>
+<rect x="505" y="277" width="78" height="99" fill="#2a354e" stroke="#ffda84" stroke-width="2"/>
+<rect x="512" y="284" width="64" height="85" fill="#273044" stroke="#9f8156" stroke-width="1"/>
+<text x="544" y="338" font-size="33" text-anchor="middle" fill="#ffda84">◆</text>
+<rect x="618" y="277" width="78" height="99" fill="#b33337" stroke="#fff4d6" stroke-width="3"/>
+<text x="657" y="305" font-size="17" text-anchor="middle" fill="#fff4d6">红</text>
+<text x="657" y="355" font-size="36" text-anchor="middle" fill="#fff4d6">3</text>
+<rect x="26" y="27" width="301" height="45" fill="#0a131a" stroke="none" stroke-width="1"/>
+<rect x="26" y="23" width="301" height="45" fill="#111d26" stroke="#82765d" stroke-width="2"/>
+<text x="176" y="52" font-size="20" text-anchor="middle" fill="#fff4d6">四色牌    |    牌堆 96    顺时针</text>
+<rect x="917" y="27" width="257" height="45" fill="#0a131a" stroke="none" stroke-width="1"/>
+<rect x="917" y="23" width="257" height="45" fill="#111d26" stroke="#82765d" stroke-width="2"/>
+<text x="1045" y="52" font-size="20" text-anchor="middle" fill="#fff4d6">闪电    等待传递    +3</text>
+<rect x="0" y="438" width="1200" height="237" fill="url(#shade)" stroke="none" stroke-width="1"/>
+<text x="600" y="408" font-size="23" text-anchor="middle" fill="#ffda84">轮到你了    ·    26 秒</text>
+<text x="600" y="437" font-size="18" text-anchor="middle" fill="#fff4d6">同点 ×2     红 5  →  蓝 5     最终颜色为蓝色</text>
+<rect x="443" y="458" width="146" height="43" fill="#0a131a" stroke="none" stroke-width="1"/>
+<rect x="443" y="454" width="146" height="43" fill="#111d26" stroke="#82765d" stroke-width="2"/>
+<text x="516" y="482" font-size="20" text-anchor="middle" fill="#fff4d6">摸牌</text>
+<rect x="605" y="458" width="152" height="43" fill="#0a131a" stroke="none" stroke-width="1"/>
+<rect x="605" y="454" width="152" height="43" fill="#ffda84" stroke="#fff4d6" stroke-width="2"/>
+<text x="681" y="482" font-size="20" text-anchor="middle" fill="#111d26">出牌 ×2</text>
+<rect x="224" y="532" width="104" height="143" fill="#111d26" stroke="#17202b" stroke-width="4"/>
+<rect x="227" y="535" width="98" height="137" fill="#b5373a" stroke="#fff4d6" stroke-width="2"/>
+<rect x="233" y="541" width="86" height="125" fill="#b5373a" stroke="#ffffff55" stroke-width="1"/>
+<text x="276" y="565" font-size="17" text-anchor="middle" fill="#fff4d6">红</text>
+<text x="276" y="624" font-size="47" text-anchor="middle" fill="#fff4d6">2</text>
+<rect x="227" y="535" width="98" height="137" fill="#07152399" stroke="none" stroke-width="1"/>
+<rect x="332" y="514" width="104" height="143" fill="#111d26" stroke="#ffda84" stroke-width="4"/>
+<rect x="335" y="517" width="98" height="137" fill="#b5373a" stroke="#fff4d6" stroke-width="2"/>
+<rect x="341" y="523" width="86" height="125" fill="#b5373a" stroke="#ffffff55" stroke-width="1"/>
+<text x="384" y="547" font-size="17" text-anchor="middle" fill="#fff4d6">红</text>
+<text x="384" y="606" font-size="47" text-anchor="middle" fill="#fff4d6">5</text>
+<rect x="415" y="506" width="26" height="27" fill="#ffda84" stroke="none" stroke-width="1"/>
+<text x="428" y="526" font-size="17" text-anchor="middle" fill="#111d26">1</text>
+<rect x="440" y="532" width="104" height="143" fill="#111d26" stroke="#17202b" stroke-width="4"/>
+<rect x="443" y="535" width="98" height="137" fill="#ad6b11" stroke="#fff4d6" stroke-width="2"/>
+<rect x="449" y="541" width="86" height="125" fill="#ad6b11" stroke="#ffffff55" stroke-width="1"/>
+<text x="492" y="565" font-size="17" text-anchor="middle" fill="#fff4d6">黄</text>
+<text x="492" y="624" font-size="47" text-anchor="middle" fill="#fff4d6">7</text>
+<rect x="443" y="535" width="98" height="137" fill="#07152399" stroke="none" stroke-width="1"/>
+<rect x="548" y="514" width="104" height="143" fill="#111d26" stroke="#ffda84" stroke-width="4"/>
+<rect x="551" y="517" width="98" height="137" fill="#2963aa" stroke="#fff4d6" stroke-width="2"/>
+<rect x="557" y="523" width="86" height="125" fill="#2963aa" stroke="#ffffff55" stroke-width="1"/>
+<text x="600" y="547" font-size="17" text-anchor="middle" fill="#fff4d6">蓝</text>
+<text x="600" y="606" font-size="47" text-anchor="middle" fill="#fff4d6">5</text>
+<rect x="631" y="506" width="26" height="27" fill="#ffda84" stroke="none" stroke-width="1"/>
+<text x="644" y="526" font-size="17" text-anchor="middle" fill="#111d26">2</text>
+<rect x="656" y="532" width="104" height="143" fill="#111d26" stroke="#17202b" stroke-width="4"/>
+<rect x="659" y="535" width="98" height="137" fill="#2963aa" stroke="#fff4d6" stroke-width="2"/>
+<rect x="665" y="541" width="86" height="125" fill="#2963aa" stroke="#ffffff55" stroke-width="1"/>
+<text x="708" y="565" font-size="17" text-anchor="middle" fill="#fff4d6">蓝</text>
+<text x="708" y="624" font-size="28" text-anchor="middle" fill="#fff4d6">反转</text>
+<rect x="659" y="535" width="98" height="137" fill="#07152399" stroke="none" stroke-width="1"/>
+<rect x="764" y="532" width="104" height="143" fill="#111d26" stroke="#17202b" stroke-width="4"/>
+<rect x="767" y="535" width="98" height="137" fill="#1b7855" stroke="#fff4d6" stroke-width="2"/>
+<rect x="773" y="541" width="86" height="125" fill="#1b7855" stroke="#ffffff55" stroke-width="1"/>
+<text x="816" y="565" font-size="17" text-anchor="middle" fill="#fff4d6">绿</text>
+<text x="816" y="624" font-size="47" text-anchor="middle" fill="#fff4d6">8</text>
+<rect x="767" y="535" width="98" height="137" fill="#07152399" stroke="none" stroke-width="1"/>
+<rect x="872" y="532" width="104" height="143" fill="#111d26" stroke="#17202b" stroke-width="4"/>
+<rect x="875" y="535" width="98" height="137" fill="#604987" stroke="#fff4d6" stroke-width="2"/>
+<rect x="881" y="541" width="86" height="125" fill="#604987" stroke="#ffffff55" stroke-width="1"/>
+<text x="924" y="565" font-size="17" text-anchor="middle" fill="#fff4d6">无色</text>
+<text x="924" y="624" font-size="28" text-anchor="middle" fill="#fff4d6">护盾</text>
+<rect x="875" y="535" width="98" height="137" fill="#07152399" stroke="none" stroke-width="1"/>
+<g transform="translate(-41 -1)">
+<path d="M717 482L720 514L728 506L736 522L743 518L734 502L746 501Z" fill="#111d26"/>
+<path d="M720 487L722 508L729 502L737 518L740 516L731 500L740 500Z" fill="#fff4d6"/>
+</g>
+</svg>

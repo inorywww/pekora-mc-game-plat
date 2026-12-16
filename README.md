@@ -42,6 +42,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 
 ## 从哪里开始
 
+- 想查每款游戏怎么玩，查看 [各游戏玩法](docs/games/README.md) 或直接打开 [四色牌规则与示例牌局](docs/games/color_cards.md)。
 - 想了解入座、替补、续局和计分，查看 [玩法设计](GAME_DESIGN.md)。
 - 想了解模块、网络同步和存档，查看 [工程架构](ARCHITECTURE.md)。
 - 回顾已确认和待定的选择，查看 [设计讨论清单](DISCUSSIONS.md)。
