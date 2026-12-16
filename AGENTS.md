@@ -25,6 +25,7 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。首个�
 - 兼容目标为 Forge 47.2.x～47.4.x。构建依赖版本、声明允许加载的版本、实测通过的版本分别记录。不要把 47.2.0 当成已验证下限，也不要仅凭开发版本限制玩家必须安装完全相同的小版本。
 - 用户实际使用的《剑与王国》版本未知。拿到对应发布包后，查 ZIP 中 `manifest.json` 的 `minecraft.modLoaders` 或 MRPACK 中 `modrinth.index.json` 的 `dependencies.forge`。不能用发布页最新版本代替用户版本。
 - 用户第一次开发 MC 模组，有前端经验。用中文说明步骤、可见结果和未验证部分。使用 Cursor，不安装 IDEA。Mac 磁盘空间有限，初期无需完整整合包、虚拟机或全局 Gradle。
+- 本项目开发、试玩及双端测试客户端默认使用简体中文。新建或重置运行目录时，启动前检查对应的 `options.txt`，设为 `lang:zh_cn`，保留其他设置。发布模组跟随玩家的游戏语言。
 - 本机为 Apple Silicon Mac。保留系统默认 JDK 21，项目的 Gradle JVM 和编译工具链使用 JDK 17。不要修改全局 JAVA_HOME、Shell 启动文件或其他项目配置。不要提交本机绝对路径。
 ## 日常构建与运行
 
