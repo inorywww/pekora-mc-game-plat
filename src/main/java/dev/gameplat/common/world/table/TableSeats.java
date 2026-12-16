@@ -11,6 +11,7 @@ import java.util.Optional;
 
 /** 当前 3×3 桌型的物理椅位。游戏人数和行动顺序由各自的规则决定。 */
 public final class TableSeats {
+    static final int CAPACITY = 4;
     private static final int DISTANCE = TableSpaceBlock.RADIUS + 1;
 
     private TableSeats() {}
@@ -44,9 +45,9 @@ public final class TableSeats {
         BlockState table = level.getBlockState(center);
         if (!(table.getBlock() instanceof TableBlock)) return List.of();
 
-        List<Seat> seats = new ArrayList<>(4);
+        List<Seat> seats = new ArrayList<>(CAPACITY);
         Direction side = table.getValue(TableBlock.FACING);
-        for (int index = 0; index < 4; index++) {
+        for (int index = 0; index < CAPACITY; index++) {
             BlockPos chair = center.relative(side, DISTANCE);
             if (ownerOf(level, chair).filter(center::equals).isPresent()) {
                 seats.add(new Seat(index, chair, side.getOpposite()));

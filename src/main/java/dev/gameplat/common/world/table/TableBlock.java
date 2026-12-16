@@ -2,6 +2,11 @@ package dev.gameplat.common.world.table;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -11,6 +16,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType.BlockEntitySupplier;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -21,6 +27,30 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
         super(properties);
         this.factory = factory;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
+                                 InteractionHand hand, BlockHitResult hit) {
+        return TableBlock.showInfo(level, pos, player);
+    }
+
+    // 桌心和外围共用入口。只在服务端统计，避免客户端重复提示或显示过期椅位。
+    static InteractionResult showInfo(Level level, BlockPos center, Player player) {
+        if (!(level.getBlockState(center).getBlock() instanceof TableBlock table)) {
+            return InteractionResult.PASS;
+        }
+        if (!level.isClientSide) {
+            if (player instanceof ServerPlayer viewer
+                    && level.getBlockEntity(center) instanceof TableBlockEntity entity) {
+                RoomViews.inspect(viewer, entity);
+            }
+            int seats = TableSeats.at(level, center).size();
+            player.displayClientMessage(Component.translatable(
+                    "message.pekora_game_plat.table.info", table.getName(), seats), true);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override

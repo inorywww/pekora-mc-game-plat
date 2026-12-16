@@ -5,6 +5,7 @@ import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableItem;
 import dev.gameplat.common.world.table.TableSpaceBlock;
+import dev.gameplat.engine.games.colorcards.ColorCards;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
@@ -34,7 +35,7 @@ public final class FurnitureRegistry {
     private static final RegistryObject<TableBlock> COLOR_CARDS_TABLE = BLOCKS.register("color_cards_table",
             () -> new TableBlock(tableProperties(), FurnitureRegistry::createTableEntity));
     private static final RegistryObject<GameChairBlock> GAME_CHAIR = BLOCKS.register("game_chair",
-            () -> new GameChairBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).noOcclusion()));
+            () -> new GameChairBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).noOcclusion(), SeatRegistry.SEAT));
     // 占位块随桌子生成，不单独注册物品或掉落物。
     private static final RegistryObject<TableSpaceBlock> TABLE_SPACE = BLOCKS.register("table_space",
             () -> new TableSpaceBlock(tableProperties().noLootTable()));
@@ -44,7 +45,7 @@ public final class FurnitureRegistry {
                     .of(FurnitureRegistry::createTableEntity, COLOR_CARDS_TABLE.get()).build(null));
 
     private static TableBlockEntity createTableEntity(BlockPos pos, BlockState state) {
-        return new TableBlockEntity(TABLE_ENTITY.get(), pos, state);
+        return new TableBlockEntity(TABLE_ENTITY.get(), pos, state, ColorCards.GAME);
     }
 
     private static BlockBehaviour.Properties tableProperties() {

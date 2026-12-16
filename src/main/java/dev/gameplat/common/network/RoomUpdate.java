@@ -1,0 +1,53 @@
+package dev.gameplat.common.network;
+
+import dev.gameplat.engine.GameId;
+import net.minecraft.network.FriendlyByteBuf;
+
+import java.util.ArrayList;
+import java.util.Optional;
+
+/** 空更新撤销之前的视图，包括离座前可用的操作。 */
+public record RoomUpdate(Optional<RoomView> view) {
+    public void encode(FriendlyByteBuf out) {
+        out.writeBoolean(view.isPresent());
+        if (view.isEmpty()) return;
+        RoomView room = view.get();
+        out.writeResourceLocation(room.dimension());
+        out.writeBlockPos(room.center());
+        out.writeUUID(room.tableId());
+        out.writeUtf(room.game().value(), 128);
+        out.writeVarInt(room.capacity());
+        out.writeVarInt(room.chairMask());
+        out.writeVarInt(room.members().size());
+        for (var member : room.members()) {
+            out.writeUUID(member.playerId());
+            out.writeUtf(member.name(), 64);
+            out.writeVarInt(member.chairIndex());
+            out.writeBoolean(member.host());
+            out.writeBoolean(member.ready());
+        }
+        out.writeEnum(room.action());
+    }
+
+    public static RoomUpdate decode(FriendlyByteBuf in) {
+        if (!in.readBoolean()) return new RoomUpdate(Optional.empty());
+        var dimension = in.readResourceLocation();
+        var center = in.readBlockPos();
+        var tableId = in.readUUID();
+        var game = new GameId(in.readUtf(128));
+        int capacity = in.readVarInt();
+        int mask = in.readVarInt();
+        int count = in.readVarInt();
+        if (capacity < 1 || capacity > Integer.SIZE || count < 0 || count > capacity) {
+            throw new IllegalArgumentException("Invalid room size");
+        }
+        var members = new ArrayList<RoomView.Member>(count);
+        for (int i = 0; i < count; i++) {
+            members.add(new RoomView.Member(in.readUUID(), in.readUtf(64), in.readVarInt(),
+                    in.readBoolean(), in.readBoolean()));
+        }
+        var action = in.readEnum(RoomView.Action.class);
+        return new RoomUpdate(Optional.of(new RoomView(dimension, center, tableId, game,
+                capacity, mask, members, action)));
+    }
+}

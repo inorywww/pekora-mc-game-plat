@@ -25,6 +25,8 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 
 ## 开发与兼容性
 
+详见[兼容性指南与冲突记录](COMPATIBILITY.md)。
+
 | 项目 | 当前选择 |
 | --- | --- |
 | 游戏 | Minecraft Java 版 1.20.1 |
@@ -42,6 +44,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 - 想知道下一步能体验什么，查看 [开发进度与验收标准](PROGRESS.md)。
 - 在 Cursor 中打开 [当前任务看板](TASKS.md)，查看当前步骤、验证结果、阻塞和下一项。
 - 查看每阶段的任务、依赖和交付条件，打开 [详细开发计划](DEVELOPMENT_PLAN.md)。
+- 查看桌椅模型、房间 UI 参考图和资源包换肤步骤，打开 [美术资源指南](ASSETS.md)。
 - 接手开发或开启新会话，先读 [项目接手指南](AGENTS.md)，再核对实际进度。
 - 想看参考项目 MChjong 中可以借鉴的代码，查看 [MChjong 可借鉴代码索引](MCHJONG_REFERENCE.md)。仅供借鉴，不是实现规范。
 - 想了解项目已经发生的变化，查看 [更新日志](CHANGELOG.md)。

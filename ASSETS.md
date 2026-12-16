@@ -1,0 +1,101 @@
+# Pekora Game Plat 美术资源与替换指南
+
+需要换桌布时看[桌面换肤示例](#桌面换肤示例)，制作准备界面时看[房间面板](#房间面板)。本文件维护资源位置、制作规格和验收方法。开发完成度与实测结果见[进度表](PROGRESS.md)。
+
+阶段 1～4 用原版材质、简易模型和程序绘制验证玩法。阶段 4 做最小换肤测试，阶段 5 让世界桌面与个人界面共用外观映射，阶段 6 集中制作适合《剑与王国》的原创中世纪主题。具体安排见[开发计划](DEVELOPMENT_PLAN.md)。
+
+## 资源清单
+
+游戏资源根目录为 [src/main/resources/assets/pekora_game_plat/](src/main/resources/assets/pekora_game_plat/)。下表的模型和材质可分别替换。保留命名空间、方块 ID 和物品 ID，避免影响旧世界。
+
+| 对象 | 项目文件 | 更换时注意 |
+| --- | --- | --- |
+| 四色牌桌 | [方块模型](src/main/resources/assets/pekora_game_plat/models/block/color_cards_table.json) · [四向状态](src/main/resources/assets/pekora_game_plat/blockstates/color_cards_table.json) · [物品模型](src/main/resources/assets/pekora_game_plat/models/item/color_cards_table.json) | 原型圆桌。桌心绘制整张桌，桌面、支架、正面标记可分别换材质。保留模型中的 `display`，复查手持和物品栏缩放 |
+| 桌游椅 | [方块模型](src/main/resources/assets/pekora_game_plat/models/block/game_chair.json) · [四向状态](src/main/resources/assets/pekora_game_plat/blockstates/game_chair.json) · [物品模型](src/main/resources/assets/pekora_game_plat/models/item/game_chair.json) | 原型木椅。椅面可以单独换成坐垫，靠背和椅腿共用木材。独立摆放和配桌使用同一模型 |
+| 桌面外围八格 | [占位模型](src/main/resources/assets/pekora_game_plat/models/block/table_space.json) · [状态](src/main/resources/assets/pekora_game_plat/blockstates/table_space.json) | 保持不可见，模型只指定粒子材质。换木材时检查边缘破坏粒子，避免重复绘制桌面 |
+| 名称与提示 | [简体中文](src/main/resources/assets/pekora_game_plat/lang/zh_cn.json) · [英语](src/main/resources/assets/pekora_game_plat/lang/en_us.json) | 两份语言文件保持键名和占位参数一致。按钮文字单独翻译，避免烘焙进贴图 |
+
+### 模型坐标与碰撞
+
+每格 16 个模型单位。两种模型都以北为默认朝向，东、南、西分别绕 Y 轴旋转 90°、180°、270°。物品模型继承方块模型。修改外观后，同步观察物品栏、手持和世界内效果。
+
+| 参数 | 四色牌桌 | 桌游椅 |
+| --- | --- | --- |
+| 参考位置 | 桌心方块底面中心 `(8, 0, 8)` | 椅子方块底面中心 `(8, 0, 8)` |
+| 轮廓 | 占地 3×3 格，放置预留 3×3×2 格。七段桌面沿 X、Z 最大范围均为 −14～30，直径 44 单位，约 2.75 格 | 一格，椅面 X、Z 均为 1～15，默认靠背在南侧 |
+| 高度 | 桌面 Y=13～15，正面标记顶部 Y=15.01。放置牌堆以 15/16 格为参考 | 椅面 Y=8～10，靠背顶 Y=16。乘坐锚点在椅面中心，高 10/16 格 |
+| 交互 | 四边正中距桌心两格为候选椅位，保留正面辨识标记 | 朝向代表落座后的视线方向，靠背在反面 |
+
+资源包不会改变服务端碰撞、乘坐和座位归属。修改几何尺寸前，核对 [RoundTableShape](src/main/java/dev/gameplat/common/world/table/RoundTableShape.java)、[GameChairBlock](src/main/java/dev/gameplat/common/world/table/GameChairBlock.java)、[TableSeats](src/main/java/dev/gameplat/common/world/table/TableSeats.java) 和 [SeatEntity](src/main/java/dev/gameplat/common/world/table/SeatEntity.java)。隐形座位实体无需额外制作模型。
+
+## 桌面换肤示例
+
+桌椅的 `wood` 引用原版 `minecraft:block/oak_planks`，各自的 `surface` 与 `particle` 默认引用 `#wood`。桌子的 `front` 引用 `minecraft:block/oak_log`。只换桌布时保留其他引用，可避免影响椅子和世界里的原版橡木。
+
+1. 创建独立资源包，根目录放入下列 `pack.mcmeta`。格式号对应本项目的 Minecraft 1.20.1，原始构建模板见 [pack.mcmeta](src/main/resources/pack.mcmeta)。
+
+   ```json
+   {
+     "pack": {
+       "pack_format": 15,
+       "description": "Pekora Game Plat 桌布测试"
+     }
+   }
+   ```
+
+2. 将项目的完整桌子模型复制到资源包的 `assets/pekora_game_plat/models/block/color_cards_table.json`。仅修改副本中 `textures` 下的 `surface` 值为 `pekora_game_plat:block/color_cards_tablecloth`。只写一段材质声明会丢失原模型几何。
+3. 把方形 PNG 放在资源包的 `assets/pekora_game_plat/textures/block/color_cards_tablecloth.png`。这是示例路径。桌面七段顶面 UV 拼成一张图，四角会被圆桌轮廓裁掉。重要图案放在中央，检查接缝、边沿与正面标记。若只想快速验证引用，可先将 `surface` 改为 `minecraft:block/red_wool`，省去 PNG。
+4. 在游戏里启用资源包，检查已放置的桌子。修改资源后按 **F3 + T** 重载，Mac 可能需要 **fn + F3 + T**。关闭资源包后检查原外观能否恢复。Java 代码和碰撞逻辑的修改仍需重新编译。
+
+## 房间面板
+
+![方案 B，玩家坐在桌边，右侧半透明面板展示三个玩家、一个空位和准备按钮](docs/assets/room-panel-concept.png)
+
+上图为项目讨论中生成的布局参考图。以[玩法设计](GAME_DESIGN.md#入座与准备界面)的尺寸与操作约定为准。示意图保留在文档目录，不作为游戏背景或正式贴图。
+
+- 面板靠右，目标宽度为屏幕的 20%～25%，半透明背景，不模糊世界。原型用矩形与原版字体，优先保证不同 GUI 缩放下文字清晰。
+- 顶部展示玩法、规则和人数。中部使用玩家皮肤头像、名称、房主及准备状态，空位单独表示。状态同时用文字表达，避免只靠颜色区分。
+- 底部按身份展示准备、取消准备、开始游戏或等待提示，并显示 Esc 收起提示。旁观者只读。面板收起后，等待提示作为独立元素绘制。
+- 布局层提供按钮边界与头像位置，绘制和点击使用同一区域。换皮时保留这些区域。程序绘制的矩形需要接入材质读取才能被 PNG 覆盖。后续接入交互时，鼠标坐标需先除以面板的整数缩放倍数。
+
+### 房间面板原型替换入口
+
+| 对象 | 位置和约束 |
+| --- | --- |
+| 面板布局 | [RoomPanelLayout](src/main/java/dev/gameplat/common/client/room/RoomPanelLayout.java) 按缩放后的 GUI 宽度取约 23%，窄屏至少 110 个布局单位。高分辨率时再整数倍绘制。四人布局以 320×240 GUI 单位为最小检查尺寸 |
+| 面板底板与边框 | [RoomPanel](src/main/java/dev/gameplat/common/client/room/RoomPanel.java) 用矩形绘制半透明暗底、金色顶边和行分隔。内边距 8，标题区高 42，席位行高 21～34，底部操作区高 20。换皮时保持边框厚度，避免拉伸四角 |
+| 头像与文字 | 头像为 12 或 16 单位正方形，优先使用玩家皮肤，缺失时按 UUID 回退原版头像。名称超宽时保留状态列并截短名称。游戏名用 `game.pekora_game_plat.color_cards`，其他文字用 `gui.pekora_game_plat.room.*` |
+| 渲染入口 | [RoomPanelOverlay](src/main/java/dev/gameplat/forge/client/RoomPanelOverlay.java) 读取客户端房间视图。程序绘制的区域暂无独立 PNG 资源键，后续贴图接入时在此表补录 |
+
+## 后续制作清单
+
+以下为制作目标。未确定的文件名、像素尺寸和资源键在对应功能落地时填写，避免美术按假定规格批量出图。
+
+| 对象 | 原型与正式素材 | 需要补录或验证 |
+| --- | --- | --- |
+| 房间与对局 UI | 半透明底板、边框、按钮、状态图标、等待提示、结算面板 | 普通、悬停、按下、禁用状态，文字安全区和长名称处理 |
+| 四色牌正面 | 先绘制底色、数字或符号，再按牌逐张覆盖原创图 | 牌面宽高比、资源键、选中偏移、缺图时按牌回退。选中与禁用反馈独立绘制 |
+| 牌背、牌堆和公共桌面 | 个人手牌与世界模型共用外观映射，隐藏牌只展示牌背 | 正反面方向、厚度、堆叠间距、遮挡和远近可读性。资源包不得改变手牌可见权限 |
+| 正式桌椅与装饰 | 中世纪主题样稿确认后再制作桌布、木材、椅面和装饰 | 四向模型、粒子、物品显示、旧存档、碰撞、坐姿和牌面高度 |
+| 音效 | 按操作反馈需要选用原版声音或制作原创音效 | 声音事件、触发时机、音量和来源。音效与动画不决定规则结果 |
+
+## 来源与交接
+
+| 素材 | 来源与使用范围 |
+| --- | --- |
+| 原型桌椅 | 项目内 JSON 几何。橡木纹理由游戏内资源 ID 引用，无需把原版图片复制进 JAR |
+| 面板示意图 | 项目讨论中使用图像生成工具制作，供布局沟通使用 |
+| 玩家头像 | 设计采用游戏运行时的玩家皮肤。无需将玩家皮肤打包为静态素材 |
+
+新增或替换素材时，更新对应条目，记录用途、临时或正式性质、实际文件、制作规格、替换步骤和回退行为。外部素材另记作者、来源链接、许可、署名要求与允许分发的范围。源工程、设计稿和原始大图放在运行资源目录之外。
+
+## 替换验收清单
+
+每次换肤按影响范围选用，结果记录在 [PROGRESS.md](PROGRESS.md)。
+
+- [ ] 四向摆放、桌边交互、椅面高度、坐姿和碰撞与替换前一致，旧存档可继续使用。
+- [ ] 检查物品栏、手持、掉落物及破坏粒子，确认无缺失纹理或重复模型。
+- [ ] 调整 GUI 缩放，检查中英文、长名称、按钮边界、悬停和实际点击位置。
+- [ ] 只替换一张牌，其他牌保留程序绘制。移除资源包并重载后恢复原样。
+- [ ] 两个客户端使用不同外观，出牌结果、选中区域和手牌隐私保持一致。
+- [ ] 检查最终 JAR，确认未包含设计稿和源工程，记录替换前后的包体积。
