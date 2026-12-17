@@ -1,0 +1,63 @@
+package dev.gameplat.engine.games.colorcards;
+
+import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
+
+/** 回合编号只在进入下一席时推进，同席摸后选择和反转奖励不另开回合。 */
+final class TurnOrder {
+    record Turn(long number, int seat, boolean skipped) {}
+
+    private final RoundSeats seats;
+    private Turn current;
+    private boolean clockwise = true;
+    private boolean bonus;
+
+    TurnOrder(RoundSeats seats, int firstSeat) {
+        this.seats = seats;
+        current = new Turn(1, firstSeat, false);
+    }
+
+    Turn current() {
+        return current;
+    }
+
+    boolean clockwise() {
+        return clockwise;
+    }
+
+    boolean bonus() {
+        return bonus;
+    }
+
+    void reverse() {
+        clockwise = !clockwise;
+    }
+
+    boolean grantBonus() {
+        if (seats.clockwise().size() != 2 || bonus) return false;
+        bonus = true;
+        return true;
+    }
+
+    // 只统计本次自动推进中确实无操作的席位。任何玩家决策（包括放弃、超时）
+    // 都会结束本次扫描，下一次从零开始；跳过牌也不能作为僵局证据。
+    boolean seekDecision(BooleanSupplier mustRespond, IntPredicate canAct, Runnable onTurnStart) {
+        int blocked = 0;
+        while (!mustRespond.getAsBoolean()) {
+            if (!current.skipped()) {
+                if (canAct.test(current.seat())) return true;
+                if (++blocked == seats.clockwise().size()) return false;
+            }
+            advance(false);
+            onTurnStart.run();
+        }
+        return true;
+    }
+
+    Turn advance(boolean skipped) {
+        bonus = false;
+        int next = seats.next(current.seat(), clockwise);
+        current = new Turn(current.number() + 1, next, skipped);
+        return current;
+    }
+}

@@ -1,0 +1,44 @@
+package dev.gameplat.engine.games.colorcards;
+
+import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.rules.TableColors;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/** 只向一个接收者发送此快照。终局仅保留席位统计与结算。 */
+public record ColorCardsView(UUID roundId, List<Seat> seats, Optional<Table> table,
+                             Optional<Personal> personal, Optional<Settlement> settlement) {
+    public ColorCardsView {
+        seats = List.copyOf(seats);
+    }
+
+    public record Seat(int seat, UUID player, int remaining) {}
+
+    public record Table(Card top, TableColors colors, int stockSize, int actingSeat,
+                        boolean clockwise, int penalty, int lightningPower, boolean lightningHit,
+                        long remainingMillis, boolean paused) {}
+
+    public record Personal(int seat, List<Card> hand, Optional<Decision> decision) {
+        public Personal {
+            hand = List.copyOf(hand);
+        }
+    }
+
+    public enum Action { PLAY, DRAW, KEEP, PASS_BONUS, CHOOSE_COLOR, ACCEPT_LIGHTNING, ACCEPT_PENALTY }
+
+    public record Token(UUID roundId, long number, int seat) {}
+
+    /** playable 是可作为首张打出的牌，只有普通出牌可以继续选组合。 */
+    public record Decision(Token token, Set<Action> actions, List<Card> playable,
+                           boolean combinationsAllowed, List<CardColor> colorChoices) {
+        public Decision {
+            actions = Set.copyOf(actions);
+            playable = List.copyOf(playable);
+            colorChoices = List.copyOf(colorChoices);
+        }
+    }
+}
