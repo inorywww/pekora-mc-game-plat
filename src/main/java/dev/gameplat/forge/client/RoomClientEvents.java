@@ -56,7 +56,7 @@ public final class RoomClientEvents {
                 .filter(s -> s.dimension().equals(mc.level.dimension().location())).isPresent();
         if (cardsVisible) {
             if (!(mc.screen instanceof ColorCardsScreen) && mc.getOverlay() == null) {
-                mc.setScreen(new ColorCardsScreen(ColorCardsNetwork::sendAction));
+                mc.setScreen(new ColorCardsScreen(ColorCardsNetwork::sendAction, RoomNetwork::sendStopWatching));
             }
             return;
         }
@@ -68,7 +68,7 @@ public final class RoomClientEvents {
                 && ClientRoom.current().filter(v -> v.dimension().equals(mc.level.dimension().location())).isPresent();
         if (!roomVisible && mc.screen instanceof RoomPanelScreen) mc.setScreen(null);
         if (roomVisible && mc.screen == null && mc.getOverlay() == null) {
-            mc.setScreen(new RoomPanelScreen(RoomNetwork::sendAction));
+            mc.setScreen(new RoomPanelScreen(RoomNetwork::sendAction, RoomNetwork::sendStopWatching));
         }
     }
 
@@ -80,6 +80,7 @@ public final class RoomClientEvents {
         if (ClientColorCards.hasActiveMatch() && !ClientColorCards.expanded()) {
             ClientColorCards.current()
                     .filter(s -> s.dimension().equals(mc.level.dimension().location()))
+                    .filter(s -> s.personal().isPresent())
                     .ifPresent(s -> ColorCardsScreen.drawCollapsedHint(event.getGuiGraphics(), s));
             return;
         }

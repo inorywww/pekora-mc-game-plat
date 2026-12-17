@@ -199,6 +199,18 @@ public class ColorCardsNetworkTest {
         ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
         assertTrue(ClientColorCards.current().isEmpty());
         assertFalse(ClientColorCards.expanded());
+
+        // 旁观退出后若恰好有在途 KEEP 同步包到达，不能重新展开，直到服务端发来空清除包。
+        var specSnap = ColorCardsSync.project(DIM, POS, nextRound, WATCHER);
+        assertTrue(specSnap.personal().isEmpty());
+        ClientColorCards.replace(Optional.of(specSnap), Panel.OPEN);
+        assertTrue(ClientColorCards.expanded());
+        ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+        assertFalse(ClientColorCards.expanded());
+        ClientColorCards.replace(Optional.of(specSnap), Panel.KEEP);
+        assertFalse(ClientColorCards.expanded());
+        ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+        assertTrue(ClientColorCards.current().isEmpty());
     }
 
     private ColorCardsSession startScripted() {

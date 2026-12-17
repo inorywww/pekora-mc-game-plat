@@ -1,7 +1,9 @@
 package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
+import dev.gameplat.common.world.table.SeatEntity;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -9,19 +11,22 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /** 只占用前台输入，不暂停世界。主动收起和被其他界面替换是两种不同操作。 */
 public final class RoomPanelScreen extends Screen {
     private final Consumer<RoomView> sendAction;
+    private final Runnable stopWatching;
     private boolean looking;
     private boolean waitingForRelease;
     private double lastX, lastY;
     private String pendingChat;
 
-    public RoomPanelScreen(Consumer<RoomView> sendAction) {
+    public RoomPanelScreen(Consumer<RoomView> sendAction, Runnable stopWatching) {
         super(Component.translatable("game.pekora_game_plat.color_cards"));
         this.sendAction = sendAction;
+        this.stopWatching = stopWatching;
     }
 
     @Override
@@ -44,7 +49,14 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public void onClose() {
-        ClientRoom.collapse();
+        boolean seated = minecraft != null && minecraft.player != null
+                && minecraft.player.getVehicle() instanceof SeatEntity;
+        if (seated) {
+            ClientRoom.collapse();
+        } else {
+            stopWatching.run();
+            ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
+        }
         super.onClose();
     }
 

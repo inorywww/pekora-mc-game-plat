@@ -17,7 +17,7 @@ import java.util.Set;
 public final class ColorCardsUiLayout {
     public enum ButtonKind {
         CONFIRM_PLAY, DRAW, KEEP, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
-        CLEAR_SELECTION, CHOOSE_COLOR, CLOSE_SETTLEMENT
+        CLEAR_SELECTION, CHOOSE_COLOR, CLOSE_SETTLEMENT, EXIT_SPECTATING
     }
 
     public record Button(ButtonKind kind, int x, int y, int width, int height,
@@ -78,6 +78,14 @@ public final class ColorCardsUiLayout {
             }
         }
         return centerRow(screenWidth, barY, specs);
+    }
+
+    /** 旁观对局时底部的退出旁观按钮。 */
+    public static Button exitSpectatingButton(int screenWidth, int screenHeight) {
+        int buttonWidth = Math.min(112, Math.max(84, screenWidth - 24));
+        return new Button(ButtonKind.EXIT_SPECTATING,
+                (screenWidth - buttonWidth) / 2, Math.max(76, screenHeight - BUTTON_HEIGHT - 10),
+                buttonWidth, BUTTON_HEIGHT, true, Optional.empty());
     }
 
     /** 独立结算面板的边界与底部关闭按钮。 */

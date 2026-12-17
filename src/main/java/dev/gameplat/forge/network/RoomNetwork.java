@@ -5,6 +5,7 @@ import dev.gameplat.common.network.ReadyRequest;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.network.StartRequest;
+import dev.gameplat.common.network.StopWatchingRequest;
 import dev.gameplat.common.world.table.RoomViews;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +23,7 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class RoomNetwork {
-    private static final String VERSION = "5";
+    private static final String VERSION = "6";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GamePlat.MOD_ID, "room"), () -> VERSION, VERSION::equals, VERSION::equals);
     private static final Map<ServerPlayer, RoomView> LAST = new WeakHashMap<>();
@@ -49,6 +50,17 @@ public final class RoomNetwork {
                     var player = context.get().getSender();
                     if (player != null) RoomViews.handleStart(player, request);
                 }).add();
+        CHANNEL.messageBuilder(StopWatchingRequest.class, 3, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(StopWatchingRequest::encode)
+                .decoder(StopWatchingRequest::decode)
+                .consumerMainThread((request, context) -> {
+                    var player = context.get().getSender();
+                    if (player != null) RoomViews.stopWatching(player);
+                }).add();
+    }
+
+    public static void sendStopWatching() {
+        CHANNEL.sendToServer(StopWatchingRequest.INSTANCE);
     }
 
     public static void sendAction(RoomView view) {

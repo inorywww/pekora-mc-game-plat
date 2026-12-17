@@ -48,6 +48,15 @@ public final class RoomViews {
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
     }
 
+    /** 未入座玩家主动退出旁观时清除服务端订阅；在座玩家不受影响。 */
+    public static void stopWatching(ServerPlayer player) {
+        WATCHING.remove(player);
+        if (!player.isPassenger()) {
+            PENDING.remove(player);
+            ColorCardsSync.clearPending(player);
+        }
+    }
+
     // 操作与 tick 末发送之间可能换桌或离座，只对最终通过现场校验的同一张桌子生效。
     public static Panel consumePanel(ServerPlayer player, Optional<RoomView> view) {
         var requested = PENDING.remove(player);

@@ -39,6 +39,10 @@ public final class ColorCardsSync {
         }
     }
 
+    public static void clearPending(ServerPlayer player) {
+        PENDING.remove(player);
+    }
+
     public static Panel consumePanel(ServerPlayer player, Optional<ColorCardsSnapshot> snapshot) {
         var requested = PENDING.remove(player);
         if (snapshot.isEmpty()) return Panel.CLOSE;

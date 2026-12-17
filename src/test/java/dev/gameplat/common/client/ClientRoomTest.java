@@ -6,6 +6,7 @@ import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomUpdate.Panel;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.network.StartRequest;
+import dev.gameplat.common.network.StopWatchingRequest;
 import dev.gameplat.engine.GameId;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -109,6 +110,18 @@ public class ClientRoomTest {
             } finally {
                 buffer.release();
             }
+        }
+    }
+
+    @Test
+    public void stopWatchingRequestRoundTripsEmptyPayload() {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            StopWatchingRequest.INSTANCE.encode(buffer);
+            assertEquals(0, buffer.readableBytes());
+            assertEquals(StopWatchingRequest.INSTANCE, StopWatchingRequest.decode(buffer));
+        } finally {
+            buffer.release();
         }
     }
 

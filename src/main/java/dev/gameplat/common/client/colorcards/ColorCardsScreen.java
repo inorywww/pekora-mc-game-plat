@@ -6,6 +6,8 @@ import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.SeatEntry;
+import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
+import dev.gameplat.common.world.table.SeatEntity;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Table;
 import dev.gameplat.engine.games.colorcards.Settlement;
@@ -42,6 +44,7 @@ public final class ColorCardsScreen extends Screen {
     private static final int TEXT_DANGER = 0xFFFF6B6B;
 
     private final Consumer<ColorCardsActionRequest> sendAction;
+    private final Runnable stopWatching;
     private final HandSelection selection = new HandSelection();
     private int scrollOffset;
     private boolean looking;
@@ -50,9 +53,10 @@ public final class ColorCardsScreen extends Screen {
     private double lastY;
     private String pendingChat;
 
-    public ColorCardsScreen(Consumer<ColorCardsActionRequest> sendAction) {
+    public ColorCardsScreen(Consumer<ColorCardsActionRequest> sendAction, Runnable stopWatching) {
         super(Component.translatable("game.pekora_game_plat.color_cards"));
         this.sendAction = sendAction;
+        this.stopWatching = stopWatching;
     }
 
     @Override
@@ -67,10 +71,10 @@ public final class ColorCardsScreen extends Screen {
         return false;
     }
 
-    /** 玩家手动收起对局界面后，在左上角绘制简易对局状态条，避免错过轮次。 */
+    /** 在座参与者手动收起对局界面后，在左上角绘制简易对局状态条，避免错过轮次。 */
     public static void drawCollapsedHint(GuiGraphics g, ColorCardsSnapshot snapshot) {
         var font = Minecraft.getInstance().font;
-        if (snapshot.table().isEmpty()) return;
+        if (snapshot.table().isEmpty() || snapshot.personal().isEmpty()) return;
         boolean myTurn = snapshot.personal().flatMap(p -> p.decision()).isPresent();
         Component text = Component.translatable(
                 myTurn ? "gui.pekora_game_plat.color_cards.collapsed_turn"
@@ -102,13 +106,15 @@ public final class ColorCardsScreen extends Screen {
         var preview = selection.evaluate(snapshot);
         var personalOpt = snapshot.personal();
         if (personalOpt.isEmpty()) {
-            // 旁观或离座提示条。
+            // 旁观视图：底部提供提示与明确的退出旁观按钮。
+            Button exitBtn = ColorCardsUiLayout.exitSpectatingButton(width, height);
             Component msg = Component.translatable("gui.pekora_game_plat.color_cards.spectating_hint");
             int w = font.width(msg) + 16;
             int x = (width - w) / 2;
-            int y = height - 34;
-            g.fill(x, y, x + w, y + 20, BG_DARK);
-            g.drawCenteredString(font, msg, width / 2, y + 6, TEXT_MUTED);
+            int y = exitBtn.y() - 24;
+            g.fill(x, y, x + w, y + 18, BG_DARK);
+            g.drawCenteredString(font, msg, width / 2, y + 5, TEXT_MUTED);
+            drawButton(g, exitBtn, buttonLabel(exitBtn, table), !looking && exitBtn.contains(mouseX, mouseY));
             return;
         }
 
@@ -303,12 +309,17 @@ public final class ColorCardsScreen extends Screen {
         if (snapshot.settlement().isPresent()) {
             var box = ColorCardsUiLayout.settlementBox(width, height, snapshot.settlement().get().entries().size());
             if (box.closeButton().contains(mouseX, mouseY)) {
-                ClientColorCards.dismissSettlement();
-                minecraft.setScreen(null);
+                closeSettlement();
             }
             return true;
         }
-        if (snapshot.personal().isEmpty() || snapshot.table().isEmpty()) return true;
+        if (snapshot.table().isEmpty()) return true;
+        if (snapshot.personal().isEmpty()) {
+            if (ColorCardsUiLayout.exitSpectatingButton(width, height).contains(mouseX, mouseY)) {
+                exitSpectating();
+            }
+            return true;
+        }
 
         var personal = snapshot.personal().get();
         var preview = selection.evaluate(snapshot);
@@ -352,7 +363,7 @@ public final class ColorCardsScreen extends Screen {
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_PENALTY));
             case CHOOSE_COLOR -> button.color().ifPresent(color ->
                     sendAction.accept(ColorCardsActionRequest.chooseColor(tableId, token, color)));
-            case CLEAR_SELECTION, CLOSE_SETTLEMENT -> { }
+            case CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING -> { }
         }
     }
 
@@ -396,11 +407,15 @@ public final class ColorCardsScreen extends Screen {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             var snapshot = ClientColorCards.current();
             if (snapshot.filter(s -> s.settlement().isPresent()).isPresent()) {
-                ClientColorCards.dismissSettlement();
-                minecraft.setScreen(null);
+                closeSettlement();
                 return true;
             }
-            // Esc 逐层处理：第一层清空已选牌，第二层收起界面保留座位。
+            // 旁观者按 Esc 直接退出旁观并通知服务端解除订阅，不残留收起状态条。
+            if (snapshot.filter(s -> s.personal().isEmpty()).isPresent()) {
+                exitSpectating();
+                return true;
+            }
+            // 在座参与者按 Esc 逐层处理：第一层清空已选牌，第二层收起界面保留座位。
             if (selection.hasSelection()) {
                 selection.clear();
                 return true;
@@ -444,6 +459,25 @@ public final class ColorCardsScreen extends Screen {
         if (!looking) return;
         looking = false;
         GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+    }
+
+    private boolean isSeatedLocally() {
+        return minecraft != null && minecraft.player != null && minecraft.player.getVehicle() instanceof SeatEntity;
+    }
+
+    private void exitSpectating() {
+        stopWatching.run();
+        ClientColorCards.replace(Optional.empty(), ColorCardsUpdate.Panel.CLOSE);
+        minecraft.setScreen(null);
+    }
+
+    private void closeSettlement() {
+        ClientColorCards.dismissSettlement();
+        if (!isSeatedLocally()) {
+            stopWatching.run();
+            ClientColorCards.replace(Optional.empty(), ColorCardsUpdate.Panel.CLOSE);
+        }
+        minecraft.setScreen(null);
     }
 
     private Component decisionHint(ColorCardsSnapshot snapshot, Table table, HandSelection.Preview preview) {
@@ -490,6 +524,7 @@ public final class ColorCardsScreen extends Screen {
             case CLEAR_SELECTION -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear");
             case CHOOSE_COLOR -> colorName(button.color().orElse(CardColor.RED));
             case CLOSE_SETTLEMENT -> Component.translatable("gui.pekora_game_plat.color_cards.close_settlement");
+            case EXIT_SPECTATING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_exit_spectating");
         };
     }
 

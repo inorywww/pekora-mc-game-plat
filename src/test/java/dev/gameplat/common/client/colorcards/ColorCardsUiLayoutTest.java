@@ -69,13 +69,20 @@ public class ColorCardsUiLayoutTest {
         var boltBtns = ColorCardsUiLayout.actionButtons(480, 200, undefendedBolt, selection.evaluate(undefendedBolt));
         assertEquals(List.of(ButtonKind.ACCEPT_LIGHTNING), boltBtns.stream().map(b -> b.kind()).toList());
 
-        // 4. 结算关闭按钮命中区域有效且处于弹窗内部。
+        // 4. 结算关闭按钮与旁观退出按钮命中区域有效。
         var box = ColorCardsUiLayout.settlementBox(480, 270, 4);
         var close = box.closeButton();
         assertTrue(close.contains(close.x() + 1, close.y() + 1));
         assertFalse(close.contains(close.x() - 1, close.y() + 1));
         assertTrue(close.x() >= box.left() && close.x() + close.width() <= box.right());
         assertTrue(close.y() + close.height() <= box.bottom());
+
+        var exitSpec = ColorCardsUiLayout.exitSpectatingButton(480, 270);
+        assertEquals(ButtonKind.EXIT_SPECTATING, exitSpec.kind());
+        assertTrue(exitSpec.enabled());
+        assertTrue(exitSpec.contains(exitSpec.x() + 1, exitSpec.y() + 1));
+        assertFalse(exitSpec.contains(exitSpec.x() - 1, exitSpec.y() + 1));
+        assertTrue(exitSpec.y() + exitSpec.height() <= 270);
     }
 
     @Test
@@ -85,6 +92,7 @@ public class ColorCardsUiLayoutTest {
         assertEquals("Language key sets must match exactly", zhKeys, enKeys);
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_play"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.close_settlement"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_exit_spectating"));
     }
 
     private static Set<String> readKeys(String resource) throws Exception {
