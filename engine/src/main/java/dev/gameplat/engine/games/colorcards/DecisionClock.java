@@ -23,6 +23,43 @@ final class DecisionClock {
         seats.forEach(seat -> presence.put(seat, Presence.SEATED));
     }
 
+    /** 读档恢复时全员初始为离线暂停态，冻结已消耗时间与上限，不丢失或重置剩余时间。 */
+    static DecisionClock restorePaused(LongSupplier millis, List<Integer> seats, int actor,
+                                       long elapsedMillis, long limitMillis, long durationMillis)
+            throws SnapshotException {
+        if (durationMillis < 0 || elapsedMillis < 0 || limitMillis < elapsedMillis || limitMillis > durationMillis) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Invalid clock bounds: elapsed=" + elapsedMillis + " limit=" + limitMillis
+                            + " duration=" + durationMillis);
+        }
+        DecisionClock clock = new DecisionClock(millis, seats);
+        seats.forEach(seat -> clock.presence.put(seat, Presence.OFFLINE));
+        long now = clock.millis.getAsLong();
+        clock.actor = actor;
+        clock.duration = durationMillis;
+        clock.limit = limitMillis;
+        clock.paused = true;
+        clock.pausedAt = now;
+        clock.started = now - elapsedMillis;
+        return clock;
+    }
+
+    Presence presence(int seat) {
+        return presence.get(seat);
+    }
+
+    long elapsedMillis() {
+        return Math.max(0, Math.min(duration, (paused ? pausedAt : millis.getAsLong()) - started));
+    }
+
+    long limitMillis() {
+        return limit;
+    }
+
+    long durationMillis() {
+        return duration;
+    }
+
     void start(int seat, long duration) {
         actor = seat;
         started = millis.getAsLong();

@@ -6,6 +6,7 @@ import dev.gameplat.common.network.RoomUpdate.Panel;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.network.StartRequest;
 import dev.gameplat.engine.room.GameRoom;
+import dev.gameplat.forge.registry.SeatRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -28,6 +29,18 @@ public final class RoomViews {
     private RoomViews() {}
 
     static void inspect(ServerPlayer player, TableBlockEntity table) {
+        if (table.hasBlockedCorruptSnapshot()) return;
+        // 对局进行中，若是本局已绑定的离座参与者右键桌面，按本人绑定自动归位而非进入旁观。
+        if (table.hasActiveMatch()
+                && table.activeSession().filter(s -> s.seatOf(player.getUUID()).isPresent()).isPresent()) {
+            if (player.isPassenger() && player.getVehicle() instanceof SeatEntity seat
+                    && seat.belongsTo(table) && seat.getFirstPassenger() == player) {
+                ColorCardsSync.inspect(player, table);
+            } else {
+                ChairInteraction.tryReturnToMatchSeat(player, table, SeatRegistry.SEAT.get());
+            }
+            return;
+        }
         if (player.isPassenger()) {
             if (!(player.getVehicle() instanceof SeatEntity seat) || !seat.belongsTo(table)
                     || seat.getFirstPassenger() != player) return;
@@ -40,6 +53,20 @@ public final class RoomViews {
         } else {
             PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
         }
+    }
+
+    static void returnedToMatch(ServerPlayer player, TableBlockEntity table) {
+        WATCHING.remove(player);
+        PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
+        ColorCardsSync.inspect(player, table);
+    }
+
+    public static boolean canSeatReplacement(ServerPlayer player, TableBlockEntity table, int chairIndex) {
+        return ChairInteraction.canSeatReplacementAtChair(player, table, chairIndex);
+    }
+
+    public static boolean seatReplacement(ServerPlayer player, TableBlockEntity table, int chairIndex) {
+        return ChairInteraction.seatReplacementAtChair(player, table, chairIndex, SeatRegistry.SEAT.get());
     }
 
     static void seated(ServerPlayer player, TableBlockEntity table) {
@@ -69,7 +96,8 @@ public final class RoomViews {
         if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)
                 || seat.readyRevision() != request.revision()) return;
         var table = seat.table();
-        if (table == null || table.hasActiveMatch() || !table.tableId().equals(request.tableId())) return;
+        if (table == null || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()
+                || !table.tableId().equals(request.tableId())) return;
         // 重新验证世界、实际乘坐和本人当前允许的操作，不能信任客户端缓存的按钮。
         if (current(player).flatMap(ReadyRequest::from).filter(request::equals).isEmpty()) return;
         if (!table.room().setReady(player.getUUID(), request.ready())) return;
@@ -80,7 +108,8 @@ public final class RoomViews {
     public static void handleStart(ServerPlayer player, StartRequest request) {
         if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)) return;
         var table = seat.table();
-        if (table == null || table.hasActiveMatch() || !table.tableId().equals(request.tableId())) return;
+        if (table == null || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()
+                || !table.tableId().equals(request.tableId())) return;
         // 从实际乘坐重新投影，校验本桌全部物理席位，不能只按旧视图里的房主身份放行。
         var view = current(player);
         if (view.flatMap(StartRequest::from).filter(request::equals).isEmpty()) return;
@@ -135,7 +164,7 @@ public final class RoomViews {
         var resolved = subscribedTable(player);
         if (resolved.isEmpty()) return Optional.empty();
         var table = resolved.get();
-        if (table.hasActiveMatch()) return Optional.empty();
+        if (table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()) return Optional.empty();
 
         int mask = 0;
         var chairs = new BlockPos[TableSeats.CAPACITY];

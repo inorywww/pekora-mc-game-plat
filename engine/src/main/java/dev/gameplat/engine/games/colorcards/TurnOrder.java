@@ -17,6 +17,22 @@ final class TurnOrder {
         current = new Turn(1, firstSeat, false);
     }
 
+    static TurnOrder restore(RoundSeats seats, long turnNumber, int actingSeat, boolean skipped,
+                             boolean clockwise, boolean bonus) throws SnapshotException {
+        if (turnNumber < 1 || !seats.contains(actingSeat)) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Invalid turn state: turn=" + turnNumber + " seat=" + actingSeat);
+        }
+        if (bonus && seats.clockwise().size() != 2) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Bonus turn only valid for 2 players");
+        }
+        TurnOrder order = new TurnOrder(seats, actingSeat);
+        order.current = new Turn(turnNumber, actingSeat, skipped);
+        order.clockwise = clockwise;
+        order.bonus = bonus;
+        return order;
+    }
+
     Turn current() {
         return current;
     }

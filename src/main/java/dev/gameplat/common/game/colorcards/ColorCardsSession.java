@@ -1,24 +1,29 @@
 package dev.gameplat.common.game.colorcards;
 
 import dev.gameplat.engine.games.colorcards.ColorCardsGame;
+import dev.gameplat.engine.games.colorcards.ColorCardsSave;
 import dev.gameplat.engine.games.colorcards.ColorCardsView;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
+import dev.gameplat.engine.games.colorcards.SnapshotException;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.room.GameRoom.Member;
 
+import javax.annotation.Nullable;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
 /**
  * 绑定到单张桌子的四色牌服务端对局会话。
- * 负责驱动引擎操作、超时推进与终局回调，不直接处理网络发包或方块读写。
+ * 负责驱动引擎操作、超时推进、席位椅位映射与终局/脏标回调，不直接处理网络发包或方块读写。
  */
 public final class ColorCardsSession {
     private static final ColorCardsGame.Reply REJECTED = new ColorCardsGame.Reply(false, false);
@@ -26,28 +31,68 @@ public final class ColorCardsSession {
     private final UUID tableId;
     private final UUID roundId;
     private final ColorCardsGame game;
+    private final Map<Integer, Integer> seatChairs;
     private final Map<UUID, String> playerNames;
     private final Runnable onSettled;
+    private final Runnable onDirty;
     private boolean settled;
     private long announceSeq;
-    private UUID announcedPlayer;
+    @Nullable private UUID announcedPlayer;
 
-    private ColorCardsSession(UUID tableId, ColorCardsGame game, Map<UUID, String> playerNames, Runnable onSettled) {
+    private ColorCardsSession(UUID tableId, ColorCardsGame game, Map<Integer, Integer> seatChairs,
+                              Map<UUID, String> playerNames, long announceSeq, @Nullable UUID announcedPlayer,
+                              Runnable onSettled, Runnable onDirty) {
         this.tableId = Objects.requireNonNull(tableId, "tableId");
         this.game = Objects.requireNonNull(game, "game");
         this.roundId = game.view(null).roundId();
-        this.playerNames = Map.copyOf(playerNames);
+        this.seatChairs = Map.copyOf(seatChairs);
+        this.playerNames = new HashMap<>(Objects.requireNonNull(playerNames, "playerNames"));
+        this.announceSeq = announceSeq;
+        this.announcedPlayer = announcedPlayer;
         this.onSettled = Objects.requireNonNull(onSettled, "onSettled");
+        this.onDirty = Objects.requireNonNull(onDirty, "onDirty");
+        this.settled = game.view(null).settlement().isPresent();
     }
 
     public static ColorCardsSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
                                           long seed, Runnable onSettled) {
-        return new ColorCardsSession(tableId, ColorCardsGame.start(members, seed), names, onSettled);
+        return start(tableId, members, names, seed, onSettled, () -> {});
+    }
+
+    public static ColorCardsSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
+                                          long seed, Runnable onSettled, Runnable onDirty) {
+        return new ColorCardsSession(tableId, ColorCardsGame.start(members, seed), chairsFrom(members),
+                names, 0L, null, onSettled, onDirty);
     }
 
     static ColorCardsSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
                                    RoundRandom random, LongSupplier clockMillis, Runnable onSettled) {
-        return new ColorCardsSession(tableId, ColorCardsGame.start(members, random, clockMillis), names, onSettled);
+        return new ColorCardsSession(tableId, ColorCardsGame.start(members, random, clockMillis),
+                chairsFrom(members), names, 0L, null, onSettled, () -> {});
+    }
+
+    public static ColorCardsSession restore(UUID tableId, ColorCardsSave save, Map<Integer, Integer> seatChairs,
+                                            Map<UUID, String> playerNames, long announceSeq,
+                                            @Nullable UUID announcedPlayer, Runnable onSettled, Runnable onDirty)
+            throws SnapshotException {
+        return new ColorCardsSession(tableId, ColorCardsGame.restore(save), seatChairs, playerNames,
+                announceSeq, announcedPlayer, onSettled, onDirty);
+    }
+
+    static ColorCardsSession restore(UUID tableId, ColorCardsSave save, Map<Integer, Integer> seatChairs,
+                                     Map<UUID, String> playerNames, long announceSeq,
+                                     @Nullable UUID announcedPlayer, LongSupplier clockMillis,
+                                     Runnable onSettled, Runnable onDirty) throws SnapshotException {
+        return new ColorCardsSession(tableId, ColorCardsGame.restore(save, clockMillis), seatChairs, playerNames,
+                announceSeq, announcedPlayer, onSettled, onDirty);
+    }
+
+    private static Map<Integer, Integer> chairsFrom(List<Member> members) {
+        Map<Integer, Integer> map = new HashMap<>(members.size());
+        for (Member member : members) {
+            map.put(member.seatId(), member.chairIndex());
+        }
+        return map;
     }
 
     public UUID tableId() {
@@ -66,11 +111,41 @@ public final class ColorCardsSession {
         return settled;
     }
 
-    public boolean hasParticipant(UUID playerId) {
-        return playerId != null && playerNames.containsKey(playerId);
+    public ColorCardsSave exportSave() {
+        return game.exportSnapshot();
     }
 
-    public String playerName(UUID playerId) {
+    public Map<Integer, Integer> seatChairs() {
+        return seatChairs;
+    }
+
+    public OptionalInt chairOfSeat(int seat) {
+        Integer chair = seatChairs.get(seat);
+        return chair == null ? OptionalInt.empty() : OptionalInt.of(chair);
+    }
+
+    public OptionalInt seatOf(UUID playerId) {
+        return game.seatOf(playerId);
+    }
+
+    public Optional<Presence> presence(int seat) {
+        return game.presence(seat);
+    }
+
+    public boolean isVacant(int seat) {
+        return game.isVacant(seat);
+    }
+
+    public boolean hasParticipant(UUID playerId) {
+        return game.seatOf(playerId).isPresent();
+    }
+
+    public Map<UUID, String> playerNames() {
+        return Map.copyOf(playerNames);
+    }
+
+    public String playerName(@Nullable UUID playerId) {
+        if (playerId == null) return "";
         String name = playerNames.get(playerId);
         return name != null ? name : playerId.toString().substring(0, 8);
     }
@@ -83,7 +158,7 @@ public final class ColorCardsSession {
         return Optional.ofNullable(announcedPlayer);
     }
 
-    public ColorCardsView view(UUID viewer) {
+    public ColorCardsView view(@Nullable UUID viewer) {
         return game.view(viewer);
     }
 
@@ -114,23 +189,52 @@ public final class ColorCardsSession {
             announcedPlayer = actor;
         }
         checkSettled();
+        onDirty.run();
     }
 
     public boolean tick() {
         if (settled) return false;
         boolean changed = game.tick();
-        if (changed) checkSettled();
+        if (changed) {
+            checkSettled();
+            onDirty.run();
+        }
         return changed;
     }
 
     public boolean updatePresence(UUID playerId, Presence state) {
         if (settled) return false;
-        return game.updatePresence(playerId, state);
+        boolean changed = game.updatePresence(playerId, state);
+        if (changed) onDirty.run();
+        return changed;
     }
 
     public boolean resume(UUID playerId) {
         if (settled) return false;
-        return game.resume(playerId);
+        boolean changed = game.resume(playerId);
+        if (changed) onDirty.run();
+        return changed;
+    }
+
+    public boolean yieldSeat(UUID actor) {
+        if (settled) return false;
+        boolean changed = game.yieldSeat(actor);
+        if (changed) onDirty.run();
+        return changed;
+    }
+
+    public boolean canTakeOver(int seat, UUID candidate, boolean allowOfflineReplacement) {
+        return !settled && game.canTakeOver(seat, candidate, allowOfflineReplacement);
+    }
+
+    public boolean takeOverSeat(int seat, UUID newOperator, String name, boolean allowOfflineReplacement) {
+        if (settled) return false;
+        boolean changed = game.takeOverSeat(seat, newOperator, allowOfflineReplacement);
+        if (changed) {
+            if (name != null && !name.isBlank()) playerNames.put(newOperator, name);
+            onDirty.run();
+        }
+        return changed;
     }
 
     private void checkSettled() {

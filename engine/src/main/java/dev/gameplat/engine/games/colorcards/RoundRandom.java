@@ -17,31 +17,36 @@ public final class RoundRandom {
             CardColor.RED, CardColor.YELLOW, CardColor.BLUE, CardColor.GREEN);
 
     private final List<Integer> seats;
-    private final Random shuffle;
-    private final Random colorChoice;
+    private long shuffleSeed;
+    private long lightningSeed;
+    private long colorChoiceSeed;
     private final List<Card> initialDeck;
     private final int firstSeat;
-    private final Supplier<CardColor> lightning;
+    private final Supplier<CardColor> scriptedLightning;
 
-    private RoundRandom(List<Integer> seats, Random shuffle, List<Card> initialDeck,
-                        int firstSeat, Supplier<CardColor> lightning, Random colorChoice) {
+    private RoundRandom(List<Integer> seats, long shuffleSeed, long lightningSeed, long colorChoiceSeed,
+                        List<Card> initialDeck, int firstSeat, Supplier<CardColor> scriptedLightning) {
         this.seats = List.copyOf(seats);
-        this.shuffle = shuffle;
-        this.colorChoice = colorChoice;
+        this.shuffleSeed = shuffleSeed;
+        this.lightningSeed = lightningSeed;
+        this.colorChoiceSeed = colorChoiceSeed;
         this.initialDeck = initialDeck;
         this.firstSeat = firstSeat;
-        this.lightning = lightning;
+        this.scriptedLightning = scriptedLightning;
     }
 
     public static RoundRandom seeded(long seed, List<Integer> seats) {
         validateSeats(seats);
-        // 洗牌、先手和闪电分开取随机数，回收牌堆不会改变后续闪电结果。
+        // 洗牌、先手和闪电分开保存种子，回收牌堆和导出快照不会改变后续随机流。
         Random source = new Random(seed);
-        Random shuffle = new Random(source.nextLong());
-        Random strikes = new Random(source.nextLong());
+        long initialShuffleSeed = source.nextLong();
+        long strikesSeed = source.nextLong();
         int first = seats.get(source.nextInt(seats.size()));
-        return new RoundRandom(seats, shuffle, shuffled(StandardDeck.cards(), shuffle), first,
-                () -> COLORS.get(strikes.nextInt(COLORS.size())), new Random(source.nextLong()));
+        long choiceSeed = source.nextLong();
+        Random initRng = new Random(initialShuffleSeed);
+        long nextShuffleSeed = initRng.nextLong();
+        List<Card> deck = shuffled(StandardDeck.cards(), initRng);
+        return new RoundRandom(seats, nextShuffleSeed, strikesSeed, choiceSeed, deck, first, null);
     }
 
     public static RoundRandom scripted(long shuffleSeed, List<Integer> seats, List<String> ids,
@@ -51,13 +56,18 @@ public final class RoundRandom {
             throw new IllegalArgumentException("Invalid first seat or lightning color");
         }
         Iterator<CardColor> script = List.copyOf(strikes).iterator();
-        return new RoundRandom(seats, new Random(shuffleSeed), DeckOrder.fromIds(ids), firstSeat, () -> {
+        return new RoundRandom(seats, shuffleSeed, shuffleSeed, shuffleSeed, DeckOrder.fromIds(ids), firstSeat, () -> {
             // 用完即报错，避免测试多做了一次判定却仍然通过。
             if (!script.hasNext()) {
                 throw new IllegalStateException("Lightning script exhausted");
             }
             return script.next();
-        }, new Random(shuffleSeed));
+        });
+    }
+
+    static RoundRandom restored(List<Integer> seats, long shuffleSeed, long lightningSeed, long colorChoiceSeed) {
+        validateSeats(seats);
+        return new RoundRandom(seats, shuffleSeed, lightningSeed, colorChoiceSeed, List.of(), seats.get(0), null);
     }
 
     private static void validateSeats(List<Integer> seats) {
@@ -71,6 +81,18 @@ public final class RoundRandom {
         return seats;
     }
 
+    long shuffleSeed() {
+        return shuffleSeed;
+    }
+
+    long lightningSeed() {
+        return lightningSeed;
+    }
+
+    long colorChoiceSeed() {
+        return colorChoiceSeed;
+    }
+
     public List<Card> initialDeck() {
         return initialDeck;
     }
@@ -80,7 +102,12 @@ public final class RoundRandom {
     }
 
     public CardColor nextLightningColor() {
-        return lightning.get();
+        if (scriptedLightning != null) {
+            return scriptedLightning.get();
+        }
+        Random rng = new Random(lightningSeed);
+        lightningSeed = rng.nextLong();
+        return COLORS.get(rng.nextInt(COLORS.size()));
     }
 
     // 用独立随机流打破并列，避免影响洗牌和闪电判定。全无色时四色均为零。
@@ -95,11 +122,16 @@ public final class RoundRandom {
             }
             if (count == max) tied.add(color);
         }
-        return tied.size() == 1 ? tied.get(0) : tied.get(colorChoice.nextInt(tied.size()));
+        if (tied.size() == 1) return tied.get(0);
+        Random rng = new Random(colorChoiceSeed);
+        colorChoiceSeed = rng.nextLong();
+        return tied.get(rng.nextInt(tied.size()));
     }
 
     public List<Card> reshuffle(List<Card> cards) {
-        return shuffled(cards, shuffle);
+        Random rng = new Random(shuffleSeed);
+        shuffleSeed = rng.nextLong();
+        return shuffled(cards, rng);
     }
 
     private static List<Card> shuffled(List<Card> cards, Random random) {

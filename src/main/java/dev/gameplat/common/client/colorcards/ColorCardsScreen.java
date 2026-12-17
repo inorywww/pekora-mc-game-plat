@@ -4,8 +4,10 @@ import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
+import dev.gameplat.common.game.colorcards.network.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.SeatEntry;
+import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
 import dev.gameplat.common.world.table.SeatEntity;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
@@ -43,7 +45,10 @@ public final class ColorCardsScreen extends Screen {
     private static final int TEXT_WARN = 0xFFF5D04C;
     private static final int TEXT_DANGER = 0xFFFF6B6B;
 
+    private record PendingConfirm(UUID roundId, ButtonKind kind, int targetSeat) {}
+
     private final Consumer<ColorCardsActionRequest> sendAction;
+    private final Consumer<ColorCardsManageRequest> sendManage;
     private final Runnable stopWatching;
     private final HandSelection selection = new HandSelection();
     private int scrollOffset;
@@ -52,10 +57,14 @@ public final class ColorCardsScreen extends Screen {
     private double lastX;
     private double lastY;
     private String pendingChat;
+    private PendingConfirm pendingConfirm;
 
-    public ColorCardsScreen(Consumer<ColorCardsActionRequest> sendAction, Runnable stopWatching) {
+    public ColorCardsScreen(Consumer<ColorCardsActionRequest> sendAction,
+                            Consumer<ColorCardsManageRequest> sendManage,
+                            Runnable stopWatching) {
         super(Component.translatable("game.pekora_game_plat.color_cards"));
         this.sendAction = sendAction;
+        this.sendManage = sendManage;
         this.stopWatching = stopWatching;
     }
 
@@ -101,7 +110,9 @@ public final class ColorCardsScreen extends Screen {
     }
 
     private void renderMatch(GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
+        syncPendingConfirm(snapshot);
         renderTopBars(g, snapshot, table);
+        renderManageBar(g, snapshot, table, mouseX, mouseY);
 
         var preview = selection.evaluate(snapshot);
         var personalOpt = snapshot.personal();
@@ -114,7 +125,9 @@ public final class ColorCardsScreen extends Screen {
             int y = exitBtn.y() - 24;
             g.fill(x, y, x + w, y + 18, BG_DARK);
             g.drawCenteredString(font, msg, width / 2, y + 5, TEXT_MUTED);
-            drawButton(g, exitBtn, buttonLabel(exitBtn, table), !looking && exitBtn.contains(mouseX, mouseY));
+            drawButton(g, exitBtn, buttonLabel(exitBtn, snapshot, table),
+                    pendingConfirm == null && !looking && exitBtn.contains(mouseX, mouseY));
+            if (pendingConfirm != null) renderConfirmModal(g, snapshot, table, mouseX, mouseY);
             return;
         }
 
@@ -123,33 +136,46 @@ public final class ColorCardsScreen extends Screen {
                 preview.orderMap(), preview.interactiveIds(), scrollOffset);
         scrollOffset = handLayout.scrollOffset();
 
-        // 操作按钮条与选牌预览提示。
-        var buttons = ColorCardsUiLayout.actionButtons(width, handLayout.baseY(), snapshot, preview);
-        if (!buttons.isEmpty()) {
-            int statusY = buttons.get(0).y() - 14;
-            Component hint = decisionHint(snapshot, table, preview);
-            int hw = font.width(hint) + 12;
-            g.fill((width - hw) / 2, statusY - 2, (width + hw) / 2, statusY + font.lineHeight + 2, 0xA8181612);
-            g.drawCenteredString(font, hint, width / 2, statusY, preview.canSubmit() ? TEXT_GREEN : TEXT_MAIN);
-            for (Button button : buttons) {
-                drawButton(g, button, buttonLabel(button, table),
-                        !looking && button.contains(mouseX, mouseY));
+        // 操作按钮条与选牌预览提示（弹出管理二次确认弹窗时暂停绘制，避免文字穿透重叠）。
+        if (pendingConfirm == null) {
+            var buttons = ColorCardsUiLayout.actionButtons(width, handLayout.baseY(), snapshot, preview);
+            if (!buttons.isEmpty()) {
+                int statusY = buttons.get(0).y() - 14;
+                Component hint = decisionHint(snapshot, table, preview);
+                int hw = font.width(hint) + 12;
+                g.fill((width - hw) / 2, statusY - 2, (width + hw) / 2, statusY + font.lineHeight + 2, 0xA8181612);
+                g.drawCenteredString(font, hint, width / 2, statusY, preview.canSubmit() ? TEXT_GREEN : TEXT_MAIN);
+                for (Button button : buttons) {
+                    drawButton(g, button, buttonLabel(button, snapshot, table),
+                            !looking && button.contains(mouseX, mouseY));
+                }
+            } else if (table.paused()) {
+                var resumeBtnOpt = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
+                if (resumeBtnOpt.isPresent()) {
+                    Button resumeBtn = resumeBtnOpt.get();
+                    int statusY = resumeBtn.y() - 14;
+                    Component hint = Component.translatable("gui.pekora_game_plat.color_cards.paused_hint");
+                    int hw = font.width(hint) + 12;
+                    g.fill((width - hw) / 2, statusY - 2, (width + hw) / 2, statusY + font.lineHeight + 2, 0xA8181612);
+                    g.drawCenteredString(font, hint, width / 2, statusY, TEXT_WARN);
+                    drawButton(g, resumeBtn, buttonLabel(resumeBtn, snapshot, table),
+                            !looking && resumeBtn.contains(mouseX, mouseY));
+                }
+            } else {
+                String actingName = seatName(snapshot, table.actingSeat());
+                Component waitText = Component.translatable("gui.pekora_game_plat.color_cards.waiting_turn", actingName);
+                int y = handLayout.baseY() - 26;
+                int w = font.width(waitText) + 16;
+                g.fill((width - w) / 2, y, (width + w) / 2, y + 18, BG_DARK);
+                g.drawCenteredString(font, waitText, width / 2, y + 5, TEXT_MUTED);
             }
-        } else {
-            String actingName = seatName(snapshot, table.actingSeat());
-            Component waitText = table.paused()
-                    ? Component.translatable("gui.pekora_game_plat.color_cards.paused")
-                    : Component.translatable("gui.pekora_game_plat.color_cards.waiting_turn", actingName);
-            int y = handLayout.baseY() - 26;
-            int w = font.width(waitText) + 16;
-            g.fill((width - w) / 2, y, (width + w) / 2, y + 18, BG_DARK);
-            g.drawCenteredString(font, waitText, width / 2, y + 5, TEXT_MUTED);
         }
 
         // 手牌条背景与逐张绘制（裁剪在视口范围内，与 hitTest 边界完全一致）。
         int stripTop = handLayout.baseY() - CardHandLayout.SELECTED_LIFT - 4;
         g.fill(handLayout.viewportLeft() - 2, stripTop, handLayout.viewportRight() + 2, height - 4, 0x6412100C);
-        var hoveredSlot = looking ? Optional.<CardHandLayout.Slot>empty() : handLayout.hitTest(mouseX, mouseY);
+        var hoveredSlot = (looking || pendingConfirm != null)
+                ? Optional.<CardHandLayout.Slot>empty() : handLayout.hitTest(mouseX, mouseY);
         g.enableScissor(handLayout.viewportLeft(), 0, handLayout.viewportRight(), height);
         for (var slot : handLayout.slots()) {
             boolean hovered = hoveredSlot.filter(h -> h.index() == slot.index()).isPresent();
@@ -164,6 +190,38 @@ public final class ColorCardsScreen extends Screen {
             Component scrollHint = Component.translatable("gui.pekora_game_plat.color_cards.scroll_hint");
             g.drawCenteredString(font, scrollHint, width / 2, height - 10, TEXT_MUTED);
         }
+        if (pendingConfirm != null) {
+            renderConfirmModal(g, snapshot, table, mouseX, mouseY);
+        }
+    }
+
+    private void renderManageBar(GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
+        for (Button button : ColorCardsUiLayout.manageButtons(width, snapshot)) {
+            drawButton(g, button, buttonLabel(button, snapshot, table),
+                    pendingConfirm == null && !looking && button.contains(mouseX, mouseY));
+        }
+    }
+
+    private void renderConfirmModal(GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
+        var box = ColorCardsUiLayout.confirmBox(width, height);
+        g.fill(0, 0, width, height, 0xB0000000);
+        g.fill(box.left() - 1, box.top() - 1, box.right() + 1, box.bottom() + 1, 0xFF0E0C09);
+        g.fill(box.left(), box.top(), box.right(), box.bottom(), 0xFA1E1B16);
+        boolean danger = pendingConfirm.kind() == ButtonKind.CLEAR_MATCH || pendingConfirm.kind() == ButtonKind.YIELD_SEAT;
+        g.fill(box.left(), box.top(), box.right(), box.top() + 2, danger ? TEXT_DANGER : BORDER_GOLD);
+        Component prompt = switch (pendingConfirm.kind()) {
+            case YIELD_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_yield");
+            case CLEAR_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_clear");
+            case TAKE_OVER_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_takeover",
+                    seatDisplayName(snapshot, pendingConfirm.targetSeat()));
+            default -> Component.empty();
+        };
+        g.drawCenteredString(font, font.plainSubstrByWidth(prompt.getString(), box.width() - 16),
+                box.left() + box.width() / 2, box.top() + 18, TEXT_MAIN);
+        drawButton(g, box.confirmButton(), buttonLabel(box.confirmButton(), snapshot, table),
+                !looking && box.confirmButton().contains(mouseX, mouseY));
+        drawButton(g, box.cancelButton(), buttonLabel(box.cancelButton(), snapshot, table),
+                !looking && box.cancelButton().contains(mouseX, mouseY));
     }
 
     private void renderTopBars(GuiGraphics g, ColorCardsSnapshot snapshot, Table table) {
@@ -221,7 +279,7 @@ public final class ColorCardsScreen extends Screen {
             SeatEntry s = snapshot.seats().get(i);
             if (i > 0) seatLine.append("  ");
             if (s.seat() == table.actingSeat()) seatLine.append('>');
-            seatLine.append(s.name()).append(':').append(s.remaining());
+            seatLine.append(formatSeatEntry(s)).append(':').append(s.remaining());
         }
         String fittedSeats = font.plainSubstrByWidth(seatLine.toString(), Math.max(40, centerW - topCardW - 20));
         g.drawString(font, fittedSeats, infoX, 27, TEXT_MUTED);
@@ -277,9 +335,12 @@ public final class ColorCardsScreen extends Screen {
             bg = 0x503A3A38;
         } else if (button.kind() == ButtonKind.CHOOSE_COLOR && button.color().isPresent()) {
             bg = CardFaceRenderer.fillColor(button.color().get());
-        } else if (button.kind() == ButtonKind.CONFIRM_PLAY || button.kind() == ButtonKind.CLOSE_SETTLEMENT) {
+        } else if (button.kind() == ButtonKind.CONFIRM_PLAY || button.kind() == ButtonKind.CLOSE_SETTLEMENT
+                || button.kind() == ButtonKind.RESUME_MATCH || button.kind() == ButtonKind.TAKE_OVER_SEAT
+                || button.kind() == ButtonKind.CONFIRM_MANAGE) {
             bg = hovered ? 0xFF5A843E : 0xFF496C32;
-        } else if (button.kind() == ButtonKind.ACCEPT_PENALTY || button.kind() == ButtonKind.ACCEPT_LIGHTNING) {
+        } else if (button.kind() == ButtonKind.ACCEPT_PENALTY || button.kind() == ButtonKind.ACCEPT_LIGHTNING
+                || button.kind() == ButtonKind.CLEAR_MATCH || button.kind() == ButtonKind.YIELD_SEAT) {
             bg = hovered ? 0xFF96423A : 0xFF7D342E;
         } else {
             bg = hovered ? 0xFF6B583B : 0xFF54452E;
@@ -314,6 +375,24 @@ public final class ColorCardsScreen extends Screen {
             return true;
         }
         if (snapshot.table().isEmpty()) return true;
+        syncPendingConfirm(snapshot);
+        if (pendingConfirm != null) {
+            var box = ColorCardsUiLayout.confirmBox(width, height);
+            if (box.confirmButton().contains(mouseX, mouseY)) {
+                submitPendingConfirm(snapshot);
+            } else if (box.cancelButton().contains(mouseX, mouseY)) {
+                pendingConfirm = null;
+            }
+            return true;
+        }
+
+        var manageHit = ColorCardsUiLayout.hitButton(ColorCardsUiLayout.manageButtons(width, snapshot), mouseX, mouseY);
+        if (manageHit.isPresent()) {
+            Button btn = manageHit.get();
+            pendingConfirm = new PendingConfirm(snapshot.roundId(), btn.kind(), btn.targetSeat());
+            return true;
+        }
+
         if (snapshot.personal().isEmpty()) {
             if (ColorCardsUiLayout.exitSpectatingButton(width, height).contains(mouseX, mouseY)) {
                 exitSpectating();
@@ -326,6 +405,12 @@ public final class ColorCardsScreen extends Screen {
         var handLayout = CardHandLayout.compute(width, height, personal.hand(),
                 preview.orderMap(), preview.interactiveIds(), scrollOffset);
         scrollOffset = handLayout.scrollOffset();
+
+        var pausedBtn = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
+        if (pausedBtn.isPresent() && pausedBtn.get().contains(mouseX, mouseY)) {
+            sendManage.accept(ColorCardsManageRequest.resume(snapshot.tableId(), snapshot.roundId()));
+            return true;
+        }
 
         var buttons = ColorCardsUiLayout.actionButtons(width, handLayout.baseY(), snapshot, preview);
         var hitBtn = ColorCardsUiLayout.hitButton(buttons, mouseX, mouseY);
@@ -363,7 +448,8 @@ public final class ColorCardsScreen extends Screen {
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_PENALTY));
             case CHOOSE_COLOR -> button.color().ifPresent(color ->
                     sendAction.accept(ColorCardsActionRequest.chooseColor(tableId, token, color)));
-            case CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING -> { }
+            case CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
+                    YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE -> { }
         }
     }
 
@@ -405,6 +491,11 @@ public final class ColorCardsScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
+            // 第 0 层：先取消正在弹出的管理二次确认弹窗。
+            if (pendingConfirm != null) {
+                pendingConfirm = null;
+                return true;
+            }
             var snapshot = ClientColorCards.current();
             if (snapshot.filter(s -> s.settlement().isPresent()).isPresent()) {
                 closeSettlement();
@@ -511,7 +602,36 @@ public final class ColorCardsScreen extends Screen {
         return Component.translatable("gui.pekora_game_plat.color_cards.hint_select");
     }
 
-    private Component buttonLabel(Button button, Table table) {
+    private void syncPendingConfirm(ColorCardsSnapshot snapshot) {
+        if (pendingConfirm == null) return;
+        if (!pendingConfirm.roundId().equals(snapshot.roundId()) || snapshot.settlement().isPresent()) {
+            pendingConfirm = null;
+            return;
+        }
+        var manage = snapshot.manage();
+        boolean stillValid = switch (pendingConfirm.kind()) {
+            case YIELD_SEAT -> manage.canYield();
+            case CLEAR_MATCH -> manage.canClear();
+            case TAKE_OVER_SEAT -> manage.takeoverSeats().contains(pendingConfirm.targetSeat());
+            default -> false;
+        };
+        if (!stillValid) pendingConfirm = null;
+    }
+
+    private void submitPendingConfirm(ColorCardsSnapshot snapshot) {
+        if (pendingConfirm == null) return;
+        var current = pendingConfirm;
+        pendingConfirm = null;
+        switch (current.kind()) {
+            case YIELD_SEAT -> sendManage.accept(ColorCardsManageRequest.yieldSeat(snapshot.tableId(), snapshot.roundId()));
+            case CLEAR_MATCH -> sendManage.accept(ColorCardsManageRequest.clearMatch(snapshot.tableId(), snapshot.roundId()));
+            case TAKE_OVER_SEAT -> sendManage.accept(ColorCardsManageRequest.takeOver(
+                    snapshot.tableId(), snapshot.roundId(), current.targetSeat()));
+            default -> { }
+        }
+    }
+
+    private Component buttonLabel(Button button, ColorCardsSnapshot snapshot, Table table) {
         return switch (button.kind()) {
             case CONFIRM_PLAY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_play");
             case DRAW -> Component.translatable("gui.pekora_game_plat.color_cards.btn_draw");
@@ -525,6 +645,13 @@ public final class ColorCardsScreen extends Screen {
             case CHOOSE_COLOR -> colorName(button.color().orElse(CardColor.RED));
             case CLOSE_SETTLEMENT -> Component.translatable("gui.pekora_game_plat.color_cards.close_settlement");
             case EXIT_SPECTATING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_exit_spectating");
+            case RESUME_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.btn_resume");
+            case YIELD_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.btn_yield");
+            case CLEAR_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear_match");
+            case TAKE_OVER_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.btn_takeover",
+                    seatDisplayName(snapshot, button.targetSeat()));
+            case CONFIRM_MANAGE -> Component.translatable("gui.pekora_game_plat.color_cards.btn_confirm");
+            case CANCEL_MANAGE -> Component.translatable("gui.pekora_game_plat.color_cards.btn_cancel");
         };
     }
 
@@ -548,16 +675,38 @@ public final class ColorCardsScreen extends Screen {
         };
     }
 
-    private static String seatName(ColorCardsSnapshot snapshot, int seat) {
+    private static String formatSeatEntry(SeatEntry entry) {
+        String base = entry.status() == SeatStatus.VACANT
+                ? Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString()
+                : entry.name();
+        return switch (entry.status()) {
+            case SEATED, VACANT -> base;
+            case AWAY -> base + "(" + Component.translatable("gui.pekora_game_plat.color_cards.status_away").getString() + ")";
+            case OFFLINE -> base + "(" + Component.translatable("gui.pekora_game_plat.color_cards.status_offline").getString() + ")";
+        };
+    }
+
+    private static String seatDisplayName(ColorCardsSnapshot snapshot, int seat) {
         for (SeatEntry entry : snapshot.seats()) {
-            if (entry.seat() == seat) return entry.name();
+            if (entry.seat() == seat) {
+                return entry.status() == SeatStatus.VACANT
+                        ? Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString()
+                        : entry.name();
+            }
         }
         return "#" + seat;
     }
 
+    private static String seatName(ColorCardsSnapshot snapshot, int seat) {
+        return seatDisplayName(snapshot, seat);
+    }
+
     private static String playerName(ColorCardsSnapshot snapshot, UUID playerId) {
+        if (playerId == null) {
+            return Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString();
+        }
         for (SeatEntry entry : snapshot.seats()) {
-            if (entry.playerId().equals(playerId)) return entry.name();
+            if (entry.playerId().filter(playerId::equals).isPresent()) return entry.name();
         }
         return playerId.toString().substring(0, 8);
     }

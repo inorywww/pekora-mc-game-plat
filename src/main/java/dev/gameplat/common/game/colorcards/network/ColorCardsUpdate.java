@@ -1,6 +1,8 @@
 package dev.gameplat.common.game.colorcards.network;
 
+import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.ManageCaps;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.SeatEntry;
+import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.engine.games.colorcards.ColorCardsView;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
@@ -42,9 +44,11 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         out.writeVarInt(view.seats().size());
         for (var seat : view.seats()) {
             out.writeVarInt(seat.seat());
-            out.writeUUID(seat.playerId());
+            out.writeBoolean(seat.playerId().isPresent());
+            seat.playerId().ifPresent(out::writeUUID);
             out.writeUtf(seat.name(), 64);
             out.writeVarInt(seat.remaining());
+            out.writeEnum(seat.status());
         }
 
         out.writeBoolean(view.table().isPresent());
@@ -95,7 +99,8 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
             out.writeVarInt(s.entries().size());
             for (var entry : s.entries()) {
                 out.writeVarInt(entry.seat());
-                out.writeUUID(entry.player());
+                out.writeBoolean(entry.player() != null);
+                if (entry.player() != null) out.writeUUID(entry.player());
                 out.writeEnum(entry.outcome());
                 out.writeVarInt(entry.remaining());
             }
@@ -104,6 +109,15 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         out.writeVarLong(view.announceSeq());
         out.writeBoolean(view.announcedPlayer().isPresent());
         view.announcedPlayer().ifPresent(out::writeUUID);
+
+        ManageCaps caps = view.manage();
+        out.writeBoolean(caps.canResume());
+        out.writeBoolean(caps.canYield());
+        out.writeBoolean(caps.canClear());
+        out.writeVarInt(caps.takeoverSeats().size());
+        for (int s : caps.takeoverSeats()) {
+            out.writeVarInt(s);
+        }
     }
 
     public static ColorCardsUpdate decode(FriendlyByteBuf in) {
@@ -117,8 +131,12 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         int seatCount = checkRange(in.readVarInt(), 2, MAX_SEATS, "seatCount");
         var seats = new ArrayList<SeatEntry>(seatCount);
         for (int i = 0; i < seatCount; i++) {
-            seats.add(new SeatEntry(in.readVarInt(), in.readUUID(), in.readUtf(64),
-                    checkRange(in.readVarInt(), 0, MAX_CARDS, "remaining")));
+            int seatId = in.readVarInt();
+            Optional<UUID> playerId = in.readBoolean() ? Optional.of(in.readUUID()) : Optional.empty();
+            String name = in.readUtf(64);
+            int remaining = checkRange(in.readVarInt(), 0, MAX_CARDS, "remaining");
+            SeatStatus status = in.readEnum(SeatStatus.class);
+            seats.add(new SeatEntry(seatId, playerId, name, remaining, status));
         }
 
         Optional<Table> table = Optional.empty();
@@ -163,7 +181,9 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
             int entryCount = checkRange(in.readVarInt(), 2, MAX_SEATS, "settlementCount");
             var entries = new ArrayList<Settlement.Entry>(entryCount);
             for (int i = 0; i < entryCount; i++) {
-                entries.add(new Settlement.Entry(in.readVarInt(), in.readUUID(),
+                int seat = in.readVarInt();
+                UUID player = in.readBoolean() ? in.readUUID() : null;
+                entries.add(new Settlement.Entry(seat, player,
                         in.readEnum(Settlement.Outcome.class),
                         checkRange(in.readVarInt(), 0, MAX_CARDS, "settledRemaining")));
             }
@@ -172,8 +192,19 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
 
         long announceSeq = in.readVarLong();
         Optional<UUID> announcedPlayer = in.readBoolean() ? Optional.of(in.readUUID()) : Optional.empty();
+
+        boolean canResume = in.readBoolean();
+        boolean canYield = in.readBoolean();
+        boolean canClear = in.readBoolean();
+        int takeoverCount = checkRange(in.readVarInt(), 0, MAX_SEATS, "takeoverCount");
+        var takeoverSeats = new ArrayList<Integer>(takeoverCount);
+        for (int i = 0; i < takeoverCount; i++) {
+            takeoverSeats.add(in.readVarInt());
+        }
+        var manage = new ManageCaps(canResume, canYield, canClear, takeoverSeats);
+
         return new ColorCardsUpdate(Optional.of(new ColorCardsSnapshot(dimension, center, tableId, roundId,
-                seats, table, personal, settlement, announceSeq, announcedPlayer)), panel);
+                seats, table, personal, settlement, announceSeq, announcedPlayer, manage)), panel);
     }
 
     private static void writeCards(FriendlyByteBuf out, List<Card> cards) {
@@ -199,9 +230,9 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         return new Card(in.readEnum(CardColor.class), in.readEnum(CardKind.class), in.readByte(), in.readByte());
     }
 
-    private static int checkRange(int value, int min, int max, String label) {
+    private static int checkRange(int value, int min, int max, String field) {
         if (value < min || value > max) {
-            throw new IllegalArgumentException("Out of range " + label + ": " + value);
+            throw new IllegalArgumentException(field + " out of range: " + value);
         }
         return value;
     }

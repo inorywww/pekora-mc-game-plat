@@ -56,7 +56,8 @@ public final class RoomClientEvents {
                 .filter(s -> s.dimension().equals(mc.level.dimension().location())).isPresent();
         if (cardsVisible) {
             if (!(mc.screen instanceof ColorCardsScreen) && mc.getOverlay() == null) {
-                mc.setScreen(new ColorCardsScreen(ColorCardsNetwork::sendAction, RoomNetwork::sendStopWatching));
+                mc.setScreen(new ColorCardsScreen(ColorCardsNetwork::sendAction,
+                        ColorCardsNetwork::sendManage, RoomNetwork::sendStopWatching));
             }
             return;
         }

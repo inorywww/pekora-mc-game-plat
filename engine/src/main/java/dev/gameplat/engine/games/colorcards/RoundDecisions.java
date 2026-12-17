@@ -38,6 +38,66 @@ final class RoundDecisions {
         }
     }
 
+    private RoundDecisions(UUID roundId, RoundSeats seats, CardZones zones, DecisionClock clock,
+                           long sequence, DecisionTimeout timeout, Window current) {
+        this.roundId = roundId;
+        this.seats = seats;
+        this.zones = zones;
+        this.clock = clock;
+        this.sequence = sequence;
+        this.timeout = timeout;
+        this.current = current;
+    }
+
+    static RoundDecisions restore(UUID roundId, RoundSeats seats, CardZones zones, LongSupplier clockMillis,
+                                  long sequence, Optional<ColorCardsSave.OpenDecision> openDecision,
+                                  boolean settled) throws SnapshotException {
+        if (sequence < 0) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Negative decision sequence");
+        }
+        if (settled) {
+            if (openDecision.isPresent()) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                        "Settled round cannot have an open decision");
+            }
+            var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(),
+                    seats.clockwise().get(0), 0, 0, 0);
+            return new RoundDecisions(roundId, seats, zones, clock, sequence, null, null);
+        }
+        if (openDecision.isEmpty()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Active round missing open decision");
+        }
+        var open = openDecision.get();
+        if (open.number() < 1 || open.number() > sequence || !seats.contains(open.seat())) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid open decision window");
+        }
+        var timeoutKind = DecisionTimeout.fromKey(open.timeoutKind())
+                .orElseThrow(() -> new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                        "Unknown timeout kind: " + open.timeoutKind()));
+        if (open.durationMillis() <= 0) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Non-positive decision duration");
+        }
+        var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
+                open.elapsedMillis(), open.limitMillis(), open.durationMillis());
+        var window = new Window(roundId, open.number(), open.seat());
+        return new RoundDecisions(roundId, seats, zones, clock, sequence, timeoutKind, window);
+    }
+
+    long sequence() {
+        return sequence;
+    }
+
+    Optional<ColorCardsSave.OpenDecision> exportOpenDecision() {
+        if (current == null || timeout == null) return Optional.empty();
+        return Optional.of(new ColorCardsSave.OpenDecision(
+                current.number(), current.seat(), timeout.key,
+                clock.elapsedMillis(), clock.limitMillis(), clock.durationMillis()));
+    }
+
+    Presence presence(int seat) {
+        return clock.presence(seat);
+    }
+
     Window open(int seat) {
         return open(seat, DecisionTimeout.NORMAL);
     }
@@ -68,6 +128,24 @@ final class RoundDecisions {
         // 归位后作废离开前的请求，但不能重新发放整段时间。
         if (current.seat() == seat) current = new Window(roundId, ++sequence, seat);
         return true;
+    }
+
+    /** 让座后按离线处理，并确保作废原操作者所有在途决策令牌。 */
+    void onSeatVacated(int seat) {
+        if (current == null) return;
+        clock.update(seat, Presence.OFFLINE);
+        if (current.seat() == seat) {
+            current = new Window(roundId, ++sequence, seat);
+        }
+    }
+
+    /** 替补接手后立即置为在座（满员自动恢复），并作废原操作者在途令牌。 */
+    void onSeatTakenOver(int seat) {
+        if (current == null) return;
+        clock.update(seat, Presence.SEATED);
+        if (current.seat() == seat) {
+            current = new Window(roundId, ++sequence, seat);
+        }
     }
 
     boolean resumeBy(int seat) {

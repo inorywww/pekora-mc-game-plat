@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards;
 import com.google.gson.JsonParser;
 import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.ManageCaps;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
@@ -83,6 +84,40 @@ public class ColorCardsUiLayoutTest {
         assertTrue(exitSpec.contains(exitSpec.x() + 1, exitSpec.y() + 1));
         assertFalse(exitSpec.contains(exitSpec.x() - 1, exitSpec.y() + 1));
         assertTrue(exitSpec.y() + exitSpec.height() <= 270);
+
+        // 5. 暂停手动恢复按钮仅在“在座且暂停”时出现，非暂停或旁观均不显示。
+        assertTrue(ColorCardsUiLayout.pausedActionButton(480, 200, normal).isEmpty());
+        var pausedTable = new Table(card("red/3/1"), new TableColors(RED, RED), 90, 0, true, 0, 0, false, 20_000L, true);
+        var pausedParticipant = new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
+                List.of(new SeatEntry(0, PLAYER, "Alice", hand.size())),
+                Optional.of(pausedTable), Optional.of(new Personal(0, hand, Optional.empty())),
+                Optional.empty(), 0L, Optional.empty());
+        var resumeBtn = ColorCardsUiLayout.pausedActionButton(480, 200, pausedParticipant).orElseThrow();
+        assertEquals(ButtonKind.RESUME_MATCH, resumeBtn.kind());
+        assertTrue(resumeBtn.contains(resumeBtn.x() + 1, resumeBtn.y() + 1));
+        var pausedSpectator = new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
+                List.of(new SeatEntry(0, PLAYER, "Alice", hand.size())),
+                Optional.of(pausedTable), Optional.empty(), Optional.empty(), 0L, Optional.empty());
+        assertTrue(ColorCardsUiLayout.pausedActionButton(480, 200, pausedSpectator).isEmpty());
+
+        // 6. 管理按钮列（让座、接替、清空）与二次确认弹窗布局互不重叠且命中有效。
+        var managed = new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
+                List.of(new SeatEntry(0, PLAYER, "Alice", hand.size())),
+                Optional.of(pausedTable), Optional.empty(), Optional.empty(), 0L, Optional.empty(),
+                new ManageCaps(false, true, true, List.of(1)));
+        var manageBtns = ColorCardsUiLayout.manageButtons(480, managed);
+        assertEquals(List.of(ButtonKind.YIELD_SEAT, ButtonKind.TAKE_OVER_SEAT, ButtonKind.CLEAR_MATCH),
+                manageBtns.stream().map(b -> b.kind()).toList());
+        assertEquals(1, manageBtns.get(1).targetSeat());
+        for (int i = 1; i < manageBtns.size(); i++) {
+            assertTrue("Manage buttons must stack vertically without overlap",
+                    manageBtns.get(i - 1).y() + manageBtns.get(i - 1).height() <= manageBtns.get(i).y());
+        }
+        var confirmBox = ColorCardsUiLayout.confirmBox(480, 270);
+        assertTrue(confirmBox.confirmButton().x() + confirmBox.confirmButton().width()
+                <= confirmBox.cancelButton().x());
+        assertTrue(confirmBox.confirmButton().contains(
+                confirmBox.confirmButton().x() + 2, confirmBox.confirmButton().y() + 2));
     }
 
     @Test
@@ -93,6 +128,11 @@ public class ColorCardsUiLayoutTest {
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_play"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.close_settlement"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_exit_spectating"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_resume"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_yield"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_clear_match"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.confirm_clear"));
+        assertTrue(zhKeys.contains("message.pekora_game_plat.table.missing_chair"));
     }
 
     private static Set<String> readKeys(String resource) throws Exception {

@@ -2,6 +2,7 @@ package dev.gameplat.common.game.colorcards;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
+import dev.gameplat.common.game.colorcards.network.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate.Panel;
@@ -119,6 +120,17 @@ public class ColorCardsNetworkTest {
         var clear = encodeAndDecode(new ColorCardsUpdate(Optional.empty(), Panel.CLOSE)).update();
         assertTrue(clear.snapshot().isEmpty());
         assertEquals(Panel.CLOSE, clear.panel());
+
+        // 空席（主动让座）与 ManageCaps 编解码往返：无 NPE，旁观者收到可接手空席列表且仍零私牌。
+        var yieldSession = startScripted();
+        assertTrue(yieldSession.yieldSeat(GUEST));
+        var specSnap = ColorCardsSync.project(DIM, POS, yieldSession, WATCHER);
+        var specDecoded = encodeAndDecode(new ColorCardsUpdate(Optional.of(specSnap), Panel.OPEN))
+                .update().snapshot().orElseThrow();
+        assertTrue(specDecoded.personal().isEmpty());
+        assertEquals(ColorCardsSnapshot.SeatStatus.VACANT, specDecoded.seats().get(1).status());
+        assertTrue(specDecoded.seats().get(1).playerId().isEmpty());
+        assertEquals(List.of(specDecoded.seats().get(1).seat()), specDecoded.manage().takeoverSeats());
     }
 
     @Test
@@ -152,6 +164,22 @@ public class ColorCardsNetworkTest {
             assertThrows(IllegalArgumentException.class, () -> ColorCardsActionRequest.decode(malicious));
         } finally {
             malicious.release();
+        }
+
+        // 全部管理请求类型编解码往返（恢复、让座、清空、替补）。
+        for (var req : List.of(
+                ColorCardsManageRequest.resume(TABLE_ID, session.roundId()),
+                ColorCardsManageRequest.yieldSeat(TABLE_ID, session.roundId()),
+                ColorCardsManageRequest.clearMatch(TABLE_ID, session.roundId()),
+                ColorCardsManageRequest.takeOver(TABLE_ID, session.roundId(), 1))) {
+            var manageBuf = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                req.encode(manageBuf);
+                assertEquals(req, ColorCardsManageRequest.decode(manageBuf));
+                assertEquals(0, manageBuf.readableBytes());
+            } finally {
+                manageBuf.release();
+            }
         }
     }
 

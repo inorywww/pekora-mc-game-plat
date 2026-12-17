@@ -49,7 +49,14 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
         if (!level.isClientSide) {
             if (player instanceof ServerPlayer viewer
                     && level.getBlockEntity(center) instanceof TableBlockEntity entity) {
+                if (entity.hasBlockedCorruptSnapshot()) {
+                    viewer.displayClientMessage(entity.corruptSnapshotMessage(), true);
+                    return InteractionResult.sidedSuccess(false);
+                }
                 RoomViews.inspect(viewer, entity);
+                if (entity.hasActiveMatch()) {
+                    return InteractionResult.sidedSuccess(false);
+                }
             }
             int seats = TableSeats.at(level, center).size();
             player.displayClientMessage(Component.translatable(
@@ -94,6 +101,9 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
         // Forge 取消放置时会逐格恢复快照，此时联动拆桌会干扰恢复。
         if (!level.isClientSide && !level.restoringBlockSnapshots && !next.is(this)) {
+            if (level.getBlockEntity(pos) instanceof TableBlockEntity entity) {
+                entity.clearMatchOnBreak();
+            }
             int r = TableSpaceBlock.RADIUS;
             for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-r, 0, -r), pos.offset(r, 0, r))) {
                 BlockState part = level.getBlockState(cell);

@@ -18,6 +18,22 @@ final class Lightning {
         this.random = random;
     }
 
+    static Lightning restore(CardZones zones, RoundRandom random, int power, boolean hit) throws SnapshotException {
+        boolean hasCard = zones.lightning().isPresent();
+        if (!hasCard && (power != 0 || hit)) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Lightning state present without lightning card");
+        }
+        if (hasCard && (power < INITIAL_POWER || power > MAX_POWER)) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Invalid lightning power: " + power);
+        }
+        Lightning instance = new Lightning(zones, random);
+        instance.power = power;
+        instance.hit = hit;
+        return instance;
+    }
+
     void place(Card card) {
         zones.placeLightning(card);
         power = INITIAL_POWER;

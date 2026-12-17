@@ -3,6 +3,7 @@ package dev.gameplat.forge.network;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.game.colorcards.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
+import dev.gameplat.common.game.colorcards.network.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
 import dev.gameplat.forge.GamePlat;
@@ -21,7 +22,7 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "3";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.tryBuild(GamePlat.MOD_ID, "color_cards"),
             () -> VERSION, VERSION::equals, VERSION::equals);
@@ -42,9 +43,20 @@ public final class ColorCardsNetwork {
                     var player = ctx.get().getSender();
                     if (player != null) ColorCardsSync.handleAction(player, request);
                 }).add();
+        CHANNEL.messageBuilder(ColorCardsManageRequest.class, 2, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ColorCardsManageRequest::encode)
+                .decoder(ColorCardsManageRequest::decode)
+                .consumerMainThread((request, ctx) -> {
+                    var player = ctx.get().getSender();
+                    if (player != null) ColorCardsSync.handleManage(player, request);
+                }).add();
     }
 
     public static void sendAction(ColorCardsActionRequest request) {
+        CHANNEL.sendToServer(request);
+    }
+
+    public static void sendManage(ColorCardsManageRequest request) {
         CHANNEL.sendToServer(request);
     }
 

@@ -1,0 +1,198 @@
+package dev.gameplat.common.game.colorcards;
+
+import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.common.world.table.TableBlockEntity.SeatedOccupant;
+import dev.gameplat.engine.games.colorcards.ColorCards;
+import dev.gameplat.engine.games.colorcards.ColorCardsSave;
+import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.RoundRandom;
+import dev.gameplat.engine.games.colorcards.SnapshotException.Reason;
+import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.room.GameRoom;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.Assert.*;
+
+public class ColorCardsPersistenceTest {
+    private static final UUID TABLE_ID = new UUID(42, 1);
+    private static final UUID P1 = new UUID(0, 1);
+    private static final UUID P2 = new UUID(0, 2);
+    private static final UUID P3 = new UUID(0, 3);
+
+    @Test
+    public void nbtRoundTripPreservesStateChairsNamesSeatHistoryAndPausedRemainingTime() {
+        long[] clock = { 50_000L };
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(P1, 1);
+        room.join(P2, 3);
+        var ids = new ArrayList<>(List.of(
+                "none/wild_draw_four/1", "none/shield/1",
+                "red/0/1", "red/8/1",
+                "red/1/1", "red/9/1",
+                "red/2/1", "blue/0/1",
+                "red/3/1", "blue/1/1",
+                "red/4/1", "blue/2/1",
+                "red/5/1", "blue/3/1",
+                "red/7/1"));
+        for (Card c : StandardDeck.cards()) {
+            if (!ids.contains(c.id())) ids.add(c.id());
+        }
+        var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
+        var random = RoundRandom.scripted(99L, seats, ids, seats.get(0), List.of());
+        var dirtyCount = new AtomicInteger();
+        var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
+                random, () -> clock[0], room::resetReadiness);
+
+        // P1 出万能摸四进入选色，消耗 4 秒后，P2 离线由 P3 替补（记录新名字和跨席历史）。
+        var tok = session.view(P1).personal().orElseThrow().decision().orElseThrow().token();
+        assertTrue(session.play(P1, tok, List.of("none/wild_draw_four/1")).accepted());
+        clock[0] += 4_000L;
+        assertTrue(session.updatePresence(P2, Presence.OFFLINE));
+        assertTrue(session.takeOverSeat(seats.get(1), P3, "Charlie", true));
+
+        // 写入 NBT 并在新 TableMatchStorage 中恢复（模拟停服重启后读档）。
+        CompoundTag savedTableTag = new CompoundTag();
+        savedTableTag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(session));
+
+        long[] restoredClock = { 900_000L };
+        TableMatchStorage storage = new TableMatchStorage();
+        storage.load(TABLE_ID, savedTableTag, () -> restoredClock[0], room::resetReadiness, dirtyCount::incrementAndGet);
+
+        assertTrue(storage.hasActiveMatch());
+        assertFalse(storage.hasBlockedCorruptSnapshot());
+        ColorCardsSession restored = storage.activeSession().orElseThrow();
+        assertEquals(session.roundId(), restored.roundId());
+        assertEquals(Map.of(seats.get(0), 1, seats.get(1), 3), restored.seatChairs());
+        assertEquals("Alice", restored.playerName(P1));
+        assertEquals("Charlie", restored.playerName(P3));
+        assertEquals(OptionalInt.of(seats.get(1)), restored.seatOf(P3));
+        assertTrue("Replaced player P2 must not regain seat after reload", restored.seatOf(P2).isEmpty());
+        assertFalse("P2 must stay blocked from peeking seat 0 after reload",
+                restored.canTakeOver(seats.get(0), P2, true));
+
+        // 恢复后必须处于全员离线暂停状态，保留精确的 6 秒剩余选色时间。
+        assertTrue(restored.view(null).table().orElseThrow().paused());
+        assertEquals(6_000L, restored.view(null).table().orElseThrow().remainingMillis());
+        assertEquals(Optional.of(Presence.OFFLINE), restored.presence(seats.get(0)));
+        assertEquals(Optional.of(Presence.OFFLINE), restored.presence(seats.get(1)));
+
+        // P1 与 P3 归位后自动恢复并可继续完成选色。
+        assertTrue(restored.updatePresence(P1, Presence.SEATED));
+        assertTrue(restored.updatePresence(P3, Presence.SEATED));
+        assertFalse(restored.view(null).table().orElseThrow().paused());
+        var colorDec = restored.view(P1).personal().orElseThrow().decision().orElseThrow();
+        assertTrue(colorDec.actions().contains(Action.CHOOSE_COLOR));
+        assertTrue(restored.chooseColor(P1, colorDec.token(), CardColor.RED).accepted());
+        assertTrue("State changes should invoke onDirty", dirtyCount.get() > 0);
+    }
+
+    @Test
+    public void unsupportedVersionAndCorruptedSnapshotsArePreservedWithoutSilentOverwrite() {
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(P1, 0);
+        room.join(P2, 2);
+        var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
+                1234L, () -> {}, () -> {});
+        CompoundTag validMatch = ColorCardsNbt.write(session);
+
+        // 1. 未知高版本快照：读档不崩溃、标记 UNSUPPORTED_VERSION、禁止新开覆盖、再次存盘原样保留。
+        CompoundTag futureMatch = validMatch.copy();
+        futureMatch.putInt(ColorCardsNbt.KEY_FORMAT_VERSION, ColorCardsSave.FORMAT_VERSION + 7);
+        futureMatch.putString("FutureExtraField", "must-stay-intact");
+        CompoundTag tableTag1 = new CompoundTag();
+        tableTag1.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, futureMatch);
+
+        TableMatchStorage storage1 = new TableMatchStorage();
+        storage1.load(TABLE_ID, tableTag1, () -> {}, () -> {});
+        assertFalse(storage1.hasActiveMatch());
+        assertTrue(storage1.hasBlockedCorruptSnapshot());
+        assertEquals(Optional.of(Reason.UNSUPPORTED_VERSION), storage1.corruptReason());
+        assertThrows(IllegalStateException.class, () ->
+                storage1.startNew(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"), 1L, () -> {}, () -> {}));
+
+        CompoundTag resaved1 = new CompoundTag();
+        storage1.save(resaved1);
+        assertEquals("Unsupported snapshot tag must be preserved byte-for-byte",
+                futureMatch, resaved1.getCompound(TableMatchStorage.KEY_MATCH_SNAPSHOT));
+
+        // 2. 损坏快照（牌堆缺牌）：标记 CORRUPTED、再次存盘原样保留；明确 clear() 后可正常新开。
+        CompoundTag brokenMatch = validMatch.copy();
+        ListTag stock = brokenMatch.getList("Stock", Tag.TAG_STRING);
+        stock.remove(0);
+        CompoundTag tableTag2 = new CompoundTag();
+        tableTag2.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, brokenMatch);
+
+        TableMatchStorage storage2 = new TableMatchStorage();
+        storage2.load(TABLE_ID, tableTag2, () -> {}, () -> {});
+        assertFalse(storage2.hasActiveMatch());
+        assertTrue(storage2.hasBlockedCorruptSnapshot());
+        assertEquals(Optional.of(Reason.CORRUPTED), storage2.corruptReason());
+
+        CompoundTag resaved2 = new CompoundTag();
+        storage2.save(resaved2);
+        assertEquals("Corrupted snapshot tag must be preserved verbatim",
+                brokenMatch, resaved2.getCompound(TableMatchStorage.KEY_MATCH_SNAPSHOT));
+
+        storage2.clear();
+        assertFalse(storage2.hasBlockedCorruptSnapshot());
+        CompoundTag afterClear = new CompoundTag();
+        storage2.save(afterClear);
+        assertFalse(afterClear.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT));
+        assertTrue(storage2.startNew(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
+                55L, () -> {}, () -> {}).isActive());
+    }
+
+    @Test
+    public void duplicateChairIndexOrMissingRequiredFieldsAreRejectedAsCorrupted() {
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(P1, 0);
+        room.join(P2, 2);
+        var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
+                5678L, () -> {}, () -> {});
+
+        CompoundTag dupChair = ColorCardsNbt.write(session);
+        dupChair.getList("Seats", Tag.TAG_COMPOUND).getCompound(1).putInt("Chair", 0);
+        CompoundTag tag = new CompoundTag();
+        tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, dupChair);
+
+        TableMatchStorage storage = new TableMatchStorage();
+        storage.load(TABLE_ID, tag, () -> {}, () -> {});
+        assertEquals(Optional.of(Reason.CORRUPTED), storage.corruptReason());
+        assertTrue(storage.hasBlockedCorruptSnapshot());
+    }
+
+    @Test
+    public void settlementRoomRebuildKeepsSeatedHostOrHandsOverByChairOrder() {
+        // 1. 原房主仍在座（即使椅位靠后）：保留原房主，并清空准备状态。
+        var kept = TableBlockEntity.rebuildRoom(ColorCards.GAME,
+                List.of(new SeatedOccupant(P2, 0), new SeatedOccupant(P1, 3)), P1);
+        assertEquals(Optional.of(P1), kept.host());
+        assertEquals(2, kept.members().size());
+        assertFalse(kept.isReady(P2));
+
+        // 2. 原房主（P1）缺席或已被替补：按在座物理椅位顺延（椅位 1 的 P3 先于椅位 2 的 P2）。
+        var handedOver = TableBlockEntity.rebuildRoom(ColorCards.GAME,
+                List.of(new SeatedOccupant(P2, 2), new SeatedOccupant(P3, 1)), P1);
+        assertEquals(Optional.of(P3), handedOver.host());
+        assertEquals(List.of(P3, P2), handedOver.members().stream().map(GameRoom.Member::playerId).toList());
+
+        // 3. 无人在座：空房间。
+        var empty = TableBlockEntity.rebuildRoom(ColorCards.GAME, List.of(), P1);
+        assertTrue(empty.host().isEmpty());
+        assertTrue(empty.members().isEmpty());
+    }
+}

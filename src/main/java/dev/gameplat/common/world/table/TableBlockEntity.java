@@ -1,31 +1,42 @@
 package dev.gameplat.common.world.table;
 
+import com.mojang.logging.LogUtils;
 import dev.gameplat.common.game.colorcards.ColorCardsSession;
+import dev.gameplat.common.game.colorcards.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.SnapshotException;
 import dev.gameplat.engine.registry.GameDefinition;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/** 每张桌子只有桌心保存实例 ID。桌子重放时，即使坐标相同也属于新实例。 */
+/** 每张桌子只有桌心保存实例 ID 与当前对局快照。桌子重放时，即使坐标相同也属于新实例。 */
 public final class TableBlockEntity extends BlockEntity {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final String TABLE_ID = "TableId";
     private UUID tableId;
     private final GameDefinition game;
     private GameRoom room;
-    @Nullable private ColorCardsSession session;
+    private final TableMatchStorage storage = new TableMatchStorage();
     private final Set<SeatEntity> occupied = new HashSet<>();
+    @Nullable private UUID matchHostId;
 
     public TableBlockEntity(BlockEntityType<TableBlockEntity> type, BlockPos pos, BlockState state,
                             GameDefinition game) {
@@ -58,28 +69,119 @@ public final class TableBlockEntity extends BlockEntity {
     }
 
     public boolean hasActiveMatch() {
-        return session != null && session.isActive();
+        return storage.hasActiveMatch();
     }
 
     public Optional<ColorCardsSession> activeSession() {
-        return hasActiveMatch() ? Optional.of(session) : Optional.empty();
+        return storage.activeSession();
     }
 
     public Optional<ColorCardsSession> latestSession() {
-        return Optional.ofNullable(session);
+        return storage.latestSession();
     }
 
-    /** 仅在房主开局校验通过后调用。新对局会替换旧结算，终局自动复位准备状态。 */
+    public boolean hasBlockedCorruptSnapshot() {
+        return storage.hasBlockedCorruptSnapshot();
+    }
+
+    public Optional<SnapshotException.Reason> corruptSnapshotReason() {
+        return storage.corruptReason();
+    }
+
+    public Component corruptSnapshotMessage() {
+        boolean unsupported = storage.corruptReason().filter(r -> r == SnapshotException.Reason.UNSUPPORTED_VERSION)
+                .isPresent();
+        return Component.translatable(unsupported
+                ? "message.pekora_game_plat.table.snapshot_unsupported"
+                : "message.pekora_game_plat.table.snapshot_corrupted");
+    }
+
+    /** 仅在房主开局校验通过且不存在被保护的坏档时调用。 */
     public ColorCardsSession startColorCards(Map<UUID, String> names, long seed) {
         var currentRoom = room();
-        session = ColorCardsSession.start(tableId(), currentRoom.members(), names, seed, currentRoom::resetReadiness);
-        return session;
+        matchHostId = currentRoom.host().orElse(null);
+        ColorCardsSession started = storage.startNew(tableId(), currentRoom.members(), names, seed,
+                this::onMatchSettled, this::setChanged);
+        ActiveMatches.register(this);
+        return started;
+    }
+
+    /** 经明确确认清空未完成对局或清理损坏快照。 */
+    public void clearMatch() {
+        storage.clear();
+        ActiveMatches.unregister(this);
+        rebuildRoomFromPhysicalSeats(matchHostId);
+        matchHostId = null;
+        setChanged();
+    }
+
+    /** 仅在方块被真正拆除/替换时调用，避免区块卸载触发误删存档。 */
+    void clearMatchOnBreak() {
+        storage.clear();
+        matchHostId = null;
+        ActiveMatches.unregister(this);
+        clearSeats(false);
+    }
+
+    private void onMatchSettled() {
+        ActiveMatches.unregister(this);
+        rebuildRoomFromPhysicalSeats(matchHostId);
+        matchHostId = null;
+        setChanged();
+    }
+
+    /**
+     * 结算或清档后，按当前真实在座玩家重建准备房间：
+     * 原房主仍在座则保留房主，否则按椅位顺序（0～3）自动顺延房主，并清空所有准备状态。
+     */
+    private void rebuildRoomFromPhysicalSeats(@Nullable UUID preferredHost) {
+        if (level == null || level.isClientSide || isRemoved()) {
+            if (room != null) room.resetReadiness();
+            return;
+        }
+        Map<BlockPos, Integer> chairIndexByPos = new HashMap<>();
+        for (var seat : TableSeats.at(level, worldPosition)) {
+            chairIndexByPos.put(seat.chair(), seat.index());
+        }
+        List<SeatedOccupant> seated = new ArrayList<>();
+        for (SeatEntity mount : Set.copyOf(occupied)) {
+            if (mount.isRemoved() || !(mount.getFirstPassenger() instanceof ServerPlayer player)
+                    || player.getVehicle() != mount) {
+                continue;
+            }
+            Integer chairIndex = chairIndexByPos.get(mount.blockPosition());
+            if (chairIndex != null) {
+                seated.add(new SeatedOccupant(player.getUUID(), chairIndex));
+            }
+        }
+        room = rebuildRoom(game, seated, preferredHost);
+    }
+
+    /** 纯逻辑重建准备房间，便于单元测试直接校验结算房主交接规则。 */
+    public record SeatedOccupant(UUID playerId, int chairIndex) {}
+
+    public static GameRoom rebuildRoom(GameDefinition game, List<SeatedOccupant> seated,
+                                       @Nullable UUID preferredHost) {
+        GameRoom next = new GameRoom(game, TableSeats.CAPACITY);
+        List<SeatedOccupant> ordered = new ArrayList<>(seated);
+        ordered.sort(Comparator.comparingInt(SeatedOccupant::chairIndex));
+        if (preferredHost != null) {
+            for (int i = 0; i < ordered.size(); i++) {
+                if (ordered.get(i).playerId().equals(preferredHost)) {
+                    SeatedOccupant host = ordered.remove(i);
+                    ordered.add(0, host);
+                    break;
+                }
+            }
+        }
+        for (SeatedOccupant occupant : ordered) {
+            next.join(occupant.playerId(), occupant.chairIndex());
+        }
+        return next;
     }
 
     public void serverTick() {
-        if (session != null && session.isActive()) {
-            session.tick();
-        }
+        storage.activeSession().ifPresent(ColorCardsSession::tick);
     }
 
     void track(SeatEntity seat) {
@@ -88,9 +190,7 @@ public final class TableBlockEntity extends BlockEntity {
 
     void release(SeatEntity seat, UUID playerId, boolean offline) {
         if (!occupied.remove(seat)) return;
-        if (session != null && session.isActive()) {
-            session.updatePresence(playerId, offline ? Presence.OFFLINE : Presence.AWAY);
-        }
+        storage.activeSession().ifPresent(s -> s.updatePresence(playerId, offline ? Presence.OFFLINE : Presence.AWAY));
         if (room != null) room.leave(playerId);
     }
 
@@ -104,15 +204,16 @@ public final class TableBlockEntity extends BlockEntity {
 
     @Override
     public void onChunkUnloaded() {
-        // 卸载期间不再搜索周围的落脚点，防止重新加载区块。
+        // 卸载期间只清理临时乘坐实体与内存索引，保留持久化对局快照与坏档原文。
+        ActiveMatches.unregister(this);
         clearSeats(true);
         super.onChunkUnloaded();
     }
 
     @Override
     public void setRemoved() {
-        // 拆桌直接清除当前对局与旧结算，不触发结算回调。
-        session = null;
+        // 区块卸载也会调用 setRemoved；真正的拆桌清档由 TableBlock.onRemove -> clearMatchOnBreak 处理。
+        ActiveMatches.unregister(this);
         clearSeats(false);
         super.setRemoved();
     }
@@ -121,9 +222,14 @@ public final class TableBlockEntity extends BlockEntity {
     public void onLoad() {
         super.onLoad();
         // 区块读档先调用 load，再挂入世界。只有新桌和旧版无 ID 的桌子需要初始化。
-        if (level != null && !level.isClientSide && tableId == null) {
-            tableId = UUID.randomUUID();
-            setChanged();
+        if (level != null && !level.isClientSide) {
+            if (tableId == null) {
+                tableId = UUID.randomUUID();
+                setChanged();
+            }
+            if (storage.hasActiveMatch()) {
+                ActiveMatches.register(this);
+            }
         }
     }
 
@@ -140,6 +246,16 @@ public final class TableBlockEntity extends BlockEntity {
         if (tag.hasUUID(TABLE_ID)) {
             tableId = tag.getUUID(TABLE_ID);
         }
+        if (tag.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT)) {
+            if (tableId == null) tableId = UUID.randomUUID();
+            storage.load(tableId, tag, this::onMatchSettled, this::setChanged);
+            if (storage.hasBlockedCorruptSnapshot()) {
+                LOGGER.warn("Preserved unreadable match snapshot at {} (reason={}, detail={})",
+                        worldPosition, storage.corruptReason().orElse(null), storage.corruptDetail().orElse(""));
+            }
+        } else {
+            storage.clear();
+        }
     }
 
     @Override
@@ -148,5 +264,6 @@ public final class TableBlockEntity extends BlockEntity {
         if (tableId != null) {
             tag.putUUID(TABLE_ID, tableId);
         }
+        storage.save(tag);
     }
 }

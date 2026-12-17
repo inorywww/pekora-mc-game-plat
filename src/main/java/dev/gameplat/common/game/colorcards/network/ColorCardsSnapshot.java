@@ -11,17 +11,41 @@ import java.util.UUID;
 
 /**
  * 面向单个接收者的四色牌网络视图快照。
- * 只携带公开桌面与接收者本人的手牌/合法操作，绝不包含完整牌序或其他席位私牌。
+ * 只携带公开桌面、接收者本人的手牌/合法操作及本人可用的管理入口，绝不包含完整牌序或其他席位私牌。
  */
 public record ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
                                  List<SeatEntry> seats, Optional<ColorCardsView.Table> table,
                                  Optional<ColorCardsView.Personal> personal, Optional<Settlement> settlement,
-                                 long announceSeq, Optional<UUID> announcedPlayer) {
-    public record SeatEntry(int seat, UUID playerId, String name, int remaining) {}
+                                 long announceSeq, Optional<UUID> announcedPlayer, ManageCaps manage) {
+    public enum SeatStatus { SEATED, AWAY, OFFLINE, VACANT }
+
+    public record SeatEntry(int seat, Optional<UUID> playerId, String name, int remaining, SeatStatus status) {
+        public SeatEntry(int seat, UUID playerId, String name, int remaining) {
+            this(seat, Optional.ofNullable(playerId), name, remaining,
+                    playerId == null ? SeatStatus.VACANT : SeatStatus.SEATED);
+        }
+    }
+
+    public record ManageCaps(boolean canResume, boolean canYield, boolean canClear, List<Integer> takeoverSeats) {
+        public static final ManageCaps NONE = new ManageCaps(false, false, false, List.of());
+
+        public ManageCaps {
+            takeoverSeats = List.copyOf(takeoverSeats);
+        }
+    }
+
+    public ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
+                              List<SeatEntry> seats, Optional<ColorCardsView.Table> table,
+                              Optional<ColorCardsView.Personal> personal, Optional<Settlement> settlement,
+                              long announceSeq, Optional<UUID> announcedPlayer) {
+        this(dimension, center, tableId, roundId, seats, table, personal, settlement,
+                announceSeq, announcedPlayer, ManageCaps.NONE);
+    }
 
     public ColorCardsSnapshot {
         center = center.immutable();
         seats = List.copyOf(seats);
+        manage = manage == null ? ManageCaps.NONE : manage;
     }
 
     /** 将毫秒剩余时间折叠为向上取整秒数，用于判断状态未变时是否跨秒需重发。 */
@@ -31,7 +55,7 @@ public record ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UU
                 || !tableId.equals(other.tableId) || !roundId.equals(other.roundId)
                 || !seats.equals(other.seats) || !personal.equals(other.personal)
                 || !settlement.equals(other.settlement) || announceSeq != other.announceSeq
-                || !announcedPlayer.equals(other.announcedPlayer)) {
+                || !announcedPlayer.equals(other.announcedPlayer) || !manage.equals(other.manage)) {
             return false;
         }
         if (table.isEmpty() != other.table.isEmpty()) return false;

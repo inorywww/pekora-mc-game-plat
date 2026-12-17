@@ -33,6 +33,40 @@ final class CardZones {
         }
     }
 
+    private CardZones(RoundRandom random, Map<Integer, List<Card>> hands, List<Card> stock,
+                      List<Card> discards, Card top, Card lightning) {
+        this.random = random;
+        this.stock = new ArrayDeque<>(stock);
+        this.discards.addAll(discards);
+        this.top = top;
+        this.lightning = lightning;
+        for (int seat : random.seats()) {
+            this.hands.put(seat, new ArrayList<>(hands.getOrDefault(seat, List.of())));
+        }
+    }
+
+    static CardZones restore(RoundRandom random, Map<Integer, List<Card>> hands, List<Card> stock,
+                             List<Card> discards, Card top, Card lightning) throws SnapshotException {
+        if (top == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Missing top card");
+        }
+        CardZones zones = new CardZones(random, hands, stock, discards, top, lightning);
+        try {
+            zones.verifyOwnership();
+        } catch (IllegalStateException ex) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, ex.getMessage());
+        }
+        return zones;
+    }
+
+    List<Card> stock() {
+        return List.copyOf(stock);
+    }
+
+    List<Card> discards() {
+        return List.copyOf(discards);
+    }
+
     boolean hasSeats(List<Integer> seats) {
         return hands.keySet().equals(Set.copyOf(seats));
     }

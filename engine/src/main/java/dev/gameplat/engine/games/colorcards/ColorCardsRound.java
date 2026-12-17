@@ -4,12 +4,16 @@ import dev.gameplat.engine.games.colorcards.RoundDecisions.Window;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.rules.DrawPenalty;
 import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
 import dev.gameplat.engine.games.colorcards.rules.SinglePlay;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -24,6 +28,8 @@ final class ColorCardsRound {
             return card.kind() == CardKind.WILD || card.kind() == CardKind.WILD_DRAW_FOUR;
         }
     }
+
+    record Restored(UUID roundId, RoundSeats seats, ColorCardsRound round) {}
 
     private final RoundRandom random;
     private final TurnOrder turns;
@@ -50,6 +56,191 @@ final class ColorCardsRound {
         lightning = new Lightning(zones, random);
         colors = opening.colors();
         penalty = opening.resolve(turns);
+    }
+
+    private ColorCardsRound(RoundRandom random, TurnOrder turns, CardZones zones, RoundDecisions decisions,
+                            Lightning lightning, TableColors colors, PendingEffect pending, DrawPenalty penalty,
+                            Card drawnChoice, boolean stalemate, OptionalInt winner) {
+        this.random = random;
+        this.turns = turns;
+        this.zones = zones;
+        this.decisions = decisions;
+        this.lightning = lightning;
+        this.colors = colors;
+        this.pending = pending;
+        this.penalty = penalty;
+        this.drawnChoice = drawnChoice;
+        this.stalemate = stalemate;
+        this.winner = winner;
+    }
+
+    static Restored restore(ColorCardsSave save, LongSupplier clockMillis) throws SnapshotException {
+        if (save == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Snapshot is null");
+        }
+        if (save.formatVersion() != ColorCardsSave.FORMAT_VERSION) {
+            throw new SnapshotException(SnapshotException.Reason.UNSUPPORTED_VERSION,
+                    "Unsupported snapshot format version: " + save.formatVersion());
+        }
+        if (save.roundId() == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Missing roundId");
+        }
+
+        Map<String, Card> index = new HashMap<>();
+        for (Card card : StandardDeck.cards()) index.put(card.id(), card);
+
+        List<Integer> clockwise = new ArrayList<>(save.seats().size());
+        Map<Integer, UUID> operators = new HashMap<>();
+        Map<Integer, List<Card>> hands = new HashMap<>();
+        for (var seatState : save.seats()) {
+            if (seatState == null) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Null seat state");
+            }
+            clockwise.add(seatState.seat());
+            operators.put(seatState.seat(), seatState.operator().orElse(null));
+            List<Card> hand = new ArrayList<>(seatState.hand().size());
+            for (String cardId : seatState.hand()) hand.add(resolveCard(index, cardId));
+            hands.put(seatState.seat(), hand);
+        }
+        RoundSeats seats = RoundSeats.restore(clockwise, operators, save.seatHistory());
+        RoundRandom random = RoundRandom.restored(seats.clockwise(),
+                save.shuffleSeed(), save.lightningSeed(), save.colorChoiceSeed());
+
+        List<Card> stock = new ArrayList<>(save.stock().size());
+        for (String cardId : save.stock()) stock.add(resolveCard(index, cardId));
+        List<Card> discards = new ArrayList<>(save.discards().size());
+        for (String cardId : save.discards()) discards.add(resolveCard(index, cardId));
+        Card top = resolveCard(index, save.topCard());
+        Card lightningCard = null;
+        if (save.lightningCard().isPresent()) {
+            lightningCard = resolveCard(index, save.lightningCard().get());
+            if (lightningCard.kind() != CardKind.LIGHTNING) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                        "Lightning slot holds non-lightning card: " + lightningCard.id());
+            }
+        }
+        CardZones zones = CardZones.restore(random, hands, stock, discards, top, lightningCard);
+
+        TableColors colors;
+        DrawPenalty penalty;
+        try {
+            colors = new TableColors(save.currentColor(), save.lightningColor());
+            penalty = new DrawPenalty(save.penaltyAmount());
+        } catch (RuntimeException ex) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, ex.getMessage());
+        }
+
+        TurnOrder turns = TurnOrder.restore(seats, save.turnNumber(), save.actingSeat(),
+                save.turnSkipped(), save.clockwise(), save.bonus());
+        Lightning lightning = Lightning.restore(zones, random, save.lightningPower(), save.lightningHit());
+
+        PendingEffect pending = null;
+        if (save.pendingWild().isPresent()) {
+            var pw = save.pendingWild().get();
+            Card card = resolveCard(index, pw.cardId());
+            if ((card.kind() != CardKind.WILD && card.kind() != CardKind.WILD_DRAW_FOUR)
+                    || pw.seat() != save.actingSeat() || !card.equals(top)) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                        "Inconsistent pending wild effect: " + pw);
+            }
+            pending = new PendingEffect(pw.seat(), card);
+        }
+
+        Card drawnChoice = null;
+        if (save.drawnChoice().isPresent()) {
+            drawnChoice = resolveCard(index, save.drawnChoice().get());
+            if (!zones.hand(save.actingSeat()).contains(drawnChoice)) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                        "Drawn choice card not in acting seat hand: " + drawnChoice.id());
+            }
+        }
+
+        boolean stalemate = save.stalemate();
+        OptionalInt winner = save.winner();
+        if (stalemate && winner.isPresent()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Cannot be both stalemate and winner");
+        }
+        if (winner.isPresent()) {
+            int winSeat = winner.getAsInt();
+            if (!seats.contains(winSeat) || zones.handSize(winSeat) != 0) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid winner seat: " + winSeat);
+            }
+        }
+        boolean settled = stalemate || winner.isPresent();
+        if (!settled && save.openDecision().isPresent() && save.openDecision().get().seat() != save.actingSeat()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Open decision seat does not match acting seat");
+        }
+        RoundDecisions decisions = RoundDecisions.restore(save.roundId(), seats, zones, clockMillis,
+                save.decisionSequence(), save.openDecision(), settled);
+
+        ColorCardsRound round = new ColorCardsRound(random, turns, zones, decisions, lightning, colors,
+                pending, penalty, drawnChoice, stalemate, winner);
+        return new Restored(save.roundId(), seats, round);
+    }
+
+    private static Card resolveCard(Map<String, Card> index, String id) throws SnapshotException {
+        if (id == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Null card ID");
+        }
+        Card card = index.get(id);
+        if (card == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Unknown card ID: " + id);
+        }
+        return card;
+    }
+
+    ColorCardsSave exportSave(UUID roundId, RoundSeats seats) {
+        List<ColorCardsSave.SeatState> seatStates = seats.clockwise().stream()
+                .map(seat -> new ColorCardsSave.SeatState(seat, Optional.ofNullable(seats.player(seat)),
+                        zones.hand(seat).stream().map(Card::id).toList()))
+                .toList();
+        return new ColorCardsSave(
+                ColorCardsSave.FORMAT_VERSION,
+                roundId,
+                seatStates,
+                seats.boundHistory(),
+                zones.stock().stream().map(Card::id).toList(),
+                zones.discards().stream().map(Card::id).toList(),
+                top().id(),
+                zones.lightning().map(Card::id),
+                colors.current(),
+                colors.lightning(),
+                turns.current().number(),
+                turns.current().seat(),
+                turns.current().skipped(),
+                turns.clockwise(),
+                turns.bonus(),
+                penalty.amount(),
+                lightning.power(),
+                lightning.hit(),
+                pending == null ? Optional.empty()
+                        : Optional.of(new ColorCardsSave.PendingWild(pending.seat(), pending.card().id())),
+                drawnChoice == null ? Optional.empty() : Optional.of(drawnChoice.id()),
+                decisions.sequence(),
+                decisions.exportOpenDecision(),
+                random.shuffleSeed(),
+                random.lightningSeed(),
+                random.colorChoiceSeed(),
+                stalemate,
+                winner
+        );
+    }
+
+    boolean isSettled() {
+        return stalemate || winner.isPresent();
+    }
+
+    Presence presence(int seat) {
+        return decisions.presence(seat);
+    }
+
+    void onSeatVacated(int seat) {
+        decisions.onSeatVacated(seat);
+    }
+
+    void onSeatTakenOver(int seat) {
+        decisions.onSeatTakenOver(seat);
     }
 
     boolean updatePresence(int seat, Presence state) {

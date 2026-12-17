@@ -1,6 +1,6 @@
 # Pekora Game Plat 开发进度
 
-更新于 2026-12-18 · 核心设计 7/7 已确认，第 1 阶段已通过验收，第 2 阶段通过综合验收（9/9），第 3 阶段通过综合验收（17/17），阶段 4A（3/3）与阶段 4B（6/6）自动综合验收全部通过（含首次人工试玩反馈与旁观退出修复）
+更新于 2026-12-18 · 核心设计 7/7 已确认，第 1 阶段通过验收，第 2 阶段通过验收（9/9），第 3 阶段通过验收（17/17），阶段 4A（3/3）、4B（6/6）与 4C（6/6）自动综合验收全部通过
 
 **第一次试玩的目标**是让两个玩家在 Minecraft 里围着同一张桌子，各自看到自己的手牌，轮流摸牌、出牌，分出胜负后能再开一局。先用简单画面把这局游戏跑通，再打磨 3D 桌面和中世纪风格。
 
@@ -10,7 +10,7 @@
 
 ## 现在到哪了
 
-**阶段 4A（3/3）与阶段 4B（6/6）自动综合验收已全部通过，首次用户双人手动试玩已完成并修复旁观退出缺陷。** 两人可在独立服中入座准备、发牌、摸牌、点选出牌/反制、结算并原桌重开，且已通过单张测试 PNG 换肤对比、移包重载原存档及旁观退出双端实测。当前正在确认阶段 **4C · 暂停、重连与换人** 前置权限与边界规则（含对局中下座自动归位），确认后即开始 4C 开发。详见 [当前步骤与交接](TASKS.md#当前步骤与交接)。
+**阶段 4C · 暂停、重连与换人已全部完成并通过自动综合验收（6/6）及用户本地双端手动试玩。** 已验证中场下座点击他椅/桌面自动归位、缺椅补放提示、全员离线真停服重启后暂停冻时与手牌/牌堆一致、手动与自动恢复、主动让座与离线同队替补、防跨席窥牌、二次确认清档不结算及终局房主交接；下一步推进 **4D · 结算与重开**。详见 [当前步骤与交接](TASKS.md#当前步骤与交接)。
 
 - [x] Mac 已装 JDK 17，日常使用的默认 Java 仍是 21。Cursor 已有 Java 和 Gradle 扩展。
 - [x] 确定用 Minecraft Java 版 1.20.1、Forge 47.4.28 和 Java 17 开发。
@@ -55,8 +55,8 @@
 | 3 · 入座 | [x] 两个独立身份抢同椅仅一人成功，关闭面板保留座位，潜行起身释放座位，断线、换桌与拆桌检查通过。对局中的让座属于 4C |
 | 4 · 规则 | [x] 4A.3 已验证固定牌序、极端场景与 10,000 局随机对局（0 异常）；4B.5 已在真实双端独立服验证完整对局、重复/抢回合及上一局请求不影响新局 |
 | 4 · 换肤 | [x] 4B.6 已验证 A 仅替换 1 种测试 PNG（其余 59 种正面与牌背回退默认）、B 保持默认，布局与点击一致、出牌结果一致；移除资源包重载原存档正常继续 |
-| 4 · 恢复 | [ ] 部分离开继续计时，全员离开暂停。分别测试区块重载和重启，点击其他椅子仍能归位。未齐可手动恢复，到齐自动恢复 |
-| 4 · 替补 | [ ] 用第三个身份接替离线玩家，检查接替前后的权限和手牌。旧玩家重连不能夺回席位。对照同队、不同队和缺失团队数据的行为 |
+| 4 · 恢复 | [x] 4C.5 已在真实独立服 + 双端实测中场下座点击他椅/桌面自动归位、拆椅补椅提示、全员下线真停服重启后暂停冻时（剩余毫秒零误差）与手牌一致、手动恢复及到齐自动恢复 |
+| 4 · 替补 | [x] 4C.6 已在真实独立服 + 三客户端（`TableA`/`TableB`/`TableC`）实测主动让座空席接手、离线同队替补原房主（接替前零私牌、接替后继承精确手牌与座位）、防跨席窥牌、二次确认清档不结算及终局房主交接；FTB Teams 真实模组联调待 Windows 整合包实测（阶段 7） |
 | 4 · 结算 | [ ] 重复载入不重复计分。新开重置筹码，续局保留。清档或拆桌不结算未完成对局，历史战绩仍在 |
 | 5 · 展示 | [ ] 检查旁观者实际收到的数据。测试等待时环顾、响应时指针、拖选、Esc 逐层关闭和原版菜单焦点 |
 | 6～7 · 实机 | [ ] 记录界面缩放、资源包、整合包版本、客户端与服务端测试结果，以及已知冲突 |
@@ -80,6 +80,27 @@
 - 在本机 Mac 使用现有 JDK 17 和 Gradle 离线缓存。由本地已退出的 Check211 测试世界各复制一份至 `run/play/saves/Playground` 与 `run/automation/saves/Automation`。两套运行目录共约 40 MB。原 `run/client` 保留。
 - 试玩与自动测试客户端同时进入各自的中文创造世界。试玩端在启动后通过客户端资源重载读到新增测试资源，测试端单独退出后，试玩端仍运行。随后通过本机 JDI 将临时类方法返回值从 1 改为 2，并在同一进程确认生效。两端均已退出。
 - 使用临时验证脚本测试，未手动点击 Cursor 的附加按钮或按 F3 + T。未测试 Windows、数据包重载和游戏业务类的热替换。普通构建与试玩快照已核对不含验证类。用法见 [固定试玩与热更新](README.md#固定试玩与热更新)。
+
+## 阶段 4C 记录
+
+- 2026-12-18 · **4C.6 通过，阶段 4C 全部完成并通过自动综合验收（6/6）。** Mac、Java 17、Forge 47.4.28，隔离目录 `.local/check4c6/`（独立服 `127.0.0.1:25566` + `TableA`/`TableB`/`TableC` 三简体中文客户端，通过 `TeamAccess` 注入 `{TableA, TableC}` 同队关系、`TableB` 非同队，全流程耗时 1 分 18 秒，全部 4 个进程退出码为 0）：
+  - **真问题拦截与修复**：首轮实机抓出两处缺陷并修复——① `ColorCardsSync.handleManage(TAKE_OVER)` 对可空席位操作者调用 `Stream.findFirst()` 导致接替空席时抛出 NPE（已改为判空循环并全库审计无同类问题）；② 二次确认弹窗半透明底板导致下方出牌提示穿透（已改为弹窗期间隐藏底层操作条并使用不透明深色弹窗底板，复核截图 `.local/check4c6/tmpg452d20s/screenshots/confirm_yield.png` 清晰无重叠）；
+  - **Round 1（主动让座、空席接手、防跨席窥牌与二次确认清档）**：`TableB` 二次确认让座后立即下座清空缓存；非同队 `TableC` 旁观（接替前零私牌）二次确认接手空席，自动落座北椅并继承精确 7 张手牌；校验 `TableB` 失去私牌且同局禁止跨席接替 `TableA` 席位；`TableA` 二次确认清空未完成对局，确认不触发结算且保留在座成员重建房间；
+  - **Round 2（离线同队替补原房主与终局房主交接）**：`TableA`（房主南椅）与 `TableB`（北椅）开局后 `TableA` 离线，同队 `TableC` 旁观确认接替前零私牌且具备清档权限，二次确认接替离线房主后自动落座南椅并继承精确 7 张手牌；随后打完至结算，服务端核验被替补原房主 `TableA` 已移出房间、房主按椅位顺序自动交接给北椅 `TableB` 且准备状态清空；
+  - **干净构建与人工试玩**：执行 `./scripts/gradle17 --offline clean test jar` 全绿（根工程 27/27、`engine` 161/161），发布 JAR `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` 共 `318,126` 字节 / 198 个条目，无测试、临时脚本、PNG 或 `devpair` 类。2026-12-18 用户已在本地独立服 + `TableA`/`TableB` 双客户端完成 4C 手动试玩并确认无问题；真实安装 FTB Teams 模组的整合包联调留待阶段 7。
+
+- 2026-12-18 · **4C.5 通过（4C 进行中 5/6）。** Mac、Java 17、Forge 47.4.28，隔离目录 `.local/check4c5/`（独立服 `127.0.0.1:25566` + `TableA`/`TableB` 双简体中文客户端，总耗时 1 分 34 秒，两阶段全部 6 个进程退出码为 0）：
+  - **Phase 1**：`TableB` 对局中潜行下座，点击东椅（非原椅）自动归位回北椅并恢复完整手牌；拆掉北椅后右键桌面保持绑定且不强制进入旁观，补回北椅后右键桌面自动归位；双端下线后服务端自动暂停（`pausedRemainingMs=25259`）并执行真实 `stop` 停服落盘；
+  - **Phase 2**：重启同一服务端读取磁盘 NBT，校验 `TableId`、`RoundId`、顶牌、牌堆、双方手牌与剩余时限（`25259ms == 25259ms`）完全一致且暂停期间零扣秒；`TableA` 重启后点东椅自动回南椅，点击「手动恢复对局」成功恢复计时；再次离座暂停并等 `TableB` 右键桌面归位后验证全员到齐自动恢复；
+  - 目视核对截图 `.local/check4c5/tmp09et5kru/screenshots/paused_after_reload.png`，发现窄窗口下右侧管理按钮列（原 `y=44`）与顶栏居中信息框底边（`y=56`）轻微擦边，已将 `ColorCardsUiLayout.manageButtons` 起始位置下移至 `y=62`（将在 4C.6 三人实机截图复核）。
+
+- 2026-12-18 · **4C.4 通过（4C 进行中 4/6）。** 新增 `TeamAccess`（默认无队伍不互认）与隔离加载的可选 `FtbTeamsBridge`（`dev.gameplat.forge.compat.ftbteams`，经 `ModList.isLoaded("ftbteams")` 加载并在异常时回退 `false`），新增 `MatchPermissions` 完整实现 5 项已确认权限规则；升级 `ColorCardsSnapshot`/`ColorCardsUpdate`/`ColorCardsManageRequest`/`ColorCardsNetwork`（v3）支持空席编码、各席状态（`SEATED`/`AWAY`/`OFFLINE`/`VACANT`）与按接收者计算的 `ManageCaps`；`ColorCardsSync.handleManage` 实现服务端权威校验的 `YIELD`、`CLEAR` 与 `TAKE_OVER`；`ColorCardsUiLayout` 与 `ColorCardsScreen` 新增右侧管理按钮列、居中二次确认弹窗（`Esc` 第 0 层优先取消弹窗）与席位状态展示，同步 11 组中英文语言键。执行 `./scripts/gradle17 --offline test jar` 全绿（根工程 27/27，新增 `MatchPermissionsTest` 2 项；`engine` 161/161；发布 JAR 198 个条目无测试或联调类）。尚未在真实多客户端联机验收（留待 4C.5、4C.6）。
+
+- 2026-12-18 · **4C.3 通过（4C 进行中 3/6）。** 新增 `ActiveMatches`（先离座再下线时同步标记 `OFFLINE`）与 `ColorCardsManageRequest`（`ColorCardsNetwork` v2，服务端校验 `RESUME` 手动恢复）；改造 `ChairInteraction` 与 `RoomViews` 实现对局中右键桌面或任一配套椅子（含他人已坐椅子）按本人绑定自动归位并直接展开对局界面，缺椅时保留绑定并提示补放（且 `TableBlock` 不再以桌信息覆盖该提示）；`SeatEvents` 增加死亡与切维度按在线暂离（`AWAY`）处理；`TableBlockEntity.rebuildRoom` 在结算/清档后按当前真实在座玩家重建房间，原房主缺席或被替补时按物理椅位顺延房主；`ColorCardsUiLayout`/`ColorCardsScreen` 新增暂停态「手动恢复对局」按钮并补齐中英文键。执行 `./scripts/gradle17 --offline test jar` 全绿（根工程 25/25、`engine` 161/161，发布 JAR 187 个条目无测试或联调类）。尚未启动 Minecraft 做真实双端归位与重启实测（留待 4C.5）。
+
+- 2026-12-18 · **4C.2 通过（4C 进行中 2/6）。** 新增 `ColorCardsNbt`（版本化 `CompoundTag` 编解码，使用稳定 `FormatVersion=1`、`GameId="color_cards"`、卡片 ID 与小写颜色键）与 `TableMatchStorage`（隔离保管活跃对局与损坏/未知版本原始 `CompoundTag`），扩展 `ColorCardsSession` 维护席位-椅位映射、替补玩家名记录与脏标回调；接入 `TableBlockEntity`、`TableBlock`（仅真拆桌经 `onRemove -> clearMatchOnBreak` 清档，区块卸载仅清临时座椅保留存档）、`ChairInteraction` 与 `RoomViews`（存在坏档或未知版本时禁止新开覆盖并提示原因），补齐中英文提示键。执行 `./scripts/gradle17 --offline test jar` 全绿（根工程 24/24，新增 `ColorCardsPersistenceTest` 3 项；`engine` 161/161；发布 JAR 183 个条目，无测试或联调类）。尚未在真实服务端停服重启实测世界读写（留待 4C.5）。
+
+- 2026-12-18 · **4C.1 通过（4C 进行中 1/6）。** 已同步确认全部 5 项 4C 权限与边界规则至 `DISCUSSIONS.md` 与 `GAME_DESIGN.md`，并轮换 `TASKS.md` 为阶段 4C 清单。在纯 Java `engine` 新增版本化持久化快照 `ColorCardsSave`（v1）与 `SnapshotException`（区分 `UNSUPPORTED_VERSION` 与 `CORRUPTED`），扩展 `ColorCardsGame` / `ColorCardsRound` / `RoundSeats` / `CardZones` / `Lightning` / `TurnOrder` / `DecisionClock` / `RoundDecisions` / `DecisionTimeout` / `RoundRandom` 支持：无副作用快照导出（不推进随机流）、全员离线暂停态恢复（冻结已耗时间与 122 张牌唯一校验）、主动让座、离线/空席接替、在线暂离拒接、同局防跨席窥牌（跨重启保留）与旧操作者令牌立即失效。执行 `./scripts/gradle17 --offline test` 全部通过（根工程 21/21、`engine` 161/161，新增 `PersistenceAndSeatControlTest` 4 项，含 10,000 局随机回归全过）。尚未接入 MC NBT 读写、自动归位与界面，未启动 Minecraft。
 
 ## 阶段 4B 记录
 

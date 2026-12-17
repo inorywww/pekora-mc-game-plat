@@ -6,6 +6,8 @@ import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.room.GameRoom.Member;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
@@ -13,27 +15,59 @@ import java.util.function.LongSupplier;
 public final class ColorCardsGame {
     public record Reply(boolean accepted, boolean announceOne) {}
 
-    private final UUID id = UUID.randomUUID();
+    private final UUID id;
     private final RoundSeats seats;
     private final ColorCardsRound round;
 
     public static ColorCardsGame start(List<Member> members, long seed) {
         RoundSeats seats = new RoundSeats(members);
-        return new ColorCardsGame(seats, RoundRandom.seeded(seed, seats.clockwise()),
+        return new ColorCardsGame(UUID.randomUUID(), seats, RoundRandom.seeded(seed, seats.clockwise()),
                 DecisionTimeout.MONOTONIC_MILLIS);
     }
 
     public static ColorCardsGame start(List<Member> members, RoundRandom random, LongSupplier clockMillis) {
-        return new ColorCardsGame(new RoundSeats(members), random, clockMillis);
+        return new ColorCardsGame(UUID.randomUUID(), new RoundSeats(members), random, clockMillis);
     }
 
-    private ColorCardsGame(RoundSeats seats, RoundRandom random, LongSupplier clockMillis) {
+    public static ColorCardsGame restore(ColorCardsSave save) throws SnapshotException {
+        return restore(save, DecisionTimeout.MONOTONIC_MILLIS);
+    }
+
+    public static ColorCardsGame restore(ColorCardsSave save, LongSupplier clockMillis) throws SnapshotException {
+        ColorCardsRound.Restored restored = ColorCardsRound.restore(save, clockMillis);
+        return new ColorCardsGame(restored.roundId(), restored.seats(), restored.round());
+    }
+
+    private ColorCardsGame(UUID id, RoundSeats seats, RoundRandom random, LongSupplier clockMillis) {
+        this.id = id;
         this.seats = seats;
-        round = new ColorCardsRound(id, seats, random, clockMillis);
+        this.round = new ColorCardsRound(id, seats, random, clockMillis);
+    }
+
+    private ColorCardsGame(UUID id, RoundSeats seats, ColorCardsRound round) {
+        this.id = id;
+        this.seats = seats;
+        this.round = round;
+    }
+
+    public ColorCardsSave exportSnapshot() {
+        return round.exportSave(id, seats);
     }
 
     public ColorCardsView view(UUID viewer) {
         return RoundViews.forPlayer(id, seats, round, viewer);
+    }
+
+    public OptionalInt seatOf(UUID player) {
+        return seats.seatOf(player);
+    }
+
+    public Optional<Presence> presence(int seat) {
+        return seats.contains(seat) ? Optional.ofNullable(round.presence(seat)) : Optional.empty();
+    }
+
+    public boolean isVacant(int seat) {
+        return seats.isVacant(seat);
     }
 
     public boolean tick() {
@@ -47,6 +81,37 @@ public final class ColorCardsGame {
 
     public boolean resume(UUID player) {
         return seats.clockwise().stream().anyMatch(seat -> seats.controls(player, seat) && round.resumeBy(seat));
+    }
+
+    /** 在座参与者主动让出自己的席位，立刻撤销其操作权与私牌可见性。 */
+    public boolean yieldSeat(UUID actor) {
+        if (round.isSettled() || actor == null) return false;
+        var seatOpt = seats.seatOf(actor);
+        if (seatOpt.isEmpty()) return false;
+        int seat = seatOpt.getAsInt();
+        if (!round.seated(seat)) return false;
+        seats.vacate(seat);
+        round.onSeatVacated(seat);
+        return true;
+    }
+
+    /**
+     * 检查候选人是否可接替指定席位。
+     * 空席允许任意未跨席的候选人接手；离线席位仅在宿主确认同队权限（allowOfflineReplacement）后允许接替。
+     * 在座或在线暂离（AWAY）席位绝不允许强行接替。
+     */
+    public boolean canTakeOver(int seat, UUID candidate, boolean allowOfflineReplacement) {
+        if (round.isSettled() || !seats.contains(seat) || !seats.canBind(candidate, seat)) return false;
+        if (seats.isVacant(seat)) return true;
+        return allowOfflineReplacement && round.presence(seat) == Presence.OFFLINE;
+    }
+
+    /** 接替空席或离线席位：新操作者立即置为在座，旧操作者的权限与在途令牌立即失效。 */
+    public boolean takeOverSeat(int seat, UUID newOperator, boolean allowOfflineReplacement) {
+        if (!canTakeOver(seat, newOperator, allowOfflineReplacement)) return false;
+        seats.assign(seat, newOperator);
+        round.onSeatTakenOver(seat);
+        return true;
     }
 
     public Reply play(UUID actor, Token token, List<String> ids) {

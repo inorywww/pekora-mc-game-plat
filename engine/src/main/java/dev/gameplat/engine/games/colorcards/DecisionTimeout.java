@@ -1,18 +1,35 @@
 package dev.gameplat.engine.games.colorcards;
 
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 /** 时限与到期动作在开窗时固定，后续查询不会重置计时。 */
 enum DecisionTimeout {
-    NORMAL(30), KEEP(10), COLOR(10), BONUS(10),
-    ORDINARY(15), LIGHTNING(10), UNDEFENDED_ORDINARY(2), UNDEFENDED_LIGHTNING(2);
+    NORMAL("normal", 30),
+    KEEP("keep", 10),
+    COLOR("color", 10),
+    BONUS("bonus", 10),
+    ORDINARY("ordinary", 15),
+    LIGHTNING("lightning", 10),
+    UNDEFENDED_ORDINARY("undefended_ordinary", 2),
+    UNDEFENDED_LIGHTNING("undefended_lightning", 2);
 
     static final LongSupplier MONOTONIC_MILLIS = () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+    final String key;
     final long millis;
 
-    DecisionTimeout(int seconds) {
+    DecisionTimeout(String key, int seconds) {
+        this.key = key;
         millis = TimeUnit.SECONDS.toMillis(seconds);
+    }
+
+    static Optional<DecisionTimeout> fromKey(String key) {
+        if (key == null) return Optional.empty();
+        for (DecisionTimeout value : values()) {
+            if (value.key.equals(key)) return Optional.of(value);
+        }
+        return Optional.empty();
     }
 
     static DecisionTimeout forResponse(PenaltyResponse source, boolean hasDefense) {
