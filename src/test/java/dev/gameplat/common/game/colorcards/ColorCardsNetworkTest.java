@@ -1,0 +1,241 @@
+package dev.gameplat.common.game.colorcards;
+
+import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
+import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
+import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate.Panel;
+import dev.gameplat.engine.games.colorcards.ColorCards;
+import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.RoundRandom;
+import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.room.GameRoom;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.After;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.Assert.*;
+
+public class ColorCardsNetworkTest {
+    private static final ResourceLocation DIM = ResourceLocation.tryParse("minecraft:overworld");
+    private static final BlockPos POS = new BlockPos(12, 64, -8);
+    private static final UUID TABLE_ID = new UUID(20, 1);
+    private static final UUID HOST = new UUID(0, 1);
+    private static final UUID GUEST = new UUID(0, 2);
+    private static final UUID WATCHER = new UUID(0, 99);
+
+    private long now = 10_000L;
+
+    @After
+    public void cleanup() {
+        ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+    }
+
+    @Test
+    public void perRecipientPacketsIsolatePrivateHandsAndSpectatorPayload() {
+        var session = startScripted();
+        var hostPacket = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, HOST)), Panel.OPEN));
+        var guestPacket = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, GUEST)), Panel.OPEN));
+        var watchPacket = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, WATCHER)), Panel.OPEN));
+
+        var hostSnap = hostPacket.update().snapshot().orElseThrow();
+        var guestSnap = guestPacket.update().snapshot().orElseThrow();
+        var watchSnap = watchPacket.update().snapshot().orElseThrow();
+
+        // 公共信息三方一致，旁观者包不携带任何私牌字节。
+        assertEquals(hostSnap.table(), guestSnap.table());
+        assertEquals(hostSnap.table(), watchSnap.table());
+        assertEquals(hostSnap.seats(), watchSnap.seats());
+        assertTrue(watchSnap.personal().isEmpty());
+        assertTrue("Spectator payload should be strictly smaller than player payload",
+                watchPacket.bytes() < guestPacket.bytes() && guestPacket.bytes() < hostPacket.bytes());
+
+        // 玩家 A 与玩家 B 各自仅收到自己的 7 张牌，完全互斥。
+        var hostHand = hostSnap.personal().orElseThrow().hand();
+        var guestHand = guestSnap.personal().orElseThrow().hand();
+        assertEquals(7, hostHand.size());
+        assertEquals(7, guestHand.size());
+        assertTrue(hostHand.stream().noneMatch(guestHand::contains));
+        assertTrue(hostSnap.personal().orElseThrow().decision().isPresent());
+        assertTrue(guestSnap.personal().orElseThrow().decision().isEmpty());
+    }
+
+    @Test
+    public void colorChoiceAnnouncementSettlementAndClearRoundTrip() {
+        var session = startScripted();
+        // 先出万能摸四进入选色，验证选色决策包往返。
+        var tok = session.view(HOST).personal().orElseThrow().decision().orElseThrow().token();
+        assertTrue(session.play(HOST, tok, List.of("none/wild_draw_four/1")).accepted());
+        var colorSnap = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, HOST)), Panel.KEEP))
+                .update().snapshot().orElseThrow();
+        assertEquals(List.of(CardColor.RED, CardColor.YELLOW, CardColor.BLUE, CardColor.GREEN),
+                colorSnap.personal().orElseThrow().decision().orElseThrow().colorChoices());
+        assertTrue(session.chooseColor(HOST,
+                colorSnap.personal().orElseThrow().decision().orElseThrow().token(), CardColor.RED).accepted());
+
+        // GUEST 接受 +4，HOST 连出 5 张顺子剩 1 张触发报单，核对报单序号与玩家编码。
+        assertTrue(session.act(GUEST,
+                session.view(GUEST).personal().orElseThrow().decision().orElseThrow().token(),
+                Action.ACCEPT_PENALTY).accepted());
+        assertTrue(session.play(HOST,
+                session.view(HOST).personal().orElseThrow().decision().orElseThrow().token(),
+                List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")).announceOne());
+        var announceSnap = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, WATCHER)), Panel.KEEP))
+                .update().snapshot().orElseThrow();
+        assertEquals(1L, announceSnap.announceSeq());
+        assertEquals(Optional.of(HOST), announceSnap.announcedPlayer());
+
+        // GUEST 打一张红 8，HOST 打最后一张红 5 终局结算，验证结算包不含 table/personal。
+        assertTrue(session.play(GUEST,
+                session.view(GUEST).personal().orElseThrow().decision().orElseThrow().token(),
+                List.of("red/8/1")).accepted());
+        assertTrue(session.play(HOST,
+                session.view(HOST).personal().orElseThrow().decision().orElseThrow().token(),
+                List.of("red/5/1")).accepted());
+        var settledSnap = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, HOST)), Panel.KEEP))
+                .update().snapshot().orElseThrow();
+        assertTrue(settledSnap.table().isEmpty());
+        assertTrue(settledSnap.personal().isEmpty());
+        assertTrue(settledSnap.settlement().isPresent());
+
+        // 空更新清除包往返。
+        var clear = encodeAndDecode(new ColorCardsUpdate(Optional.empty(), Panel.CLOSE)).update();
+        assertTrue(clear.snapshot().isEmpty());
+        assertEquals(Panel.CLOSE, clear.panel());
+    }
+
+    @Test
+    public void actionRequestRoundTripAndRejectsOversizedSelection() {
+        var session = startScripted();
+        var tok = session.view(HOST).personal().orElseThrow().decision().orElseThrow().token();
+        for (var req : List.of(
+                ColorCardsActionRequest.play(TABLE_ID, tok, List.of("red/0/1", "red/1/1", "red/2/1")),
+                ColorCardsActionRequest.chooseColor(TABLE_ID, tok, CardColor.GREEN),
+                ColorCardsActionRequest.simple(TABLE_ID, tok, Action.DRAW),
+                ColorCardsActionRequest.simple(TABLE_ID, tok, Action.ACCEPT_LIGHTNING))) {
+            var buf = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                req.encode(buf);
+                assertEquals(req, ColorCardsActionRequest.decode(buf));
+                assertEquals(0, buf.readableBytes());
+            } finally {
+                buf.release();
+            }
+        }
+
+        // 构造恶意超过 5 张的选牌请求，解码时必须拒绝。
+        var malicious = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            malicious.writeUUID(TABLE_ID);
+            malicious.writeUUID(tok.roundId());
+            malicious.writeVarLong(tok.number());
+            malicious.writeVarInt(tok.seat());
+            malicious.writeEnum(Action.PLAY);
+            malicious.writeVarInt(6);
+            assertThrows(IllegalArgumentException.class, () -> ColorCardsActionRequest.decode(malicious));
+        } finally {
+            malicious.release();
+        }
+    }
+
+    @Test
+    public void clientCacheAndSecondLevelSyncThrottleBehaveCorrectly() {
+        var session = startScripted();
+        var snap1 = ColorCardsSync.project(DIM, POS, session, HOST);
+        now += 400L; // 30000ms -> 29600ms，向上取整均为 30 秒，不重复发包。
+        var snap2 = ColorCardsSync.project(DIM, POS, session, HOST);
+        assertTrue(snap2.sameSyncState(snap1));
+        now += 650L; // 28950ms，跨至 29 秒，需要同步。
+        var snap3 = ColorCardsSync.project(DIM, POS, session, HOST);
+        assertFalse(snap3.sameSyncState(snap1));
+
+        // 展开、收起、KEEP 不重开、再次 OPEN 重开。
+        ClientColorCards.replace(Optional.of(snap1), Panel.OPEN);
+        assertTrue(ClientColorCards.expanded());
+        assertTrue(ClientColorCards.hasActiveMatch());
+        ClientColorCards.collapse();
+        assertFalse(ClientColorCards.expanded());
+        ClientColorCards.replace(Optional.of(snap3), Panel.KEEP);
+        assertFalse(ClientColorCards.expanded());
+        ClientColorCards.replace(Optional.of(snap3), Panel.OPEN);
+        assertTrue(ClientColorCards.expanded());
+
+        // 模拟结算关闭：各自关闭后同局结算不再重开，但新局开始自动清除旧关闭标记。
+        var settled = new ColorCardsSnapshot(DIM, POS, TABLE_ID, snap1.roundId(), snap1.seats(),
+                Optional.empty(), Optional.empty(),
+                Optional.of(new dev.gameplat.engine.games.colorcards.Settlement(snap1.roundId(), List.of())),
+                0L, Optional.empty());
+        ClientColorCards.replace(Optional.of(settled), Panel.KEEP);
+        assertTrue(ClientColorCards.hasVisibleSettlement());
+        ClientColorCards.dismissSettlement();
+        assertFalse(ClientColorCards.hasVisibleSettlement());
+        assertFalse(ClientColorCards.expanded());
+        ClientColorCards.replace(Optional.of(settled), Panel.KEEP);
+        assertFalse(ClientColorCards.hasVisibleSettlement());
+
+        var nextRound = startScripted();
+        var nextSnap = ColorCardsSync.project(DIM, POS, nextRound, HOST);
+        ClientColorCards.replace(Optional.of(nextSnap), Panel.OPEN);
+        assertTrue(ClientColorCards.expanded());
+        assertTrue(ClientColorCards.hasActiveMatch());
+
+        ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+        assertTrue(ClientColorCards.current().isEmpty());
+        assertFalse(ClientColorCards.expanded());
+    }
+
+    private ColorCardsSession startScripted() {
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(HOST, 0);
+        room.join(GUEST, 2);
+        var ids = new ArrayList<>(List.of(
+                "none/wild_draw_four/1", "red/8/1",
+                "red/0/1", "red/9/1",
+                "red/1/1", "blue/0/1",
+                "red/2/1", "blue/1/1",
+                "red/3/1", "blue/2/1",
+                "red/4/1", "blue/3/1",
+                "red/5/1", "blue/4/1",
+                "red/7/1"));
+        for (Card card : StandardDeck.cards()) {
+            if (!ids.contains(card.id())) ids.add(card.id());
+        }
+        var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
+        var random = RoundRandom.scripted(42L, seats, ids, seats.get(0), List.of());
+        return ColorCardsSession.start(TABLE_ID, room.members(),
+                Map.of(HOST, "Alice", GUEST, "Bob"), random, () -> now, room::resetReadiness);
+    }
+
+    private record Encoded(ColorCardsUpdate update, int bytes) {}
+
+    private static Encoded encodeAndDecode(ColorCardsUpdate sent) {
+        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            sent.encode(buf);
+            int size = buf.readableBytes();
+            var decoded = ColorCardsUpdate.decode(buf);
+            assertEquals(sent, decoded);
+            assertEquals(0, buf.readableBytes());
+            return new Encoded(decoded, size);
+        } finally {
+            buf.release();
+        }
+    }
+}

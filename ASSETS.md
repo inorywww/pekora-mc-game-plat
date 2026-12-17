@@ -71,6 +71,19 @@
 | 已准备提示 | `RoomClientEvents.drawReadyHint` 调用 `RoomPanel.drawReadyHint`，左上角留 8 个 GUI 单位，暗底绿字显示玩法、人数和已准备。原型为项目自行绘制，复用原版字体和房间翻译，无外部素材；后续换皮保留文字自适应和矩形回退 |
 | 开局校验反馈 | `RoomPanel.drawAction` 在原按钮区域绘制不可点击的暗底绿字，复用原版字体和 `gui.pekora_game_plat.room.start_accepted`，无需新增贴图 |
 
+## 四色牌牌面与换肤约定
+
+四色牌布局、输入判定与外观绘制相互独立，默认由代码程序绘制卡面，并允许资源包按牌面逐张替换。
+
+| 对象 | 位置与约定 |
+| --- | --- |
+| 手牌布局与命中 | [CardHandLayout](src/main/java/dev/gameplat/common/client/colorcards/CardHandLayout.java) 单牌布局尺寸为 **36×52** GUI 单位（宽高比 9:13），默认间距 4，牌多时重叠至最小步进 18 并启用横向滚动；选中上移 12，悬停上移 5。点击命中自右向左按同一矩形边界判定，**不受 PNG 像素尺寸影响** |
+| 选牌状态机 | [HandSelection](src/main/java/dev/gameplat/common/client/colorcards/HandSelection.java) 保留逐张点选顺序，排序不改变序号；取消中间牌导致组合失效时保留选择、禁用出牌并提示原因，换回合或超时自动清除 |
+| 牌面资源路径 | [CardTextures](src/main/java/dev/gameplat/common/client/colorcards/CardTextures.java) 按 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png` 查找正面覆盖图，`<color>` 为 `red`、`yellow`、`blue`、`green`、`none`，`<face>` 为 `0`～`9`、`reverse`、`skip`、`draw_two`、`clear_color`、`wild`、`wild_draw_four`、`shield`、`lightning`。同牌面两张副本共享同一路径（共 60 张正面） |
+| 牌背资源路径 | `assets/pekora_game_plat/textures/gui/color_cards/card_back.png` |
+| 推荐规格与回退 | 推荐 PNG 尺寸为 **72×104 px**（或 36×52、144×208 等 9:13 比例）。[CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/CardFaceRenderer.java) 在原布局矩形内拉伸绘制存在覆盖图的牌，缺失某张图时按牌回退程序绘制；禁用遮罩、悬停边框与选中金色边框/序号徽章独立叠加在最上层 |
+| 重载刷新 | [ClientResourceRegistration](src/main/java/dev/gameplat/forge/client/ClientResourceRegistration.java) 监听资源重载（F3 + T）自动清空路径存在性缓存，切换或移除资源包无需改代码或重建对局 |
+
 ## 后续制作清单
 
 以下为制作目标。未确定的文件名、像素尺寸和资源键在对应功能落地时填写，避免美术按假定规格批量出图。
@@ -100,6 +113,6 @@
 - [ ] 四向摆放、桌边交互、椅面高度、坐姿和碰撞与替换前一致，旧存档可继续使用。
 - [ ] 检查物品栏、手持、掉落物及破坏粒子，确认无缺失纹理或重复模型。
 - [ ] 调整 GUI 缩放，检查中英文、长名称、按钮边界、悬停和实际点击位置。
-- [ ] 只替换一张牌，其他牌保留程序绘制。移除资源包并重载后恢复原样。
-- [ ] 两个客户端使用不同外观，出牌结果、选中区域和手牌隐私保持一致。
+- [x] 只替换一张牌，其他牌保留程序绘制。移除资源包并重载后恢复原样。
+- [x] 两个客户端使用不同外观，出牌结果、选中区域和手牌隐私保持一致。
 - [ ] 检查最终 JAR，确认未包含设计稿和源工程，记录替换前后的包体积。

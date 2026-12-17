@@ -1,5 +1,7 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.game.colorcards.ColorCardsSession;
+import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.registry.GameDefinition;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
@@ -11,6 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nullable;
 import java.util.HashSet;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -20,6 +24,7 @@ public final class TableBlockEntity extends BlockEntity {
     private UUID tableId;
     private final GameDefinition game;
     private GameRoom room;
+    @Nullable private ColorCardsSession session;
     private final Set<SeatEntity> occupied = new HashSet<>();
 
     public TableBlockEntity(BlockEntityType<TableBlockEntity> type, BlockPos pos, BlockState state,
@@ -52,12 +57,41 @@ public final class TableBlockEntity extends BlockEntity {
         return null;
     }
 
+    public boolean hasActiveMatch() {
+        return session != null && session.isActive();
+    }
+
+    public Optional<ColorCardsSession> activeSession() {
+        return hasActiveMatch() ? Optional.of(session) : Optional.empty();
+    }
+
+    public Optional<ColorCardsSession> latestSession() {
+        return Optional.ofNullable(session);
+    }
+
+    /** 仅在房主开局校验通过后调用。新对局会替换旧结算，终局自动复位准备状态。 */
+    public ColorCardsSession startColorCards(Map<UUID, String> names, long seed) {
+        var currentRoom = room();
+        session = ColorCardsSession.start(tableId(), currentRoom.members(), names, seed, currentRoom::resetReadiness);
+        return session;
+    }
+
+    public void serverTick() {
+        if (session != null && session.isActive()) {
+            session.tick();
+        }
+    }
+
     void track(SeatEntity seat) {
         occupied.add(seat);
     }
 
-    void release(SeatEntity seat, UUID playerId) {
-        if (occupied.remove(seat)) room.leave(playerId);
+    void release(SeatEntity seat, UUID playerId, boolean offline) {
+        if (!occupied.remove(seat)) return;
+        if (session != null && session.isActive()) {
+            session.updatePresence(playerId, offline ? Presence.OFFLINE : Presence.AWAY);
+        }
+        if (room != null) room.leave(playerId);
     }
 
     private void clearSeats(boolean unloading) {
@@ -77,6 +111,8 @@ public final class TableBlockEntity extends BlockEntity {
 
     @Override
     public void setRemoved() {
+        // 拆桌直接清除当前对局与旧结算，不触发结算回调。
+        session = null;
         clearSeats(false);
         super.setRemoved();
     }

@@ -1,0 +1,52 @@
+package dev.gameplat.common.game.colorcards.network;
+
+import dev.gameplat.engine.games.colorcards.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.Settlement;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * 面向单个接收者的四色牌网络视图快照。
+ * 只携带公开桌面与接收者本人的手牌/合法操作，绝不包含完整牌序或其他席位私牌。
+ */
+public record ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
+                                 List<SeatEntry> seats, Optional<ColorCardsView.Table> table,
+                                 Optional<ColorCardsView.Personal> personal, Optional<Settlement> settlement,
+                                 long announceSeq, Optional<UUID> announcedPlayer) {
+    public record SeatEntry(int seat, UUID playerId, String name, int remaining) {}
+
+    public ColorCardsSnapshot {
+        center = center.immutable();
+        seats = List.copyOf(seats);
+    }
+
+    /** 将毫秒剩余时间折叠为向上取整秒数，用于判断状态未变时是否跨秒需重发。 */
+    public boolean sameSyncState(ColorCardsSnapshot other) {
+        if (other == null) return false;
+        if (!dimension.equals(other.dimension) || !center.equals(other.center)
+                || !tableId.equals(other.tableId) || !roundId.equals(other.roundId)
+                || !seats.equals(other.seats) || !personal.equals(other.personal)
+                || !settlement.equals(other.settlement) || announceSeq != other.announceSeq
+                || !announcedPlayer.equals(other.announcedPlayer)) {
+            return false;
+        }
+        if (table.isEmpty() != other.table.isEmpty()) return false;
+        if (table.isEmpty()) return true;
+        var a = table.get();
+        var b = other.table.get();
+        return a.top().equals(b.top()) && a.colors().equals(b.colors())
+                && a.stockSize() == b.stockSize() && a.actingSeat() == b.actingSeat()
+                && a.clockwise() == b.clockwise() && a.penalty() == b.penalty()
+                && a.lightningPower() == b.lightningPower() && a.lightningHit() == b.lightningHit()
+                && a.paused() == b.paused()
+                && ceilSeconds(a.remainingMillis()) == ceilSeconds(b.remainingMillis());
+    }
+
+    public static long ceilSeconds(long millis) {
+        return millis <= 0 ? 0 : (millis + 999L) / 1000L;
+    }
+}

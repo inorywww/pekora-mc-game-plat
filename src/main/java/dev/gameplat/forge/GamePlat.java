@@ -2,6 +2,7 @@ package dev.gameplat.forge;
 
 import com.mojang.logging.LogUtils;
 import dev.gameplat.engine.registry.BuiltInGames;
+import dev.gameplat.forge.network.ColorCardsNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
 import dev.gameplat.forge.registry.FurnitureRegistry;
 import dev.gameplat.forge.registry.SeatRegistry;
@@ -14,6 +15,7 @@ public final class GamePlat {
 
     public GamePlat(FMLJavaModLoadingContext context) {
         RoomNetwork.register();
+        ColorCardsNetwork.register();
         FurnitureRegistry.register(context.getModEventBus());
         SeatRegistry.register(context.getModEventBus());
         LogUtils.getLogger().info("Pekora Game Plat initialized. Registered games: {}", BuiltInGames.REGISTRY.ids());

@@ -24,6 +24,7 @@ public final class SeatEntity extends Entity {
     @Nullable private TableBlockEntity table;
     // 只在服务端使用。新座位随机起号，换座或确认准备操作后旧请求失效。
     private long readyRevision;
+    private boolean loggingOut;
 
     long readyRevision() {
         return readyRevision;
@@ -39,7 +40,7 @@ public final class SeatEntity extends Entity {
     }
 
     @Nullable
-    TableBlockEntity table() {
+    public TableBlockEntity table() {
         return table;
     }
 
@@ -50,7 +51,7 @@ public final class SeatEntity extends Entity {
     void changeChair(ServerPlayer player, @Nullable TableBlockEntity target, BlockPos chair, Direction facing) {
         advanceReadyRevision();
         if (table != target) {
-            if (table != null) table.release(this, player.getUUID());
+            if (table != null) table.release(this, player.getUUID(), false);
             table = target;
             if (table != null) table.track(this);
         }
@@ -66,6 +67,12 @@ public final class SeatEntity extends Entity {
     public void dismountAndDiscard() {
         ejectPassengers();
         discard();
+    }
+
+    /** 玩家下线时使用，让对局按离线 5 秒规则而非在线暂离处理。 */
+    public void dismountForLogout() {
+        loggingOut = true;
+        dismountAndDiscard();
     }
 
     public SeatEntity(EntityType<? extends SeatEntity> type, Level level) {
@@ -107,9 +114,10 @@ public final class SeatEntity extends Entity {
     protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
         if (table != null) {
-            table.release(this, passenger.getUUID());
+            table.release(this, passenger.getUUID(), loggingOut);
             table = null;
         }
+        loggingOut = false;
     }
 
     @Override

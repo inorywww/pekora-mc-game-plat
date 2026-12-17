@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.game.colorcards.ColorCardsSync;
 import dev.gameplat.common.network.ReadyRequest;
 import dev.gameplat.common.network.RoomUpdate.Panel;
 import dev.gameplat.common.network.RoomView;
@@ -10,10 +11,12 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** 服务端只订阅当前乘坐或主动查看的桌子，不遍历世界里的所有桌子。 */
 public final class RoomViews {
@@ -31,7 +34,12 @@ public final class RoomViews {
         } else {
             WATCHING.put(player, new WeakReference<>(table));
         }
-        PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
+        // 对局进行中通知对局同步展开，准备阶段则打开准备面板。
+        if (table.hasActiveMatch()) {
+            ColorCardsSync.inspect(player, table);
+        } else {
+            PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
+        }
     }
 
     static void seated(ServerPlayer player, TableBlockEntity table) {
@@ -52,7 +60,7 @@ public final class RoomViews {
         if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)
                 || seat.readyRevision() != request.revision()) return;
         var table = seat.table();
-        if (table == null || !table.tableId().equals(request.tableId())) return;
+        if (table == null || table.hasActiveMatch() || !table.tableId().equals(request.tableId())) return;
         // 重新验证世界、实际乘坐和本人当前允许的操作，不能信任客户端缓存的按钮。
         if (current(player).flatMap(ReadyRequest::from).filter(request::equals).isEmpty()) return;
         if (!table.room().setReady(player.getUUID(), request.ready())) return;
@@ -63,13 +71,36 @@ public final class RoomViews {
     public static void handleStart(ServerPlayer player, StartRequest request) {
         if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)) return;
         var table = seat.table();
-        if (table == null || !table.tableId().equals(request.tableId())) return;
+        if (table == null || table.hasActiveMatch() || !table.tableId().equals(request.tableId())) return;
         // 从实际乘坐重新投影，校验本桌全部物理席位，不能只按旧视图里的房主身份放行。
-        if (current(player).flatMap(StartRequest::from).filter(request::equals).isEmpty()) return;
-        table.room().requestStart(player.getUUID(), request.revision());
+        var view = current(player);
+        if (view.flatMap(StartRequest::from).filter(request::equals).isEmpty()) return;
+
+        var seats = new BlockPos[TableSeats.CAPACITY];
+        for (var physical : TableSeats.at(player.level(), table.getBlockPos())) {
+            seats[physical.index()] = physical.chair();
+        }
+        var names = new HashMap<UUID, String>();
+        var seatedPlayers = new ArrayList<ServerPlayer>();
+        for (var member : table.room().members()) {
+            var chair = seats[member.chairIndex()];
+            var rider = chair == null ? null : table.occupant(chair);
+            if (rider == null || !rider.getUUID().equals(member.playerId())) return;
+            names.put(member.playerId(), rider.getGameProfile().getName());
+            seatedPlayers.add(rider);
+        }
+
+        if (!table.room().requestStart(player.getUUID(), request.revision())) return;
+        table.startColorCards(names, ThreadLocalRandom.current().nextLong());
+        // 服务端确认开局后收起全员准备面板，直接通知对局通道展开。
+        for (var participant : seatedPlayers) {
+            PENDING.put(participant, new PanelRequest(table.tableId(), Panel.CLOSE));
+        }
+        ColorCardsSync.onMatchStarted(table, seatedPlayers);
     }
 
-    public static Optional<RoomView> current(ServerPlayer player) {
+    /** 供准备面板和对局同步共用的桌子订阅入口，保持同一套距离与有效性校验。 */
+    public static Optional<TableBlockEntity> subscribedTable(ServerPlayer player) {
         TableBlockEntity table;
         if (player.isPassenger()) {
             WATCHING.remove(player);
@@ -88,6 +119,14 @@ public final class RoomViews {
             WATCHING.remove(player);
             return Optional.empty();
         }
+        return Optional.of(table);
+    }
+
+    public static Optional<RoomView> current(ServerPlayer player) {
+        var resolved = subscribedTable(player);
+        if (resolved.isEmpty()) return Optional.empty();
+        var table = resolved.get();
+        if (table.hasActiveMatch()) return Optional.empty();
 
         int mask = 0;
         var chairs = new BlockPos[TableSeats.CAPACITY];

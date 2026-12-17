@@ -47,9 +47,18 @@ final class ChairInteraction {
         var facing = level.getBlockState(chair).getValue(GameChairBlock.FACING);
         SeatEntity current = player.getVehicle() instanceof SeatEntity mount ? mount : null;
         if (current != null && (current.isRemoved() || current.getFirstPassenger() != player)) return;
+        // 开局后禁止同桌或跨桌直接换座，离座须潜行起身；进行中的桌子也不接受开局后直接入座。
+        if (current != null && current.table() != null && current.table().hasActiveMatch()) {
+            unavailable(player);
+            return;
+        }
+        TableBlockEntity table = place == null ? null : place.table();
+        if (table != null && table.hasActiveMatch()) {
+            unavailable(player);
+            return;
+        }
 
         // 同桌只移动椅位。跨桌先取得新房间席位，失败时原房间完全不变。
-        TableBlockEntity table = place == null ? null : place.table();
         if (place != null) {
             var room = table.room();
             boolean accepted = current != null && current.belongsTo(table)

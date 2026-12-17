@@ -15,7 +15,7 @@ public final class SeatEvents {
         // Forge 在保存玩家位置前通知退出，此时仍能选择椅子旁的安全落点。
         var player = event.getEntity();
         if (!player.level().isClientSide && player.getVehicle() instanceof SeatEntity seat) {
-            seat.dismountAndDiscard();
+            seat.dismountForLogout();
         }
     }
 }
