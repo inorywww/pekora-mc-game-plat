@@ -127,11 +127,10 @@ public final class ColorCardsGame {
         var window = window(token);
         return reply(switch (action) {
             case DRAW -> round.draw(actor, window);
-            case KEEP -> round.keep(actor, window);
             case PASS_BONUS -> round.passBonus(actor, window);
             case ACCEPT_LIGHTNING -> round.acceptLightning(actor, window);
             case ACCEPT_PENALTY -> round.acceptPenalty(actor, window);
-            case PLAY, CHOOSE_COLOR -> ColorCardsRound.Result.REJECTED;
+            case KEEP, PLAY, CHOOSE_COLOR -> ColorCardsRound.Result.REJECTED;
         });
     }
 

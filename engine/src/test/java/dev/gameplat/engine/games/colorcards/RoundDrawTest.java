@@ -31,7 +31,6 @@ public class RoundDrawTest {
         assertEquals(REJECTED, round.play(A, before, List.of("red/0/2")));
         assertEquals(REJECTED, round.play(A, next, List.of("red/0/2")));
         assertEquals(next, round.current().orElseThrow());
-        assertTrue(round.drawnChoice().isEmpty());
         assertEquals(PLAYED, playRed(round, B, 8));
         assertEquals(PLAYED, round.play(A, round.current().orElseThrow(), List.of("red/0/2")));
         round.verifyOwnership();
@@ -80,7 +79,6 @@ public class RoundDrawTest {
         var old = round.current().orElseThrow();
         assertEquals(KEPT, round.draw(A, old));
         assertEquals(0, round.current().orElseThrow().seat());
-        assertTrue(round.drawnChoice().isEmpty());
         assertEquals("green/1/1", round.hand(2).get(7).id());
         assertEquals(REJECTED, round.play(A, old, List.of("red/1/1")));
         assertEquals("red/7/1", round.top().id());

@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
@@ -15,6 +16,8 @@ import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
 
@@ -55,6 +58,17 @@ public class ColorCardsUiLayoutTest {
         assertEquals(ButtonKind.CONFIRM_PLAY,
                 ColorCardsUiLayout.hitButton(after, after.get(0).x() + 5, after.get(0).y() + 5).orElseThrow().kind());
         assertNonOverlapping(after);
+
+        // 1b. 牌堆耗尽（无 DRAW 动作）：仅显示确认出牌与清空按钮，不提供摸牌或保留按钮。
+        var noDrawSelection = new HandSelection();
+        var noDraw = snapshot(Set.of(Action.PLAY), List.of(card("red/5/1")), true, List.of(), hand);
+        var noDrawBtns = ColorCardsUiLayout.actionButtons(480, 200, noDraw, noDrawSelection.evaluate(noDraw));
+        assertEquals(List.of(ButtonKind.CONFIRM_PLAY), noDrawBtns.stream().map(b -> b.kind()).toList());
+        assertTrue(noDrawSelection.toggle(noDraw, card("red/5/1")));
+        var noDrawSelected = ColorCardsUiLayout.actionButtons(480, 200, noDraw, noDrawSelection.evaluate(noDraw));
+        assertEquals(List.of(ButtonKind.CONFIRM_PLAY, ButtonKind.CLEAR_SELECTION),
+                noDrawSelected.stream().map(b -> b.kind()).toList());
+        assertNonOverlapping(noDrawSelected);
 
         // 2. 万能选色：展示红黄蓝绿四个启用按钮。
         var chooseColor = snapshot(Set.of(Action.CHOOSE_COLOR), List.of(), false,
@@ -122,9 +136,15 @@ public class ColorCardsUiLayoutTest {
 
     @Test
     public void zhCnAndEnUsLanguageFilesHaveIdenticalKeys() throws Exception {
-        Set<String> zhKeys = readKeys("/assets/pekora_game_plat/lang/zh_cn.json");
-        Set<String> enKeys = readKeys("/assets/pekora_game_plat/lang/en_us.json");
+        JsonObject zh = readJson("/assets/pekora_game_plat/lang/zh_cn.json");
+        JsonObject en = readJson("/assets/pekora_game_plat/lang/en_us.json");
+        Set<String> zhKeys = zh.keySet();
+        Set<String> enKeys = en.keySet();
         assertEquals("Language key sets must match exactly", zhKeys, enKeys);
+        assertFalse(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_keep"));
+        assertFalse(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_keep"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_select"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_select_no_draw"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_play"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.close_settlement"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_exit_spectating"));
@@ -133,13 +153,38 @@ public class ColorCardsUiLayoutTest {
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_clear_match"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.confirm_clear"));
         assertTrue(zhKeys.contains("message.pekora_game_plat.table.missing_chair"));
+
+        // 核对程序卡面全部特殊牌与牌背均绑定语言键，且简体中文映射为中文标识。
+        assertCardLabel(zh, CardFaceRenderer.backMark(), "牌");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("red/reverse/1")), "反");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("red/reverse/1")), "反转");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("red/skip/1")), "跳");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("red/skip/1")), "跳过");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("red/clear_color/1")), "清");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("red/clear_color/1")), "清空");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/wild/1")), "变");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/wild/1")), "变色");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/shield/1")), "盾");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/shield/1")), "护盾");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/lightning/1")), "雷");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/lightning/1")), "闪电");
+        assertEquals("5", CardFaceRenderer.cornerLabel(card("red/5/1")).getString());
+        assertEquals("+2", CardFaceRenderer.centerLabel(card("red/draw_two/1")).getString());
+        assertEquals("+4", CardFaceRenderer.centerLabel(card("none/wild_draw_four/1")).getString());
     }
 
-    private static Set<String> readKeys(String resource) throws Exception {
+    private static void assertCardLabel(JsonObject zh, Component component, String expectedZh) {
+        assertTrue("Expected translatable card label: " + component,
+                component.getContents() instanceof TranslatableContents);
+        String key = ((TranslatableContents) component.getContents()).getKey();
+        assertTrue("Missing zh_cn key: " + key, zh.has(key));
+        assertEquals(expectedZh, zh.get(key).getAsString());
+    }
+
+    private static JsonObject readJson(String resource) throws Exception {
         try (var stream = ColorCardsUiLayoutTest.class.getResourceAsStream(resource)) {
             assertNotNull("Missing language resource: " + resource, stream);
-            var obj = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-            return obj.keySet();
+            return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
         }
     }
 

@@ -16,7 +16,7 @@ import java.util.Set;
  */
 public final class ColorCardsUiLayout {
     public enum ButtonKind {
-        CONFIRM_PLAY, DRAW, KEEP, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
+        CONFIRM_PLAY, DRAW, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
         CLEAR_SELECTION, CHOOSE_COLOR, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
         YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE
     }
@@ -63,11 +63,6 @@ public final class ColorCardsUiLayout {
                 specs.add(new ButtonSpec(ButtonKind.CONFIRM_PLAY, 78, preview.canSubmit(), Optional.empty()));
             }
             specs.add(new ButtonSpec(ButtonKind.ACCEPT_PENALTY, 98, true, Optional.empty()));
-        } else if (actions.contains(Action.KEEP)) {
-            if (actions.contains(Action.PLAY)) {
-                specs.add(new ButtonSpec(ButtonKind.CONFIRM_PLAY, 78, preview.canSubmit(), Optional.empty()));
-            }
-            specs.add(new ButtonSpec(ButtonKind.KEEP, 78, true, Optional.empty()));
         } else if (actions.contains(Action.PASS_BONUS)) {
             if (actions.contains(Action.PLAY)) {
                 specs.add(new ButtonSpec(ButtonKind.CONFIRM_PLAY, 78, preview.canSubmit(), Optional.empty()));

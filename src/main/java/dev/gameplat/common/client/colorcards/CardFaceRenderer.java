@@ -5,6 +5,7 @@ import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Optional;
@@ -61,7 +62,7 @@ public final class CardFaceRenderer {
         drawOutline(g, x, y, width, height, 0xFFB89658);
         if (width >= 16 && height >= 20) {
             drawOutline(g, x + 3, y + 3, width - 6, height - 6, 0x80D8B878);
-            g.drawCenteredString(font, "P", x + width / 2, y + (height - font.lineHeight) / 2, 0xFFE6C882);
+            g.drawCenteredString(font, backMark(), x + width / 2, y + (height - font.lineHeight) / 2, 0xFFE6C882);
         }
     }
 
@@ -78,8 +79,8 @@ public final class CardFaceRenderer {
             drawWildQuadrants(g, x + 3, y + 3, width - 6, height - 6);
         }
 
-        String corner = cornerLabel(card);
-        String center = centerLabel(card);
+        Component corner = cornerLabel(card);
+        Component center = centerLabel(card);
         int textColor = card.kind() == CardKind.LIGHTNING ? 0xFFFFEA61 : TEXT_LIGHT;
         g.drawString(font, corner, x + 3, y + 3, textColor, true);
         g.drawCenteredString(font, center, x + width / 2, y + (height - font.lineHeight) / 2 + 1, textColor);
@@ -121,31 +122,35 @@ public final class CardFaceRenderer {
         };
     }
 
-    static String cornerLabel(Card card) {
+    static Component backMark() {
+        return Component.translatable("gui.pekora_game_plat.color_cards.card_back_mark");
+    }
+
+    static Component cornerLabel(Card card) {
         return switch (card.kind()) {
-            case NUMBER -> Integer.toString(card.number());
-            case REVERSE -> "R";
-            case SKIP -> "S";
-            case DRAW_TWO -> "+2";
-            case CLEAR_COLOR -> "C";
-            case WILD -> "W";
-            case WILD_DRAW_FOUR -> "+4";
-            case SHIELD -> "D";
-            case LIGHTNING -> "Z";
+            case NUMBER -> Component.literal(Integer.toString(card.number()));
+            case REVERSE -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_reverse");
+            case SKIP -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_skip");
+            case DRAW_TWO -> Component.literal("+2");
+            case CLEAR_COLOR -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_clear_color");
+            case WILD -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_wild");
+            case WILD_DRAW_FOUR -> Component.literal("+4");
+            case SHIELD -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_shield");
+            case LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_lightning");
         };
     }
 
-    static String centerLabel(Card card) {
+    static Component centerLabel(Card card) {
         return switch (card.kind()) {
-            case NUMBER -> Integer.toString(card.number());
-            case REVERSE -> "REV";
-            case SKIP -> "SKP";
-            case DRAW_TWO -> "+2";
-            case CLEAR_COLOR -> "CLR";
-            case WILD -> "WLD";
-            case WILD_DRAW_FOUR -> "+4";
-            case SHIELD -> "SHD";
-            case LIGHTNING -> "LTN";
+            case NUMBER -> Component.literal(Integer.toString(card.number()));
+            case REVERSE -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_reverse");
+            case SKIP -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_skip");
+            case DRAW_TWO -> Component.literal("+2");
+            case CLEAR_COLOR -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_clear_color");
+            case WILD -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_wild");
+            case WILD_DRAW_FOUR -> Component.literal("+4");
+            case SHIELD -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_shield");
+            case LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_lightning");
         };
     }
 }

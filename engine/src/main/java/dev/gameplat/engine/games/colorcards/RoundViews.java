@@ -50,9 +50,6 @@ final class RoundViews {
         } else if (round.response() != PenaltyResponse.NONE) {
             actions.add(round.awaitingLightning() ? ACCEPT_LIGHTNING : ACCEPT_PENALTY);
             playable = round.responseCards(window.seat());
-        } else if (round.drawnChoice().isPresent()) {
-            actions.add(KEEP);
-            playable = List.of(round.drawnChoice().orElseThrow());
         } else {
             if (round.bonusAvailable()) actions.add(PASS_BONUS);
             else {

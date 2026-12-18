@@ -36,7 +36,6 @@ public class DecisionTimeoutTest {
         assertTrue(round.tick());
         assertFalse(round.tick());
         assertEquals("red/2/1", round.hand(A.seatId()).get(7).id());
-        assertTrue(round.drawnChoice().isEmpty());
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
         assertEquals(30000, round.remainingMillis());
         assertEquals(REJECTED, round.draw(A.playerId(), window));
@@ -49,7 +48,6 @@ public class DecisionTimeoutTest {
         assertEquals(KEPT, round.draw(A.playerId(), round.current().orElseThrow()));
         assertEquals(30000, round.remainingMillis());
         assertEquals(8, round.hand(A.seatId()).size());
-        assertTrue(round.drawnChoice().isEmpty());
         assertEquals(TOP, round.top().id());
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
     }

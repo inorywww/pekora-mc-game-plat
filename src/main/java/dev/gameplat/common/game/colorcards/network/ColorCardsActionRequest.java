@@ -36,6 +36,9 @@ public record ColorCardsActionRequest(UUID tableId, UUID roundId, long decisionN
     }
 
     public static ColorCardsActionRequest simple(UUID tableId, Token token, Action action) {
+        if (action == Action.PLAY || action == Action.CHOOSE_COLOR || action == Action.KEEP) {
+            throw new IllegalArgumentException("Unsupported simple action: " + action);
+        }
         return new ColorCardsActionRequest(tableId, token.roundId(), token.number(), token.seat(),
                 action, List.of(), Optional.empty());
     }

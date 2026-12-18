@@ -163,6 +163,16 @@ final class RoundDecisions {
         return Optional.ofNullable(current);
     }
 
+    Optional<DecisionTimeout> currentTimeout() {
+        return Optional.ofNullable(timeout);
+    }
+
+    /** 读档迁移旧决策前清理原窗口，保留暂停时钟与单调递增序号。 */
+    void clearForMigration() {
+        current = null;
+        timeout = null;
+    }
+
     /**
      * actor 来自服务端身份。合法性检查只读，成功后才允许执行摸牌、洗牌等副作用。
      * 无需选牌的动作可传空列表，由具体动作检查数量和阶段。

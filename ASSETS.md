@@ -88,6 +88,7 @@
 | 牌面资源路径 | [CardTextures](src/main/java/dev/gameplat/common/client/colorcards/CardTextures.java) 按 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png` 查找正面覆盖图，`<color>` 为 `red`、`yellow`、`blue`、`green`、`none`，`<face>` 为 `0`～`9`、`reverse`、`skip`、`draw_two`、`clear_color`、`wild`、`wild_draw_four`、`shield`、`lightning`。同牌面两张副本共享同一路径（共 60 张正面） |
 | 牌背资源路径 | `assets/pekora_game_plat/textures/gui/color_cards/card_back.png` |
 | 推荐规格与回退 | 推荐 PNG 尺寸为 **72×104 px**（或 36×52、144×208 等 9:13 比例）。[CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/CardFaceRenderer.java) 在原布局矩形内拉伸绘制存在覆盖图的牌，缺失某张图时按牌回退程序绘制；禁用遮罩、悬停边框与选中金色边框/序号徽章独立叠加在最上层 |
+| 程序卡面文字本地化 | 程序回退绘制的特殊牌角标/中央文字与牌背标记通过语言键 `gui.pekora_game_plat.color_cards.card_{corner,center}_*` 及 `card_back_mark` 跟随游戏语言渲染（简体中文为 `反/反转`、`跳/跳过`、`清/清空`、`变/变色`、`盾/护盾`、`雷/闪电`、牌背 `牌`，数字 `0`～`9` 与 `+2`/`+4` 保持符号；英语保留对应缩写）。项目代码自绘、无外部图片依赖，启用自定义卡面 PNG 资源包时自动被覆盖，移除资源包重载后自动回退 |
 | 重载刷新 | [ClientResourceRegistration](src/main/java/dev/gameplat/forge/client/ClientResourceRegistration.java) 监听资源重载（F3 + T）自动清空路径存在性缓存，切换或移除资源包无需改代码或重建对局 |
 
 ## 后续制作清单

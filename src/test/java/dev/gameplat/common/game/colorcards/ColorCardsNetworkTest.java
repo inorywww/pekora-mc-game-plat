@@ -241,6 +241,83 @@ public class ColorCardsNetworkTest {
         assertTrue(ClientColorCards.current().isEmpty());
     }
 
+    @Test
+    @SuppressWarnings("deprecation")
+    public void actionEnumOrdinalsStayStableAndDeprecatedKeepOrStaleTokensAreRejected() {
+        // 核对网络编码依赖的动作枚举序号未因废弃 KEEP 而错位。
+        assertEquals(0, Action.PLAY.ordinal());
+        assertEquals(1, Action.DRAW.ordinal());
+        assertEquals(2, Action.KEEP.ordinal());
+        assertEquals(3, Action.PASS_BONUS.ordinal());
+        assertEquals(4, Action.CHOOSE_COLOR.ordinal());
+        assertEquals(5, Action.ACCEPT_LIGHTNING.ordinal());
+        assertEquals(6, Action.ACCEPT_PENALTY.ordinal());
+
+        // 构造 GUEST 无红牌/无 7 的局面：HOST 主动摸牌后，GUEST 自动摸一张并回到 HOST（新令牌号）。
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(HOST, 0);
+        room.join(GUEST, 2);
+        var ids = new ArrayList<>(List.of(
+                "red/0/1", "blue/0/1",
+                "red/1/1", "blue/1/1",
+                "red/2/1", "blue/2/1",
+                "red/3/1", "blue/3/1",
+                "red/4/1", "green/0/1",
+                "red/5/1", "green/1/1",
+                "red/6/1", "green/2/1",
+                "red/7/1",
+                "red/8/1", "green/3/1"));
+        for (Card card : StandardDeck.cards()) {
+            if (!ids.contains(card.id())) ids.add(card.id());
+        }
+        var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
+        var session = ColorCardsSession.start(TABLE_ID, room.members(),
+                Map.of(HOST, "Alice", GUEST, "Bob"),
+                RoundRandom.scripted(42L, seats, ids, seats.get(0), List.of()), () -> now, room::resetReadiness);
+
+        var oldTok = session.view(HOST).personal().orElseThrow().decision().orElseThrow().token();
+        assertThrows(IllegalArgumentException.class,
+                () -> ColorCardsActionRequest.simple(TABLE_ID, oldTok, Action.KEEP));
+
+        // 模拟网络上仍收到旧版 KEEP 动作包：解码不崩，服务端分发直接拒绝且不改变牌局状态。
+        var legacyBuf = new FriendlyByteBuf(Unpooled.buffer());
+        ColorCardsActionRequest decodedKeep;
+        try {
+            new ColorCardsActionRequest(TABLE_ID, oldTok.roundId(), oldTok.number(), oldTok.seat(),
+                    Action.KEEP, List.of(), Optional.empty()).encode(legacyBuf);
+            decodedKeep = ColorCardsActionRequest.decode(legacyBuf);
+        } finally {
+            legacyBuf.release();
+        }
+        assertFalse(ColorCardsSync.dispatchAction(session, HOST, decodedKeep));
+        assertEquals(7, session.view(HOST).personal().orElseThrow().hand().size());
+        assertEquals(oldTok, session.view(HOST).personal().orElseThrow().decision().orElseThrow().token());
+
+        // HOST 主动摸牌后直接结束并跨过无牌的 GUEST（自动摸 1 张）回到 HOST，旧令牌全部拒绝。
+        var snapBefore = ColorCardsSync.project(DIM, POS, session, HOST);
+        ClientColorCards.replace(Optional.of(snapBefore), Panel.OPEN);
+        ClientColorCards.collapse();
+        assertTrue(ColorCardsSync.dispatchAction(session, HOST,
+                ColorCardsActionRequest.simple(TABLE_ID, oldTok, Action.DRAW)));
+
+        var snapAfter = ColorCardsSync.project(DIM, POS, session, HOST);
+        var nextDec = snapAfter.personal().orElseThrow().decision().orElseThrow();
+        assertFalse(nextDec.actions().contains(Action.KEEP));
+        assertTrue(nextDec.token().number() > oldTok.number());
+        assertEquals(8, snapAfter.personal().orElseThrow().hand().size());
+        assertEquals(8, snapAfter.seats().get(1).remaining());
+        assertFalse("Stale DRAW token must be rejected after turn cycles back",
+                ColorCardsSync.dispatchAction(session, HOST,
+                        ColorCardsActionRequest.simple(TABLE_ID, oldTok, Action.DRAW)));
+        assertFalse("Stale PLAY token must be rejected after turn cycles back",
+                ColorCardsSync.dispatchAction(session, HOST,
+                        ColorCardsActionRequest.play(TABLE_ID, oldTok, List.of("red/0/1"))));
+
+        // Panel.KEEP 仍保留收起状态语义，不因自动摸牌后的新快照误展开。
+        ClientColorCards.replace(Optional.of(snapAfter), Panel.KEEP);
+        assertFalse(ClientColorCards.expanded());
+    }
+
     private ColorCardsSession startScripted() {
         var room = new GameRoom(ColorCards.GAME, 4);
         room.join(HOST, 0);

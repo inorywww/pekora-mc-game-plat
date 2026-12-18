@@ -14,6 +14,7 @@ import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import org.junit.Test;
 
@@ -240,5 +241,88 @@ public class ColorCardsPersistenceTest {
         var empty = TableBlockEntity.rebuildRoom(ColorCards.GAME, List.of(), P1);
         assertTrue(empty.host().isEmpty());
         assertTrue(empty.members().isEmpty());
+    }
+
+    @Test
+    public void legacyKeepAndMismatchedNbtMigrateOrPreserveCleanly() {
+        long[] clock = { 10_000L };
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(P1, 0);
+        room.join(P2, 2);
+        var ids = new ArrayList<>(List.of(
+                "red/1/1", "red/2/1",
+                "blue/1/1", "blue/2/1",
+                "blue/3/1", "blue/4/1",
+                "blue/5/1", "blue/6/1",
+                "yellow/1/1", "yellow/2/1",
+                "yellow/3/1", "yellow/4/1",
+                "green/1/1", "green/2/1",
+                "red/0/1",
+                "red/9/1"));
+        for (Card c : StandardDeck.cards()) {
+            if (!ids.contains(c.id())) ids.add(c.id());
+        }
+        var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
+        var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
+                RoundRandom.scripted(77L, seats, ids, seats.get(0), List.of()), () -> clock[0], () -> {});
+
+        // 1. 构造旧版 NBT：将牌库顶 red/9/1 移入席位 0 手牌，并写入 DrawnChoice + Timeout="keep"。
+        CompoundTag legacyNbt = ColorCardsNbt.write(session);
+        ListTag stock = legacyNbt.getList("Stock", Tag.TAG_STRING);
+        String drawnCard = stock.getString(0);
+        assertEquals("red/9/1", drawnCard);
+        stock.remove(0);
+        legacyNbt.getList("Seats", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("Hand", Tag.TAG_STRING).add(StringTag.valueOf(drawnCard));
+        legacyNbt.putString("DrawnChoice", drawnCard);
+        long oldSeq = legacyNbt.getLong("DecisionSequence") + 1;
+        legacyNbt.putLong("DecisionSequence", oldSeq);
+        CompoundTag open = legacyNbt.getCompound("OpenDecision");
+        open.putLong("Number", oldSeq);
+        open.putString("Timeout", "keep");
+        open.putLong("ElapsedMs", 4_000L);
+        open.putLong("LimitMs", 10_000L);
+        open.putLong("DurationMs", 10_000L);
+
+        CompoundTag tableTag = new CompoundTag();
+        tableTag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, legacyNbt);
+        TableMatchStorage storage = new TableMatchStorage();
+        storage.load(TABLE_ID, tableTag, () -> 500_000L, () -> {}, () -> {});
+
+        assertFalse(storage.hasBlockedCorruptSnapshot());
+        assertTrue(storage.hasActiveMatch());
+        ColorCardsSession migrated = storage.activeSession().orElseThrow();
+        var migratedTable = migrated.view(null).table().orElseThrow();
+        assertTrue(migratedTable.paused());
+        assertEquals(seats.get(1).intValue(), migratedTable.actingSeat());
+        assertEquals(30_000L, migratedTable.remainingMillis());
+        assertEquals(8, migrated.view(null).seats().get(0).remaining());
+        assertEquals(stock.size(), migratedTable.stockSize());
+
+        // 写回 NBT 后不再包含 DrawnChoice，二次重载完全幂等（无重复摸牌或跳回合）。
+        CompoundTag savedOnce = new CompoundTag();
+        storage.save(savedOnce);
+        CompoundTag savedSnap = savedOnce.getCompound(TableMatchStorage.KEY_MATCH_SNAPSHOT);
+        assertFalse(savedSnap.contains("DrawnChoice"));
+        assertEquals("normal", savedSnap.getCompound("OpenDecision").getString("Timeout"));
+
+        TableMatchStorage reloadedStorage = new TableMatchStorage();
+        reloadedStorage.load(TABLE_ID, savedOnce, () -> 600_000L, () -> {}, () -> {});
+        ColorCardsSession reloaded = reloadedStorage.activeSession().orElseThrow();
+        assertEquals(migrated.exportSave(), reloaded.exportSave());
+
+        // 2. 损坏的旧档（DrawnChoice 与 Timeout="normal" 冲突）：必须判 CORRUPTED 且原样保留不覆盖。
+        CompoundTag corruptLegacy = legacyNbt.copy();
+        corruptLegacy.getCompound("OpenDecision").putString("Timeout", "normal");
+        CompoundTag corruptTableTag = new CompoundTag();
+        corruptTableTag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, corruptLegacy);
+        TableMatchStorage corruptStorage = new TableMatchStorage();
+        corruptStorage.load(TABLE_ID, corruptTableTag, () -> 500_000L, () -> {}, () -> {});
+        assertFalse(corruptStorage.hasActiveMatch());
+        assertTrue(corruptStorage.hasBlockedCorruptSnapshot());
+        assertEquals(Optional.of(Reason.CORRUPTED), corruptStorage.corruptReason());
+        CompoundTag preserved = new CompoundTag();
+        corruptStorage.save(preserved);
+        assertEquals(corruptLegacy, preserved.getCompound(TableMatchStorage.KEY_MATCH_SNAPSHOT));
     }
 }

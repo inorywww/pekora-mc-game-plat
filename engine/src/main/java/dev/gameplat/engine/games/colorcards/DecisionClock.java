@@ -63,9 +63,10 @@ final class DecisionClock {
 
     void start(int seat, long duration) {
         actor = seat;
-        started = millis.getAsLong();
+        // 读档迁移在暂停态下开启新决策，保持已耗为 0 且不提前截断为离线宽限，留待恢复时按在座状态判定。
+        started = paused ? pausedAt : millis.getAsLong();
         this.duration = duration;
-        limit = presence.get(seat) == Presence.OFFLINE ? Math.min(duration, GRACE) : duration;
+        limit = !paused && presence.get(seat) == Presence.OFFLINE ? Math.min(duration, GRACE) : duration;
     }
 
     long remaining() {

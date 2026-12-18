@@ -34,7 +34,6 @@ public class PenaltyTest {
         assertEquals(ACCEPTED, round.acceptPenalty(C.playerId(), response));
         assertEquals(11, round.hand(C.seatId()).size());
         assertEquals("blue/7/1", round.hand(C.seatId()).get(7).id());
-        assertTrue(round.drawnChoice().isEmpty());
         assertEquals(0, round.penaltyAmount());
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         assertEquals(REJECTED, round.acceptPenalty(C.playerId(), response));

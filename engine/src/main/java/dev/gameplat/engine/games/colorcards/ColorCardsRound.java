@@ -40,7 +40,6 @@ final class ColorCardsRound {
     private TableColors colors;
     private PendingEffect pending;
     private DrawPenalty penalty;
-    private Card drawnChoice;
     private boolean stalemate;
     private OptionalInt winner = OptionalInt.empty();
 
@@ -68,7 +67,7 @@ final class ColorCardsRound {
 
     private ColorCardsRound(RoundRandom random, TurnOrder turns, CardZones zones, RoundDecisions decisions,
                             Lightning lightning, TableColors colors, PendingEffect pending, DrawPenalty penalty,
-                            Card drawnChoice, boolean stalemate, OptionalInt winner) {
+                            boolean stalemate, OptionalInt winner) {
         this.random = random;
         this.draws = DrawObserver.NONE;
         this.turns = turns;
@@ -78,7 +77,6 @@ final class ColorCardsRound {
         this.colors = colors;
         this.pending = pending;
         this.penalty = penalty;
-        this.drawnChoice = drawnChoice;
         this.stalemate = stalemate;
         this.winner = winner;
     }
@@ -155,12 +153,12 @@ final class ColorCardsRound {
             pending = new PendingEffect(pw.seat(), card);
         }
 
-        Card drawnChoice = null;
-        if (save.drawnChoice().isPresent()) {
-            drawnChoice = resolveCard(index, save.drawnChoice().get());
-            if (!zones.hand(save.actingSeat()).contains(drawnChoice)) {
+        boolean hasDrawnChoice = save.drawnChoice().isPresent();
+        if (hasDrawnChoice) {
+            Card drawn = resolveCard(index, save.drawnChoice().get());
+            if (!zones.hand(save.actingSeat()).contains(drawn)) {
                 throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
-                        "Drawn choice card not in acting seat hand: " + drawnChoice.id());
+                        "Drawn choice card not in acting seat hand: " + drawn.id());
             }
         }
 
@@ -176,6 +174,10 @@ final class ColorCardsRound {
             }
         }
         boolean settled = stalemate || winner.isPresent();
+        if (settled && (hasDrawnChoice || pending != null)) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Settled round cannot carry pending wild or drawn choice");
+        }
         if (!settled && save.openDecision().isPresent() && save.openDecision().get().seat() != save.actingSeat()) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                     "Open decision seat does not match acting seat");
@@ -183,9 +185,71 @@ final class ColorCardsRound {
         RoundDecisions decisions = RoundDecisions.restore(save.roundId(), seats, zones, clockMillis,
                 save.decisionSequence(), save.openDecision(), settled);
 
+        DecisionTimeout openKind = null;
+        if (!settled) {
+            openKind = decisions.currentTimeout().orElseThrow(() ->
+                    new SnapshotException(SnapshotException.Reason.CORRUPTED, "Active round missing decision timeout"));
+            validateOpenState(openKind, pending, turns, penalty, lightning, hasDrawnChoice);
+        }
+
         ColorCardsRound round = new ColorCardsRound(random, turns, zones, decisions, lightning, colors,
-                pending, penalty, drawnChoice, stalemate, winner);
+                pending, penalty, stalemate, winner);
+        if (openKind != null) {
+            round.migrateLegacyDecision(openKind);
+        }
         return new Restored(save.roundId(), seats, round);
+    }
+
+    private static void validateOpenState(DecisionTimeout openKind, PendingEffect pending, TurnOrder turns,
+                                          DrawPenalty penalty, Lightning lightning, boolean hasDrawnChoice)
+            throws SnapshotException {
+        if (hasDrawnChoice != (openKind == DecisionTimeout.KEEP)) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Inconsistent drawnChoice with timeout kind: " + openKind.key);
+        }
+        PenaltyResponse expectedResponse = pending != null
+                ? PenaltyResponse.NONE : PenaltyResponse.next(lightning.hit(), penalty);
+        boolean valid = switch (openKind) {
+            case KEEP, NORMAL -> pending == null && !turns.bonus() && !turns.current().skipped()
+                    && expectedResponse == PenaltyResponse.NONE;
+            case BONUS -> pending == null && turns.bonus() && !turns.current().skipped()
+                    && expectedResponse == PenaltyResponse.NONE;
+            case COLOR -> pending != null && !turns.current().skipped() && !lightning.hit();
+            case ORDINARY, UNDEFENDED_ORDINARY -> pending == null && !turns.bonus()
+                    && !turns.current().skipped() && expectedResponse == PenaltyResponse.ORDINARY;
+            case LIGHTNING, UNDEFENDED_LIGHTNING -> pending == null && !turns.bonus()
+                    && expectedResponse == PenaltyResponse.LIGHTNING;
+        };
+        if (!valid) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Open decision " + openKind.key + " conflicts with round state");
+        }
+    }
+
+    private void migrateLegacyDecision(DecisionTimeout openKind) {
+        int seat = turns.current().seat();
+        switch (openKind) {
+            case KEEP -> {
+                // 旧版摸后选择已将牌放入手牌，按新规直接保留并推进一次，不重复摸牌。
+                decisions.clearForMigration();
+                advance(false);
+            }
+            case NORMAL -> {
+                if (!hasPlay(seat)) {
+                    // 旧版无合法牌时曾停在普通窗口等待手动摸牌，按新规自动摸牌并推进。
+                    decisions.clearForMigration();
+                    resumeTurn();
+                }
+            }
+            case BONUS -> {
+                if (!hasPlay(seat)) {
+                    // 旧版双人反转奖励无合法单牌时曾停在 10 秒窗口，按新规自动放弃且不摸牌。
+                    decisions.clearForMigration();
+                    advance(false);
+                }
+            }
+            case COLOR, ORDINARY, UNDEFENDED_ORDINARY, LIGHTNING, UNDEFENDED_LIGHTNING -> {}
+        }
     }
 
     private static Card resolveCard(Map<String, Card> index, String id) throws SnapshotException {
@@ -225,7 +289,7 @@ final class ColorCardsRound {
                 lightning.hit(),
                 pending == null ? Optional.empty()
                         : Optional.of(new ColorCardsSave.PendingWild(pending.seat(), pending.card().id())),
-                drawnChoice == null ? Optional.empty() : Optional.of(drawnChoice.id()),
+                Optional.empty(),
                 decisions.sequence(),
                 decisions.exportOpenDecision(),
                 random.shuffleSeed(),
@@ -282,10 +346,7 @@ final class ColorCardsRound {
                 if (zones.canDraw()) drawCards(seat, 1, DrawObserver.Cause.TIMEOUT);
                 advance(false);
             }
-            case KEEP -> {
-                drawnChoice = null;
-                advance(false);
-            }
+            case KEEP -> throw new IllegalStateException("Legacy KEEP decision must be migrated on restore");
             case BONUS -> advance(false);
             case COLOR -> applyColor(random.timeoutColor(hand(seat)));
             case ORDINARY, UNDEFENDED_ORDINARY -> applyPenalty(seat);
@@ -296,7 +357,7 @@ final class ColorCardsRound {
 
     boolean canDraw() {
         return current().isPresent() && pending == null && response() == PenaltyResponse.NONE
-                && drawnChoice == null && !turns.bonus() && zones.canDraw();
+                && !turns.bonus() && zones.canDraw();
     }
 
     Result draw(UUID actor, Window request) {
@@ -313,18 +374,9 @@ final class ColorCardsRound {
         draws.received(cause, received, zones.handSize(seat));
     }
 
-    // 仅兼容旧快照中的待保留窗口，新局不会再生成这种决策。
+    // 旧档 KEEP 已在读档阶段迁移，运行期不再存在摸后保留窗口。
     Result keep(UUID actor, Window request) {
-        if (drawnChoice == null || decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) {
-            return Result.REJECTED;
-        }
-        drawnChoice = null;
-        advance(false);
-        return Result.KEPT;
-    }
-
-    Optional<Card> drawnChoice() {
-        return Optional.ofNullable(drawnChoice);
+        return Result.REJECTED;
     }
 
     Result play(UUID actor, Window request, List<String> ids) {
@@ -333,7 +385,6 @@ final class ColorCardsRound {
                 cards -> legalPlay(request.seat(), cards));
         if (accepted.isEmpty()) return Result.REJECTED;
 
-        drawnChoice = null;
         int seat = request.seat();
         List<Card> cards = accepted.get();
         int before = hand(seat).size();
@@ -368,7 +419,6 @@ final class ColorCardsRound {
             return cards.size() == 1 && responseCards(seat).contains(cards.get(0));
         }
         if (turns.bonus() && cards.size() != 1) return false;
-        if (drawnChoice != null && !cards.equals(List.of(drawnChoice))) return false;
         return PlaySelection.evaluate(top(), colors, zones.lightning().isPresent(),
                 hand(seat), cards).canSubmit();
     }

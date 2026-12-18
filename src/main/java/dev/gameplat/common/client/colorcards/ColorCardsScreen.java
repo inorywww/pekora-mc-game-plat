@@ -441,7 +441,6 @@ public final class ColorCardsScreen extends Screen {
                 }
             }
             case DRAW -> sendAction.accept(ColorCardsActionRequest.simple(tableId, token, Action.DRAW));
-            case KEEP -> sendAction.accept(ColorCardsActionRequest.simple(tableId, token, Action.KEEP));
             case PASS_BONUS -> sendAction.accept(ColorCardsActionRequest.simple(tableId, token, Action.PASS_BONUS));
             case ACCEPT_LIGHTNING -> sendAction.accept(
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_LIGHTNING));
@@ -585,9 +584,6 @@ public final class ColorCardsScreen extends Screen {
         if (actions.contains(Action.ACCEPT_PENALTY)) {
             return Component.translatable("gui.pekora_game_plat.color_cards.hint_penalty", table.penalty());
         }
-        if (actions.contains(Action.KEEP)) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_keep");
-        }
         if (actions.contains(Action.PASS_BONUS)) {
             return Component.translatable("gui.pekora_game_plat.color_cards.hint_bonus");
         }
@@ -601,6 +597,9 @@ public final class ColorCardsScreen extends Screen {
         if (preview.canSubmit() && preview.finalCard().isPresent()) {
             return Component.translatable("gui.pekora_game_plat.color_cards.hint_ready_play",
                     preview.selected().size(), CardFaceRenderer.centerLabel(preview.finalCard().get()));
+        }
+        if (!actions.contains(Action.DRAW)) {
+            return Component.translatable("gui.pekora_game_plat.color_cards.hint_select_no_draw");
         }
         return Component.translatable("gui.pekora_game_plat.color_cards.hint_select");
     }
@@ -638,7 +637,6 @@ public final class ColorCardsScreen extends Screen {
         return switch (button.kind()) {
             case CONFIRM_PLAY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_play");
             case DRAW -> Component.translatable("gui.pekora_game_plat.color_cards.btn_draw");
-            case KEEP -> Component.translatable("gui.pekora_game_plat.color_cards.btn_keep");
             case PASS_BONUS -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_bonus");
             case ACCEPT_LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_lightning",
                     table.lightningPower());

@@ -28,7 +28,16 @@ public record ColorCardsView(UUID roundId, List<Seat> seats, Optional<Table> tab
         }
     }
 
-    public enum Action { PLAY, DRAW, KEEP, PASS_BONUS, CHOOSE_COLOR, ACCEPT_LIGHTNING, ACCEPT_PENALTY }
+    /** 动作枚举用于网络编码；保留已废弃的 KEEP 占位以避免后续枚举序号错位。 */
+    public enum Action {
+        PLAY,
+        DRAW,
+        @Deprecated KEEP,
+        PASS_BONUS,
+        CHOOSE_COLOR,
+        ACCEPT_LIGHTNING,
+        ACCEPT_PENALTY
+    }
 
     public record Token(UUID roundId, long number, int seat) {}
 

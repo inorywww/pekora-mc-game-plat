@@ -114,16 +114,22 @@ public final class ColorCardsSync {
         var sessionOpt = table.activeSession();
         if (sessionOpt.isEmpty()) return;
         var session = sessionOpt.get();
-        if (!session.roundId().equals(request.roundId())) return;
+        dispatchAction(session, player.getUUID(), request);
+    }
 
-        UUID actor = player.getUUID();
+    /** 在已核对桌子与乘坐身份后分发动作；拒绝跨局、过期令牌及已废弃的 KEEP 请求。 */
+    static boolean dispatchAction(ColorCardsSession session, UUID actor, ColorCardsActionRequest request) {
+        if (!session.roundId().equals(request.roundId())) return false;
         var token = request.token();
-        switch (request.action()) {
-            case PLAY -> session.play(actor, token, request.cardIds());
-            case CHOOSE_COLOR -> request.color().ifPresent(color -> session.chooseColor(actor, token, color));
-            case DRAW, KEEP, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY ->
-                    session.act(actor, token, request.action());
-        }
+        return switch (request.action()) {
+            case PLAY -> session.play(actor, token, request.cardIds()).accepted();
+            case CHOOSE_COLOR -> request.color()
+                    .map(color -> session.chooseColor(actor, token, color).accepted())
+                    .orElse(false);
+            case DRAW, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY ->
+                    session.act(actor, token, request.action()).accepted();
+            case KEEP -> false;
+        };
     }
 
     /** 处理桌局管理请求（手动恢复、主动让座、清空对局、席位接替），全部由服务端重新校验权限。 */
