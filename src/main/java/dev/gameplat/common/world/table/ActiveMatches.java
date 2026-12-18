@@ -24,14 +24,24 @@ public final class ActiveMatches {
         TABLES.remove(table);
     }
 
+    public static void onPlayerLogin(UUID playerId) {
+        updateConnection(playerId, true);
+    }
+
     public static void onPlayerLogout(UUID playerId) {
+        updateConnection(playerId, false);
+    }
+
+    private static void updateConnection(UUID playerId, boolean online) {
         for (TableBlockEntity table : Set.copyOf(TABLES)) {
             if (table.isRemoved() || !table.hasActiveMatch()) {
                 TABLES.remove(table);
                 continue;
             }
             table.activeSession().ifPresent(session -> {
-                if (session.seatOf(playerId).isPresent()) {
+                if (online) {
+                    session.markOnline(playerId);
+                } else if (session.seatOf(playerId).isPresent()) {
                     session.updatePresence(playerId, Presence.OFFLINE);
                 }
             });

@@ -173,27 +173,18 @@ public final class ColorCardsSync {
                 if (sessionOpt.isEmpty()) return;
                 var session = sessionOpt.get();
                 int targetSeat = request.targetSeat();
-                if (!MatchPermissions.canTakeOverSeat(session, targetSeat, player.getUUID(), teamCheck)) return;
-                var chairOpt = session.chairOfSeat(targetSeat);
-                if (chairOpt.isEmpty()) return;
-                int chairIndex = chairOpt.getAsInt();
-                // 先确认物理椅子存在且空闲，再执行接替，避免无椅时误绑定席位。
-                if (!RoomViews.canSeatReplacement(player, table, chairIndex)) return;
-                // 不可对可空 player 字段直接 Stream.findFirst()（空席为 null 会触发 NPE）。
-                UUID oldHolder = null;
-                for (var s : session.view(null).seats()) {
-                    if (s.seat() == targetSeat) {
-                        oldHolder = s.player();
-                        break;
-                    }
-                }
-                boolean allowOffline = oldHolder != null && teamCheck.test(player.getUUID(), oldHolder);
-                if (session.takeOverSeat(targetSeat, player.getUUID(),
-                        player.getGameProfile().getName(), allowOffline)) {
-                    if (!RoomViews.seatReplacement(player, table, chairIndex)) {
-                        session.updatePresence(player.getUUID(), Presence.AWAY);
-                    }
-                }
+                var chair = session.chairOfSeat(targetSeat);
+                if (chair.isEmpty() || server == null) return;
+                boolean changed = MatchPermissions.tryTakeOver(session, targetSeat, player.getUUID(), player.getGameProfile().getName(),
+                        (candidate, holder) -> server.getPlayerList().getPlayer(holder) == null
+                                && teamCheck.test(candidate, holder),
+                        () -> RoomViews.seatReplacement(player, table, chair.getAsInt()),
+                        () -> {
+                            if (player.getVehicle() instanceof SeatEntity seat && seat.table() == table) {
+                                seat.dismountAndDiscard();
+                            }
+                        });
+                if (changed) RoomViews.returnedToMatch(player, table);
             }
         }
     }

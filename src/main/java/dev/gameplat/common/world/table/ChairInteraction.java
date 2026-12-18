@@ -120,31 +120,6 @@ final class ChairInteraction {
         return true;
     }
 
-    /** 预检查目标椅位是否存在且未被占用，供替补接手在修改会话前校验。 */
-    static boolean canSeatReplacementAtChair(ServerPlayer player, TableBlockEntity table, int chairIndex) {
-        if (player.isSpectator() || !player.isAlive() || player.isSleeping()) return false;
-        SeatEntity current = player.getVehicle() instanceof SeatEntity mount ? mount : null;
-        if (player.isPassenger() && current == null) {
-            unavailable(player);
-            return false;
-        }
-        if (current != null && current.table() != null && current.table().hasActiveMatch()) {
-            unavailable(player);
-            return false;
-        }
-        var level = player.serverLevel();
-        for (var s : TableSeats.at(level, table.getBlockPos())) {
-            if (s.index() == chairIndex) {
-                boolean free = level.getEntitiesOfClass(SeatEntity.class, new AABB(s.chair()), SeatEntity::isVehicle)
-                        .isEmpty();
-                if (!free) unavailable(player);
-                return free;
-            }
-        }
-        missingChair(player);
-        return false;
-    }
-
     /** 供 4C.4 替补接手时将新操作者落座到目标席位的物理椅子上。 */
     static boolean seatReplacementAtChair(ServerPlayer player, TableBlockEntity table, int chairIndex,
                                           EntityType<SeatEntity> type) {
@@ -156,9 +131,9 @@ final class ChairInteraction {
         for (var s : TableSeats.at(level, table.getBlockPos())) {
             if (s.index() == chairIndex) {
                 if (mountAtChair(player, table, s.chair(), s.facing(), current, type)) {
-                    RoomViews.returnedToMatch(player, table);
                     return true;
                 }
+                unavailable(player);
                 return false;
             }
         }

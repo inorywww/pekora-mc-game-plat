@@ -1,6 +1,6 @@
 # 阶段 4C · 暂停、重连与换人
 
-**已完成 6/6 · 阶段 4C 自动综合验收与用户本地双端手动试玩全部通过，待提交后切换至 4D**
+**4C 已完成 6/6（513f19c）。审查修复 4/4 已验证，待提交。**
 
 [开发计划](DEVELOPMENT_PLAN.md#4c--暂停重连与换人) · [阶段 4B 验收记录](PROGRESS.md#阶段-4b-记录) · [玩法设计](GAME_DESIGN.md#4-离开让座与恢复) · [讨论清单](DISCUSSIONS.md)
 
@@ -19,6 +19,9 @@
 
 ## 当前步骤与交接
 
+- 用户授权的 4 项修复均已完成，涉及登录与读档在线状态、替补挂载顺序、断线宽限存档和异常 NBT 保护。基线 `513f19c`，修复尚未提交。
+- `./scripts/gradle17 --offline clean test jar` 通过 193 项，三端联调 `python3 .local/check4cfix2/run.py` 通过（仅本机临时脚本），进程均已退出。详见 [4C 验收](PROGRESS.md#阶段-4c-记录)。
+
 - 阶段 4B 已提交推送至 `044bedc`，旁观退出修复已本地提交至 `6bdf42d`（分支 `cursor/room-panel-input-00b2`）。
 - 2026-12-18 用户确认全部 5 项 4C 权限与边界规则（已写入 `DISCUSSIONS.md` 与 `GAME_DESIGN.md`），看板已轮换为阶段 4C。
 - **4C.1 已完成并通过验证（1/6）**：在 `engine` 新增 `ColorCardsSave`（格式版本 1）、`SnapshotException`（`UNSUPPORTED_VERSION` / `CORRUPTED`）与 `PersistenceAndSeatControlTest`（4 项），扩展 `ColorCardsGame` / `ColorCardsRound` / `RoundSeats` / `CardZones` / `Lightning` / `TurnOrder` / `DecisionClock` / `RoundDecisions` / `DecisionTimeout` / `RoundRandom` 支持无副作用快照导出、暂停态恢复、主动让座、离线/空席接替与同局防跨席窥牌。运行 `./scripts/gradle17 --offline test` 全绿（根工程 21/21、`engine` 161/161）。尚未接入 MC NBT、方块实体与界面。
@@ -30,4 +33,4 @@
   - **Phase 2**：重启同一服务端读取磁盘 NBT，校验 `TableId`/`RoundId`/顶牌/牌堆/双方手牌与剩余时限（`25259 == 25259`，零误差）一致且暂停冻时不扣秒；`TableA` 重启后点东椅自动回南椅，点击「手动恢复对局」成功解除暂停；再次下座暂停并等 `TableB` 右键桌面归位后验证全员到齐自动恢复；
   - 目视核对截图 `.local/check4c5/tmp09et5kru/screenshots/paused_after_reload.png`，发现窄窗口下右侧「让出座位」按钮（原 `y=44`）与顶栏居中框底边（`y=56`）略微擦边，已将 `ColorCardsUiLayout.manageButtons` 起始纵坐标调至 `y=62` 并复跑单测通过。
 - **4C.6 已完成并通过三人实机综合验收，阶段 4C 全部完成（6/6）**：隔离目录 `.local/check4c6/`（独立服 + `TableA`/`TableB`/`TableC`，耗时 1 分 18 秒，4 进程均退出码 0），实机抓出并修复空席接替 NPE 与二次确认弹窗文字穿透两处缺陷，验证主动让座、非同队接手空席、防跨席窥牌、二次确认清档不结算、同队离线替补原房主与结算房主顺延。干净构建 `./scripts/gradle17 --offline clean test jar` 全绿（根工程 27/27、`engine` 161/161），发布 JAR `318,126` 字节 / 198 条目干净无污染；2026-12-18 用户已在本地独立服 + `TableA`/`TableB` 完成 4C 手动试玩并确认无问题。
-- 下一步：推送阶段 4C 提交后，轮换看板进入 **4D · 结算与重开**（世界级独立战绩持久化、稳定结算 ID 防重复记分、重启去重验证与四色牌胜场榜展示）。
+- 下一步：按用户授权轮换看板进入 **4D · 结算与重开**（世界级独立战绩持久化、稳定结算 ID 防重复记分、重启去重验证与四色牌胜场榜展示）。

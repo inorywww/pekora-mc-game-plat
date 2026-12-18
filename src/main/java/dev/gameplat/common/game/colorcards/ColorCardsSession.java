@@ -202,6 +202,14 @@ public final class ColorCardsSession {
         return changed;
     }
 
+    /** 登录和区块重载只恢复在线状态，归座仍须通过实体挂载。 */
+    public void markOnline(UUID playerId) {
+        var seat = seatOf(playerId);
+        if (seat.isPresent() && presence(seat.getAsInt()).orElse(null) == Presence.OFFLINE) {
+            updatePresence(playerId, Presence.AWAY);
+        }
+    }
+
     public boolean updatePresence(UUID playerId, Presence state) {
         if (settled) return false;
         boolean changed = game.updatePresence(playerId, state);

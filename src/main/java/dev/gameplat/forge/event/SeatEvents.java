@@ -14,6 +14,13 @@ public final class SeatEvents {
     private SeatEvents() {}
 
     @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ActiveMatches.onPlayerLogin(player.getUUID());
+        }
+    }
+
+    @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         // Forge 在保存玩家位置前通知退出，此时仍能选择椅子旁的安全落点。
         var player = event.getEntity();

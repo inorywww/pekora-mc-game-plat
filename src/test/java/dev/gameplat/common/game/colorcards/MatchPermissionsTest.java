@@ -22,6 +22,61 @@ public class MatchPermissionsTest {
     private static final UUID TEAMMATE_OF_P2 = new UUID(0, 3);
     private static final UUID STRANGER = new UUID(0, 4);
 
+    private static ColorCardsSession pausedSession() {
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(P1, 0);
+        room.join(P2, 2);
+        var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "A", P2, "B"),
+                404L, () -> {}, () -> {});
+        session.updatePresence(P1, Presence.AWAY);
+        session.updatePresence(P2, Presence.OFFLINE);
+        return session;
+    }
+
+    @Test
+    public void loginProtectsSeatWithoutResumingOrDisplacingASeatedPlayer() {
+        var session = pausedSession();
+        int seat = session.seatOf(P2).orElseThrow();
+        assertTrue(MatchPermissions.canTakeOverSeat(session, seat, TEAMMATE_OF_P2, (a, b) -> true));
+        session.markOnline(P2);
+        assertEquals(Presence.AWAY, session.presence(seat).orElseThrow());
+        assertTrue(session.view(null).table().orElseThrow().paused());
+        assertFalse(MatchPermissions.canTakeOverSeat(session, seat, TEAMMATE_OF_P2, (a, b) -> true));
+        session.updatePresence(P2, Presence.SEATED);
+        session.markOnline(P2);
+        assertEquals(Presence.SEATED, session.presence(seat).orElseThrow());
+    }
+
+    @Test
+    public void cancelledMountPreservesOwnerHandHistoryAndPausedClock() {
+        var session = pausedSession();
+        int seat = session.seatOf(P2).orElseThrow();
+        var before = session.exportSave();
+        assertFalse(MatchPermissions.tryTakeOver(session, seat, TEAMMATE_OF_P2, "C",
+                (a, b) -> true, () -> false, () -> fail("No passenger to remove")));
+        assertEquals(before, session.exportSave());
+        assertTrue(session.view(TEAMMATE_OF_P2).personal().isEmpty());
+        assertEquals(Presence.OFFLINE, session.presence(seat).orElseThrow());
+        assertTrue(session.view(null).table().orElseThrow().paused());
+        assertTrue(MatchPermissions.tryTakeOver(session, seat, TEAMMATE_OF_P2, "C",
+                (a, b) -> true, () -> true, () -> fail("Valid handoff")));
+        assertTrue(session.seatOf(P2).isEmpty());
+        assertEquals(seat, session.seatOf(TEAMMATE_OF_P2).orElseThrow());
+    }
+
+    @Test
+    public void liveOnlineCheckBlocksStaleOfflineStatusBeforeAndDuringMount() {
+        var session = pausedSession();
+        int seat = session.seatOf(P2).orElseThrow();
+        assertFalse(MatchPermissions.tryTakeOver(session, seat, TEAMMATE_OF_P2, "C",
+                (a, b) -> false, () -> { throw new AssertionError("Must not mount"); }, () -> fail()));
+        var mounted = new java.util.concurrent.atomic.AtomicBoolean();
+        assertFalse(MatchPermissions.tryTakeOver(session, seat, TEAMMATE_OF_P2, "C",
+                (a, b) -> !mounted.get(), () -> { mounted.set(true); return true; }, () -> mounted.set(false)));
+        assertFalse(mounted.get());
+        assertEquals(seat, session.seatOf(P2).orElseThrow());
+    }
+
     @After
     public void resetTeamAccess() {
         TeamAccess.reset();

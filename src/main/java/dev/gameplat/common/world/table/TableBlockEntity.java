@@ -227,9 +227,16 @@ public final class TableBlockEntity extends BlockEntity {
                 tableId = UUID.randomUUID();
                 setChanged();
             }
-            if (storage.hasActiveMatch()) {
+            storage.activeSession().ifPresent(session -> {
                 ActiveMatches.register(this);
-            }
+                // 已在线的玩家不会因区块加载再次触发登录事件。
+                var players = level.getServer().getPlayerList();
+                for (var seat : session.view(null).seats()) {
+                    if (seat.player() != null && players.getPlayer(seat.player()) != null) {
+                        session.markOnline(seat.player());
+                    }
+                }
+            });
         }
     }
 

@@ -49,7 +49,8 @@ final class DecisionClock {
     }
 
     long elapsedMillis() {
-        return Math.max(0, Math.min(duration, (paused ? pausedAt : millis.getAsLong()) - started));
+        // 断线宽限可能在两次 tick 之间到期，快照最多记录到有效截止点。
+        return Math.max(0, Math.min(limit, (paused ? pausedAt : millis.getAsLong()) - started));
     }
 
     long limitMillis() {

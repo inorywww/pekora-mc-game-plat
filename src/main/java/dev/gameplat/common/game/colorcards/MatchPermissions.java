@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 
 /**
  * 四色牌对局管理权限的纯逻辑判定（对应已确认的 4C 全部 5 项规则）：
@@ -64,12 +65,25 @@ public final class MatchPermissions {
 
     public static boolean canTakeOverSeat(ColorCardsSession session, int targetSeat, @Nullable UUID actor,
                                           BiPredicate<UUID, UUID> areTeammates) {
-        if (actor == null || !session.isActive()) return false;
+        return takeoverableSeats(session, actor, areTeammates).contains(targetSeat);
+    }
+
+    /** 挂载可被 Forge 事件取消。成功后再次核对原席位和权限，最后才交接私牌与计时。 */
+    static boolean tryTakeOver(ColorCardsSession session, int targetSeat, UUID actor, String name,
+                               BiPredicate<UUID, UUID> offlineTeammate, BooleanSupplier mount, Runnable dismount) {
+        if (!session.isActive()) return false;
         for (var seat : session.view(null).seats()) {
             if (seat.seat() != targetSeat) continue;
             UUID holder = seat.player();
-            boolean allowOffline = holder != null && areTeammates.test(actor, holder);
-            return session.canTakeOver(targetSeat, actor, allowOffline);
+            boolean allowed = holder != null && offlineTeammate.test(actor, holder);
+            if (!session.canTakeOver(targetSeat, actor, allowed) || !mount.getAsBoolean()) return false;
+
+            boolean unchanged = session.view(null).seats().stream().anyMatch(current ->
+                    current.seat() == targetSeat && java.util.Objects.equals(holder, current.player()));
+            if (unchanged && session.takeOverSeat(targetSeat, actor, name,
+                    holder != null && offlineTeammate.test(actor, holder))) return true;
+            dismount.run();
+            return false;
         }
         return false;
     }

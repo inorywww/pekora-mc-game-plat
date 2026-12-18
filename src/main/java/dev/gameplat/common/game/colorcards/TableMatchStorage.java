@@ -21,7 +21,7 @@ public final class TableMatchStorage {
     public static final String KEY_MATCH_SNAPSHOT = "MatchSnapshot";
 
     @Nullable private ColorCardsSession session;
-    @Nullable private CompoundTag preservedCorruptTag;
+    @Nullable private Tag preservedCorruptTag;
     @Nullable private Reason corruptReason;
     @Nullable private String corruptDetail;
 
@@ -74,8 +74,14 @@ public final class TableMatchStorage {
     void load(UUID tableId, CompoundTag tableTag, @Nullable LongSupplier clockMillis,
               Runnable onSettled, Runnable onDirty) {
         clear();
-        if (!tableTag.contains(KEY_MATCH_SNAPSHOT, Tag.TAG_COMPOUND)) return;
-        CompoundTag raw = tableTag.getCompound(KEY_MATCH_SNAPSHOT);
+        Tag value = tableTag.get(KEY_MATCH_SNAPSHOT);
+        if (value == null) return;
+        if (!(value instanceof CompoundTag raw)) {
+            preservedCorruptTag = value.copy();
+            corruptReason = Reason.CORRUPTED;
+            corruptDetail = "Unexpected MatchSnapshot tag type " + value.getId();
+            return;
+        }
         try {
             var decoded = ColorCardsNbt.read(raw);
             ColorCardsSession restored = clockMillis == null

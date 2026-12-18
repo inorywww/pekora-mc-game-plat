@@ -34,6 +34,52 @@ public class ColorCardsPersistenceTest {
     private static final UUID P3 = new UUID(0, 3);
 
     @Test
+    public void pauseJustAfterGraceExpiresReloadsWithZeroRemainingAndTimesOutOnce() {
+        long[] now = {0};
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(P1, 0);
+        room.join(P2, 2);
+        var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
+        var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "A", P2, "B"),
+                RoundRandom.seeded(17L, seats), () -> now[0], () -> {});
+        int actor = session.view(null).table().orElseThrow().actingSeat();
+        boolean first = actor == seats.get(0);
+        now[0] = 12_000;
+        assertTrue(session.updatePresence(first ? P1 : P2, Presence.OFFLINE));
+        now[0] += 5_010;
+        assertTrue(session.updatePresence(first ? P2 : P1, Presence.AWAY));
+        var tag = new CompoundTag();
+        tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(session));
+        var storage = new TableMatchStorage();
+        storage.load(TABLE_ID, tag, () -> now[0], () -> {}, () -> {});
+        var restored = storage.activeSession().orElseThrow();
+        assertEquals(0L, restored.view(null).table().orElseThrow().remainingMillis());
+        assertFalse(restored.tick());
+        restored.updatePresence(P1, Presence.SEATED);
+        restored.updatePresence(P2, Presence.SEATED);
+        assertTrue(restored.tick());
+        assertFalse(restored.tick());
+    }
+
+    @Test
+    public void wrongSnapshotTagIsPreservedAndBlocksStartUntilCleared() {
+        var tag = new CompoundTag();
+        tag.putString(TableMatchStorage.KEY_MATCH_SNAPSHOT, "opaque");
+        var storage = new TableMatchStorage();
+        storage.load(TABLE_ID, tag, () -> {}, () -> {});
+        assertEquals(Optional.of(Reason.CORRUPTED), storage.corruptReason());
+        assertThrows(IllegalStateException.class, () ->
+                storage.startNew(TABLE_ID, List.of(), Map.of(), 1L, () -> {}, () -> {}));
+        var saved = new CompoundTag();
+        storage.save(saved);
+        assertEquals(tag, saved);
+        storage.clear();
+        assertFalse(storage.hasBlockedCorruptSnapshot());
+        storage.load(TABLE_ID, new CompoundTag(), () -> {}, () -> {});
+        assertTrue(storage.corruptReason().isEmpty());
+    }
+
+    @Test
     public void nbtRoundTripPreservesStateChairsNamesSeatHistoryAndPausedRemainingTime() {
         long[] clock = { 50_000L };
         var room = new GameRoom(ColorCards.GAME, 4);

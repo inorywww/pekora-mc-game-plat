@@ -55,14 +55,10 @@ public final class RoomViews {
         }
     }
 
-    static void returnedToMatch(ServerPlayer player, TableBlockEntity table) {
+    public static void returnedToMatch(ServerPlayer player, TableBlockEntity table) {
         WATCHING.remove(player);
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
         ColorCardsSync.inspect(player, table);
-    }
-
-    public static boolean canSeatReplacement(ServerPlayer player, TableBlockEntity table, int chairIndex) {
-        return ChairInteraction.canSeatReplacementAtChair(player, table, chairIndex);
     }
 
     public static boolean seatReplacement(ServerPlayer player, TableBlockEntity table, int chairIndex) {
