@@ -1,6 +1,9 @@
 package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.client.ClientLeaderboard;
+import dev.gameplat.engine.games.colorcards.ColorCards;
+import dev.gameplat.forge.network.ColorCardsNetwork;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.table.SeatEntity;
@@ -18,6 +21,7 @@ import java.util.function.Consumer;
 public final class RoomPanelScreen extends Screen {
     private final Consumer<RoomView> sendAction;
     private final Runnable stopWatching;
+    private boolean leaderboard;
     private boolean looking;
     private boolean waitingForRelease;
     private double lastX, lastY;
@@ -44,11 +48,17 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        ClientRoom.current().ifPresent(view -> RoomPanel.draw(graphics, view));
+        if (leaderboard) LeaderboardPanel.draw(graphics, mouseX, mouseY);
+        else ClientRoom.current().ifPresent(view -> RoomPanel.draw(graphics, view));
     }
 
     @Override
     public void onClose() {
+        if (leaderboard) {
+            leaderboard = false;
+            ClientLeaderboard.clear();
+            return;
+        }
         boolean seated = minecraft != null && minecraft.player != null
                 && minecraft.player.getVehicle() instanceof SeatEntity;
         if (seated) {
@@ -76,11 +86,23 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (leaderboard) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && LeaderboardLayout.fit(width, height).onBack(x, y)) {
+                onClose();
+            }
+            return true;
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !looking && !waitingForRelease) {
             // 本地不提前收起面板；以服务端确认后的 RoomUpdate 为准。
-            ClientRoom.current()
-                    .filter(room -> RoomPanelLayout.fit(width, height, room.capacity()).onButton(x, y))
-                    .ifPresent(sendAction);
+            ClientRoom.current().ifPresent(room -> {
+                var box = RoomPanelLayout.fit(width, height, room.capacity());
+                if (room.game().equals(ColorCards.GAME.id()) && box.onLeaderboard(x, y)) {
+                    leaderboard = true;
+                    ColorCardsNetwork.requestLeaderboard();
+                } else if (box.onButton(x, y)) {
+                    sendAction.accept(room);
+                }
+            });
         }
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && !waitingForRelease && !looking) {
             looking = true;
@@ -129,6 +151,7 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public void removed() {
+        if (leaderboard) ClientLeaderboard.clear();
         releaseCursor();
     }
 

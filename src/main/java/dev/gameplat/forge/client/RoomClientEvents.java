@@ -1,6 +1,7 @@
 package dev.gameplat.forge.client;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.colorcards.ColorCardsScreen;
 import dev.gameplat.common.client.room.RoomPanel;
@@ -28,7 +29,13 @@ public final class RoomClientEvents {
     private RoomClientEvents() {}
 
     @SubscribeEvent
+    public static void onWorldUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) ClientLeaderboard.clear();
+    }
+
+    @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientLeaderboard.clear();
         ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
         ClientColorCards.replace(Optional.empty(), ColorCardsUpdate.Panel.CLOSE);
     }

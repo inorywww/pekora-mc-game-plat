@@ -4,11 +4,13 @@ import dev.gameplat.common.network.RoomUpdate.Panel;
 import dev.gameplat.common.network.RoomView;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /** 客户端主线程持有的单桌视图，切桌时整体替换。 */
 public final class ClientRoom {
     private static Optional<RoomView> current = Optional.empty();
     private static boolean expanded;
+    private static UUID pendingReturn;
 
     private ClientRoom() {}
 
@@ -20,6 +22,12 @@ public final class ClientRoom {
         return expanded;
     }
 
+    /** 结算和房间分属不同通道，允许同桌房间快照稍后到达。 */
+    public static void returnToTable(UUID tableId) {
+        if (current.isEmpty()) pendingReturn = tableId;
+        else if (current.get().tableId().equals(tableId)) expanded = true;
+    }
+
     public static void collapse() {
         expanded = false;
     }
@@ -29,8 +37,10 @@ public final class ClientRoom {
         expanded = view.isPresent() && switch (panel) {
             case OPEN -> true;
             case CLOSE -> false;
-            case KEEP -> expanded && current.isPresent() && current.get().tableId().equals(view.get().tableId());
+            case KEEP -> view.get().tableId().equals(pendingReturn)
+                    || (expanded && current.isPresent() && current.get().tableId().equals(view.get().tableId()));
         };
+        pendingReturn = null;
         current = view;
     }
 }

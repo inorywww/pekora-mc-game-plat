@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
@@ -564,7 +565,9 @@ public final class ColorCardsScreen extends Screen {
 
     private void closeSettlement() {
         ClientColorCards.dismissSettlement();
-        if (!isSeatedLocally()) {
+        if (isSeatedLocally()) {
+            ClientColorCards.current().ifPresent(snapshot -> ClientRoom.returnToTable(snapshot.tableId()));
+        } else {
             stopWatching.run();
             ClientColorCards.replace(Optional.empty(), ColorCardsUpdate.Panel.CLOSE);
         }

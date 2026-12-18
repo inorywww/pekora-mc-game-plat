@@ -71,6 +71,12 @@
 | 已准备提示 | `RoomClientEvents.drawReadyHint` 调用 `RoomPanel.drawReadyHint`，左上角留 8 个 GUI 单位，暗底绿字显示玩法、人数和已准备。原型为项目自行绘制，复用原版字体和房间翻译，无外部素材；后续换皮保留文字自适应和矩形回退 |
 | 开局校验反馈 | `RoomPanel.drawAction` 在原按钮区域绘制不可点击的暗底绿字，复用原版字体和 `gui.pekora_game_plat.room.start_accepted`，无需新增贴图 |
 
+### 四色牌胜场榜（4D.7）
+
+- [LeaderboardPanel](src/main/java/dev/gameplat/common/client/room/LeaderboardPanel.java) 绘制房间上方入口和居中榜单，复用原版字体。中英文文本使用 `assets/pekora_game_plat/lang/{zh_cn,en_us}.json` 的 `gui.pekora_game_plat.board.*`。
+- [LeaderboardLayout](src/main/java/dev/gameplat/common/client/room/LeaderboardLayout.java) 使用 274×216 GUI 单位、整数缩放，最小检查窗口 320×240。最多 10 行，每行 13 单位，绿色标识本人。入口命中由 RoomPanelLayout.onLeaderboard 处理，返回按钮由 LeaderboardLayout.onBack 处理。
+- 界面由项目代码绘制，无外部图片或授权依赖。后续可在绘制入口加入背景与按钮贴图，缺失时回退当前矩形。保留文字、行高和点击区域，换肤时检查空榜、本人高亮及长名截断。
+
 ## 四色牌牌面与换肤约定
 
 四色牌布局、输入判定与外观绘制相互独立，默认由代码程序绘制卡面，并允许资源包按牌面逐张替换。

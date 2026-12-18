@@ -12,6 +12,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -68,6 +69,47 @@ public class ColorCardsGameTest {
         assertFalse(game.play(B, decision(game, A).token(), List.of("red/0/1")).accepted());
         assertFalse(game.play(A, decision(game, A).token(), List.of("red/7/1")).accepted());
         assertEquals(a, game.view(A));
+    }
+
+    // 只剩 A 最后一张牌时改变绑定，确保战绩来自实际终局而非开局名单。
+    private ColorCardsGame beforeLastPlay() {
+        var game = start("red/0/1", "red/7/1");
+        assertTrue(game.play(A, decision(game, A).token(),
+                List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")).accepted());
+        assertTrue(game.play(B, decision(game, B).token(), List.of("red/7/1")).accepted());
+        assertTrue(game.play(A, decision(game, A).token(), List.of("red/5/1")).accepted());
+        assertTrue(game.play(B, decision(game, B).token(), List.of("red/8/1")).accepted());
+        return game;
+    }
+
+    private static void finishAndCheck(ColorCardsGame game, UUID actor, Map<UUID, Settlement.Outcome> expected) {
+        var token = decision(game, actor).token();
+        assertTrue(game.play(actor, token, List.of("red/6/1")).accepted());
+        var record = game.view(null).settlement().orElseThrow().toMatchRecord();
+        assertEquals(token.roundId(), record.settlementId());
+        assertEquals(expected, record.results());
+    }
+
+    @Test
+    public void offlinePlayerStillReceivesLoss() {
+        var game = beforeLastPlay();
+        assertTrue(game.updatePresence(B, Presence.OFFLINE));
+        finishAndCheck(game, A, Map.of(A, WIN, B, LOSS));
+    }
+
+    @Test
+    public void replacementReceivesWinInsteadOfOriginalPlayer() {
+        var game = beforeLastPlay();
+        assertTrue(game.updatePresence(A, Presence.OFFLINE));
+        assertTrue(game.takeOverSeat(game.seatOf(A).orElseThrow(), WATCHER, true));
+        finishAndCheck(game, WATCHER, Map.of(WATCHER, WIN, B, LOSS));
+    }
+
+    @Test
+    public void yieldedSeatWithoutReplacementHasNoPersonalResult() {
+        var game = beforeLastPlay();
+        assertTrue(game.yieldSeat(B));
+        finishAndCheck(game, A, Map.of(A, WIN));
     }
 
     @Test

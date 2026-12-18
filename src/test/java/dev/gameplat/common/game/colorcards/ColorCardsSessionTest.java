@@ -8,6 +8,9 @@ import dev.gameplat.engine.games.colorcards.Settlement;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.room.GameRoom;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -26,6 +29,8 @@ public class ColorCardsSessionTest {
     private static final UUID HOST = new UUID(0, 1);
     private static final UUID GUEST = new UUID(0, 2);
     private static final UUID WATCHER = new UUID(0, 9);
+
+    @Rule public TemporaryFolder temp = new TemporaryFolder();
 
     private long now = 1_000L;
 
@@ -119,6 +124,53 @@ public class ColorCardsSessionTest {
         // GUEST 仍离线，当前决策上限 5 秒。
         now += 5_000L;
         assertTrue(session.tick());
+    }
+
+    @Test
+    public void onlyCompletedMatchesPostOnceIncludingAfterTimeouts() throws Exception {
+        var dir = temp.newFolder();
+        var storage = new DimensionDataStorage(dir, null);
+        var accounting = new ColorCardsAccounting(storage, dir.toPath());
+        var data = ColorCardsStatsData.get(storage, dir.toPath());
+        var room = new GameRoom(ColorCards.GAME, 4);
+        room.join(HOST, 0);
+        room.join(GUEST, 2);
+        var names = Map.of(HOST, "Alice", GUEST, "Bob");
+        var table = new TableMatchStorage();
+        Runnable finish = () -> accounting.settle(table.latestSession().orElseThrow());
+        var paused = table.startNew(TABLE_ID, room.members(), names, 17L, finish, () -> {});
+        paused.updatePresence(HOST, Presence.AWAY);
+        paused.updatePresence(GUEST, Presence.AWAY);
+        accounting.settle(paused);
+        table.clear();
+        assertTrue(data.totals().isEmpty());
+
+        var current = new java.util.concurrent.atomic.AtomicReference<ColorCardsSession>();
+        var session = startScripted(room, names, () -> accounting.settle(current.get()));
+        current.set(session);
+        session.play(HOST, token(session, HOST), List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1"));
+        session.play(GUEST, token(session, GUEST), List.of("red/8/1"));
+        session.play(HOST, token(session, HOST), List.of("red/5/1"));
+        session.play(GUEST, token(session, GUEST), List.of("red/9/1"));
+        session.play(HOST, token(session, HOST), List.of("red/6/1"));
+        assertEquals(1, data.totals().get(HOST).wins());
+        accounting.settle(session);
+        assertEquals(1, data.totals().get(HOST).games());
+
+        var timed = startScripted(room, names, () -> accounting.settle(current.get()));
+        current.set(timed);
+        // 客人超时只推进回合，直到房主实际出完牌才记第二局。
+        timed.play(HOST, token(timed, HOST), List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1"));
+        now += 60_000;
+        assertTrue(timed.tick());
+        assertTrue(timed.play(HOST, token(timed, HOST), List.of("red/5/1")).accepted());
+        now += 60_000;
+        assertTrue(timed.tick());
+        assertEquals(1, data.totals().get(HOST).games());
+        assertTrue(timed.play(HOST, token(timed, HOST), List.of("red/6/1")).accepted());
+        assertTrue(timed.isSettled());
+        assertEquals(2, data.totals().get(GUEST).losses());
+        assertEquals(2, data.totals().get(HOST).wins());
     }
 
     private ColorCardsSession startScripted(GameRoom room, Map<UUID, String> names, Runnable onSettled) {

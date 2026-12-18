@@ -26,6 +26,11 @@ public record RoomPanelLayout(int scale, int left, int top, int width, int rowHe
     public int buttonTop() { return rowTop(rows) + PADDING; }
     public int bottom() { return buttonTop() + BUTTON_HEIGHT + PADDING; }
 
+    public boolean onLeaderboard(double mouseX, double mouseY) {
+        double x = mouseX / scale, y = mouseY / scale;
+        return x >= left && x < right() && y >= top - 23 && y < top - 4;
+    }
+
     public boolean onButton(double mouseX, double mouseY) {
         double x = mouseX / scale, y = mouseY / scale;
         return x >= left + PADDING && x < right() - PADDING

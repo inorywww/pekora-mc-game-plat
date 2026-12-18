@@ -1,36 +1,37 @@
-# 阶段 4C · 暂停、重连与换人
+# 阶段 4D · 结算与重开
 
-**4C 已完成 6/6（513f19c）。审查修复 4/4 已验证，待提交。**
+**已完成 8/10 · 4D.8 自动验收及用户双端试玩通过。**
 
-[开发计划](DEVELOPMENT_PLAN.md#4c--暂停重连与换人) · [阶段 4B 验收记录](PROGRESS.md#阶段-4b-记录) · [玩法设计](GAME_DESIGN.md#4-离开让座与恢复) · [讨论清单](DISCUSSIONS.md)
+[开发计划](DEVELOPMENT_PLAN.md#4d--结算与重开) · [4C 验收记录](PROGRESS.md#阶段-4c-记录) · [四色牌结算规则](docs/games/color_cards.md#结算与再来一局) · [工程架构](ARCHITECTURE.md)
 
-## 4C 执行清单
+## 4D 执行清单
 
-每次默认推进一个小任务，通过对应单测、构建或联机检查并记录结果后再勾选。全部 6 项通过后归档至 `PROGRESS.md` 并邀请用户手动试玩。
+每项独立验收，预计合计 185～280 分钟，含自动联调，不含等待用户试玩或额外排错。默认一次推进一项。
 
 | 完成 | 编号 | 任务 | 分钟 | 单项验收 |
 | --- | --- | --- | --- | --- |
-| [x] | 4C.1 | 引擎对局快照、主动让座与席位接替 | 20～30 | 纯 Java 版本化快照导出与暂停态恢复（校验 122 张牌唯一、剩余时限与随机流，拒绝损坏或未知版本）；支持主动让座、离线/空席接替、同局禁跨席窥牌与旧操作者立即失效，纯 Java 单测全过。 |
-| [x] | 4C.2 | 方块实体 NBT 持久化与坏档保护 | 20～30 | `TableBlockEntity` 读写带格式版本的对局快照；区块卸载不丢局、拆桌清档；未知版本或损坏快照原样保留不静默覆盖并给出可读提示，根工程单测通过。 |
-| [x] | 4C.3 | 对局中自动归位、暂停/恢复与结算房主交接 | 25～30 | 暂离/死亡/切维度保留绑定；右键本桌或任一配套椅子自动归位，缺椅提示补放；全员离座暂停、到齐自动恢复、未齐可手动恢复；终局原房主缺席按在座席位顺延房主。 |
-| [x] | 4C.4 | FTB Teams 可选联动、清档确认、让座与替补界面 | 25～30 | 隔离加载 FTB Teams 同队判定；按已确认规则校验清档、让座与替补权限；界面补齐二次确认清空、让出座位、手动恢复与替补入口，旧操作者接替后立即清空私牌与权限。 |
-| [x] | 4C.5 | 双端实机验证：自动归位、停服重启与暂停恢复 | 20～30 | 独立服双客户端实测中场下座点击他椅/桌面自动归位、拆椅补椅提示、全员下线停服重启后暂停且手牌/剩时/牌堆一致、手动恢复与全员到齐自动恢复。 |
-| [x] | 4C.6 | 三人实机验证：让座、替补、清档与 4C 综合验收 | 25～30 | 独立服三客户端实测主动让座/离线替补继承手牌与回合、原操作者重连无法夺回或窥牌、跨席禁接替、二次确认清档不结算、终局房主交接与干净发布 JAR 检查。 |
+| [x] | 4D.1 | 将终局结果转换为战绩记录 | 15～25 | 纯 Java 测试覆盖胜负、僵局、离线未被替补、已接替及主动让座后的空席。按终局真人 UUID 归属，空席不记个人场次。沿用同一 roundId，不保存手牌。 |
+| [x] | 4D.2 | 战绩累计与重复结算保护 | 20～30 | 按游戏及结算 ID 去重，同一局重复提交只入账一次，冲突结果不能覆盖原记录。不同桌、不同局独立累计。总场次等于胜负平之和，玩家改名不分账。 |
+| [x] | 4D.3 | 世界战绩持久化 | 20～30 | 在 MC 层用主世界 SavedData 跨维度保存同一世界的统计和去重 ID，独立于方块实体。测试 NBT 往返、重复载入、世界隔离及损坏或未知版本保护。 |
+| [x] | 4D.4 | 服务端接入正式结算 | 20～30 | 在终局回调读取冻结结果，覆盖主动出牌终局、超时推进后终局及平局记账。重复回调不多记，暂停、清档、拆桌不为未完成对局记账。验证写入失败时可识别并重试，记录异常中断的保护范围。 |
+| [x] | 4D.5 | 四色牌排名与个人统计查询 | 15～20 | 按胜场、胜率依次降序，比较原始比例，显示时才取整。两项相同并列，按玩家名稳定展示。测试空榜、零场、同名、并列及本人未上榜。 |
+| [x] | 4D.6 | 联机同步榜单与个人场次 | 15～25 | 服务端按请求者身份返回本人统计与有界榜单。验证编解码、范围限制、切换世界后清缓存，数据包不含手牌、牌序或完整结算历史。 |
+| [x] | 4D.7 | 简易榜单界面与重开衔接 | 20～30 | 暂定从房间面板查看战绩。验证中文、小窗口、空榜和关闭返回。复查各自关闭结算、保留座位与房主、清空准备及下一局收起旧界面。更新 ASSETS.md。 |
+| [x] | 4D.8 | 路径 A · 双人打完并原桌重开 | 20～30 | 独立服双端完成一局，核对双方战绩及榜单，分别关闭结算并重新准备。新局 ID 和手牌刷新，上一局请求失效。清档及拆桌后历史仍在。自动通过后邀请用户试玩。 |
+| [ ] | 4D.9 | 跨重启存档与去重验证 | 20～30 | 分别在出牌前、出牌后、结算后保存并重启独立服。对比回合、手牌、牌堆、剩余时间和统计。重送同一结算并再次载入，核对无重复摸牌、跳回合或重复入账。 |
+| [ ] | 4D.10 | 路径 B · 重启后替补结算及阶段验收 | 20～30 | 另开一局，全员下线、停服重启、归位、替补并结算。核对席位、私牌、剩余时间、接替者与原玩家场次。干净构建、万局模拟及发布包检查通过后，分别归档 A/B 结果再勾选阶段 4。 |
 
 ## 当前步骤与交接
 
-- 用户授权的 4 项修复均已完成，涉及登录与读档在线状态、替补挂载顺序、断线宽限存档和异常 NBT 保护。基线 `513f19c`，修复尚未提交。
-- `./scripts/gradle17 --offline clean test jar` 通过 193 项，三端联调 `python3 .local/check4cfix2/run.py` 通过（仅本机临时脚本），进程均已退出。详见 [4C 验收](PROGRESS.md#阶段-4c-记录)。
+- 4D.8 自动通过。隔离脚本 `python3 .local/check4d8/run.py`（仅本机），标记目录 `.local/check4d8/tmp2gd5krt5`，世界目录 `.local/check4d8/tmp29nvygs7/world`。服务端和两客户端已正常退出。常规 `./scripts/gradle17 --offline test jar` 成功，测试沿用缓存，发布包无联调类。
+- 2026-12-18 用户完成本机双端试玩，反馈未发现问题。两个客户端已退出，测试服通过 `stop` 保存并关闭。下一开发项 4D.9，出牌前后与结算后分别重启验证。
+- 4D.7 已完成。三端脚本 `python3 .local/check4d7/run.py` 及 `./scripts/gradle17 --offline test jar` 通过。四进程均正常退出，截图见 .local/check4d7/tmpxdclz78a/screenshots。新增 LeaderboardLayout、LeaderboardPanel，修改房间、结算返回、语言和 ASSETS.md。
+- 本次仅授权 4D.6，已实现协议 v4、按需查询、客户端缓存与 LeaderboardNetworkTest，执行 `./scripts/gradle17 --offline test jar`。
+- 本次仅授权 4D.5。已实现 ColorCardsLeaderboard 和 ColorCardsStatsData.leaderboard，`./scripts/gradle17 --offline test jar` 通过 215 项。
 
-- 阶段 4B 已提交推送至 `044bedc`，旁观退出修复已本地提交至 `6bdf42d`（分支 `cursor/room-panel-input-00b2`）。
-- 2026-12-18 用户确认全部 5 项 4C 权限与边界规则（已写入 `DISCUSSIONS.md` 与 `GAME_DESIGN.md`），看板已轮换为阶段 4C。
-- **4C.1 已完成并通过验证（1/6）**：在 `engine` 新增 `ColorCardsSave`（格式版本 1）、`SnapshotException`（`UNSUPPORTED_VERSION` / `CORRUPTED`）与 `PersistenceAndSeatControlTest`（4 项），扩展 `ColorCardsGame` / `ColorCardsRound` / `RoundSeats` / `CardZones` / `Lightning` / `TurnOrder` / `DecisionClock` / `RoundDecisions` / `DecisionTimeout` / `RoundRandom` 支持无副作用快照导出、暂停态恢复、主动让座、离线/空席接替与同局防跨席窥牌。运行 `./scripts/gradle17 --offline test` 全绿（根工程 21/21、`engine` 161/161）。尚未接入 MC NBT、方块实体与界面。
-- **4C.2 已完成并通过验证（2/6）**：新增 `ColorCardsNbt`（版本化 `CompoundTag` 编解码，使用稳定 `FormatVersion=1`、`GameId="color_cards"`、卡片/颜色键名）与 `TableMatchStorage`（隔离保管活跃会话与坏档/未知版本原始 NBT）；扩展 `ColorCardsSession` 维护席位椅位映射、`playerNames` 动态记录与脏标回调；接入 `TableBlockEntity`、`TableBlock`（仅真拆桌时经 `onRemove -> clearMatchOnBreak` 清档，区块卸载保留存档）、`ChairInteraction` 与 `RoomViews`（存在被保护坏档时阻断新开覆盖并提示原因，中英语言键同步）。执行 `./scripts/gradle17 --offline test jar` 全绿（根工程 24/24、`engine` 161/161，新增 `ColorCardsPersistenceTest` 3 项，发布 JAR 共 183 个条目且无测试/联调类）。尚未在真实服务端重启验证存档读写（留待 4C.5）。
-- **4C.3 已完成并通过验证（3/6）**：新增 `ActiveMatches`（追踪已加载活跃桌，确保先离座再下线也能及时转 `OFFLINE`）与 `ColorCardsManageRequest`（`ColorCardsNetwork` 升级至 v2，支持 `RESUME` 手动恢复）；扩展 `ChairInteraction` 与 `RoomViews` 支持对局中右键桌面或任一配套椅子按本人绑定自动归位（缺椅保留绑定并提示补放，桌信息提示不再覆盖缺椅提示）；扩展 `SeatEvents` 将死亡与切维度统一按在线暂离（`AWAY`）处理；扩展 `TableBlockEntity.rebuildRoom` 实现终局/清档后按真实在座重建房间与房主顺延；在 `ColorCardsUiLayout`/`ColorCardsScreen` 补齐暂停态「手动恢复对局」按钮及中英文语言键。执行 `./scripts/gradle17 --offline test jar` 全绿（根工程 25/25、`engine` 161/161，发布 JAR 共 187 个条目无测试或联调类）。尚未进行真实双端自动归位与停服重启实测（留待 4C.5）。
-- **4C.4 已完成并通过验证（4/6）**：新增 `TeamAccess`（默认无队伍绝不互认）与可选隔离桥接 `FtbTeamsBridge`（`dev.gameplat.forge.compat.ftbteams`，仅 `ModList.isLoaded("ftbteams")` 时加载并安全回退）、`MatchPermissions`（完整落地 5 项已确认权限规则）；升级 `ColorCardsSnapshot` / `ColorCardsUpdate` / `ColorCardsManageRequest` / `ColorCardsNetwork`（v3）支持空席（`SeatStatus.VACANT`）、状态标签（`暂离`/`离线`/`空席`）与按接收者下发的 `ManageCaps`；`ColorCardsSync.handleManage` 实现服务端权威的 `YIELD`（立即下座并清旧视图）、`CLEAR`（不结算清档并重建房间）与 `TAKE_OVER`（先验椅位再接替并自动落座展牌）；`ColorCardsUiLayout` 与 `ColorCardsScreen` 新增右侧管理按钮列与居中二次确认弹窗（`Esc` 第 0 层优先取消弹窗），同步 11 组中英语言键。执行 `./scripts/gradle17 --offline test jar` 全绿（根工程 27/27，新增 `MatchPermissionsTest` 2 项；`engine` 161/161；发布 JAR 共 198 个条目无测试或联调类）。尚未启动 Minecraft 做多端实机验收（留待 4C.5 与 4C.6）。
-- **4C.5 已完成并通过双端两阶段实机验证（5/6）**：隔离目录 `.local/check4c5/`（独立服 `127.0.0.1:25566` + `TableA`/`TableB`，总耗时 1 分 34 秒，两阶段全部 6 个进程退出码为 0）：
-  - **Phase 1**：`TableB` 对局中潜行下座，点击东椅（非原椅）自动归位回北椅并恢复手牌；拆掉北椅后右键桌面保持绑定且不强制进旁观，补回北椅后右键桌面自动归位；双端离线后服务端自动暂停（`pausedRemainingMs=25259`）并执行真实 `stop` 停服保存全维度；
-  - **Phase 2**：重启同一服务端读取磁盘 NBT，校验 `TableId`/`RoundId`/顶牌/牌堆/双方手牌与剩余时限（`25259 == 25259`，零误差）一致且暂停冻时不扣秒；`TableA` 重启后点东椅自动回南椅，点击「手动恢复对局」成功解除暂停；再次下座暂停并等 `TableB` 右键桌面归位后验证全员到齐自动恢复；
-  - 目视核对截图 `.local/check4c5/tmp09et5kru/screenshots/paused_after_reload.png`，发现窄窗口下右侧「让出座位」按钮（原 `y=44`）与顶栏居中框底边（`y=56`）略微擦边，已将 `ColorCardsUiLayout.manageButtons` 起始纵坐标调至 `y=62` 并复跑单测通过。
-- **4C.6 已完成并通过三人实机综合验收，阶段 4C 全部完成（6/6）**：隔离目录 `.local/check4c6/`（独立服 + `TableA`/`TableB`/`TableC`，耗时 1 分 18 秒，4 进程均退出码 0），实机抓出并修复空席接替 NPE 与二次确认弹窗文字穿透两处缺陷，验证主动让座、非同队接手空席、防跨席窥牌、二次确认清档不结算、同队离线替补原房主与结算房主顺延。干净构建 `./scripts/gradle17 --offline clean test jar` 全绿（根工程 27/27、`engine` 161/161），发布 JAR `318,126` 字节 / 198 条目干净无污染；2026-12-18 用户已在本地独立服 + `TableA`/`TableB` 完成 4C 手动试玩并确认无问题。
-- 下一步：按用户授权轮换看板进入 **4D · 结算与重开**（世界级独立战绩持久化、稳定结算 ID 防重复记分、重启去重验证与四色牌胜场榜展示）。
+- 4D.4 已接入 TableBlockEntity、ColorCardsAccounting、StatsEvents 与 ColorCardsStatsData 的原子保存。执行 `./scripts/gradle17 --offline test jar`，根工程 40/40，引擎 171/171 沿用上次结果。连续超时不自动判平，测试覆盖超时推进后出完手牌及单独平局结果，未构造 tick 直接触发僵局。保护边界见 [4D 验收记录](PROGRESS.md#阶段-4d-记录)。
+- 2026-12-18 已将 4C 四项修复推送到 `cursor/room-panel-input-00b2` 的 `8ecbcfc`。4C 验收已归档，193 项测试和三端回归属于该提交。
+- 4D.2 已完成。新增 MatchLedger、ColorCardsStats 和对应测试类，`./scripts/gradle17 --offline :engine:test` 通过 171/171。
+- 4D.1 已完成。已新增 MatchRecord、Settlement.toMatchRecord 及 SettlementTest、ColorCardsGameTest 回归用例。`./scripts/gradle17 --offline :engine:test` 通过 165/165。新增 `engine/src/main/java/dev/gameplat/engine/stats/MatchRecord.java`。
+- 复用已有的 [Settlement](engine/src/main/java/dev/gameplat/engine/games/colorcards/Settlement.java)、[会话终局检测](src/main/java/dev/gameplat/common/game/colorcards/ColorCardsSession.java) 和 [房间重建回调](src/main/java/dev/gameplat/common/world/table/TableBlockEntity.java)。四色牌每局一个结果，无额外积分或筹码。公共部分只处理结算标识、归属和去重，排名规则留在四色牌模块。
+- 4D.8 与 4D.10 分别记录自动测试及用户反馈。正常停服重启与异常写入中断分开验证，真实 FTB Teams 联调仍留到 Windows 整合包阶段。

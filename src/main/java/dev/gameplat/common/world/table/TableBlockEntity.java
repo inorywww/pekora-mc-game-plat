@@ -1,6 +1,7 @@
 package dev.gameplat.common.world.table;
 
 import com.mojang.logging.LogUtils;
+import dev.gameplat.common.game.colorcards.ColorCardsAccounting;
 import dev.gameplat.common.game.colorcards.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.Presence;
@@ -10,6 +11,7 @@ import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -124,6 +126,16 @@ public final class TableBlockEntity extends BlockEntity {
     }
 
     private void onMatchSettled() {
+        // 回调时会话已经终局，activeSession 已为空。先读取冻结结果再重建房间。
+        if (level instanceof ServerLevel serverLevel) {
+            storage.latestSession().ifPresent(session -> {
+                try {
+                    ColorCardsAccounting.forServer(serverLevel.getServer()).settle(session);
+                } catch (RuntimeException ex) {
+                    LOGGER.error("Failed to process settlement {}", session.roundId(), ex);
+                }
+            });
+        }
         ActiveMatches.unregister(this);
         rebuildRoomFromPhysicalSeats(matchHostId);
         matchHostId = null;

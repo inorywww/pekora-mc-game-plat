@@ -1,6 +1,10 @@
 package dev.gameplat.forge.network;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.ClientLeaderboard;
+import dev.gameplat.common.game.colorcards.ColorCardsStatsData;
+import dev.gameplat.common.game.colorcards.network.LeaderboardRequest;
+import dev.gameplat.common.game.colorcards.network.LeaderboardUpdate;
 import dev.gameplat.common.game.colorcards.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.ColorCardsManageRequest;
@@ -22,7 +26,7 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.tryBuild(GamePlat.MOD_ID, "color_cards"),
             () -> VERSION, VERSION::equals, VERSION::equals);
@@ -50,6 +54,35 @@ public final class ColorCardsNetwork {
                     var player = ctx.get().getSender();
                     if (player != null) ColorCardsSync.handleManage(player, request);
                 }).add();
+        CHANNEL.messageBuilder(LeaderboardRequest.class, 3, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(LeaderboardRequest::encode)
+                .decoder(LeaderboardRequest::decode)
+                .consumerMainThread((request, ctx) -> {
+                    var player = ctx.get().getSender();
+                    if (player != null) sendLeaderboard(player, request);
+                }).add();
+        CHANNEL.messageBuilder(LeaderboardUpdate.class, 4, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(LeaderboardUpdate::encode)
+                .decoder(LeaderboardUpdate::decode)
+                .consumerMainThread((update, ctx) -> ClientLeaderboard.receive(update))
+                .add();
+    }
+
+    public static void requestLeaderboard() {
+        CHANNEL.sendToServer(ClientLeaderboard.begin());
+    }
+
+    private static void sendLeaderboard(ServerPlayer player, LeaderboardRequest request) {
+        LeaderboardUpdate reply;
+        try {
+            var viewer = player.getUUID();
+            var board = ColorCardsStatsData.get(player.serverLevel()).leaderboard(viewer, LeaderboardUpdate.LIMIT);
+            reply = LeaderboardUpdate.from(request.sequence(), viewer, board);
+        } catch (RuntimeException ex) {
+            com.mojang.logging.LogUtils.getLogger().error("Cannot query Four Colors leaderboard", ex);
+            reply = new LeaderboardUpdate(request.sequence(), java.util.Optional.empty());
+        }
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), reply);
     }
 
     public static void sendAction(ColorCardsActionRequest request) {

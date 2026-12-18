@@ -1,5 +1,8 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.stats.MatchRecord;
+
+import java.util.HashMap;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -12,6 +15,18 @@ public record Settlement(UUID roundId, List<Entry> entries) {
 
     public Settlement {
         entries = List.copyOf(entries);
+    }
+
+    public MatchRecord<Outcome> toMatchRecord() {
+        var results = new HashMap<UUID, Outcome>();
+        for (Entry entry : entries) {
+            // 离线仍有绑定，主动让座后的空席才跳过。只看终局，不回查房间或历史。
+            if (entry.player() == null) continue;
+            if (results.putIfAbsent(entry.player(), entry.outcome()) != null) {
+                throw new IllegalStateException("Duplicate player in settlement " + roundId);
+            }
+        }
+        return new MatchRecord<>(ColorCards.GAME.id(), roundId, results);
     }
 
     static Settlement finish(UUID id, List<ColorCardsView.Seat> seats, OptionalInt winner) {

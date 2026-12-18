@@ -1,6 +1,7 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.client.room.RoomPanelLayout;
+import dev.gameplat.common.client.room.LeaderboardLayout;
 import dev.gameplat.common.network.ReadyRequest;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomUpdate.Panel;
@@ -23,6 +24,41 @@ import static org.junit.Assert.*;
 
 public class ClientRoomTest {
     private final UUID table = UUID.randomUUID();
+
+    @Test
+    public void closingSettlementReturnsOnlyToMatchingRoomBeforeOrAfterRoomSync() {
+        ClientRoom.returnToTable(table);
+        receive(view(table, 3), Panel.KEEP);
+        assertTrue(ClientRoom.expanded());
+        ClientRoom.collapse();
+        receive(view(table, 3), Panel.KEEP);
+        assertFalse(ClientRoom.expanded());
+        ClientRoom.returnToTable(table);
+        assertTrue(ClientRoom.expanded());
+        receive(Optional.empty(), Panel.CLOSE);
+        ClientRoom.returnToTable(table);
+        receive(view(UUID.randomUUID(), 3), Panel.KEEP);
+        assertFalse(ClientRoom.expanded());
+    }
+
+    @Test
+    public void leaderboardFitsSmallWindowAndScaledHitAreasStaySeparate() {
+        for (int[] size : new int[][]{{320, 240}, {854, 480}, {1920, 1080}}) {
+            var room = RoomPanelLayout.fit(size[0], size[1], 4);
+            int x = (room.left() + 10) * room.scale();
+            int y = (room.top() - 12) * room.scale();
+            assertTrue(y > 0);
+            assertTrue(room.onLeaderboard(x, y));
+            assertFalse(room.onButton(x, y));
+            assertFalse(room.onLeaderboard(x, (room.buttonTop() + 5) * room.scale()));
+            var board = LeaderboardLayout.fit(size[0], size[1]);
+            assertTrue(board.left() >= 0 && board.top() >= 0);
+            assertTrue((board.left() + LeaderboardLayout.WIDTH) * board.scale() <= size[0]);
+            assertTrue((board.top() + LeaderboardLayout.HEIGHT) * board.scale() <= size[1]);
+            assertTrue(board.onBack((board.left() + 235) * board.scale(), (board.top() + 10) * board.scale()));
+            assertFalse(board.onBack(board.left() * board.scale(), board.top() * board.scale()));
+        }
+    }
 
     @After
     public void logout() {
