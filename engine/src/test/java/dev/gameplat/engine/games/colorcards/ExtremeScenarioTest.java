@@ -56,9 +56,6 @@ public class ExtremeScenarioTest {
         while (round.canDraw()) {
             Member actor = currentMember(round, List.of(A, B));
             Result r = round.draw(actor.playerId(), round.current().orElseThrow());
-            if (r == DRAW_CHOICE) {
-                r = round.keep(actor.playerId(), round.current().orElseThrow());
-            }
             assertEquals(KEPT, r);
             if (round.stockSize() > prevStock) recycles++;
             prevStock = round.stockSize();
@@ -84,7 +81,6 @@ public class ExtremeScenarioTest {
             while (round.canDraw()) {
                 Member drawer = currentMember(round, List.of(A, B));
                 Result r = round.draw(drawer.playerId(), round.current().orElseThrow());
-                if (r == DRAW_CHOICE) r = round.keep(drawer.playerId(), round.current().orElseThrow());
                 assertEquals(KEPT, r);
                 guard.step("cycle" + cycle + "-exhaust");
             }
@@ -177,7 +173,7 @@ public class ExtremeScenarioTest {
 
         // 3. 另测 4 席全员用完绿反转×2 + 绿跳过×2 的 4 连传（全在 +12 封顶下）：
         var chain = deal(members, List.of(
-                List.of("red/draw_two/1", "green/reverse/1", "blue/0/1", "blue/1/1", "blue/2/1", "blue/3/1", "blue/4/1"),
+                List.of("red/draw_two/1", "green/reverse/1", "blue/0/1", "blue/1/1", "blue/2/1", "blue/3/1", "green/4/1"),
                 List.of("blue/draw_two/1", "green/skip/1", "yellow/0/1", "yellow/1/1", "yellow/2/1", "yellow/3/1", "yellow/4/1"),
                 List.of("none/wild_draw_four/1", "green/reverse/2", "yellow/5/1", "yellow/6/1", "yellow/7/1", "yellow/8/1", "yellow/9/1"),
                 List.of("none/wild_draw_four/2", "green/skip/2", "red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")),
@@ -218,7 +214,7 @@ public class ExtremeScenarioTest {
         var members = List.of(A, B, C);
         var seats = new RoundSeats(members);
         var overlap = deal(members, List.of(
-                List.of("none/lightning/1", "none/wild_draw_four/1", "red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1"),
+                List.of("none/lightning/1", "none/wild_draw_four/1", "red/0/1", "red/1/1", "red/2/1", "red/3/1", "green/4/1"),
                 List.of("red/5/1", "red/draw_two/1", "none/wild_draw_four/2", "yellow/0/1", "yellow/1/1", "yellow/2/1", "yellow/3/1"),
                 List.of("red/6/1", "blue/draw_two/1", "yellow/4/1", "yellow/5/1", "yellow/6/1", "yellow/7/1", "yellow/8/1")),
                 List.of("red/9/1",
@@ -278,7 +274,7 @@ public class ExtremeScenarioTest {
 
         // 场景 B：双护盾分别抵消 +8 闪电与 +12 普通惩罚，颜色保持绿色不变。
         var doubleShield = deal(members, List.of(
-                List.of("none/lightning/1", "none/wild_draw_four/1", "red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1"),
+                List.of("none/lightning/1", "none/wild_draw_four/1", "red/0/1", "red/1/1", "red/2/1", "red/3/1", "green/4/1"),
                 List.of("red/5/1", "red/draw_two/1", "none/wild_draw_four/2", "yellow/0/1", "yellow/1/1", "yellow/2/1", "yellow/3/1"),
                 List.of("red/6/1", "blue/draw_two/1", "none/shield/1", "none/shield/2", "yellow/6/1", "yellow/7/1", "yellow/8/1")),
                 List.of("red/9/1"), A.seatId(),
@@ -366,10 +362,9 @@ public class ExtremeScenarioTest {
         var guard = new RoundGuard(ROUND_ID, seats, round, 200, 5_000L);
         guard.verifyState();
 
-        for (int i = 0; i < 93; i++) {
-            Member actor = members.get(i % 4);
+        for (int i = 0; round.stockSize() > 0; i++) {
+            Member actor = currentMember(round, members);
             Result r = round.draw(actor.playerId(), round.current().orElseThrow());
-            if (r == DRAW_CHOICE) r = round.keep(actor.playerId(), round.current().orElseThrow());
             assertEquals(KEPT, r);
             guard.step("exhaust#" + i);
         }
@@ -388,7 +383,7 @@ public class ExtremeScenarioTest {
         // C 摸走弃牌堆里唯一的 red/9/1 并保留，此时 stock=0、discards=0、A 和 B 均无合法出牌。
         assertEquals(C.seatId(), round.current().orElseThrow().seat());
         Result cDraw = round.draw(C.playerId(), round.current().orElseThrow());
-        assertEquals(KEPT, cDraw == DRAW_CHOICE ? round.keep(C.playerId(), round.current().orElseThrow()) : cDraw);
+        assertEquals(KEPT, cDraw);
         guard.step("C exhausts last discard -> A auto-skipped, B struck by lightning");
 
         // A 自动跳过（闪电未中升至 5），B 被闪电命中停住，未误判僵局。
@@ -397,17 +392,15 @@ public class ExtremeScenarioTest {
         assertTrue(round.awaitingLightning());
         assertEquals(5, round.lightningPower());
 
-        // B 接受闪电（余牌为 0 免除 5 张），闪电进入弃牌堆，canDraw() 立即恢复，B 摸回闪电打破僵局！
+        // 闪电罚摸时已无牌。闪电结算回收后，B 无合法牌，正常阶段自动摸回闪电。
         int bBefore = round.handSize(B.seatId());
         assertEquals(ACCEPTED, round.acceptLightning(B.playerId(), round.current().orElseThrow()));
-        guard.step("B accepts empty-stock lightning (waived, bolt recycled)");
-        assertEquals(bBefore, round.handSize(B.seatId()));
+        guard.step("B accepts empty-stock lightning and automatically draws the recycled bolt");
+        assertEquals(bBefore + 1, round.handSize(B.seatId()));
         assertEquals(0, round.lightningPower());
-        assertTrue(round.canDraw());
-        assertEquals(B.seatId(), round.current().orElseThrow().seat());
-        assertEquals(DRAW_CHOICE, round.draw(B.playerId(), round.current().orElseThrow()));
-        assertEquals(bolt.id(), round.drawnChoice().orElseThrow().id());
-        guard.step("B draws recycled bolt");
+        assertFalse(round.canDraw());
+        assertEquals(D.seatId(), round.current().orElseThrow().seat());
+        assertEquals(bolt.id(), round.hand(B.seatId()).get(bBefore).id());
     }
 
     @Test
@@ -431,7 +424,6 @@ public class ExtremeScenarioTest {
         for (int i = 0; i < 107; i++) {
             Member actor = members.get(i % 2);
             Result r = round.draw(actor.playerId(), round.current().orElseThrow());
-            if (r == DRAW_CHOICE) r = round.keep(actor.playerId(), round.current().orElseThrow());
             assertEquals(KEPT, r);
         }
         assertFalse(round.canDraw());

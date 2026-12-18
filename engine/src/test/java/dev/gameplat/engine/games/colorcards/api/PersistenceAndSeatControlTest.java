@@ -30,7 +30,7 @@ public class PersistenceAndSeatControlTest {
 
     @Test
     public void snapshotRestoresPausedWithExactStateRemainingTimeAndDeterministicRng() throws Exception {
-        // 构造覆盖摸后选择、选色、闪电命中与普通惩罚交叠的脚本牌序。
+        // 构造覆盖摸后换席、选色、闪电命中与普通惩罚交叠的脚本牌序。
         var game = startTwoPlayer(List.of(
                 "none/wild_draw_four/1", "none/shield/1",
                 "none/lightning/1", "red/draw_two/1",
@@ -101,19 +101,17 @@ public class PersistenceAndSeatControlTest {
         assertTrue(penDec.actions().contains(Action.PLAY));
         assertEquals(11_000L, restoredPenalty.view(null).table().orElseThrow().remainingMillis());
 
-        // 4. P2 打护盾抵消 +4 -> P1 摸一张可出牌进入 KEEP -> 导出/恢复 -> 保留 drawnChoice 与 KEEP 决策。
+        // 4. 摸牌后恢复到下一席，不能重复摸牌。
         assertTrue(restoredPenalty.play(P2, penDec.token(), List.of("none/shield/1")).accepted());
         var drawTok = restoredPenalty.view(P1).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(restoredPenalty.act(P1, drawTok, Action.DRAW).accepted());
-        ColorCardsSave saveKeep = restoredPenalty.exportSnapshot();
-        assertTrue(saveKeep.drawnChoice().isPresent());
-        var restoredKeep = ColorCardsGame.restore(saveKeep, () -> restoredNow[0]);
-        assertTrue(restoredKeep.updatePresence(P1, Presence.SEATED));
-        assertTrue(restoredKeep.updatePresence(P2, Presence.SEATED));
-        var keepDec = restoredKeep.view(P1).personal().orElseThrow().decision().orElseThrow();
-        assertTrue(keepDec.actions().contains(Action.KEEP));
-        assertEquals(List.of(saveKeep.drawnChoice().get()),
-                keepDec.playable().stream().map(Card::id).toList());
+        ColorCardsSave afterDraw = restoredPenalty.exportSnapshot();
+        assertTrue(afterDraw.drawnChoice().isEmpty());
+        var resumed = ColorCardsGame.restore(afterDraw, () -> restoredNow[0]);
+        assertTrue(resumed.updatePresence(P1, Presence.SEATED));
+        assertTrue(resumed.updatePresence(P2, Presence.SEATED));
+        assertEquals(restoredPenalty.view(P1).personal(), resumed.view(P1).personal());
+        assertTrue(resumed.view(P2).personal().orElseThrow().decision().isPresent());
     }
 
     @Test

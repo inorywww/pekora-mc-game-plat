@@ -38,8 +38,8 @@ public class LightningTest {
         assertFalse(round.awaitingLightning());
         assertEquals(REJECTED, round.acceptLightning(B.playerId(), hit));
         assertEquals(2, round.turn().number());
-        assertEquals(DRAW_CHOICE, round.draw(B.playerId(), round.current().orElseThrow()));
-        assertEquals("blue/5/1", round.drawnChoice().orElseThrow().id());
+        assertEquals(KEPT, round.draw(B.playerId(), round.current().orElseThrow()));
+        assertEquals("blue/5/1", round.hand(B.seatId()).get(9).id());
         round.verifyOwnership();
     }
 
@@ -116,15 +116,14 @@ public class LightningTest {
         for (int i = 0; i < 107; i++) {
             Member actor = i % 2 == 0 ? A : B;
             var result = round.draw(actor.playerId(), round.current().orElseThrow());
-            if (result == DRAW_CHOICE) result = round.keep(actor.playerId(), round.current().orElseThrow());
             assertEquals(KEPT, result);
         }
         play(round, B, BOLT);
         var before = round.hand(A.seatId());
         assertEquals(ACCEPTED, round.acceptLightning(A.playerId(), round.current().orElseThrow()));
         assertEquals(before, round.hand(A.seatId()));
-        assertEquals(DRAW_CHOICE, round.draw(A.playerId(), round.current().orElseThrow()));
-        assertEquals(BOLT, round.drawnChoice().orElseThrow().id());
+        assertEquals(KEPT, round.draw(A.playerId(), round.current().orElseThrow()));
+        assertEquals(BOLT, round.hand(A.seatId()).get(before.size()).id());
         round.verifyOwnership();
     }
 }

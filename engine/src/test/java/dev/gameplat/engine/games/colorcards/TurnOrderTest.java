@@ -23,8 +23,7 @@ public class TurnOrderTest {
         assertTurn(round, C, 2);
         assertEquals(KEPT, round.draw(C.playerId(), round.current().orElseThrow()));
         assertTurn(round, B, 3);
-        assertEquals(DRAW_CHOICE, round.draw(B.playerId(), round.current().orElseThrow()));
-        assertEquals(KEPT, round.keep(B.playerId(), round.current().orElseThrow()));
+        assertEquals(KEPT, round.draw(B.playerId(), round.current().orElseThrow()));
         assertTurn(round, A, 4);
         assertFalse(round.clockwise());
         round.verifyOwnership();
@@ -79,13 +78,27 @@ public class TurnOrderTest {
     @Test
     public void drawnReverseGivesOptionalBonusAndPassPreservesHand() {
         var round = start(List.of(A, B), List.of("red/0/1", "red/1/1"), REVERSE);
-        assertEquals(DRAW_CHOICE, round.draw(A.playerId(), round.current().orElseThrow()));
+        assertEquals(KEPT, round.draw(A.playerId(), round.current().orElseThrow()));
+        assertEquals(PLAYED, play(round, B, "red/1/1"));
         assertEquals(PLAYED, play(round, A, REVERSE));
         assertTrue(round.bonusAvailable());
         var hand = round.hand(A.seatId());
         assertEquals(PASSED, round.passBonus(A.playerId(), round.current().orElseThrow()));
         assertEquals(hand, round.hand(A.seatId()));
+        assertTurn(round, B, 4);
+    }
+
+    @Test
+    public void noLegalBonusPassesWithoutDrawingOrOpeningDecision() {
+        var round = start(List.of(A, B), List.of(REVERSE, "red/0/1",
+                "blue/1/1", "red/1/1", "blue/2/1", "red/2/1", "blue/3/1", "red/3/1",
+                "blue/4/1", "red/4/1", "blue/5/1", "red/5/1", "blue/6/1", "red/6/1"));
+        int stock = round.stockSize();
+        assertEquals(PLAYED, play(round, A, REVERSE));
+        assertFalse(round.bonusAvailable());
         assertTurn(round, B, 2);
+        assertEquals(2, round.current().orElseThrow().number());
+        assertEquals(stock, round.stockSize());
     }
 
     @Test
@@ -94,7 +107,7 @@ public class TurnOrderTest {
         play(round, A, REVERSE);
         assertEquals(PLAYED, play(round, A, SKIP));
         assertTurn(round, A, 3);
-        assertEquals(DRAW_CHOICE, round.draw(A.playerId(), round.current().orElseThrow()));
+        assertEquals(KEPT, round.draw(A.playerId(), round.current().orElseThrow()));
         round.verifyOwnership();
     }
 

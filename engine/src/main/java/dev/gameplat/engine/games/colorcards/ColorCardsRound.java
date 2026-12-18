@@ -21,7 +21,7 @@ import java.util.function.LongSupplier;
 
 /** 单局的正常出牌入口。对局线程先校验整个请求，再一次性移牌和推进决策。 */
 final class ColorCardsRound {
-    enum Result { REJECTED, DRAW_CHOICE, KEPT, ACCEPTED, PASSED, PLAYED, ANNOUNCE_ONE, WON, EFFECT_PENDING }
+    enum Result { REJECTED, KEPT, ACCEPTED, PASSED, PLAYED, ANNOUNCE_ONE, WON, EFFECT_PENDING }
 
     record PendingEffect(int seat, Card card) {
         boolean isWild() {
@@ -33,6 +33,7 @@ final class ColorCardsRound {
 
     private final RoundRandom random;
     private final TurnOrder turns;
+    private final DrawObserver draws;
     private final CardZones zones;
     private final RoundDecisions decisions;
     private final Lightning lightning;
@@ -48,6 +49,12 @@ final class ColorCardsRound {
     }
 
     ColorCardsRound(UUID roundId, RoundSeats seats, RoundRandom random, LongSupplier clockMillis) {
+        this(roundId, seats, random, clockMillis, DrawObserver.NONE);
+    }
+
+    ColorCardsRound(UUID roundId, RoundSeats seats, RoundRandom random, LongSupplier clockMillis,
+                    DrawObserver draws) {
+        this.draws = draws;
         this.random = random;
         turns = new TurnOrder(seats, random.firstSeat());
         RoundOpening opening = RoundOpening.deal(roundId, seats, random, clockMillis);
@@ -56,12 +63,14 @@ final class ColorCardsRound {
         lightning = new Lightning(zones, random);
         colors = opening.colors();
         penalty = opening.resolve(turns);
+        resumeTurn();
     }
 
     private ColorCardsRound(RoundRandom random, TurnOrder turns, CardZones zones, RoundDecisions decisions,
                             Lightning lightning, TableColors colors, PendingEffect pending, DrawPenalty penalty,
                             Card drawnChoice, boolean stalemate, OptionalInt winner) {
         this.random = random;
+        this.draws = DrawObserver.NONE;
         this.turns = turns;
         this.zones = zones;
         this.decisions = decisions;
@@ -270,7 +279,7 @@ final class ColorCardsRound {
         int seat = turns.current().seat();
         switch (expired.get()) {
             case NORMAL -> {
-                if (zones.canDraw()) zones.draw(seat, 1);
+                if (zones.canDraw()) drawCards(seat, 1, DrawObserver.Cause.TIMEOUT);
                 advance(false);
             }
             case KEEP -> {
@@ -294,18 +303,17 @@ final class ColorCardsRound {
         if (!canDraw()) return Result.REJECTED;
         if (decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) return Result.REJECTED;
 
-        int seat = request.seat();
-        Card drawn = zones.draw(seat, 1).get(0);
-        if (!SinglePlay.matches(top(), colors, drawn, zones.lightning().isPresent())) {
-            advance(false);
-            return Result.KEPT;
-        }
-        // 同一席位的新决策也要换序号，避免摸牌前发出的操作误入摸后选择。
-        drawnChoice = drawn;
-        decisions.open(seat, DecisionTimeout.KEEP);
-        return Result.DRAW_CHOICE;
+        drawCards(request.seat(), 1, DrawObserver.Cause.VOLUNTARY);
+        advance(false);
+        return Result.KEPT;
     }
 
+    private void drawCards(int seat, int count, DrawObserver.Cause cause) {
+        int received = zones.draw(seat, count).size();
+        draws.received(cause, received, zones.handSize(seat));
+    }
+
+    // 仅兼容旧快照中的待保留窗口，新局不会再生成这种决策。
     Result keep(UUID actor, Window request) {
         if (drawnChoice == null || decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) {
             return Result.REJECTED;
@@ -370,8 +378,9 @@ final class ColorCardsRound {
             case REVERSE -> {
                 turns.reverse();
                 // 防御反转只改变方向并传回惩罚，双人奖励仅限主动出牌。
-                if (!penalty.active() && turns.grantBonus()) decisions.open(seat, DecisionTimeout.BONUS);
-                else advance(false);
+                if (!penalty.active() && turns.grantBonus() && hasPlay(seat)) {
+                    decisions.open(seat, DecisionTimeout.BONUS);
+                } else advance(false);
             }
             case DRAW_TWO -> startAttack(last.kind());
             // 防御跳过消耗自己的回合，不能再越过下一位响应者。
@@ -452,7 +461,7 @@ final class ColorCardsRound {
 
     private void applyPenalty(int seat) {
         // 一次完成跨牌堆补摸，余牌不足也免除剩余惩罚，不开启摸后选择。
-        zones.draw(seat, penalty.amount());
+        drawCards(seat, penalty.amount(), DrawObserver.Cause.ORDINARY);
         penalty = DrawPenalty.NONE;
         advance(false);
     }
@@ -482,7 +491,9 @@ final class ColorCardsRound {
     }
 
     private void applyLightning(int seat) {
+        int before = zones.handSize(seat);
         lightning.accept(seat);
+        draws.received(DrawObserver.Cause.LIGHTNING, zones.handSize(seat) - before, zones.handSize(seat));
         resumeTurn();
     }
 
@@ -496,20 +507,28 @@ final class ColorCardsRound {
         lightning.check(colors.lightning());
     }
 
-    private boolean canAct(int seat) {
+    private boolean hasPlay(int seat) {
         // 所有组合的首张都必须能单出，因此无需枚举组合。
-        return zones.canDraw() || hand(seat).stream().anyMatch(card ->
+        return hand(seat).stream().anyMatch(card ->
                 SinglePlay.matches(top(), colors, card, zones.lightning().isPresent()));
     }
 
     // 当前席位已判定过闪电，仅为自动推进到的新席位判定。
     private void resumeTurn() {
-        if (turns.seekDecision(() -> response() != PenaltyResponse.NONE, this::canAct, this::checkLightning)) {
+        // 自动摸牌算一次有效行动，重新计算僵局；连续多席用循环推进，避免递归。
+        while (turns.seekDecision(() -> response() != PenaltyResponse.NONE,
+                seat -> zones.canDraw() || hasPlay(seat), this::checkLightning)) {
             int seat = turns.current().seat();
-            decisions.open(seat, DecisionTimeout.forResponse(response(), !responseCards(seat).isEmpty()));
-        } else {
-            stalemate = true;
+            PenaltyResponse source = response();
+            if (source != PenaltyResponse.NONE || hasPlay(seat)) {
+                decisions.open(seat, DecisionTimeout.forResponse(source, !responseCards(seat).isEmpty()));
+                return;
+            }
+            drawCards(seat, 1, DrawObserver.Cause.FORCED);
+            turns.advance(false);
+            checkLightning();
         }
+        stalemate = true;
     }
 
     boolean stalemate() {

@@ -47,7 +47,7 @@ final class Lightning {
         return hit;
     }
 
-    // 只在新回合开始时判定，摸后选择、选色和奖励出牌不会重新抽色。
+    // 只在新回合开始时判定，选色和奖励出牌不会重新抽色。
     void check(CardColor target) {
         if (zones.lightning().isEmpty()) return;
         if (hit) throw new IllegalStateException("Unresolved lightning strike");

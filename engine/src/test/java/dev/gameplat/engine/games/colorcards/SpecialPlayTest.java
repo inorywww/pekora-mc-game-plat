@@ -20,7 +20,7 @@ public class SpecialPlayTest {
     @Test
     public void wildAllowsEveryColorIncludingOriginalAndOnlyOwnerMayChoose() {
         for (var color : List.of(RED, BLUE, GREEN, YELLOW)) {
-            var round = start(List.of(A, B), List.of(WILD, "blue/1/1"));
+            var round = start(List.of(A, B), List.of(WILD, "blue/1/1", "red/0/1", "none/shield/1"));
             var old = round.current().orElseThrow();
             assertEquals(REJECTED, round.chooseColor(A.playerId(), old, color));
             assertEquals(EFFECT_PENDING, play(round, A, WILD));

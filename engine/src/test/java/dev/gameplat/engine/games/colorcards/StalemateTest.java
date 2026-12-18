@@ -29,8 +29,8 @@ public class StalemateTest {
         assertEquals(PLAYED, play(round, A, "red/0/1"));
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
         assertTrue(round.canDraw());
-        assertEquals(DRAW_CHOICE, round.draw(B.playerId(), round.current().orElseThrow()));
-        assertEquals("red/9/1", round.drawnChoice().orElseThrow().id());
+        assertEquals(KEPT, round.draw(B.playerId(), round.current().orElseThrow()));
+        assertEquals("red/9/1", round.hand(B.seatId()).get(round.handSize(B.seatId()) - 1).id());
         round.verifyOwnership();
     }
 
@@ -137,10 +137,9 @@ public class StalemateTest {
         ids.add(14, top.id());
         var random = RoundRandom.scripted(42, seats.clockwise(), ids, A.seatId(), List.of());
         var round = new ColorCardsRound(new UUID(1, 1), seats, random, clock);
-        for (int i = 0; i < 107; i++) {
-            Member actor = i % 2 == 0 ? A : B;
+        while (round.stockSize() > 0) {
+            Member actor = round.turn().seat() == A.seatId() ? A : B;
             var result = round.draw(actor.playerId(), round.current().orElseThrow());
-            if (result == DRAW_CHOICE) result = round.keep(actor.playerId(), round.current().orElseThrow());
             assertEquals(KEPT, result);
         }
         round.verifyOwnership();

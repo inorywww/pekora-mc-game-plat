@@ -43,7 +43,7 @@ public class RoundOpeningTest {
             assertEquals(TableColors.opening(top), start.colors());
             assertTrue(start.pendingEffect().isEmpty());
             assertEquals(2, start.firstSeat());
-            assertEquals(new RoundDecisions.Window(ROUND, 1, 2), start.decisions().current().orElseThrow());
+            assertTrue(start.decisions().current().isEmpty());
             assertEquals(List.of(deck.get(7 * count + 1)), start.zones().draw(2, 1));
             start.zones().verifyOwnership();
         }

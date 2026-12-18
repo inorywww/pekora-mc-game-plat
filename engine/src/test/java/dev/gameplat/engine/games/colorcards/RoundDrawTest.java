@@ -17,48 +17,60 @@ public class RoundDrawTest {
     private static final UUID B = new UUID(0, 2);
 
     @Test
-    public void onlyNewCopyCanBePlayedAndOldRequestsCannotConsumeChoice() {
+    public void playableDrawEndsTurnAndRejectsOldRequests() {
         var round = start("red/0/2");
         var before = round.current().orElseThrow();
-        var hand = round.hand(2);
-        assertEquals(REJECTED, round.keep(A, before));
         assertEquals(REJECTED, round.draw(B, before));
-        assertEquals(DRAW_CHOICE, round.draw(A, before));
-        var choice = round.current().orElseThrow();
-        assertEquals(2, choice.seat());
-        assertNotEquals(before, choice);
-        assertEquals("red/0/2", round.drawnChoice().orElseThrow().id());
-        assertEquals(REJECTED, round.draw(A, choice));
-        assertEquals(REJECTED, round.keep(A, before));
-        assertEquals(REJECTED, round.keep(B, choice));
+        assertEquals(KEPT, round.draw(A, before));
+        var next = round.current().orElseThrow();
+        assertEquals(0, next.seat());
+        assertEquals(before.number() + 1, next.number());
+        assertEquals("red/0/2", round.hand(2).get(7).id());
+        assertEquals(REJECTED, round.draw(A, before));
+        assertEquals(REJECTED, round.keep(B, next));
         assertEquals(REJECTED, round.play(A, before, List.of("red/0/2")));
-        assertEquals(REJECTED, round.play(A, choice, List.of("red/0/1")));
-        assertEquals(REJECTED, round.play(A, choice, List.of("red/0/2", "red/0/1")));
-        assertEquals(REJECTED, round.play(A, choice, List.of("red/0/2", "red/1/1", "red/2/1")));
-        assertEquals(choice, round.current().orElseThrow());
-        assertEquals(8, round.hand(2).size());
-        assertEquals(PLAYED, round.play(A, choice, List.of("red/0/2")));
-        assertEquals(hand, round.hand(2));
-        assertEquals("red/0/2", round.top().id());
+        assertEquals(REJECTED, round.play(A, next, List.of("red/0/2")));
+        assertEquals(next, round.current().orElseThrow());
         assertTrue(round.drawnChoice().isEmpty());
-        assertEquals(0, round.current().orElseThrow().seat());
+        assertEquals(PLAYED, playRed(round, B, 8));
+        assertEquals(PLAYED, round.play(A, round.current().orElseThrow(), List.of("red/0/2")));
         round.verifyOwnership();
     }
 
     @Test
-    public void keepingPlayableCardEndsTurnAndRestoresNormalPlayNextTurn() {
-        var round = start("green/7/1");
-        var top = round.top();
-        assertEquals(DRAW_CHOICE, round.draw(A, round.current().orElseThrow()));
-        var choice = round.current().orElseThrow();
-        Card drawn = round.drawnChoice().orElseThrow();
-        assertEquals(KEPT, round.keep(A, choice));
-        assertEquals(REJECTED, round.keep(A, choice));
-        assertTrue(round.hand(2).contains(drawn));
-        assertEquals(top, round.top());
-        assertTrue(round.drawnChoice().isEmpty());
-        assertEquals(PLAYED, playRed(round, B, 8));
-        assertEquals(PLAYED, playRed(round, A, 1));
+    public void consecutiveBlockedSeatsDrawOnceEachEvenWhenNewCardsMatch() {
+        var members = List.of(RoundFixture.A, RoundFixture.B, RoundFixture.C);
+        List<String> prefix = new ArrayList<>();
+        for (int n = 0; n < 7; n++) {
+            prefix.add("blue/" + n + "/1");
+            prefix.add("green/" + n + "/1");
+            prefix.add("red/" + n + "/1");
+        }
+        var round = RoundFixture.start(members, prefix, "red/7/1", "none/wild/1");
+        assertEquals(3, round.turn().number());
+        assertEquals(1, round.current().orElseThrow().number());
+        assertEquals(RoundFixture.C.seatId(), round.turn().seat());
+        assertEquals("red/7/1", round.hand(2).get(7).id());
+        assertEquals("none/wild/1", round.hand(0).get(7).id());
+        assertEquals(7, round.hand(1).size());
+        round.verifyOwnership();
+    }
+
+    @Test
+    public void blockedLapDrawsUntilFirstPlayableSeatWithoutFalseStalemate() {
+        var prefix = new ArrayList<String>();
+        for (int n = 0; n < 7; n++) {
+            prefix.add("blue/" + n + "/1");
+            prefix.add("green/" + n + "/1");
+        }
+        var round = RoundFixture.start(List.of(RoundFixture.A, RoundFixture.B), prefix,
+                "yellow/0/1", "red/4/1", "yellow/1/1");
+        assertFalse(round.stalemate());
+        assertEquals(4, round.turn().number());
+        assertEquals(0, round.current().orElseThrow().seat());
+        assertEquals(9, round.handSize(2));
+        assertEquals(8, round.handSize(0));
+        assertEquals("red/4/1", round.hand(0).get(7).id());
         round.verifyOwnership();
     }
 
@@ -76,30 +88,26 @@ public class RoundDrawTest {
     }
 
     @Test
-    public void drawnSpecialCardEntersEffectResolutionWithoutAllowingAnotherDraw() {
+    public void drawnWildDoesNotOpenColorSelection() {
         var round = start("none/wild/1");
-        assertEquals(DRAW_CHOICE, round.draw(A, round.current().orElseThrow()));
-        var choice = round.current().orElseThrow();
-        assertEquals(EFFECT_PENDING, round.play(A, choice, List.of("none/wild/1")));
-        assertTrue(round.drawnChoice().isEmpty());
-        assertEquals(REJECTED, round.draw(A, choice));
-        var colorWindow = round.current().orElseThrow();
-        assertNotEquals(choice, colorWindow);
-        assertEquals(choice.seat(), colorWindow.seat());
-        assertTrue(round.awaitingColor());
+        assertEquals(KEPT, round.draw(A, round.current().orElseThrow()));
+        assertEquals("none/wild/1", round.hand(2).get(7).id());
+        assertEquals(0, round.turn().seat());
+        assertFalse(round.awaitingColor());
         round.verifyOwnership();
     }
 
     @Test
     public void twoPlayerNumberRoundFromDealToWinWithBothDrawPaths() {
         var round = start("red/0/2", "green/1/1");
-        assertEquals(DRAW_CHOICE, round.draw(A, round.current().orElseThrow()));
-        assertEquals(PLAYED, round.play(A, round.current().orElseThrow(), List.of("red/0/2")));
+        assertEquals(KEPT, round.draw(A, round.current().orElseThrow()));
         assertEquals(KEPT, round.draw(B, round.current().orElseThrow()));
         assertEquals(PLAYED, playRed(round, A, 0, 1, 2, 3, 4));
         assertEquals(PLAYED, playRed(round, B, 8));
-        assertEquals(ANNOUNCE_ONE, playRed(round, A, 5));
+        assertEquals(PLAYED, playRed(round, A, 5));
         assertEquals(PLAYED, playRed(round, B, 9));
+        assertEquals(ANNOUNCE_ONE, round.play(A, round.current().orElseThrow(), List.of("red/0/2")));
+        assertEquals(KEPT, round.draw(B, round.current().orElseThrow()));
         var last = round.current().orElseThrow();
         assertEquals(WON, playRed(round, A, 6));
         assertEquals(2, round.winner().orElseThrow());
@@ -107,7 +115,7 @@ public class RoundDrawTest {
         assertEquals(REJECTED, round.keep(A, last));
         assertTrue(round.current().isEmpty());
         assertTrue(round.hand(2).isEmpty());
-        assertEquals(6, round.hand(0).size());
+        assertEquals(7, round.hand(0).size());
         round.verifyOwnership();
     }
 

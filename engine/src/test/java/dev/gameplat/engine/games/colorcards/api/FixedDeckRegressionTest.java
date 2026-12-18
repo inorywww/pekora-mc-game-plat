@@ -135,12 +135,9 @@ public class FixedDeckRegressionTest {
         // 逆时针继续：C 出 4 张顺子（蓝 6~9）剩 2 张，B 摸牌，A 一次出 5 张顺子（蓝 1~5）直接归零获胜！
         assertEquals(new Reply(true, false),
                 game.play(C_ID, token(game, C_ID), List.of("blue/6/1", "blue/7/1", "blue/8/1", "blue/9/1")));
-        assertEquals(B.seatId(), table(game).actingSeat());
-        // B 手里全是黄 1~5，顶牌是蓝 9，B 主动摸牌结束（若摸到可出牌则保留）。
-        assertEquals(new Reply(true, false), game.act(B_ID, token(game, B_ID), DRAW));
-        if (game.view(B_ID).personal().orElseThrow().decision().isPresent()) {
-            assertEquals(new Reply(true, false), game.act(B_ID, token(game, B_ID), KEEP));
-        }
+        // B 无合法牌，自动摸一张后直接轮到 A。
+        assertTrue(game.view(B_ID).personal().orElseThrow().decision().isEmpty());
+        assertEquals(6, game.view(B_ID).personal().orElseThrow().hand().size());
         assertEquals(A.seatId(), table(game).actingSeat());
         var winningToken = token(game, A_ID);
         assertEquals(new Reply(true, false),
@@ -209,8 +206,8 @@ public class FixedDeckRegressionTest {
         // 对照局走完全相同的合法步骤，验证闪电判定命中结果与剩余手牌一致。
         assertEquals(new Reply(true, false), control.play(A_ID, token(control, A_ID), List.of("none/wild/1")));
         assertEquals(new Reply(true, false), control.chooseColor(A_ID, token(control, A_ID), RED));
-        assertEquals(new Reply(true, false), game.act(B_ID, token(game, B_ID), DRAW));
-        assertEquals(new Reply(true, false), control.act(B_ID, token(control, B_ID), DRAW));
+        assertEquals(8, game.view(B_ID).personal().orElseThrow().hand().size());
+        assertEquals(control.view(B_ID).personal().orElseThrow().hand(), game.view(B_ID).personal().orElseThrow().hand());
         assertEquals(new Reply(true, false), game.play(A_ID, token(game, A_ID), List.of("none/lightning/1")));
         assertEquals(new Reply(true, false), control.play(A_ID, token(control, A_ID), List.of("none/lightning/1")));
         assertTrue(table(game).lightningHit());
@@ -279,14 +276,9 @@ public class FixedDeckRegressionTest {
         // 现在 B 只剩最后一张闪电 none/lightning/2；A 打出第一道闪电，B 判定未中（BLUE != RED），闪电仍在场！
         assertEquals(new Reply(true, false), boltScene.play(A_ID, token(boltScene, A_ID), List.of("none/lightning/1")));
         assertEquals(3, table(boltScene).lightningPower());
-        var bDecision = decision(boltScene, B_ID);
-        assertTrue(bDecision.playable().isEmpty());
-        assertEquals(Set.of(DRAW), bDecision.actions());
-        assertEquals(new Reply(false, false), boltScene.play(B_ID, bDecision.token(), List.of("none/lightning/2")));
-
-        // B 只能摸牌（摸到 red/3/2 可出），保留结束，传回 A 命中（RED == RED）后闪电消失。
-        assertEquals(new Reply(true, false), boltScene.act(B_ID, bDecision.token(), DRAW));
-        assertEquals(new Reply(true, false), boltScene.act(B_ID, token(boltScene, B_ID), KEEP));
+        // B 的第二道闪电不可用，自动摸到红 3 后直接传回 A。
+        assertTrue(boltScene.view(B_ID).personal().orElseThrow().decision().isEmpty());
+        assertEquals(2, boltScene.view(B_ID).personal().orElseThrow().hand().size());
         assertTrue(table(boltScene).lightningHit());
         assertEquals(new Reply(true, false), boltScene.act(A_ID, token(boltScene, A_ID), ACCEPT_LIGHTNING));
         assertEquals(0, table(boltScene).lightningPower());
@@ -297,7 +289,7 @@ public class FixedDeckRegressionTest {
         assertEquals(new Reply(true, false), boltScene.play(B_ID, token(boltScene, B_ID), List.of("none/lightning/2")));
         assertEquals(WIN, boltScene.view(B_ID).settlement().orElseThrow().entries().get(1).outcome());
 
-        // 场景 B：只剩红 5 时摸到红清空牌，立即打出清光红 5 直接 2->0 获胜且不报单。
+        // 场景 B：A 摸到红清空后结束回合。B 无牌可接自动摸一张，A 在新回合清空获胜。
         var clearDrawWin = deal(
                 List.of(A, B),
                 List.of(
@@ -310,7 +302,11 @@ public class FixedDeckRegressionTest {
         assertEquals(new Reply(true, false), clearDrawWin.play(B_ID, token(clearDrawWin, B_ID), List.of("red/7/1")));
         assertEquals(new Reply(true, true), clearDrawWin.play(A_ID, token(clearDrawWin, A_ID), List.of("red/6/1")));
         assertEquals(new Reply(true, false), clearDrawWin.play(B_ID, token(clearDrawWin, B_ID), List.of("red/8/1")));
-        assertEquals(new Reply(true, false), clearDrawWin.act(A_ID, token(clearDrawWin, A_ID), DRAW));
+        var drawToken = token(clearDrawWin, A_ID);
+        assertEquals(new Reply(true, false), clearDrawWin.act(A_ID, drawToken, DRAW));
+        assertEquals(6, clearDrawWin.view(B_ID).personal().orElseThrow().hand().size());
+        assertNotEquals(drawToken, token(clearDrawWin, A_ID));
+        assertEquals(new Reply(false, false), clearDrawWin.play(A_ID, drawToken, List.of("red/clear_color/1")));
         assertEquals(new Reply(true, false), clearDrawWin.play(A_ID, token(clearDrawWin, A_ID), List.of("red/clear_color/1")));
         assertEquals(WIN, clearDrawWin.view(A_ID).settlement().orElseThrow().entries().get(0).outcome());
 
@@ -416,12 +412,9 @@ public class FixedDeckRegressionTest {
         assertEquals(8, game.view(A_ID).personal().orElseThrow().hand().size());
         assertEquals(B.seatId(), table(game).actingSeat());
 
-        // 2. 主动摸到可用牌 10s 超时：留牌结束（B 摸到 red/1/1，与红 9 同色可出）。
+        // 2. 即使摸到能出的红 1，也立即开启 A 的正常窗口。
         assertEquals(new Reply(true, false), game.act(B_ID, token(game, B_ID), DRAW));
-        assertEquals(Set.of(PLAY, KEEP), decision(game, B_ID).actions());
-        assertEquals(10_000L, table(game).remainingMillis());
-        now += 10_000L;
-        assertTrue(game.tick());
+        assertEquals(30_000L, table(game).remainingMillis());
         assertEquals(8, game.view(B_ID).personal().orElseThrow().hand().size());
         assertEquals(A.seatId(), table(game).actingSeat());
 

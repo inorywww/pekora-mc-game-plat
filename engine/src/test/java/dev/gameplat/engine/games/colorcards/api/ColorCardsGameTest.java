@@ -117,17 +117,16 @@ public class ColorCardsGameTest {
         var game = start("red/0/1", "red/7/1");
         var old = decision(game, A).token();
         assertTrue(game.act(A, old, DRAW).accepted());
-        var draw = decision(game, A);
-        assertEquals(Set.of(PLAY, KEEP), draw.actions());
-        assertFalse(draw.combinationsAllowed());
-        assertEquals(List.of("red/0/2"), draw.playable().stream().map(Card::id).toList());
-        assertTrue(game.play(A, draw.token(), List.of("red/0/2")).accepted());
+        assertTrue(game.view(A).personal().orElseThrow().decision().isEmpty());
+        assertFalse(game.act(A, old, KEEP).accepted());
         assertTrue(game.act(B, decision(game, B).token(), DRAW).accepted());
         assertTrue(game.play(A, decision(game, A).token(),
                 List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")).accepted());
         assertTrue(game.play(B, decision(game, B).token(), List.of("red/7/1")).accepted());
-        assertTrue(game.play(A, decision(game, A).token(), List.of("red/5/1")).announceOne());
+        assertTrue(game.play(A, decision(game, A).token(), List.of("red/5/1")).accepted());
         assertTrue(game.play(B, decision(game, B).token(), List.of("red/8/1")).accepted());
+        assertTrue(game.play(A, decision(game, A).token(), List.of("red/0/2")).announceOne());
+        assertTrue(game.view(B).personal().orElseThrow().decision().isEmpty());
         var last = decision(game, A).token();
         assertTrue(game.play(A, last, List.of("red/6/1")).accepted());
         var end = game.view(A);
@@ -136,7 +135,7 @@ public class ColorCardsGameTest {
         assertTrue(end.personal().isEmpty());
         assertTrue(end.table().isEmpty());
         assertEquals(new Settlement(old.roundId(), List.of(new Settlement.Entry(2, A, WIN, 0),
-                new Settlement.Entry(0, B, LOSS, 6))), end.settlement().orElseThrow());
+                new Settlement.Entry(0, B, LOSS, 7))), end.settlement().orElseThrow());
         assertFalse(game.act(A, last, DRAW).accepted());
         assertEquals(end, game.view(A));
 

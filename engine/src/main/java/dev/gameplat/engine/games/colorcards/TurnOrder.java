@@ -3,7 +3,7 @@ package dev.gameplat.engine.games.colorcards;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntPredicate;
 
-/** 回合编号只在进入下一席时推进，同席摸后选择和反转奖励不另开回合。 */
+/** 回合编号只在进入下一席时推进，同席选色和反转奖励不另开回合。 */
 final class TurnOrder {
     record Turn(long number, int seat, boolean skipped) {}
 

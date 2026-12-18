@@ -53,12 +53,13 @@ public class RandomMatchAcceptanceTest {
     private record MatchSpec(int matchIndex, int playerCount, long deckSeed, long actorSeed, List<Member> members) {}
 
     private record MatchOutcome(Settlement settlement, int steps, int combinations, int timeouts, int illegalRejected,
-                                List<String> trace) {}
+                                List<String> trace, MatchMetrics metrics) {}
 
     private static final class GroupStats {
         final int playerCount;
         final long seedFrom;
         final long seedTo;
+        final MatchMetrics.Totals totals = new MatchMetrics.Totals();
         int completed;
         int wins;
         int draws;
@@ -76,6 +77,7 @@ public class RandomMatchAcceptanceTest {
 
         void record(MatchOutcome outcome) {
             completed++;
+            totals.add(outcome.metrics());
             boolean hasWinner = outcome.settlement().entries().stream().anyMatch(e -> e.outcome() == Outcome.WIN);
             if (hasWinner) wins++;
             else draws++;
@@ -91,7 +93,7 @@ public class RandomMatchAcceptanceTest {
             return String.format(
                     "%dp: matches=%d, seeds=%d..%d, wins=%d, draws=%d, avgSteps=%.1f, maxSteps=%d, combos=%d, timeouts=%d, illegalRejected=%d",
                     playerCount, completed, seedFrom, seedTo, wins, draws, avgSteps, maxSteps,
-                    totalCombinations, totalTimeouts, totalIllegalRejected);
+                    totalCombinations, totalTimeouts, totalIllegalRejected) + ", " + totals.summary(completed);
         }
     }
 
@@ -147,6 +149,7 @@ public class RandomMatchAcceptanceTest {
                 MatchSpec spec = spec(i, count, base + i);
                 MatchOutcome clean = runMatch(spec, false);
                 MatchOutcome probed = runMatch(spec, true);
+                assertEquals("Metrics diverged for " + spec, clean.metrics(), probed.metrics());
                 assertEquals("Steps diverged for " + spec, clean.steps(), probed.steps());
                 assertEquals("Settlement diverged for " + spec, clean.settlement(), probed.settlement());
                 assertEquals("Trace diverged for " + spec, clean.trace(), probed.trace());
@@ -173,7 +176,9 @@ public class RandomMatchAcceptanceTest {
         RoundSeats seats = new RoundSeats(spec.members());
         long[] clock = {1_000L};
         RoundRandom random = RoundRandom.seeded(spec.deckSeed(), seats.clockwise());
-        ColorCardsRound round = new ColorCardsRound(roundId, seats, random, () -> clock[0]);
+        int initialTotal = seats.clockwise().size() * RoundOpening.HAND_SIZE;
+        var metrics = new MatchMetrics.Tracker(RoundOpening.HAND_SIZE);
+        ColorCardsRound round = new ColorCardsRound(roundId, seats, random, () -> clock[0], metrics);
         RoundGuard guard = new RoundGuard(roundId, seats, round, MAX_STEPS_PER_MATCH, MAX_WALL_MILLIS_PER_MATCH);
         Random actorRng = new Random(spec.actorSeed());
         Random illegalRng = new Random(spec.actorSeed() ^ 0x5DEECE66DL);
@@ -193,6 +198,11 @@ public class RandomMatchAcceptanceTest {
                 ColorCardsView view = RoundViews.forPlayer(roundId, seats, round, actor);
                 Decision decision = view.personal().orElseThrow().decision().orElseThrow();
 
+                assertFalse(decision.actions().contains(KEEP));
+                if (decision.actions().contains(DRAW) || decision.actions().contains(PASS_BONUS)) {
+                    assertTrue(decision.actions().contains(PLAY));
+                }
+
                 // 穿插非法请求：每步至少在关键窗口注入若干非法操作，断言拒绝且快照零变化。
                 if (probeIllegal) {
                     illegalRejected += sendIllegalProbes(round, seats, roundId, window, seat, actor, decision, illegalRng);
@@ -202,7 +212,8 @@ public class RandomMatchAcceptanceTest {
                 }
 
                 String stepDesc;
-                if (shouldTimeout(decision, actorRng)) {
+                boolean expired = shouldTimeout(decision, actorRng);
+                if (expired) {
                     long remaining = view.table().orElseThrow().remainingMillis();
                     clock[0] += remaining;
                     assertTrue("Timeout tick must fire at deadline", round.tick());
@@ -210,9 +221,11 @@ public class RandomMatchAcceptanceTest {
                     stepDesc = "S" + seat + ":TIMEOUT(" + remaining + "ms)";
                 } else {
                     StepChoice choice = chooseLegalAction(round, seat, decision, actorRng);
+                    if (choice.action() == PLAY) metrics.playing(round.hand(seat), choice.cardIds());
                     if (choice.combination()) combinations++;
                     stepDesc = executeChoice(round, actor, window, choice);
                 }
+                metrics.verifyStep(seats.clockwise().stream().mapToInt(round::handSize).sum(), initialTotal);
                 trace.add(stepDesc);
                 guard.step(stepDesc);
             }
@@ -223,7 +236,8 @@ public class RandomMatchAcceptanceTest {
             verifyTerminalFreeze(round, seats, roundId, lastWindow, clock, finalSettlement);
             guard.verifyState();
 
-            return new MatchOutcome(finalSettlement, guard.steps(), combinations, timeouts, illegalRejected, trace);
+            return new MatchOutcome(finalSettlement, guard.steps(), combinations, timeouts, illegalRejected, trace,
+                    metrics.finish(round, random.firstSeat(), finalSettlement, initialTotal));
         } catch (Throwable failure) {
             Path dump = writeFailureReport(spec, roundId, guard, trace, failure);
             throw new AssertionError(String.format(
@@ -263,12 +277,6 @@ public class RandomMatchAcceptanceTest {
                 return new StepChoice(PLAY, List.of(defense.id()), null, false);
             }
             return new StepChoice(ACCEPT_PENALTY, List.of(), null, false);
-        }
-        if (actions.contains(KEEP)) {
-            if (actions.contains(PLAY) && rng.nextInt(100) < 75) {
-                return new StepChoice(PLAY, List.of(decision.playable().get(0).id()), null, false);
-            }
-            return new StepChoice(KEEP, List.of(), null, false);
         }
         if (actions.contains(PASS_BONUS)) {
             if (actions.contains(PLAY) && rng.nextInt(100) < 70) {

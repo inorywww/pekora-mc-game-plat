@@ -22,7 +22,7 @@ public class DefenseTest {
     public void fourPlayerExampleReflectsTransfersStacksAndCancels() {
         // 测试夹具的椅位顺序为 A、B、D、C，对应玩法示例的第一至第四席。
         var round = withOpening(List.of(A, B, C, D), List.of(TWO, FOUR, REVERSE, SHIELD,
-                "blue/draw_two/1", SKIP, "red/reverse/1", "blue/1/1", "red/1/1", "red/skip/1"), "red/3/1");
+                "blue/draw_two/1", SKIP, "red/reverse/1", "blue/1/1", "red/1/1", "red/skip/1", "blue/2/1"), "red/3/1");
         assertEquals(EFFECT_PENDING, play(round, A, TWO));
         assertEquals(EFFECT_PENDING, play(round, B, FOUR));
         assertEquals(EFFECT_PENDING, round.chooseColor(B.playerId(), round.current().orElseThrow(), GREEN));

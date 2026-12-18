@@ -43,11 +43,11 @@ public class DecisionTimeoutTest {
     }
 
     @Test
-    public void lastMillisecondDrawStartsIndependentKeepTimer() {
+    public void lastMillisecondDrawStartsNextNormalTimer() {
         var round = timed(() -> now, List.of(A, B), List.of(), TOP, List.of(), "red/2/1");
         now += 29999;
-        assertEquals(DRAW_CHOICE, round.draw(A.playerId(), round.current().orElseThrow()));
-        expire(round, 10000);
+        assertEquals(KEPT, round.draw(A.playerId(), round.current().orElseThrow()));
+        assertEquals(30000, round.remainingMillis());
         assertEquals(8, round.hand(A.seatId()).size());
         assertTrue(round.drawnChoice().isEmpty());
         assertEquals(TOP, round.top().id());
@@ -129,7 +129,8 @@ public class DecisionTimeoutTest {
         play(round, A, "none/wild/1");
         expire(round, 10000);
         assertEquals(YELLOW, round.colors().current());
-        assertEquals(B.seatId(), round.turn().seat());
+        assertEquals(8, round.handSize(B.seatId()));
+        assertEquals(A.seatId(), round.turn().seat());
         assertEquals(30000, round.remainingMillis());
         assertFalse(round.awaitingColor());
     }

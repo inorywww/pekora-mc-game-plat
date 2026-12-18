@@ -21,7 +21,7 @@ public class PenaltyTest {
 
     @Test
     public void crossColorStackCanBeAcceptedEvenWithAnotherAttackInHand() {
-        var round = start(List.of(A, B, C), List.of(RED_TWO, BLUE_TWO, FOUR), "blue/7/1");
+        var round = start(List.of(A, B, C), List.of(RED_TWO, BLUE_TWO, FOUR, "blue/3/1"), "blue/7/1");
         assertEquals(REJECTED, round.acceptPenalty(A.playerId(), round.current().orElseThrow()));
         assertEquals(EFFECT_PENDING, play(round, A, RED_TWO));
         assertEquals(EFFECT_PENDING, play(round, B, BLUE_TWO));
@@ -143,7 +143,6 @@ public class PenaltyTest {
         for (int i = 0; i < count; i++) {
             Member actor = i % 2 == 0 ? A : B;
             var result = round.draw(actor.playerId(), round.current().orElseThrow());
-            if (result == DRAW_CHOICE) result = round.keep(actor.playerId(), round.current().orElseThrow());
             assertEquals(KEPT, result);
         }
     }

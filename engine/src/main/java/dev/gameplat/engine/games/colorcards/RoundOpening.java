@@ -12,7 +12,7 @@ import java.util.function.LongSupplier;
 /** 开局交给回合逻辑的初始状态，牌区和决策窗口由同一局继续使用。 */
 record RoundOpening(CardZones zones, RoundDecisions decisions, int firstSeat,
                     TableColors colors, Optional<CardKind> pendingEffect) {
-    private static final int HAND_SIZE = 7;
+    static final int HAND_SIZE = 7;
 
     DrawPenalty resolve(TurnOrder turns) {
         if (pendingEffect.isEmpty()) return DrawPenalty.NONE;
@@ -25,10 +25,6 @@ record RoundOpening(CardZones zones, RoundDecisions decisions, int firstSeat,
             case CLEAR_COLOR -> { /* 只提供匹配条件，不移除任何手牌。 */ }
             default -> throw new IllegalStateException("Unexpected opening effect");
         }
-        int seat = turns.current().seat();
-        PenaltyResponse source = PenaltyResponse.next(false, penalty);
-        boolean hasDefense = !source.candidates(zones.hand(seat), penalty, colors).isEmpty();
-        decisions.open(seat, DecisionTimeout.forResponse(source, hasDefense));
         return penalty;
     }
 
@@ -49,13 +45,9 @@ record RoundOpening(CardZones zones, RoundDecisions decisions, int firstSeat,
         }
 
         Card opening = zones.revealOpening();
-        Optional<CardKind> pending = Optional.empty();
-        if (opening.kind() == CardKind.NUMBER) {
-            decisions.open(first);
-        } else {
-            // 功能首翻先交给专用规则，不能提前允许正常出牌。清空只作为匹配起点。
-            pending = Optional.of(opening.kind());
-        }
+        // 数字首翻也可能无人能接，统一由回合推进逻辑决定是否打开窗口。
+        Optional<CardKind> pending = opening.kind() == CardKind.NUMBER
+                ? Optional.empty() : Optional.of(opening.kind());
         return new RoundOpening(zones, decisions, first, TableColors.opening(opening), pending);
     }
 }
