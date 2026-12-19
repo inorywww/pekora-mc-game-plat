@@ -3,6 +3,7 @@ package dev.gameplat.common.world.table;
 import com.mojang.logging.LogUtils;
 import dev.gameplat.common.game.colorcards.ColorCardsAccounting;
 import dev.gameplat.common.game.colorcards.ColorCardsSession;
+import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.SnapshotException;
@@ -16,6 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
@@ -44,6 +46,17 @@ public final class TableBlockEntity extends BlockEntity {
                             GameDefinition game) {
         super(type, pos, state);
         this.game = game;
+    }
+
+    @Override
+    public AABB getRenderBoundingBox() {
+        return tabletopBounds(worldPosition);
+    }
+
+    public static AABB tabletopBounds(BlockPos center) {
+        // Forge 默认取桌心碰撞箱，只到桌板顶面。额外覆盖整张桌子及其上方的牌。
+        int radius = TableSpaceBlock.RADIUS;
+        return new AABB(center).inflate(radius, 0, radius).expandTowards(0, 0.5, 0);
     }
 
     // 准备房间只在服务端按需创建，不写入桌子存档。
@@ -80,6 +93,10 @@ public final class TableBlockEntity extends BlockEntity {
 
     public Optional<ColorCardsSession> latestSession() {
         return storage.latestSession();
+    }
+
+    public Optional<ColorCardsTabletop> tabletop() {
+        return storage.tabletop();
     }
 
     public boolean hasBlockedCorruptSnapshot() {
@@ -136,7 +153,7 @@ public final class TableBlockEntity extends BlockEntity {
                 }
             });
         }
-        ActiveMatches.unregister(this);
+        // 保留在已加载桌子索引中，附近玩家仍能收到终局顶牌。
         rebuildRoomFromPhysicalSeats(matchHostId);
         matchHostId = null;
         setChanged();

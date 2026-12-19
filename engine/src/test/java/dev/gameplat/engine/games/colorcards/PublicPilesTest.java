@@ -1,0 +1,75 @@
+package dev.gameplat.engine.games.colorcards;
+
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import org.junit.Test;
+
+import java.util.List;
+
+import static dev.gameplat.engine.games.colorcards.RoundFixture.*;
+import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
+import static org.junit.Assert.*;
+
+public class PublicPilesTest {
+    @Test
+    public void rejectsUnrenderableOrContradictoryTopColors() {
+        assertThrows(IllegalArgumentException.class, () -> new PublicPiles(107, 1, CardKind.NUMBER, 7, NONE, false));
+        assertThrows(IllegalArgumentException.class, () -> new PublicPiles(107, 1, CardKind.SKIP, -1, NONE, false));
+        assertThrows(IllegalArgumentException.class, () -> new PublicPiles(107, 1, CardKind.WILD, -1, RED, true));
+        assertThrows(IllegalArgumentException.class, () -> new PublicPiles(107, 1, CardKind.SHIELD, -1, NONE, true));
+    }
+
+    @Test
+    public void wildShowsOnlyConfirmedColorAndRetainsSymbol() {
+        for (String wild : List.of("none/wild/1", "none/wild_draw_four/1")) {
+            var round = start(List.of(A, B), List.of(wild, "blue/2/1", "red/3/1", "none/shield/1"));
+            var opening = PublicPiles.from(round);
+            assertEquals(new PublicPiles(107, 1, CardKind.NUMBER, 9, RED, false), opening);
+            play(round, A, wild);
+            var pending = PublicPiles.from(round);
+            assertTrue(pending.awaitingColor());
+            assertEquals(NONE, pending.faceColor());
+            assertEquals(2, pending.discardSize());
+            round.chooseColor(A.playerId(), round.current().orElseThrow(), BLUE);
+            var confirmed = PublicPiles.from(round);
+            assertFalse(confirmed.awaitingColor());
+            assertEquals(BLUE, confirmed.faceColor());
+            assertEquals(pending.kind(), confirmed.kind());
+            assertEquals(NONE, round.top().color());
+        }
+    }
+
+    @Test
+    public void shieldUsesEffectiveColorAndLightningStaysOutsideThePile() {
+        var defense = start(List.of(A, B), List.of("red/draw_two/1", "none/shield/1"));
+        play(defense, A, "red/draw_two/1");
+        play(defense, B, "none/shield/1");
+        assertEquals(CardKind.SHIELD, PublicPiles.from(defense).kind());
+        assertEquals(RED, PublicPiles.from(defense).faceColor());
+
+        var active = start(List.of(A, B), List.of("none/shield/1"));
+        play(active, A, "none/shield/1");
+        assertEquals(NONE, PublicPiles.from(active).faceColor());
+
+        var lightning = scripted(List.of(A, B), List.of("none/lightning/1"), "red/9/1", List.of(BLUE));
+        var opening = PublicPiles.from(lightning);
+        play(lightning, A, "none/lightning/1");
+        assertTrue(lightning.lightningPower() > 0);
+        assertEquals(opening, PublicPiles.from(lightning));
+    }
+
+    @Test
+    public void recycleLeavesTheTopOnTheTableAndMovesOnlyOlderDiscards() {
+        var round = start(List.of(A, B), List.of("red/1/1", "red/2/1", "none/shield/1", "none/shield/2"));
+        play(round, A, "red/1/1");
+        play(round, B, "red/2/1");
+        // 两人都留有护盾，每次主动摸牌后均能稳定进入下家决策。
+        for (int i = 0; i < 107; i++) {
+            var actor = i % 2 == 0 ? A : B;
+            assertEquals(ColorCardsRound.Result.KEPT, round.draw(actor.playerId(), round.current().orElseThrow()));
+        }
+        assertEquals(new PublicPiles(0, 3, CardKind.NUMBER, 2, RED, false), PublicPiles.from(round));
+        assertEquals(ColorCardsRound.Result.KEPT, round.draw(B.playerId(), round.current().orElseThrow()));
+        assertEquals(new PublicPiles(1, 1, CardKind.NUMBER, 2, RED, false), PublicPiles.from(round));
+        round.verifyOwnership();
+    }
+}

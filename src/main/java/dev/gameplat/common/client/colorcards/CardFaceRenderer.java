@@ -122,7 +122,7 @@ public final class CardFaceRenderer {
         };
     }
 
-    static Component backMark() {
+    public static Component backMark() {
         return Component.translatable("gui.pekora_game_plat.color_cards.card_back_mark");
     }
 
@@ -140,7 +140,7 @@ public final class CardFaceRenderer {
         };
     }
 
-    static Component centerLabel(Card card) {
+    public static Component centerLabel(Card card) {
         return switch (card.kind()) {
             case NUMBER -> Component.literal(Integer.toString(card.number()));
             case REVERSE -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_reverse");

@@ -30,6 +30,16 @@
 
 资源包不会改变服务端碰撞、乘坐和座位归属。修改几何尺寸前，核对 [RoundTableShape](src/main/java/dev/gameplat/common/world/table/RoundTableShape.java)、[GameChairBlock](src/main/java/dev/gameplat/common/world/table/GameChairBlock.java)、[TableSeats](src/main/java/dev/gameplat/common/world/table/TableSeats.java) 和 [SeatEntity](src/main/java/dev/gameplat/common/world/table/SeatEntity.java)。隐形座位实体无需额外制作模型。
 
+### 四色牌桌面坐标
+
+[TabletopLayout](src/main/java/dev/gameplat/common/client/colorcards/tabletop/TabletopLayout.java) 以桌心方块为局部原点。原型牌宽 0.28 格、长 0.40 格，底部高度暂用 15/16 + 1/512 格。面向桌心的正面玩家左侧为摸牌堆、右侧为弃牌堆，两堆各偏离桌心 0.25 格。立放牌底边中点距桌心 15/16 格，按实际椅位顺时针编号。替换模型时保留桌面高度和可用范围，改轮廓后运行 `TabletopLayoutTest` 并实机复查边缘。
+
+### 世界薄牌原型
+
+- [TableRendererRegistration](src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) 仅客户端注册。[TabletopRenderer](src/main/java/dev/gameplat/common/client/colorcards/tabletop/TabletopRenderer.java) 在摸牌位置画牌背，在弃牌位置画公开顶牌。由 [PileProfile](src/main/java/dev/gameplat/common/client/colorcards/tabletop/PileProfile.java) 按实际张数（含顶牌）控制厚度。空堆隐藏，前四张每张 0.012 格，后续每张增加 0.00125 格，限高 0.20 格。只绘制顶面、底面及最多十层交替着色的侧壁，无逐张内部几何。
+- [ThinCardModel](src/main/java/dev/gameplat/common/client/colorcards/tabletop/ThinCardModel.java) 由项目代码生成六面薄牌，厚 0.012 格。程序牌面与边框共边，字形略抬高，正反两个阅读方向各显示一次标识，6 和 9 带底线。颜色与语言键复用个人界面。底材运行时引用原版 `minecraft:textures/block/white_concrete.png`，不分发原版图片，无新增第三方素材。
+- 复用下方 `CardTextures` 的牌面和牌背路径。自定义图覆盖整个上表面，建议 7:10、不透明并自带双向标识。移除贴图后按 F3 + T 回退。模型几何或厚度调整需要重新编译。特殊顶牌的指定色留到 5.1.7。
+
 ## 桌面换肤示例
 
 桌椅的 `wood` 引用原版 `minecraft:block/oak_planks`，各自的 `surface` 与 `particle` 默认引用 `#wood`。桌子的 `front` 引用 `minecraft:block/oak_log`。只换桌布时保留其他引用，可避免影响椅子和世界里的原版橡木。

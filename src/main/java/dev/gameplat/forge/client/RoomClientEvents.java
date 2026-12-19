@@ -3,10 +3,12 @@ package dev.gameplat.forge.client;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.ColorCardsScreen;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
+import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.table.GameChairBlock;
@@ -14,6 +16,8 @@ import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.ColorCardsNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.Connection;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
@@ -29,12 +33,26 @@ public final class RoomClientEvents {
     private RoomClientEvents() {}
 
     @SubscribeEvent
+    public static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
+        ClientTabletops.connect(event.getConnection());
+    }
+
+    public static void receiveTabletop(Connection source, TabletopUpdate update) {
+        var level = Minecraft.getInstance().level;
+        if (level != null) ClientTabletops.receive(source, level.dimension().location(), update);
+    }
+
+    @SubscribeEvent
     public static void onWorldUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) ClientLeaderboard.clear();
+        if (event.getLevel() instanceof ClientLevel level) {
+            ClientTabletops.unload(level.dimension().location());
+        }
     }
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientTabletops.disconnect();
         ClientLeaderboard.clear();
         ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
         ClientColorCards.replace(Optional.empty(), ColorCardsUpdate.Panel.CLOSE);

@@ -40,7 +40,7 @@ public final class FurnitureRegistry {
     private static final RegistryObject<TableSpaceBlock> TABLE_SPACE = BLOCKS.register("table_space",
             () -> new TableSpaceBlock(tableProperties().noLootTable()));
 
-    private static final RegistryObject<BlockEntityType<TableBlockEntity>> TABLE_ENTITY =
+    public static final RegistryObject<BlockEntityType<TableBlockEntity>> TABLE_ENTITY =
             BLOCK_ENTITIES.register("table", () -> BlockEntityType.Builder
                     .of(FurnitureRegistry::createTableEntity, COLOR_CARDS_TABLE.get()).build(null));
 

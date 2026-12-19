@@ -54,6 +54,18 @@ public final class ColorCardsGame {
         return round.exportSave(id, seats);
     }
 
+    public List<ColorCardsView.Seat> publicSeats() {
+        return RoundViews.publicSeats(seats, round);
+    }
+
+    public boolean paused() {
+        return !round.isSettled() && round.paused();
+    }
+
+    public PublicPiles publicPiles() {
+        return PublicPiles.from(round);
+    }
+
     public ColorCardsView view(UUID viewer) {
         return RoundViews.forPlayer(id, seats, round, viewer);
     }

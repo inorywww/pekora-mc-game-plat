@@ -637,6 +637,10 @@ final class ColorCardsRound {
         return zones.handSize(seat);
     }
 
+    int discardPileSize() {
+        return zones.discardPileSize();
+    }
+
     int stockSize() {
         return zones.stockSize();
     }

@@ -75,6 +75,11 @@ final class CardZones {
         return requireHand(seat).size();
     }
 
+    int discardPileSize() {
+        // 顶牌独立保存，场上正在传递的闪电不属于弃牌堆。
+        return discards.size() + (top == null ? 0 : 1);
+    }
+
     int stockSize() {
         return stock.size();
     }

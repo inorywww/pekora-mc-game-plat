@@ -37,6 +37,11 @@ public final class TableMatchStorage {
         return Optional.ofNullable(session);
     }
 
+    /** 结算后仍可看收尾牌，清档或尚未开局时没有桌面。 */
+    public Optional<ColorCardsTabletop> tabletop() {
+        return latestSession().map(ColorCardsSession::tabletop);
+    }
+
     public boolean hasBlockedCorruptSnapshot() {
         return preservedCorruptTag != null;
     }

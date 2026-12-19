@@ -111,6 +111,17 @@ public final class ColorCardsSession {
         return settled;
     }
 
+    ColorCardsTabletop tabletop() {
+        var hands = game.publicSeats().stream()
+                .map(s -> new ColorCardsTabletop.Hand(chairOfSeat(s.seat()).orElseThrow(),
+                        Optional.ofNullable(s.player()), s.remaining()))
+                .toList();
+        var phase = settled ? ColorCardsTabletop.Phase.SETTLED
+                : game.paused()
+                ? ColorCardsTabletop.Phase.PAUSED : ColorCardsTabletop.Phase.PLAYING;
+        return new ColorCardsTabletop(tableId, roundId, phase, game.publicPiles(), hands);
+    }
+
     public ColorCardsSave exportSave() {
         return game.exportSnapshot();
     }

@@ -15,9 +15,13 @@ import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.*;
 final class RoundViews {
     private RoundViews() {}
 
-    static ColorCardsView forPlayer(UUID id, RoundSeats seats, ColorCardsRound round, UUID viewer) {
-        var counts = seats.clockwise().stream()
+    static List<Seat> publicSeats(RoundSeats seats, ColorCardsRound round) {
+        return seats.clockwise().stream()
                 .map(seat -> new Seat(seat, seats.player(seat), round.handSize(seat))).toList();
+    }
+
+    static ColorCardsView forPlayer(UUID id, RoundSeats seats, ColorCardsRound round, UUID viewer) {
+        var counts = publicSeats(seats, round);
         if (round.winner().isPresent() || round.stalemate()) {
             return new ColorCardsView(id, counts, Optional.empty(), Optional.empty(),
                     Optional.of(Settlement.finish(id, counts, round.winner())));

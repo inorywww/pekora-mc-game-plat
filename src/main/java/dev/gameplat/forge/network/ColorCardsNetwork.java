@@ -10,7 +10,9 @@ import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
+import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.forge.GamePlat;
+import dev.gameplat.forge.client.RoomClientEvents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
@@ -26,9 +28,9 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
-    // 旧服务端仍会要求选择 KEEP，新界面无法响应。双方都必须使用摸牌即结束的协议。
+    // v6 新增独立的公共桌面下行包，v5 客户端无法解码。
     static final class Protocol {
-        static final String VERSION = "5";
+        static final String VERSION = "6";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);
@@ -74,6 +76,12 @@ public final class ColorCardsNetwork {
                 .decoder(LeaderboardUpdate::decode)
                 .consumerMainThread((update, ctx) -> ClientLeaderboard.receive(update))
                 .add();
+        CHANNEL.messageBuilder(TabletopUpdate.class, 5, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(TabletopUpdate::encode)
+                .decoder(TabletopUpdate::decode)
+                .consumerMainThread((update, ctx) ->
+                        RoomClientEvents.receiveTabletop(ctx.get().getNetworkManager(), update))
+                .add();
     }
 
     public static void requestLeaderboard() {
@@ -104,6 +112,8 @@ public final class ColorCardsNetwork {
     @SubscribeEvent
     public static void sync(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        TabletopSync.tick(event.getServer(), (player, update) ->
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), update));
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             var snapshot = ColorCardsSync.current(player);
             var panel = ColorCardsSync.consumePanel(player, snapshot);

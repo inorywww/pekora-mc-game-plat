@@ -8,7 +8,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 
 /**
- * 追踪已加载且存在活跃对局的桌子，用于在玩家已暂离后下线时同步标记 OFFLINE。
+ * 追踪已加载且有对局的桌子。终局仍需展示桌面，只有活跃对局接收在线状态变化。
  * 仅持有弱引用，区块卸载或清空时主动移除，不扫描世界。
  */
 public final class ActiveMatches {
@@ -24,6 +24,10 @@ public final class ActiveMatches {
         TABLES.remove(table);
     }
 
+    public static Set<TableBlockEntity> loadedTables() {
+        return Set.copyOf(TABLES);
+    }
+
     public static void onPlayerLogin(UUID playerId) {
         updateConnection(playerId, true);
     }
@@ -33,8 +37,8 @@ public final class ActiveMatches {
     }
 
     private static void updateConnection(UUID playerId, boolean online) {
-        for (TableBlockEntity table : Set.copyOf(TABLES)) {
-            if (table.isRemoved() || !table.hasActiveMatch()) {
+        for (TableBlockEntity table : loadedTables()) {
+            if (table.isRemoved() || table.latestSession().isEmpty()) {
                 TABLES.remove(table);
                 continue;
             }
