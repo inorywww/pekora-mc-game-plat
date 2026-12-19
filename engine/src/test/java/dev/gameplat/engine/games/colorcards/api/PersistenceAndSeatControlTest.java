@@ -385,6 +385,9 @@ public class PersistenceAndSeatControlTest {
                 rawLegacyKeep.colorChoiceSeed(), rawLegacyKeep.stalemate(), rawLegacyKeep.winner());
 
         var migratedLightning = ColorCardsGame.restore(legacyKeepLightning, () -> 700_000L);
+        var missingShield = swapHandCardWithStock(migratedLightning.exportSnapshot(), 1, "none/shield/1", "blue/9/1");
+        assertEquals(SnapshotException.Reason.CORRUPTED,
+                assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(missingShield)).reason());
         var lightningTable = migratedLightning.view(null).table().orElseThrow();
         assertTrue(lightningTable.paused());
         assertTrue(lightningTable.lightningHit());
@@ -514,6 +517,18 @@ public class PersistenceAndSeatControlTest {
         assertEquals(SnapshotException.Reason.CORRUPTED,
                 assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(keepWithoutCard)).reason());
 
+        ColorCardsSave wrongDuration = new ColorCardsSave(
+                valid.formatVersion(), valid.roundId(), valid.seats(), valid.seatHistory(),
+                valid.stock(), valid.discards(), valid.topCard(), valid.lightningCard(),
+                valid.currentColor(), valid.lightningColor(), valid.turnNumber(), valid.actingSeat(),
+                valid.turnSkipped(), valid.clockwise(), valid.bonus(), valid.penaltyAmount(),
+                valid.lightningPower(), valid.lightningHit(), valid.pendingWild(), Optional.empty(),
+                valid.decisionSequence(),
+                Optional.of(new ColorCardsSave.OpenDecision(open.number(), open.seat(), open.timeoutKind(), 0, 1, 1)),
+                valid.shuffleSeed(), valid.lightningSeed(), valid.colorChoiceSeed(), valid.stalemate(), valid.winner());
+        assertEquals(SnapshotException.Reason.CORRUPTED,
+                assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(wrongDuration)).reason());
+
         // 3. 已终局（stalemate=true）但残留 drawnChoice -> CORRUPTED
         ColorCardsSave settledWithDrawn = new ColorCardsSave(
                 valid.formatVersion(), valid.roundId(), valid.seats(), valid.seatHistory(),
@@ -538,6 +553,37 @@ public class PersistenceAndSeatControlTest {
                 valid.shuffleSeed(), valid.lightningSeed(), valid.colorChoiceSeed(), valid.stalemate(), valid.winner());
         assertEquals(SnapshotException.Reason.CORRUPTED,
                 assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(bonusMismatch)).reason());
+    }
+
+    @Test
+    public void rejectsUnplayableLegacyDrawEvenWhenInHand() {
+        var game = startTwoPlayer(List.of(
+                "red/1/1", "red/2/1", "blue/1/1", "blue/2/1", "blue/3/1", "blue/4/1",
+                "blue/5/1", "blue/6/1", "yellow/1/1", "yellow/2/1", "yellow/3/1", "yellow/4/1",
+                "green/1/1", "green/2/1", "red/0/1", "green/9/1"), List.of());
+        var invalid = withLegacyKeep(game.exportSnapshot(), 0, "green/9/1", 0);
+        assertEquals(SnapshotException.Reason.CORRUPTED,
+                assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(invalid)).reason());
+    }
+
+    @Test
+    public void penaltyWindowMustMatchActualDefense() throws Exception {
+        for (boolean defended : List.of(false, true)) {
+            String card = defended ? "none/shield/1" : "blue/9/1";
+            var game = startTwoPlayer(List.of(
+                    "red/draw_two/1", card, "blue/1/1", "blue/2/1", "blue/3/1", "blue/4/1",
+                    "blue/5/1", "blue/6/1", "yellow/1/1", "yellow/2/1", "yellow/3/1", "yellow/4/1",
+                    "green/1/1", "green/2/1", "red/0/1"), List.of());
+            var token = game.view(P1).personal().orElseThrow().decision().orElseThrow().token();
+            assertTrue(game.play(P1, token, List.of("red/draw_two/1")).accepted());
+            var valid = game.exportSnapshot();
+            assertEquals(defended ? "ordinary" : "undefended_ordinary",
+                    valid.openDecision().orElseThrow().timeoutKind());
+            ColorCardsGame.restore(valid);
+            var invalid = swapHandCardWithStock(valid, 1, card, defended ? "blue/9/1" : "none/shield/1");
+            assertEquals(SnapshotException.Reason.CORRUPTED,
+                    assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(invalid)).reason());
+        }
     }
 
     private static ColorCardsSave withLegacyKeep(ColorCardsSave base, int seat, String drawnCardId, long elapsedMs) {

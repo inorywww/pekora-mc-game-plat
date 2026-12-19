@@ -156,9 +156,11 @@ final class ColorCardsRound {
         boolean hasDrawnChoice = save.drawnChoice().isPresent();
         if (hasDrawnChoice) {
             Card drawn = resolveCard(index, save.drawnChoice().get());
-            if (!zones.hand(save.actingSeat()).contains(drawn)) {
+            // 旧版只有刚摸到的牌可以单出时才会开启 KEEP。
+            if (!zones.hand(save.actingSeat()).contains(drawn)
+                    || !SinglePlay.matches(top, colors, drawn, zones.lightning().isPresent())) {
                 throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
-                        "Drawn choice card not in acting seat hand: " + drawn.id());
+                        "Invalid drawn choice card: " + drawn.id());
             }
         }
 
@@ -185,30 +187,29 @@ final class ColorCardsRound {
         RoundDecisions decisions = RoundDecisions.restore(save.roundId(), seats, zones, clockMillis,
                 save.decisionSequence(), save.openDecision(), settled);
 
-        DecisionTimeout openKind = null;
-        if (!settled) {
-            openKind = decisions.currentTimeout().orElseThrow(() ->
-                    new SnapshotException(SnapshotException.Reason.CORRUPTED, "Active round missing decision timeout"));
-            validateOpenState(openKind, pending, turns, penalty, lightning, hasDrawnChoice);
-        }
-
         ColorCardsRound round = new ColorCardsRound(random, turns, zones, decisions, lightning, colors,
                 pending, penalty, stalemate, winner);
-        if (openKind != null) {
+        if (!settled) {
+            DecisionTimeout openKind = decisions.currentTimeout().orElseThrow(() ->
+                    new SnapshotException(SnapshotException.Reason.CORRUPTED, "Active round missing decision timeout"));
+            round.validateOpenState(openKind, hasDrawnChoice);
             round.migrateLegacyDecision(openKind);
         }
         return new Restored(save.roundId(), seats, round);
     }
 
-    private static void validateOpenState(DecisionTimeout openKind, PendingEffect pending, TurnOrder turns,
-                                          DrawPenalty penalty, Lightning lightning, boolean hasDrawnChoice)
+    private void validateOpenState(DecisionTimeout openKind, boolean hasDrawnChoice)
             throws SnapshotException {
         if (hasDrawnChoice != (openKind == DecisionTimeout.KEEP)) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                     "Inconsistent drawnChoice with timeout kind: " + openKind.key);
         }
-        PenaltyResponse expectedResponse = pending != null
-                ? PenaltyResponse.NONE : PenaltyResponse.next(lightning.hit(), penalty);
+        PenaltyResponse expectedResponse = response();
+        // 恢复和正常开窗共用反制候选规则，避免有牌可防时误用无反制短时限。
+        if (expectedResponse != PenaltyResponse.NONE && openKind != responseTimeout()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Penalty window conflicts with available defenses");
+        }
         boolean valid = switch (openKind) {
             case KEEP, NORMAL -> pending == null && !turns.bonus() && !turns.current().skipped()
                     && expectedResponse == PenaltyResponse.NONE;
@@ -495,6 +496,10 @@ final class ColorCardsRound {
         return PenaltyResponse.next(lightning.hit(), penalty);
     }
 
+    private DecisionTimeout responseTimeout() {
+        return DecisionTimeout.forResponse(response(), !responseCards(turns.current().seat()).isEmpty());
+    }
+
     List<Card> responseCards(int seat) {
         if (seat != turns.current().seat() || response() == PenaltyResponse.NONE) return List.of();
         // 不缓存候选牌，闪电罚摸或消耗护盾后以最新手牌重新判断。
@@ -571,7 +576,7 @@ final class ColorCardsRound {
             int seat = turns.current().seat();
             PenaltyResponse source = response();
             if (source != PenaltyResponse.NONE || hasPlay(seat)) {
-                decisions.open(seat, DecisionTimeout.forResponse(source, !responseCards(seat).isEmpty()));
+                decisions.open(seat, responseTimeout());
                 return;
             }
             drawCards(seat, 1, DrawObserver.Cause.FORCED);

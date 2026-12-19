@@ -26,10 +26,18 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
-    private static final String VERSION = "4";
+    // 旧服务端仍会要求选择 KEEP，新界面无法响应。双方都必须使用摸牌即结束的协议。
+    static final class Protocol {
+        static final String VERSION = "5";
+
+        static boolean accepts(String remote) {
+            return VERSION.equals(remote);
+        }
+    }
+
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.tryBuild(GamePlat.MOD_ID, "color_cards"),
-            () -> VERSION, VERSION::equals, VERSION::equals);
+            () -> Protocol.VERSION, Protocol::accepts, Protocol::accepts);
     private static final Map<ServerPlayer, ColorCardsSnapshot> LAST = new WeakHashMap<>();
 
     private ColorCardsNetwork() {}

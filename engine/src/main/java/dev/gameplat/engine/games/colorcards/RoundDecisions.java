@@ -74,8 +74,8 @@ final class RoundDecisions {
         var timeoutKind = DecisionTimeout.fromKey(open.timeoutKind())
                 .orElseThrow(() -> new SnapshotException(SnapshotException.Reason.CORRUPTED,
                         "Unknown timeout kind: " + open.timeoutKind()));
-        if (open.durationMillis() <= 0) {
-            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Non-positive decision duration");
+        if (open.durationMillis() != timeoutKind.millis) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Decision duration does not match timeout kind");
         }
         var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
                 open.elapsedMillis(), open.limitMillis(), open.durationMillis());

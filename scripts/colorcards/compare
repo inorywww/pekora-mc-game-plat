@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+if [[ $(uname -s) == Darwin ]]; then
+    JAVA_HOME=$(/usr/libexec/java_home -v 17)
+fi
+java_bin=${JAVA_HOME:+$JAVA_HOME/bin/}
+baseline=6c447d89a9e78e20b478f1e21652d40fe6d58327
+out=build/colorcards-comparison
+mkdir -p "$out"
+tmp=$(mktemp -d "$out/run.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+git archive "$baseline" engine/src/main/java | tar -xf - -C "$tmp"
+for version in legacy current; do
+    src=engine/src/main/java
+    if [[ $version == legacy ]]; then src="$tmp/$src"; fi
+    find "$src" -name '*.java' > "$tmp/sources"
+    "${java_bin}javac" --release 17 -encoding UTF-8 -d "$tmp/$version" @"$tmp/sources" \
+        scripts/colorcards/*.java scripts/colorcards/"$version"/*.java
+    "${java_bin}java" -Xmx512m -cp "$tmp/$version" dev.gameplat.engine.games.colorcards.StrategyComparison "$out/$version.json"
+done

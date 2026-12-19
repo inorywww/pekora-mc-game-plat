@@ -56,6 +56,14 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 
 ## 本地开发
 
+### 四色牌五组策略回归
+
+在含历史提交 `6c447d8` 的完整仓库运行 [`./scripts/colorcards/compare`](scripts/colorcards/compare)。需要 Bash、Git、tar 和 JDK 17，Mac 自动选择 17。脚本隔离编译旧引擎和当前工作区引擎，不切换分支，不依赖 `.local`、Gradle 构建产物或游戏客户端。独立于日常单元测试，模拟代码不进模组 JAR。
+
+每版按 [5.0.5 策略和种子](PROGRESS.md#阶段-50-记录) 跑 5 × 10,000 局，旧版 A 组核对历史基线。仅退出码为 0 时使用 `build/colorcards-comparison/legacy.json` 和 `current.json`，按 strategy、players 对比。超限、牌归属或手牌守恒异常、未全部决胜或历史基线不符均失败。改玩法后先分析差异，保留旧基线。
+
+### 常用命令
+
 在项目根目录使用 Cursor 的「终端 → 运行任务」选择 Pekora Game Plat 任务。macOS 上也可运行下列命令。脚本只为当前进程选择 JDK 17，不修改其他项目的环境。
 
 ```sh
