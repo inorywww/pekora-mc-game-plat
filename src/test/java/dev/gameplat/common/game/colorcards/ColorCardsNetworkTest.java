@@ -8,6 +8,7 @@ import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate.Panel;
 import dev.gameplat.engine.games.colorcards.ColorCards;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
@@ -41,6 +42,40 @@ public class ColorCardsNetworkTest {
     @After
     public void cleanup() {
         ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+    }
+
+    @Test
+    public void handingOverRevokesOldPrivateSnapshotAndActionForBothReplacementPaths() {
+        for (boolean offline : new boolean[]{false, true}) {
+            var session = startScripted();
+            var before = ColorCardsSync.project(DIM, POS, session, HOST);
+            var personal = before.personal().orElseThrow();
+            var token = personal.decision().orElseThrow().token();
+            ClientColorCards.replace(Optional.of(before), Panel.OPEN);
+            if (offline) {
+                assertTrue(session.updatePresence(HOST, Presence.OFFLINE));
+                assertFalse(session.takeOverSeat(personal.seat(), WATCHER, "E", false));
+            } else {
+                assertTrue(session.yieldSeat(HOST));
+            }
+            assertTrue(session.view(HOST).personal().isEmpty());
+            assertTrue(session.view(WATCHER).personal().isEmpty());
+            assertTrue(session.takeOverSeat(personal.seat(), WATCHER, "E", offline));
+            session.markOnline(HOST);
+            var old = ColorCardsSync.project(DIM, POS, session, HOST);
+            assertFalse(old.sameSyncState(before));
+            var packet = encodeAndDecode(new ColorCardsUpdate(Optional.of(old), Panel.KEEP)).update();
+            ClientColorCards.replace(packet.snapshot(), packet.panel());
+            assertTrue(ClientColorCards.current().orElseThrow().personal().isEmpty());
+            var next = ColorCardsSync.project(DIM, POS, session, WATCHER);
+            var inherited = encodeAndDecode(new ColorCardsUpdate(Optional.of(next), Panel.OPEN))
+                    .update().snapshot().orElseThrow().personal().orElseThrow();
+            assertEquals(personal.hand(), inherited.hand());
+            var current = inherited.decision().orElseThrow().token();
+            assertFalse(session.act(HOST, token, Action.DRAW).accepted());
+            assertFalse(session.act(HOST, current, Action.DRAW).accepted());
+            assertTrue(session.act(WATCHER, current, Action.DRAW).accepted());
+        }
     }
 
     @Test

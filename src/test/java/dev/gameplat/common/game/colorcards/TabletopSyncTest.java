@@ -1,6 +1,7 @@
 package dev.gameplat.common.game.colorcards;
 
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
+import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -44,6 +45,37 @@ public class TabletopSyncTest {
         var packets = new ArrayList<TabletopUpdate>();
         tracker.flush(packets::add);
         return packets;
+    }
+
+    @Test
+    public void pauseVacancyAndReplacementKeepTheSamePhysicalRowAndRefreshItsOwner() {
+        var tracker = new TabletopTracker();
+        var session = start(TABLE);
+        var replacement = new UUID(2, 3);
+        var opening = session.tabletop();
+        tracker.observe(WORLD, POS, opening);
+        var first = flush(tracker).get(0);
+        assertTrue(session.updatePresence(A, Presence.AWAY));
+        assertEquals(opening.hands(), session.tabletop().hands());
+        assertFalse(session.canTakeOver(20, replacement, true));
+        assertTrue(session.updatePresence(B, Presence.OFFLINE));
+        tracker.observe(WORLD, POS, session.tabletop());
+        var paused = flush(tracker).get(0).tabletop().orElseThrow();
+        assertEquals(ColorCardsTabletop.Phase.PAUSED, paused.phase());
+        assertEquals(opening.hands(), paused.hands());
+
+        assertTrue(session.updatePresence(A, Presence.SEATED));
+        assertTrue(session.yieldSeat(A));
+        tracker.observe(WORLD, POS, session.tabletop());
+        var vacant = flush(tracker).get(0).tabletop().orElseThrow();
+        assertEquals(new ColorCardsTabletop.Hand(1, Optional.empty(), 7), vacant.hands().get(0));
+        assertTrue(session.takeOverSeat(20, replacement, "E", false));
+        tracker.observe(WORLD, POS, session.tabletop());
+        var updated = flush(tracker).get(0);
+        assertEquals(first.key(), updated.key());
+        var hands = updated.tabletop().orElseThrow().hands();
+        assertEquals(new ColorCardsTabletop.Hand(1, Optional.of(replacement), 7), hands.get(0));
+        assertEquals(opening.hands().get(1), hands.get(1));
     }
 
     @Test

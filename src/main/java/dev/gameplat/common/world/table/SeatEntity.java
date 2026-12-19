@@ -17,6 +17,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /** 仅提供物理乘坐位置，房间身份与对局数据不随实体保存。 */
 public final class SeatEntity extends Entity {
+    // 入座时让牌堆落在底部操作提示上方。独立椅仍平视，后续不锁定镜头。
+    private static final float TABLE_PITCH = 15.0f;
     private static final double CHAIR_HEIGHT = 10.0 / 16;
     // 玩家坐姿的模型原点在椅面下方。实际贴合程度还需第三人称试玩确认。
     private static final double SITTING_OFFSET = 0.65;
@@ -61,7 +63,7 @@ public final class SeatEntity extends Entity {
         hasImpulse = true;
         positionRider(player);
         faceChair(player);
-        player.connection.teleport(player.getX(), player.getY(), player.getZ(), getYRot(), 0);
+        player.connection.teleport(player.getX(), player.getY(), player.getZ(), getYRot(), player.getXRot());
     }
 
     public void dismountAndDiscard() {
@@ -105,7 +107,7 @@ public final class SeatEntity extends Entity {
 
     private void faceChair(Player player) {
         player.setYRot(getYRot());
-        player.setXRot(0);
+        player.setXRot(table == null ? 0 : TABLE_PITCH);
         player.setYHeadRot(getYRot());
         player.setYBodyRot(getYRot());
     }

@@ -1,6 +1,7 @@
 package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
 import org.junit.Test;
 
 import java.util.List;
@@ -88,6 +89,10 @@ public class LightningResponseTest {
         assertTrue(round.awaitingLightning());
         var hit = round.current().orElseThrow();
         assertEquals(WON, play(round, A, SHIELD));
+        var piles = PublicPiles.from(round);
+        assertEquals(CardKind.WILD_DRAW_FOUR, piles.kind());
+        assertEquals(RED, piles.faceColor());
+        assertFalse(piles.awaitingColor());
         assertEquals(A.seatId(), round.winner().orElseThrow());
         assertEquals(0, round.penaltyAmount());
         assertEquals(0, round.lightningPower());

@@ -1,11 +1,13 @@
 package dev.gameplat.common.client.colorcards.tabletop;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import org.junit.Test;
 
 import java.io.IOException;
@@ -23,42 +25,74 @@ public class TabletopLayoutTest {
     private static final double EPS = 1e-9;
 
     @Test
-    public void renderBoundsContainBothTallPilesInEveryOrientation() {
+    public void fullPilesFitRenderBoundsAndClearAllFourHandStrips() {
         var center = new BlockPos(-17, 71, 32);
         var bounds = TableBlockEntity.tabletopBounds(center);
         for (var side : SIDES) {
             var layout = forFacing(side);
-            for (var anchor : List.of(layout.stock(), layout.discard())) {
-                for (int x : new int[]{-1, 1}) {
-                    for (int z : new int[]{-1, 1}) {
-                        var corner = anchor.offset(x * CARD_WIDTH / 2, z * CARD_HEIGHT / 2,
-                                PileProfile.of(122).height());
-                        assertTrue(bounds.contains(corner.add(center.getX(), center.getY(), center.getZ())));
-                    }
+            for (var pile : List.of(layout.stock(), layout.discard())) {
+                for (var point : corners(pile, PileProfile.of(122).height())) {
+                    assertTrue(bounds.contains(point.add(center.getX(), center.getY(), center.getZ())));
+                    // HandFanTest 保证手牌区从距桌心 13/16 格处开始。
+                    assertTrue(Math.abs(point.x - 0.5) < 13.0 / 16);
+                    assertTrue(Math.abs(point.z - 0.5) < 13.0 / 16);
+                    assertEquals(pile.anchor().base().y + PileProfile.of(122).height(), point.y, 1e-6);
                 }
             }
         }
     }
 
     @Test
-    public void pilesStayLeftAndRightFromFrontSeatInWorldCoordinates() {
+    public void stockIsUpperLeftAndDiscardIsCenteredForAllFrontSeats() {
         var center = new BlockPos(-17, 71, 32);
-        double[][] expectedStock = {{0.75, 0.5}, {0.5, 0.75}, {0.25, 0.5}, {0.5, 0.25}};
-        for (int i = 0; i < 4; i++) {
-            var layout = forFacing(SIDES.get(i));
-            var stock = layout.stock().world(center);
-            var discard = layout.discard().world(center);
-            assertEquals(center.getX() + expectedStock[i][0], stock.x, EPS);
-            assertEquals(center.getZ() + expectedStock[i][1], stock.z, EPS);
-            assertEquals(2 * center.getX() + 1, stock.x + discard.x, EPS);
-            assertEquals(2 * center.getZ() + 1, stock.z + discard.z, EPS);
-            assertEquals(center.getY() + layout.stock().base().y, stock.y, EPS);
-            assertEquals(stock.y, discard.y, EPS);
-            assertEquals(SIDES.get(i), layout.stock().outward());
-            assertEquals(SIDES.get(i), layout.discard().outward());
-            assertTrue(stock.distanceTo(discard) > CARD_WIDTH);
-            assertEquals(layout.discard().base(), layout.stock().offset(0.5, 0, 0));
+        for (var side : SIDES) {
+            var layout = forFacing(side);
+            var stock = layout.stock().anchor();
+            var discard = layout.discard().anchor();
+            var middle = new Vec3(0.5, stock.base().y, 0.5);
+            assertEquals(middle, discard.base());
+            assertEquals(side, discard.outward());
+            assertEquals(side, stock.outward());
+            assertEquals(middle.relative(side.getClockWise(), 9.0 / 16)
+                    .relative(side.getOpposite(), 9.0 / 16), stock.base());
+            assertEquals(discard.world(center), stock.world(center)
+                    .relative(side.getCounterClockWise(), 9.0 / 16).relative(side, 9.0 / 16));
         }
+    }
+
+    @Test
+    public void transformedFacesKeepAspectAndLeaveAGapBetweenStacks() {
+        assertEquals(0.28, CARD_WIDTH, EPS);
+        assertEquals(0.40, CARD_HEIGHT, EPS);
+        for (var side : SIDES) {
+            var layout = forFacing(side);
+            var stock = corners(layout.stock(), 0);
+            var discard = corners(layout.discard(), 0);
+            assertEquals(0.245, stock.get(0).distanceTo(stock.get(1)), 1e-6);
+            assertEquals(0.35, stock.get(0).distanceTo(stock.get(2)), 1e-6);
+            assertEquals(0.35, discard.get(0).distanceTo(discard.get(1)), 1e-6);
+            assertEquals(0.50, discard.get(0).distanceTo(discard.get(2)), 1e-6);
+            var edge = stock.get(1).subtract(stock.get(0)).normalize();
+            var straight = discard.get(1).subtract(discard.get(0)).normalize();
+            assertEquals(Math.cos(Math.toRadians(20)), edge.dot(straight), 1e-6);
+            double radii = stock.get(0).distanceTo(stock.get(3)) / 2
+                    + discard.get(0).distanceTo(discard.get(3)) / 2;
+            assertTrue(layout.stock().anchor().base().distanceTo(layout.discard().anchor().base()) > radii);
+        }
+    }
+
+    private static List<Vec3> corners(Pile pile, float depth) {
+        var pose = new PoseStack();
+        pile.apply(pose);
+        var result = new java.util.ArrayList<Vec3>();
+        for (float y : new float[]{-0.5f, 0.5f}) {
+            for (float x : new float[]{-0.5f, 0.5f}) {
+                var v = pose.last().pose().transformPosition(new Vector3f(
+                        x * (float) CARD_WIDTH, y * (float) CARD_HEIGHT, depth));
+                result.add(new Vec3(v.x, v.y, v.z));
+            }
+        }
+        return result;
     }
 
     @Test
@@ -75,7 +109,7 @@ public class TabletopLayoutTest {
                     var hand = layout.hand(chair);
                     var side = SIDES.get((front + chair) % 4);
                     assertEquals(side, hand.outward());
-                    var middle = new Vec3(0.5, stock.base().y, 0.5);
+                    var middle = new Vec3(0.5, stock.anchor().base().y, 0.5);
                     assertEquals(middle.relative(side, 15.0 / 16), hand.base());
                     assertEquals(middle, hand.offset(0, 15.0 / 16, 0));
                     assertEquals(stock, layout.stock());
@@ -96,10 +130,10 @@ public class TabletopLayoutTest {
             for (int rotation = 0; rotation < 4; rotation++) {
                 var layout = forFacing(SIDES.get(rotation));
                 for (var pile : List.of(layout.stock(), layout.discard())) {
-                    checkCorners(parts, rotation, pile, CARD_WIDTH / 2, CARD_HEIGHT / 2);
+                    for (var point : corners(pile, 0)) checkSurface(parts, rotation, point);
                 }
                 for (int chair = 0; chair < 4; chair++) {
-                    // 立放锚点两侧预留 1.5 格宽、0.25 格深的手牌区。扇形实际包围盒在 5.1.8 验证。
+                    // 立放锚点两侧预留 1.5 格宽、0.25 格深的手牌区。HandFanTest 验证实际扇面落在此范围内。
                     checkCorners(parts, rotation, layout.hand(chair), 0.75, 0.125);
                 }
             }
@@ -109,28 +143,31 @@ public class TabletopLayoutTest {
     private static void checkCorners(JsonArray parts, int rotation, Anchor anchor, double halfWidth, double halfDepth) {
         for (double x : new double[]{-halfWidth, halfWidth}) {
             for (double z : new double[]{-halfDepth, halfDepth}) {
-                var point = anchor.offset(x, z, 0);
-                // 将方块局部坐标逆转回朝北的原始模型像素坐标。
-                double u = point.x * 16;
-                double v = point.z * 16;
-                for (int i = 0; i < rotation; i++) {
-                    double oldU = u;
-                    u = v;
-                    v = 16 - oldU;
-                }
-                double top = Double.NEGATIVE_INFINITY;
-                for (var element : parts) {
-                    var from = element.getAsJsonObject().getAsJsonArray("from");
-                    var to = element.getAsJsonObject().getAsJsonArray("to");
-                    if (u >= from.get(0).getAsDouble() && u <= to.get(0).getAsDouble()
-                            && v >= from.get(2).getAsDouble() && v <= to.get(2).getAsDouble()) {
-                        top = Math.max(top, to.get(1).getAsDouble());
-                    }
-                }
-                double gap = point.y * 16 - top;
-                assertTrue("Outside or clipping tabletop at " + point, gap > 0 && gap < 0.1);
+                checkSurface(parts, rotation, anchor.offset(x, z, 0));
             }
         }
+    }
+
+    private static void checkSurface(JsonArray parts, int rotation, Vec3 point) {
+        // 将方块局部坐标逆转回朝北的原始模型像素坐标。
+        double u = point.x * 16;
+        double v = point.z * 16;
+        for (int i = 0; i < rotation; i++) {
+            double oldU = u;
+            u = v;
+            v = 16 - oldU;
+        }
+        double top = Double.NEGATIVE_INFINITY;
+        for (var element : parts) {
+            var from = element.getAsJsonObject().getAsJsonArray("from");
+            var to = element.getAsJsonObject().getAsJsonArray("to");
+            if (u >= from.get(0).getAsDouble() && u <= to.get(0).getAsDouble()
+                    && v >= from.get(2).getAsDouble() && v <= to.get(2).getAsDouble()) {
+                top = Math.max(top, to.get(1).getAsDouble());
+            }
+        }
+        double gap = point.y * 16 - top;
+        assertTrue("Outside or clipping tabletop at " + point, gap > 0 && gap < 0.1);
     }
 
     @Test

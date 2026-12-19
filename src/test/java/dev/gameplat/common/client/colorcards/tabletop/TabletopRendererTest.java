@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.gameplat.common.client.colorcards.CardTextures;
+import dev.gameplat.common.client.colorcards.CardFaceRenderer;
 import dev.gameplat.engine.games.colorcards.PublicPiles;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -20,11 +21,28 @@ public class TabletopRendererTest {
     public void worldAndHandUseSameTextureForEveryCopy() {
         for (var card : StandardDeck.cards()) {
             var piles = new PublicPiles(100, 1, card.kind(), card.number(), card.color(), false);
-            assertEquals(CardTextures.faceLocation(card), CardTextures.faceLocation(TabletopRenderer.textureCard(piles)));
+            assertEquals(CardTextures.faceLocation(card),
+                    CardTextures.tabletopLocation(TabletopRenderer.textureCard(piles), piles.faceColor()));
+            assertEquals(CardFaceRenderer.fillColor(card.color()), TabletopRenderer.fillColor(piles));
         }
+    }
+
+    @Test
+    public void confirmedColorChangesOnlyWorldBackgroundAndTextureVariant() {
         for (var kind : new CardKind[]{CardKind.WILD, CardKind.WILD_DRAW_FOUR, CardKind.SHIELD}) {
-            var colored = new PublicPiles(100, 1, kind, -1, CardColor.GREEN, false);
-            assertEquals(CardColor.NONE, TabletopRenderer.textureCard(colored).color());
+            var neutral = new PublicPiles(100, 1, kind, -1, CardColor.NONE, kind != CardKind.SHIELD);
+            var original = TabletopRenderer.textureCard(neutral);
+            var path = CardTextures.faceLocation(original).getPath();
+            assertEquals(CardFaceRenderer.fillColor(CardColor.NONE), TabletopRenderer.fillColor(neutral));
+            for (var color : CardColor.values()) {
+                var piles = new PublicPiles(100, 1, kind, -1, color, false);
+                var symbol = TabletopRenderer.textureCard(piles);
+                assertEquals(original, symbol);
+                assertEquals(CardFaceRenderer.fillColor(color), TabletopRenderer.fillColor(piles));
+                var expected = path.replace("/none/", "/" + color.name().toLowerCase(java.util.Locale.ROOT) + "/");
+                assertEquals(expected, CardTextures.tabletopLocation(symbol, color).getPath());
+            }
+            assertEquals(path, CardTextures.faceLocation(original).getPath());
         }
     }
 

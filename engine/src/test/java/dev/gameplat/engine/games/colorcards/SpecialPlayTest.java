@@ -96,15 +96,21 @@ public class SpecialPlayTest {
     }
 
     @Test
-    public void clearAnnouncesOnceThenFinalWildWinsWithoutChoosing() {
-        var round = start(List.of(A, B), clearHand(WILD));
-        assertEquals(ANNOUNCE_ONE, play(round, A, CLEAR));
-        assertEquals(1, round.hand(A.seatId()).size());
-        assertEquals(PLAYED, play(round, B, "red/8/1"));
-        assertEquals(WON, play(round, A, WILD));
-        assertFalse(round.awaitingColor());
-        assertTrue(round.current().isEmpty());
-        round.verifyOwnership();
+    public void clearAnnouncesOnceThenFinalSpecialWinsWithoutChoosing() {
+        for (String last : List.of(WILD, FOUR, "none/lightning/1")) {
+            var round = start(List.of(A, B), clearHand(last));
+            assertEquals(ANNOUNCE_ONE, play(round, A, CLEAR));
+            assertEquals(1, round.hand(A.seatId()).size());
+            assertEquals(PLAYED, play(round, B, "red/8/1"));
+            assertEquals(WON, play(round, A, last));
+            assertFalse(round.awaitingColor());
+            assertTrue(round.current().isEmpty());
+            var piles = PublicPiles.from(round);
+            assertEquals(round.top().kind(), piles.kind());
+            assertFalse(piles.awaitingColor());
+            assertEquals(NONE, piles.faceColor());
+            round.verifyOwnership();
+        }
     }
 
     @Test

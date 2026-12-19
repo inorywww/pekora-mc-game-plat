@@ -32,13 +32,19 @@
 
 ### 四色牌桌面坐标
 
-[TabletopLayout](src/main/java/dev/gameplat/common/client/colorcards/tabletop/TabletopLayout.java) 以桌心方块为局部原点。原型牌宽 0.28 格、长 0.40 格，底部高度暂用 15/16 + 1/512 格。面向桌心的正面玩家左侧为摸牌堆、右侧为弃牌堆，两堆各偏离桌心 0.25 格。立放牌底边中点距桌心 15/16 格，按实际椅位顺时针编号。替换模型时保留桌面高度和可用范围，改轮廓后运行 `TabletopLayoutTest` 并实机复查边缘。
+[TabletopLayout](src/main/java/dev/gameplat/common/client/colorcards/tabletop/TabletopLayout.java) 以桌心方块为局部原点。牌底高度为 15/16 + 1/512 格。立放手牌 0.28 × 0.40 格。以桌子正面为准，摸牌堆向左、向远端各偏移 9/16 格，斜放 20°，尺寸 0.245 × 0.35 格。弃牌堆居中，尺寸 0.35 × 0.50 格。两堆分别按 0.875、1.25 倍缩放牌面、边框和双向标识，厚度不变。沿用 7:10 贴图、现有路径及程序回退，无新增素材。立放牌的布局锚点距桌心 15/16 格，按实际椅位顺时针编号。替换模型时保留桌面高度和可用范围，改轮廓后运行 `TabletopLayoutTest` 并实机复查边缘。
 
 ### 世界薄牌原型
 
 - [TableRendererRegistration](src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) 仅客户端注册。[TabletopRenderer](src/main/java/dev/gameplat/common/client/colorcards/tabletop/TabletopRenderer.java) 在摸牌位置画牌背，在弃牌位置画公开顶牌。由 [PileProfile](src/main/java/dev/gameplat/common/client/colorcards/tabletop/PileProfile.java) 按实际张数（含顶牌）控制厚度。空堆隐藏，前四张每张 0.012 格，后续每张增加 0.00125 格，限高 0.20 格。只绘制顶面、底面及最多十层交替着色的侧壁，无逐张内部几何。
 - [ThinCardModel](src/main/java/dev/gameplat/common/client/colorcards/tabletop/ThinCardModel.java) 由项目代码生成六面薄牌，厚 0.012 格。程序牌面与边框共边，字形略抬高，正反两个阅读方向各显示一次标识，6 和 9 带底线。颜色与语言键复用个人界面。底材运行时引用原版 `minecraft:textures/block/white_concrete.png`，不分发原版图片，无新增第三方素材。
-- 复用下方 `CardTextures` 的牌面和牌背路径。自定义图覆盖整个上表面，建议 7:10、不透明并自带双向标识。移除贴图后按 F3 + T 回退。模型几何或厚度调整需要重新编译。特殊顶牌的指定色留到 5.1.7。
+- 复用下方 `CardTextures` 的牌面和牌背路径。自定义图覆盖整个上表面，建议 7:10、不透明并自带双向标识。移除贴图后按 F3 + T 回退。模型几何或厚度调整需要重新编译。
+- 世界顶牌按服务端展示色查图。万能变色、万能摸四、防御护盾可选配 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png`，其中颜色为 `red`、`yellow`、`blue`、`green`，牌型为 `wild`、`wild_draw_four`、`shield`。例如蓝色摸四使用 `blue/wild_draw_four.png`。这 12 张变体均可省略，缺图时直接按指定色绘制原符号，避免无色整图挡住底色。手牌和无色状态仍用 `none/` 下的图，闪电使用 `none/lightning.png`。本次仅复用项目程序绘制，无新增外部素材。
+
+### 席位扇形牌背
+
+- [HandFan](src/main/java/dev/gameplat/common/client/colorcards/tabletop/HandFan.java) 按实际椅位、公开张数定位。按本桌当前操作者 UUID 隐藏本人一排，不依赖面板开合。暂离或暂停保留绑定，让座后的空席对所有人显示牌背。每席预留 1.5 × 0.25 格，牌顶向桌心倾斜 7°，两侧最多展开 12°。前 7 张横向间隔 0.16 格，之后压缩间隔，超过 12 张保持 12 张的布局。相邻牌沿深度错开 0.016 格，改牌厚或尺寸时复跑 `HandFanTest` 和 `TabletopLayoutTest`。
+- `ThinCardModel.drawHandBack` 在两面复用同一张 `assets/pekora_game_plat/textures/gui/color_cards/card_back.png`，推荐 7:10 不透明 PNG。移除后按 F3 + T 回退项目自绘的深色金边，不加文字，避免重叠时露出半个字。无新增第三方素材。
 
 ## 桌面换肤示例
 

@@ -411,7 +411,13 @@ final class ColorCardsRound {
 
         // 必须先判断整手出完，最后一张万能牌无需选色，攻击也不再传给下家。
         Result result = finishHandChange(seat, before);
-        if (result == Result.WON) return result;
+        if (result == Result.WON) {
+            // 只有刚盖顶的万能牌未选色。用护盾挡闪电获胜走上方分支，保留原顶牌的指定色。
+            if (last.kind() == CardKind.WILD || last.kind() == CardKind.WILD_DRAW_FOUR) {
+                colors = new TableColors(CardColor.NONE, colors.lightning());
+            }
+            return result;
+        }
         return resolvePlay(seat, last, result);
     }
 

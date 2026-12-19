@@ -1,16 +1,17 @@
 package dev.gameplat.common.client.colorcards.tabletop;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.CardTextures;
+import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.engine.games.colorcards.PublicPiles;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -41,11 +42,33 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
             draw(layout.stock(), piles.stockSize(), null, pose, buffers, light, overlay);
         }
         if (piles.discardSize() > 0) {
-            draw(layout.discard(), piles.discardSize(), textureCard(piles), pose, buffers, light, overlay);
+            draw(layout.discard(), piles.discardSize(), piles, pose, buffers, light, overlay);
+        }
+        drawHands(layout, cached.get(), pose, buffers, light, overlay);
+    }
+
+    private void drawHands(TabletopLayout layout, ColorCardsTabletop view, PoseStack pose,
+                           MultiBufferSource buffers, int light, int overlay) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+        var viewer = player.getUUID();
+        var back = CardTextures.resolveBack();
+        for (var hand : view.hands()) {
+            var anchor = layout.hand(hand.chairIndex());
+            for (var placement : HandFan.forViewer(hand, viewer)) {
+                pose.pushPose();
+                try {
+                    placement.apply(pose, anchor);
+                    ThinCardModel.drawHandBack(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
+                            light, overlay, back);
+                } finally {
+                    pose.popPose();
+                }
+            }
         }
     }
 
-    // 副本号仅满足共用贴图接口，不能从公共视图推断真实副本。无色特殊牌仍按原牌种查图。
+    // 副本号仅满足共用贴图接口，不能从公共视图推断真实副本。牌型和符号保留原始身份，展示色单独传给贴图和底色。
     static Card textureCard(PublicPiles piles) {
         var color = switch (piles.kind()) {
             case WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING -> CardColor.NONE;
@@ -54,18 +77,20 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         return new Card(color, piles.kind(), piles.number(), 1);
     }
 
-    private void draw(TabletopLayout.Anchor anchor, int count, @Nullable Card face,
+    static int fillColor(@Nullable PublicPiles piles) {
+        return piles == null ? ThinCardModel.BACK_FILL : CardFaceRenderer.fillColor(piles.faceColor());
+    }
+
+    private void draw(TabletopLayout.Pile pile, int count, @Nullable PublicPiles piles,
                       PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         var profile = PileProfile.of(count);
-        var texture = face == null ? CardTextures.resolveBack() : CardTextures.resolveFace(face);
-        var base = anchor.base();
+        var face = piles == null ? null : textureCard(piles);
+        var texture = piles == null ? CardTextures.resolveBack() : CardTextures.resolve(
+                Minecraft.getInstance().getResourceManager(), CardTextures.tabletopLocation(face, piles.faceColor()));
         pose.pushPose();
         try {
-            pose.translate(base.x, base.y, base.z);
-            // 模型局部 +Y 为牌头，+Z 为牌面法线。先平放，再绕桌面竖轴转向正面座位。
-            pose.mulPose(Axis.YP.rotationDegrees(-anchor.outward().toYRot()));
-            pose.mulPose(Axis.XP.rotationDegrees(-90));
-            int fill = face == null ? 0xFF2A2430 : CardFaceRenderer.fillColor(face.color());
+            pile.apply(pose);
+            int fill = fillColor(piles);
             ThinCardModel.draw(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
                     light, overlay, profile, fill, texture);
             if (texture.isEmpty()) {

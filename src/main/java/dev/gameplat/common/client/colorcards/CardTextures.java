@@ -1,11 +1,13 @@
 package dev.gameplat.common.client.colorcards;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,6 +30,15 @@ public final class CardTextures {
         String id = card.id();
         String colorAndFace = id.substring(0, id.lastIndexOf('/'));
         return ResourceLocation.tryBuild(GamePlat.MOD_ID, CARD_PREFIX + colorAndFace + ".png");
+    }
+
+    // 覆盖图是整张不透明牌面。有指定色时不能用无色图覆盖程序底色。
+    public static ResourceLocation tabletopLocation(Card card, CardColor displayColor) {
+        if (displayColor == card.color()) return faceLocation(card);
+        String id = card.id();
+        String face = id.substring(id.indexOf('/') + 1, id.lastIndexOf('/'));
+        return ResourceLocation.tryBuild(GamePlat.MOD_ID,
+                CARD_PREFIX + displayColor.name().toLowerCase(Locale.ROOT) + "/" + face + ".png");
     }
 
     public static ResourceLocation backLocation() {

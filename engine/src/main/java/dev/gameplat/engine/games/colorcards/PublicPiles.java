@@ -22,10 +22,16 @@ public record PublicPiles(int stockSize, int discardSize, CardKind kind, int num
     static PublicPiles from(ColorCardsRound round) {
         var top = round.top();
         boolean pending = round.awaitingColor();
+        // 闪电单独传递，实际顶牌仍留在原处。自由接色时不要让旧牌提示错误的颜色。
+        boolean wild = top.kind() == CardKind.WILD || top.kind() == CardKind.WILD_DRAW_FOUR;
+        if (round.colors().current() == CardColor.NONE
+                && (top.color() != CardColor.NONE || (wild && !pending && round.winner().isEmpty()))) {
+            return new PublicPiles(round.stockSize(), round.discardPileSize(),
+                    CardKind.LIGHTNING, -1, CardColor.NONE, false);
+        }
         CardColor color = switch (top.kind()) {
-            // 选色前和万能牌收尾时，规则层仍记着上一张牌的颜色。
-            case WILD, WILD_DRAW_FOUR -> pending || round.winner().isPresent()
-                    ? CardColor.NONE : round.colors().current();
+            // 等待选色时仍保存着先前的牌色，不能用它绘制新牌。
+            case WILD, WILD_DRAW_FOUR -> pending ? CardColor.NONE : round.colors().current();
             case SHIELD -> round.colors().current();
             default -> top.color();
         };

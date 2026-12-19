@@ -17,17 +17,31 @@ final class ThinCardModel {
     private static final float W = (float) TabletopLayout.CARD_WIDTH / 2;
     private static final float H = (float) TabletopLayout.CARD_HEIGHT / 2;
     private static final float RIM = 0.012f;
+    static final int BACK_FILL = 0xFF2A2430;
+    private static final PileProfile SINGLE = PileProfile.of(1);
     private static final int EDGE = 0xFFE6C792;
 
     private ThinCardModel() {}
 
     static void draw(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer, int light, int overlay,
                      PileProfile profile, int fill, Optional<ResourceLocation> texture) {
+        drawBody(pose, buffer, light, overlay, profile, fill, texture, false);
+    }
+
+    static void drawHandBack(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
+                             int light, int overlay, Optional<ResourceLocation> texture) {
+        drawBody(pose, buffer, light, overlay, SINGLE, BACK_FILL, texture, true);
+    }
+
+    private static void drawBody(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
+                                 int light, int overlay, PileProfile profile, int fill,
+                                 Optional<ResourceLocation> texture, boolean doubleSided) {
         if (profile.bands() == 0) return;
         var solid = buffer.apply(WHITE);
         var frame = pose.last();
-        // 背面与四个侧边封口。沿边逆时针绕行，法线始终朝外。
-        quad(frame, solid, light, overlay, EDGE, W, -H, -W, H, 0, 0, 0, 0, -1);
+        if (!doubleSided) {
+            quad(frame, solid, light, overlay, EDGE, W, -H, -W, H, 0, 0, 0, 0, -1);
+        }
         // 只分割四周外壁，不生成内部牌面。自上而下交替着色，顶层始终是浅色。
         float bottom = 0;
         for (int i = 1; i <= profile.bands(); i++) {
@@ -38,6 +52,16 @@ final class ThinCardModel {
             quad(frame, solid, light, overlay, tint, W, -H, W, H, bottom, top, 1, 0, 0);
             quad(frame, solid, light, overlay, tint, -W, H, -W, -H, bottom, top, -1, 0, 0);
             bottom = top;
+        }
+        // 立放时两面均为牌背。先画完侧壁再切贴图，避免复用已结束的缓冲区。
+        if (doubleSided) {
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(180));
+                surface(pose.last(), solid, buffer, light, overlay, fill, texture);
+            } finally {
+                pose.popPose();
+            }
         }
         pose.pushPose();
         pose.translate(0, 0, profile.height());

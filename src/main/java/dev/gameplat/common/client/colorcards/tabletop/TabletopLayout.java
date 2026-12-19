@@ -1,5 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -14,7 +16,7 @@ public final class TabletopLayout {
 
     // 模型桌面为 15/16，正面标记高至 15.01/16。微抬牌底以免共面闪烁。
     private static final Vec3 CENTER = new Vec3(0.5, 15.0 / 16 + 1.0 / 512, 0.5);
-    private static final double PILE_OFFSET = 4.0 / 16;
+    private static final double STOCK_OFFSET = 9.0 / 16;
     private static final double HAND_DISTANCE = 15.0 / 16;
     private static final EnumMap<Direction, TabletopLayout> LAYOUTS = new EnumMap<>(Direction.class);
 
@@ -37,15 +39,28 @@ public final class TabletopLayout {
         }
     }
 
-    private final Anchor stock;
-    private final Anchor discard;
+    /** 贴图、标识和外壳使用同一平面缩放，不改变按张数计算的厚度。 */
+    public record Pile(Anchor anchor, float scale, float yaw) {
+        void apply(PoseStack pose) {
+            var base = anchor.base();
+            pose.translate(base.x, base.y, base.z);
+            pose.mulPose(Axis.YP.rotationDegrees(yaw - anchor.outward().toYRot()));
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            pose.scale(scale, scale, 1);
+        }
+    }
+
+    private final Pile stock;
+    private final Pile discard;
     private final List<Anchor> hands;
 
     private TabletopLayout(Direction front) {
         // 正面玩家面朝 front 的反方向，因此其左手边是 front 顺时针旋转 90°。
         Direction left = front.getClockWise();
-        stock = new Anchor(CENTER.relative(left, PILE_OFFSET), front);
-        discard = new Anchor(CENTER.relative(left.getOpposite(), PILE_OFFSET), front);
+        var center = new Anchor(CENTER, front);
+        var corner = center.offset(-STOCK_OFFSET, STOCK_OFFSET, 0);
+        stock = new Pile(new Anchor(corner, front), 0.875f, 20);
+        discard = new Pile(center, 1.25f, 0);
         hands = List.of(handAnchor(front), handAnchor(left),
                 handAnchor(front.getOpposite()), handAnchor(left.getOpposite()));
     }
@@ -60,11 +75,11 @@ public final class TabletopLayout {
         return layout;
     }
 
-    public Anchor stock() {
+    public Pile stock() {
         return stock;
     }
 
-    public Anchor discard() {
+    public Pile discard() {
         return discard;
     }
 

@@ -54,7 +54,49 @@ public class PublicPilesTest {
         var opening = PublicPiles.from(lightning);
         play(lightning, A, "none/lightning/1");
         assertTrue(lightning.lightningPower() > 0);
-        assertEquals(opening, PublicPiles.from(lightning));
+        var visible = PublicPiles.from(lightning);
+        assertEquals(CardKind.LIGHTNING, visible.kind());
+        assertEquals(NONE, visible.faceColor());
+        assertEquals(opening.discardSize(), visible.discardSize());
+        assertEquals("red/9/1", lightning.top().id());
+        lightning.verifyOwnership();
+    }
+
+    @Test
+    public void lightningAndItsDefenseDoNotRestoreThePreviousWildColor() {
+        var round = scripted(List.of(A, B), List.of("none/wild/1", "none/lightning/1",
+                "none/shield/1", "blue/2/1", "red/3/1"), "red/9/1", List.of(BLUE));
+        play(round, A, "none/wild/1");
+        round.chooseColor(A.playerId(), round.current().orElseThrow(), BLUE);
+        play(round, B, "none/lightning/1");
+        assertTrue(round.awaitingLightning());
+        assertEquals(CardKind.LIGHTNING, PublicPiles.from(round).kind());
+        play(round, A, "none/shield/1");
+        assertEquals(0, round.lightningPower());
+        assertEquals(NONE, PublicPiles.from(round).faceColor());
+        assertEquals(BLUE, round.colors().lightning());
+        assertEquals("none/wild/1", round.top().id());
+        play(round, A, "red/3/1");
+        assertEquals(RED, PublicPiles.from(round).faceColor());
+        round.verifyOwnership();
+    }
+
+    @Test
+    public void recycledWildReturnsToHandWithoutItsDisplayColor() {
+        var round = start(List.of(A, B), List.of("none/wild/1", "blue/2/1", "none/shield/1", "none/shield/2"));
+        play(round, A, "none/wild/1");
+        round.chooseColor(A.playerId(), round.current().orElseThrow(), BLUE);
+        assertEquals(BLUE, PublicPiles.from(round).faceColor());
+        play(round, B, "blue/2/1");
+        for (int i = 0; i < 109; i++) {
+            var actor = i % 2 == 0 ? A : B;
+            assertEquals(ColorCardsRound.Result.KEPT, round.draw(actor.playerId(), round.current().orElseThrow()));
+        }
+        var recovered = List.of(A, B).stream().flatMap(player -> round.hand(player.seatId()).stream())
+                .filter(card -> card.id().equals("none/wild/1")).findFirst().orElseThrow();
+        assertEquals(NONE, recovered.color());
+        assertEquals(new PublicPiles(0, 1, CardKind.NUMBER, 2, BLUE, false), PublicPiles.from(round));
+        round.verifyOwnership();
     }
 
     @Test
