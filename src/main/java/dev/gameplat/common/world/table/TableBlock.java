@@ -17,19 +17,24 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.BlockEntityType.BlockEntitySupplier;
 import net.minecraft.world.level.block.state.BlockState;
-
-import javax.annotation.Nullable;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.function.BiConsumer;
+import javax.annotation.Nullable;
+
 public final class TableBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private final BlockEntitySupplier<TableBlockEntity> factory;
 
-    public TableBlock(Properties properties, BlockEntitySupplier<TableBlockEntity> factory) {
+    private final BiConsumer<ServerPlayer, TableBlockEntity> onInspect;
+
+    public TableBlock(Properties properties, BlockEntitySupplier<TableBlockEntity> factory,
+                      BiConsumer<ServerPlayer, TableBlockEntity> onInspect) {
         super(properties);
         this.factory = factory;
+        this.onInspect = onInspect;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 
@@ -42,7 +47,7 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
 
     // 桌心和外围共用房间入口，椅位状态只在房间面板展示。
     static InteractionResult inspectTable(Level level, BlockPos center, Player player) {
-        if (!(level.getBlockState(center).getBlock() instanceof TableBlock)) {
+        if (!(level.getBlockState(center).getBlock() instanceof TableBlock table)) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide && player instanceof ServerPlayer viewer
@@ -50,7 +55,7 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
             if (entity.hasBlockedCorruptSnapshot()) {
                 viewer.displayClientMessage(entity.corruptSnapshotMessage(), true);
             } else {
-                RoomViews.inspect(viewer, entity);
+                table.onInspect.accept(viewer, entity);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

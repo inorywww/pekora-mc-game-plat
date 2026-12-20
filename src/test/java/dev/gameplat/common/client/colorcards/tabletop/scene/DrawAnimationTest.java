@@ -2,8 +2,8 @@ package dev.gameplat.common.client.colorcards.tabletop.scene;
 
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.CardEffect.PenaltyAccepted;
 import dev.gameplat.engine.games.colorcards.LightningEffect;
 import dev.gameplat.engine.games.colorcards.PublicAction;

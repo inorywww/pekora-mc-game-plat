@@ -11,14 +11,18 @@ import java.util.Optional;
 
 /** 当前 3×3 桌型的物理椅位。游戏人数和行动顺序由各自的规则决定。 */
 public final class TableSeats {
-    static final int CAPACITY = 4;
+    public static final int CAPACITY = 4;
     private static final int DISTANCE = TableSpaceBlock.RADIUS + 1;
 
     private TableSeats() {}
 
     public record Seat(int index, BlockPos chair, Direction facing) {}
 
-    static Direction placementFacing(BlockGetter level, BlockPos chair, Direction looking) {
+    public interface Chair {
+        Direction facing(BlockState state);
+    }
+
+    public static Direction placementFacing(BlockGetter level, BlockPos chair, Direction looking) {
         Direction only = null;
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             BlockPos center = chair.relative(direction, DISTANCE);
@@ -32,10 +36,10 @@ public final class TableSeats {
 
     public static Optional<BlockPos> ownerOf(BlockGetter level, BlockPos chair) {
         BlockState state = level.getBlockState(chair);
-        if (!(state.getBlock() instanceof GameChairBlock)) return Optional.empty();
+        if (!(state.getBlock() instanceof Chair block)) return Optional.empty();
 
         // 仅放置时自动找桌。拆桌后保持椅子原朝向，避免自动转给另一桌。
-        BlockPos center = chair.relative(state.getValue(GameChairBlock.FACING), DISTANCE);
+        BlockPos center = chair.relative(block.facing(state), DISTANCE);
         return level.getBlockState(center).getBlock() instanceof TableBlock
                 ? Optional.of(center) : Optional.empty();
     }

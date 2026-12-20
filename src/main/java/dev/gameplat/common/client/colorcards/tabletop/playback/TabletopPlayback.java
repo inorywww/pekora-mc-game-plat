@@ -5,7 +5,7 @@ import dev.gameplat.common.client.colorcards.tabletop.animation.DrawAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.scene.SceneSampler;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.CardEffect;
 import dev.gameplat.engine.games.colorcards.LightningEffect;
 import dev.gameplat.engine.games.colorcards.PublicAction;

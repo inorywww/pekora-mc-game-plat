@@ -1,7 +1,7 @@
 package dev.gameplat.forge.event;
 
+import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.ActiveMatches;
-import dev.gameplat.common.world.table.SeatEntity;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;

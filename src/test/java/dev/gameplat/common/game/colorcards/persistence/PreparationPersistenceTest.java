@@ -1,0 +1,190 @@
+package dev.gameplat.common.game.colorcards.persistence;
+
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
+import dev.gameplat.common.game.colorcards.session.SessionFixture;
+import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.RoundRandom;
+import dev.gameplat.engine.games.colorcards.SnapshotException;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.room.GameRoom.Member;
+import net.minecraft.nbt.CompoundTag;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static dev.gameplat.common.game.colorcards.persistence.TableMatchStorage.KEY_MATCH_SNAPSHOT;
+import static org.junit.Assert.*;
+
+public class PreparationPersistenceTest {
+    private static final UUID TABLE = new UUID(1, 0);
+    private static final UUID A = new UUID(1, 1);
+    private static final UUID B = new UUID(1, 2);
+    private long now;
+
+    private ColorCardsSession start(String top) {
+        // 故意从第二个逻辑席位 B 发牌，读档不能用列表首席替代先手。
+        var ids = new ArrayList<String>();
+        for (int n = 0; n < 7; n++) {
+            ids.add(n == 0 ? "none/shield/1" : "blue/" + n + "/1");
+            ids.add("red/" + n + "/1");
+        }
+        ids.add(top);
+        for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
+        var random = RoundRandom.scripted(7, List.of(8, 3), ids, 3, List.of());
+        return SessionFixture.start(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
+                Map.of(), random, () -> now, () -> {});
+    }
+
+    private CompoundTag save(ColorCardsSession session) {
+        var tag = new CompoundTag();
+        tag.put(KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(session));
+        return tag;
+    }
+
+    private TableMatchStorage load(CompoundTag tag) {
+        var storage = new TableMatchStorage();
+        storage.load(TABLE, tag, () -> now, () -> {}, () -> {});
+        return storage;
+    }
+
+    @Test
+    public void lastDepartureFreezesPreparationAndOnlySeatedPlayerCanResume() {
+        var session = start("red/9/1");
+        now = 300;
+        session.updatePresence(B, Presence.OFFLINE);
+        now = 750;
+        session.updatePresence(A, Presence.AWAY);
+        now += 90_000;
+        assertFalse(session.tick());
+        assertEquals(1250, session.view(null).table().orElseThrow().remainingMillis());
+        assertFalse(session.resume(A));
+        session.updatePresence(A, Presence.SEATED);
+        assertFalse(session.resume(B));
+        assertTrue(session.resume(A));
+        now += 1249;
+        assertFalse(session.tick());
+        now++;
+        assertTrue(session.tick());
+        // 准备期不消耗离线先手的 5 秒宽限，归位后仍按原始截止时间计时。
+        assertEquals(5000, session.view(null).table().orElseThrow().remainingMillis());
+        now += 1000;
+        session.updatePresence(B, Presence.SEATED);
+        assertEquals(29000, session.view(B).table().orElseThrow().remainingMillis());
+        assertTrue(session.view(B).personal().orElseThrow().decision().isPresent());
+    }
+
+    @Test
+    public void reloadKeepsDealAndResumesOnlyRemainingTimeThenPreservesFirstPenalty() {
+        var session = start("red/draw_two/1");
+        now = 875;
+        var before = session.exportSave();
+        var tag = save(session);
+        now = 500_000;
+        var restored = load(tag).activeSession().orElseThrow();
+        assertEquals(before, restored.exportSave());
+        restored.markOnline(B);
+        restored.updatePresence(A, Presence.SEATED);
+        now += 120_000;
+        assertTrue(restored.view(null).table().orElseThrow().paused());
+        assertFalse(restored.tick());
+        assertEquals(1125, restored.view(null).table().orElseThrow().remainingMillis());
+        restored.updatePresence(B, Presence.SEATED);
+        assertFalse(restored.view(null).table().orElseThrow().paused());
+        assertFalse(restored.drainFrame().opening());
+        now += 1124;
+        assertFalse(restored.tick());
+        assertTrue(restored.view(B).personal().orElseThrow().decision().isEmpty());
+        now++;
+        assertTrue(restored.tick());
+        assertFalse(restored.tick());
+        assertEquals(2, restored.view(null).table().orElseThrow().penalty());
+        assertEquals(15000, restored.view(null).table().orElseThrow().remainingMillis());
+        assertEquals(before.seats(), restored.exportSave().seats());
+        assertEquals(before.stock(), restored.exportSave().stock());
+
+        now += 3100;
+        var second = load(save(restored)).activeSession().orElseThrow();
+        second.updatePresence(A, Presence.SEATED);
+        second.updatePresence(B, Presence.SEATED);
+        assertFalse(second.tick());
+        assertEquals(11900, second.view(null).table().orElseThrow().remainingMillis());
+        assertEquals(2, second.view(null).table().orElseThrow().penalty());
+        assertTrue(second.view(B).personal().orElseThrow().decision().isPresent());
+    }
+
+    @Test
+    public void expiredPreparationWaitsForResumeBeforeApplyingSkipOnce() {
+        var session = start("red/skip/1");
+        now = 2000;
+        var restored = load(save(session)).activeSession().orElseThrow();
+        assertFalse(restored.tick());
+        assertEquals(3, restored.view(null).table().orElseThrow().actingSeat());
+        restored.updatePresence(B, Presence.SEATED);
+        restored.updatePresence(A, Presence.SEATED);
+        assertTrue(restored.tick());
+        assertFalse(restored.tick());
+        assertEquals(8, restored.view(null).table().orElseThrow().actingSeat());
+        assertEquals(30000, restored.view(null).table().orElseThrow().remainingMillis());
+    }
+
+    @Test
+    public void legacyFirstDecisionDoesNotRestartPreparation() {
+        var session = start("red/9/1");
+        now = 2000;
+        assertTrue(session.tick());
+        now += 10500;
+        var tag = save(session);
+        // 旧版没有准备窗口，首回合的普通决策序号就是 1。
+        var match = tag.getCompound(KEY_MATCH_SNAPSHOT);
+        match.putLong("DecisionSequence", 1);
+        match.getCompound("OpenDecision").putLong("Number", 1);
+        var restored = load(tag).activeSession().orElseThrow();
+        restored.updatePresence(A, Presence.SEATED);
+        restored.updatePresence(B, Presence.SEATED);
+        assertEquals(19500, restored.view(null).table().orElseThrow().remainingMillis());
+        assertTrue(restored.view(B).personal().orElseThrow().decision().isPresent());
+        assertEquals(session.exportSave().stock(), restored.exportSave().stock());
+        now += 2000;
+        assertFalse(restored.tick());
+        assertEquals(17500, restored.view(null).table().orElseThrow().remainingMillis());
+    }
+
+    @Test
+    public void savingWhilePausedKeepsTheLastHalfSecondAcrossRepeatedLoads() {
+        var session = start("red/reverse/1");
+        now = 1500;
+        session.updatePresence(A, Presence.OFFLINE);
+        session.updatePresence(B, Presence.OFFLINE);
+        now += 60000;
+        var storage = load(save(session));
+        now += 90000;
+        var tag = new CompoundTag();
+        storage.save(tag);
+        var restored = load(tag).activeSession().orElseThrow();
+        assertEquals(500, restored.view(null).table().orElseThrow().remainingMillis());
+        restored.updatePresence(B, Presence.SEATED);
+        restored.updatePresence(A, Presence.SEATED);
+        now += 499;
+        assertFalse(restored.tick());
+        assertTrue(restored.view(null).table().orElseThrow().clockwise());
+        now++;
+        assertTrue(restored.tick());
+        assertFalse(restored.view(null).table().orElseThrow().clockwise());
+        assertEquals(3, restored.view(null).table().orElseThrow().actingSeat());
+        assertFalse(restored.tick());
+    }
+
+    @Test
+    public void impossibleShortenedPreparationIsPreservedAsCorrupt() {
+        var tag = save(start("red/9/1"));
+        tag.getCompound(KEY_MATCH_SNAPSHOT).getCompound("OpenDecision").putLong("LimitMs", 500);
+        var storage = load(tag);
+        assertEquals(SnapshotException.Reason.CORRUPTED, storage.corruptReason().orElseThrow());
+        var saved = new CompoundTag();
+        storage.save(saved);
+        assertEquals(tag, saved);
+    }
+}

@@ -1,7 +1,7 @@
 package dev.gameplat.common.client;
 
-import dev.gameplat.common.game.colorcards.network.LeaderboardRequest;
-import dev.gameplat.common.game.colorcards.network.LeaderboardUpdate;
+import dev.gameplat.common.game.colorcards.network.request.LeaderboardRequest;
+import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
 
 import java.util.Optional;
 

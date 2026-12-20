@@ -1,7 +1,7 @@
 package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.client.ClientLeaderboard;
-import dev.gameplat.common.game.colorcards.network.LeaderboardUpdate.Board;
+import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate.Board;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;

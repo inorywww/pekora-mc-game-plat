@@ -1,6 +1,6 @@
 package dev.gameplat.forge.event;
 
-import dev.gameplat.common.game.colorcards.ColorCardsAccounting;
+import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
 import dev.gameplat.forge.GamePlat;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;

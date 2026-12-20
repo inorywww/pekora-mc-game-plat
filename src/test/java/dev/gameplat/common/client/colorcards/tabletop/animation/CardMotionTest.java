@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

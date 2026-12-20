@@ -1,10 +1,10 @@
 package dev.gameplat.common.client;
 
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
-import dev.gameplat.common.game.colorcards.TabletopTracker;
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
-import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate.Panel;
-import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
+import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.sync.TabletopTracker;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.PublicPiles;
 import dev.gameplat.engine.games.colorcards.PublicTurn;
 import dev.gameplat.engine.games.colorcards.card.CardColor;

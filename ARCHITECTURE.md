@@ -32,17 +32,23 @@
 | --- | --- | --- |
 | `common/client/colorcards` | `card` 牌面和贴图、`hand` 手牌、`screen` 界面、`input` 输入 | R2 先归类已有文件，R7 再拆界面和输入。牌面供手牌及桌面共用，不能反向依赖界面。 |
 | `common/client/colorcards/tabletop` | `layout` 空间布局、`animation` 轨迹、`playback` 时序、`scene` 投影、`style` 危险等级样式、`effects` 特效、`render` 绘制 | R3～R6 先整理绘制和共享数据，再分离队列与投影。绘制消费场景，动画进度不决定游戏结果。 |
-| `common/client` | `room` 房间、`leaderboard` 榜单 | R7 核对公共面板调用。只在能独立维护时迁移榜单，公共状态缓存不散入各绘制类。 |
-| `common/game/colorcards` | `session` 会话及权限、`persistence` 对局存档、`stats` 战绩、`sync` 同步、`network` 消息 | R8 权限暂随会话。网络内按请求、更新、编解码分类，同包协作紧密的消息与编解码器保留同包。 |
+| `common/client` | `room` 房间和榜单 | 榜单共用房间面板的布局、缩放和入口，R7 保留同包。公共状态缓存不散入各绘制类。 |
+| `common/game/colorcards` | `session` 会话及权限、`persistence` 对局存档、`stats` 战绩、`sync` 同步、`view` 视图、`network/request` 请求、`network/update` 更新与编解码 | R8 权限暂随会话。网络内按请求、更新、编解码分类，同包协作紧密的消息与编解码器保留同包。 |
 | `common/world` | `table` 桌子、`seat` 座椅、`room` 房间订阅 | R9 保持物理椅位与游戏逻辑席位分离。桌面、桌边和椅子仍指向同一桌实例。 |
 | `engine/games/colorcards` | 沿用 `card`、`rules`，按依赖提取 `event`、`view`、`save`、`stats` 和回合内部协作组 | R10～R11 保留 ColorCardsGame 入口。回合、决策和效果先按职责拆类，只有消除互相访问后再分为 round、decision、effect 子包。 |
 | `forge` | 沿用 `registry`、`client`、`network`、`event`、`compat` | 每次移动都检查平台接线和专用服务器类加载。保持可选依赖隔离。 |
 
 #### R2～R6 客户端实现
 
-- [牌面与资源](src/main/java/dev/gameplat/common/client/colorcards/card)和[手牌](src/main/java/dev/gameplat/common/client/colorcards/hand)由 screen 调用。手牌点击沿用当前显示帧，牌面同时供个人界面与世界桌面使用。界面生命周期和输入拆分留给 R7。
+- [牌面与资源](src/main/java/dev/gameplat/common/client/colorcards/card)和[手牌](src/main/java/dev/gameplat/common/client/colorcards/hand)由 screen 调用。手牌点击沿用当前显示帧，牌面同时供个人界面与世界桌面使用。界面生命周期和输入见 R7。
 - [TabletopPlayback](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/TabletopPlayback.java) 持有队列，传给场景的是只读 PlaybackFrame 和当前提示。SceneSampler 决定投影或回退。SceneProjection 计算手牌、牌堆与飞牌位置，EffectProjection 处理方向、惩罚和特效。两者仅在本帧使用，TabletopScene 返回绘制数据。布局和运动代码不依赖队列。
 - [TabletopRenderer](src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/TabletopRenderer.java) 保持原有透明绘制顺序。场景与特效共享的 LightningStyle、PenaltyStyle 放在 style，避免场景反向依赖绘制层。资源替换入口见[美术资源指南](ASSETS.md)。
+
+#### R7～R9 界面与 MC 公共层
+
+- [ColorCardsScreen](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 管理界面生命周期和事件转发。[输入](src/main/java/dev/gameplat/common/client/colorcards/input)负责右键环顾和 Esc 处理顺序。管理确认先于结算、旁观、清空选择和收起。HandPanel.sample 同时服务于绘制和点击，按当前动画时间定位手牌。
+- [会话和权限](src/main/java/dev/gameplat/common/game/colorcards/session)维护对局与待分发动作。每桌每刻通过 drainFrame 一次取走公开动作与开局标志。公开桌面和按接收者裁剪的快照放在 [view](src/main/java/dev/gameplat/common/game/colorcards/view)。编解码器只依赖视图和规则数据。跨包测试使用测试目录下的 SessionFixture 和 AccountingFixture。
+- [桌子](src/main/java/dev/gameplat/common/world/table)通过 TableSeats.Chair 查询朝向，通过 TableMount 跟踪乘客和清理实体。[座椅](src/main/java/dev/gameplat/common/world/seat)处理挂载与换座，成功后回调[房间](src/main/java/dev/gameplat/common/world/room)。RoomViews 管理订阅，MatchPanels 保存按连接、按桌生效的待处理面板请求。FurnitureRegistry 传入座椅实体类型、入座和查桌入口，RoomViews 不依赖 Forge 注册类。
 
 #### R1 依赖核对与迁移顺序
 
@@ -53,7 +59,7 @@
 3. **R7 输入**。ColorCardsScreen 保留 Minecraft 生命周期和事件转发，分离绘制与按键处理。同一份手牌布局用于显示和命中判定，保留选牌顺序、确认及关闭记录的生命周期。5.3 再改变输入行为。
 4. **R8～R9 服务端**。ColorCardsStatsNbt 随战绩读写迁移。ColorCardsSession 的测试时钟入口及桌面投影存在包级访问，先明确同步需要的只读数据。TabletopUpdate 与 PublicActionCodec、PublicEventCodec 联动。RoomViews 和 ChairInteraction 双向引用，TableSeats 同时识别桌椅方块，先明确座位变更通知和空间查询入口再拆包。保留损坏存档保护及同队校验。
 5. **R10～R11 引擎**。PublicAction.Event 是密封接口，当前无命名 Java 模块，直接实现 CardEffect、LightningEffect 必须和接口同包迁移。LightningEffect 还读取 Lightning 的包内常量。PublicTurn、PublicPiles 和 RoundViews 读取回合内部状态，先分离视图数据与组装逻辑。保留单一回合状态，避免复制可变牌堆。脚本 `scripts/colorcards/compare` 同时编译历史和当前引擎，StrategyComparison 与 current/DrawTracker 依赖包内 ColorCardsRound、RoundDecisions、RoundOpening 等。保留同包适配或按版本分开适配，不能改历史基线来消除差异。用 `bash scripts/colorcards/compare` 复查。
-6. **跨层检查**。当前 engine 未发现引用 MC、Forge 或 common。common 中 CardTextures、ColorCardsStatsData 引用 GamePlat，RoomPanelScreen 调用 ColorCardsNetwork，RoomViews 引用 SeatRegistry。迁移时检查这些反向依赖，优先通过现有平台入口传入必要能力。Forge 的 RoomNetwork 和 ColorCardsNetwork 有客户端处理入口，现有 AnimationDeterminismAndIsolationTest 明确排除这两个类。不得扩大排除范围来绕过测试，R13 另验独立服启动。
+6. **跨层检查**。R1 基线中 engine 未发现引用 MC、Forge 或 common。common 中 CardTextures、ColorCardsStatsData 引用 GamePlat，RoomPanelScreen 调用 ColorCardsNetwork，RoomViews 引用 SeatRegistry（R9 已移除这项依赖）。迁移时检查这些反向依赖，优先通过现有平台入口传入必要能力。Forge 的 RoomNetwork 和 ColorCardsNetwork 有客户端处理入口，现有 AnimationDeterminismAndIsolationTest 明确排除这两个类。不得扩大排除范围来绕过测试，R13 另验独立服启动。
 
 ## 2. 注册与新增游戏
 

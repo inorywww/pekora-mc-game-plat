@@ -6,7 +6,7 @@ import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.network.StartRequest;
 import dev.gameplat.common.network.StopWatchingRequest;
-import dev.gameplat.common.world.table.RoomViews;
+import dev.gameplat.common.world.room.RoomViews;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;

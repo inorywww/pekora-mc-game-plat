@@ -2,7 +2,7 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.card.CardColor;

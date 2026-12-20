@@ -1,6 +1,6 @@
 package dev.gameplat.common.client.colorcards.hand;
 
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.card.Card;

@@ -5,9 +5,9 @@ import dev.gameplat.common.client.colorcards.tabletop.animation.CardFlight.Fligh
 import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Phase;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.engine.games.colorcards.PublicAction;
 import dev.gameplat.engine.games.colorcards.PublicAction.AnnouncedOne;

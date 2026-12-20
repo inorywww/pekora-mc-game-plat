@@ -1,6 +1,7 @@
 package dev.gameplat.forge.registry;
 
-import dev.gameplat.common.world.table.GameChairBlock;
+import dev.gameplat.common.world.room.RoomViews;
+import dev.gameplat.common.world.seat.GameChairBlock;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableItem;
@@ -13,8 +14,8 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
@@ -33,9 +34,10 @@ public final class FurnitureRegistry {
             DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, GamePlat.MOD_ID);
 
     private static final RegistryObject<TableBlock> COLOR_CARDS_TABLE = BLOCKS.register("color_cards_table",
-            () -> new TableBlock(tableProperties(), FurnitureRegistry::createTableEntity));
+            () -> new TableBlock(tableProperties(), FurnitureRegistry::createTableEntity, RoomViews::inspect));
     private static final RegistryObject<GameChairBlock> GAME_CHAIR = BLOCKS.register("game_chair",
-            () -> new GameChairBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).noOcclusion(), SeatRegistry.SEAT));
+            () -> new GameChairBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).noOcclusion(),
+                    SeatRegistry.SEAT, RoomViews::sit));
     // 占位块随桌子生成，不单独注册物品或掉落物。
     private static final RegistryObject<TableSpaceBlock> TABLE_SPACE = BLOCKS.register("table_space",
             () -> new TableSpaceBlock(tableProperties().noLootTable()));

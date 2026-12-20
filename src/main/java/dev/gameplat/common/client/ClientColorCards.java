@@ -1,8 +1,8 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.client.colorcards.hand.HandArrival;
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
-import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate.Panel;
+import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import net.minecraft.Util;
 
 import java.util.HashMap;

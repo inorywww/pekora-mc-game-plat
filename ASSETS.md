@@ -28,7 +28,7 @@
 | 高度 | 桌面 Y=13～15，正面标记顶部 Y=15.01。放置牌堆以 15/16 格为参考 | 椅面 Y=8～10，靠背顶 Y=16。乘坐锚点在椅面中心，高 10/16 格 |
 | 交互 | 四边正中距桌心两格为候选椅位，保留正面辨识标记 | 朝向代表落座后的视线方向，靠背在反面 |
 
-资源包不会改变服务端碰撞、乘坐和座位归属。修改几何尺寸前，核对 [RoundTableShape](src/main/java/dev/gameplat/common/world/table/RoundTableShape.java)、[GameChairBlock](src/main/java/dev/gameplat/common/world/table/GameChairBlock.java)、[TableSeats](src/main/java/dev/gameplat/common/world/table/TableSeats.java) 和 [SeatEntity](src/main/java/dev/gameplat/common/world/table/SeatEntity.java)。隐形座位实体无需额外制作模型。
+资源包不会改变服务端碰撞、乘坐和座位归属。修改几何尺寸前，核对 [RoundTableShape](src/main/java/dev/gameplat/common/world/table/RoundTableShape.java)、[GameChairBlock](src/main/java/dev/gameplat/common/world/seat/GameChairBlock.java)、[TableSeats](src/main/java/dev/gameplat/common/world/table/TableSeats.java) 和 [SeatEntity](src/main/java/dev/gameplat/common/world/seat/SeatEntity.java)。隐形座位实体无需额外制作模型。
 
 ### 四色牌桌面坐标
 
@@ -107,6 +107,12 @@
 - [LeaderboardPanel](src/main/java/dev/gameplat/common/client/room/LeaderboardPanel.java) 绘制房间上方入口和居中榜单，复用原版字体。中英文文本使用 `assets/pekora_game_plat/lang/{zh_cn,en_us}.json` 的 `gui.pekora_game_plat.board.*`。
 - [LeaderboardLayout](src/main/java/dev/gameplat/common/client/room/LeaderboardLayout.java) 使用 274×216 GUI 单位、整数缩放，最小检查窗口 320×240。最多 10 行，每行 13 单位，绿色标识本人。入口命中由 RoomPanelLayout.onLeaderboard 处理，返回按钮由 LeaderboardLayout.onBack 处理。
 - 界面由项目代码绘制，无外部图片或授权依赖。后续可在绘制入口加入背景与按钮贴图，缺失时回退当前矩形。保留文字、行高和点击区域，换肤时检查空榜、本人高亮及长名截断。
+
+## 四色牌对局界面原型
+
+[screen 目录](src/main/java/dev/gameplat/common/client/colorcards/screen)中，MatchPanel 绘制对局信息与操作条，HandPanel 绘制个人手牌，ManagePanel 绘制管理按钮与确认框，SettlementPanel 绘制结算。ScreenStyle 集中处理按钮样式、颜色与文本，收起提示仍在 ColorCardsScreen。沿用项目自绘矩形、原版字体和语言文件，无新增外部素材。
+
+尺寸以 GUI 单位计算。替换按钮背景时保留 ColorCardsUiLayout 的点击矩形，手牌沿用 CardHandLayout 的视口和裁剪边界。当前原型直接由代码绘制，后续贴图缺失时应回退到这些绘制方法。牌面资源沿用下节约定。
 
 ## 四色牌牌面与换肤约定
 

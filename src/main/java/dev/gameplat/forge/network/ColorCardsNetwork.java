@@ -2,15 +2,16 @@ package dev.gameplat.forge.network;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientLeaderboard;
-import dev.gameplat.common.game.colorcards.ColorCardsStatsData;
-import dev.gameplat.common.game.colorcards.network.LeaderboardRequest;
-import dev.gameplat.common.game.colorcards.network.LeaderboardUpdate;
-import dev.gameplat.common.game.colorcards.ColorCardsSync;
-import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
-import dev.gameplat.common.game.colorcards.network.ColorCardsManageRequest;
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
-import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
-import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
+import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
+import dev.gameplat.common.game.colorcards.network.request.LeaderboardRequest;
+import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
+import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
+import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.stats.ColorCardsStatsData;
+import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.common.world.room.MatchPanels;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.client.RoomClientEvents;
 import net.minecraft.resources.ResourceLocation;
@@ -116,7 +117,7 @@ public final class ColorCardsNetwork {
                 CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), update));
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             var snapshot = ColorCardsSync.current(player);
-            var panel = ColorCardsSync.consumePanel(player, snapshot);
+            var panel = MatchPanels.consumePanel(player, snapshot);
             if (snapshot.isEmpty()) {
                 if (LAST.remove(player) == null) continue;
             } else {

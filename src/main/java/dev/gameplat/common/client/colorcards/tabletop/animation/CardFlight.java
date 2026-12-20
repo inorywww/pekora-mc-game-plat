@@ -1,7 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.animation;
 
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.PublicAction.Played;
 
 import java.util.Optional;

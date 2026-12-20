@@ -9,7 +9,7 @@ import dev.gameplat.common.client.colorcards.tabletop.effects.RoundEffects;
 import dev.gameplat.common.client.colorcards.tabletop.effects.ShieldEffects;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import net.minecraft.Util;

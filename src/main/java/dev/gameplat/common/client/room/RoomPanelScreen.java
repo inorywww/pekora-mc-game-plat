@@ -1,12 +1,12 @@
 package dev.gameplat.common.client.room;
 
-import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientLeaderboard;
-import dev.gameplat.engine.games.colorcards.ColorCards;
-import dev.gameplat.forge.network.ColorCardsNetwork;
+import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
-import dev.gameplat.common.world.table.SeatEntity;
+import dev.gameplat.common.world.seat.SeatEntity;
+import dev.gameplat.engine.games.colorcards.ColorCards;
+import dev.gameplat.forge.network.ColorCardsNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;

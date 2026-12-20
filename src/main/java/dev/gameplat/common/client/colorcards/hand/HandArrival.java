@@ -1,7 +1,7 @@
 package dev.gameplat.common.client.colorcards.hand;
 
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout.Slot;
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.card.Card;
 
 import java.util.ArrayList;

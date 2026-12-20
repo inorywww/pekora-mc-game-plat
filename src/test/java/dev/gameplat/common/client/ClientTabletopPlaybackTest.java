@@ -1,8 +1,8 @@
 package dev.gameplat.common.client;
 
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Phase;
-import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
 import dev.gameplat.engine.games.colorcards.PublicAction;
 import dev.gameplat.engine.games.colorcards.PublicAction.*;
 import dev.gameplat.engine.games.colorcards.PublicPiles;

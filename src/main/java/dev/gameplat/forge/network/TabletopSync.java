@@ -1,8 +1,8 @@
 package dev.gameplat.forge.network;
 
-import dev.gameplat.common.game.colorcards.TabletopDispatch;
-import dev.gameplat.common.game.colorcards.TabletopTracker;
-import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.sync.TabletopDispatch;
+import dev.gameplat.common.game.colorcards.sync.TabletopTracker;
 import dev.gameplat.common.world.table.ActiveMatches;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;

@@ -1,10 +1,10 @@
 package dev.gameplat.common.world.table;
 
 import com.mojang.logging.LogUtils;
-import dev.gameplat.common.game.colorcards.ColorCardsAccounting;
-import dev.gameplat.common.game.colorcards.ColorCardsSession;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
-import dev.gameplat.common.game.colorcards.TableMatchStorage;
+import dev.gameplat.common.game.colorcards.persistence.TableMatchStorage;
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
+import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.SnapshotException;
 import dev.gameplat.engine.registry.GameDefinition;
@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -30,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 /** 每张桌子只有桌心保存实例 ID 与当前对局快照。桌子重放时，即使坐标相同也属于新实例。 */
 public final class TableBlockEntity extends BlockEntity {
@@ -39,7 +39,7 @@ public final class TableBlockEntity extends BlockEntity {
     private final GameDefinition game;
     private GameRoom room;
     private final TableMatchStorage storage = new TableMatchStorage();
-    private final Set<SeatEntity> occupied = new HashSet<>();
+    private final Set<TableMount> occupied = new HashSet<>();
     @Nullable private UUID matchHostId;
 
     public TableBlockEntity(BlockEntityType<TableBlockEntity> type, BlockPos pos, BlockState state,
@@ -68,17 +68,16 @@ public final class TableBlockEntity extends BlockEntity {
         return room;
     }
 
-    GameDefinition game() {
+    public GameDefinition game() {
         return game;
     }
 
     @Nullable
-    ServerPlayer occupant(BlockPos chair) {
-        for (SeatEntity seat : occupied) {
-            if (!seat.isRemoved() && seat.blockPosition().equals(chair)
-                    && seat.getFirstPassenger() instanceof ServerPlayer player && player.getVehicle() == seat) {
-                return player;
-            }
+    public ServerPlayer occupant(BlockPos chair) {
+        for (TableMount seat : occupied) {
+            if (!seat.chairPosition().equals(chair)) continue;
+            var rider = seat.rider();
+            if (rider != null) return rider;
         }
         return null;
     }
@@ -173,12 +172,10 @@ public final class TableBlockEntity extends BlockEntity {
             chairIndexByPos.put(seat.chair(), seat.index());
         }
         List<SeatedOccupant> seated = new ArrayList<>();
-        for (SeatEntity mount : Set.copyOf(occupied)) {
-            if (mount.isRemoved() || !(mount.getFirstPassenger() instanceof ServerPlayer player)
-                    || player.getVehicle() != mount) {
-                continue;
-            }
-            Integer chairIndex = chairIndexByPos.get(mount.blockPosition());
+        for (TableMount mount : Set.copyOf(occupied)) {
+            var player = mount.rider();
+            if (player == null) continue;
+            Integer chairIndex = chairIndexByPos.get(mount.chairPosition());
             if (chairIndex != null) {
                 seated.add(new SeatedOccupant(player.getUUID(), chairIndex));
             }
@@ -213,11 +210,11 @@ public final class TableBlockEntity extends BlockEntity {
         storage.activeSession().ifPresent(ColorCardsSession::tick);
     }
 
-    void track(SeatEntity seat) {
+    public void track(TableMount seat) {
         occupied.add(seat);
     }
 
-    void release(SeatEntity seat, UUID playerId, boolean offline) {
+    public void release(TableMount seat, UUID playerId, boolean offline) {
         if (!occupied.remove(seat)) return;
         storage.activeSession().ifPresent(s -> s.updatePresence(playerId, offline ? Presence.OFFLINE : Presence.AWAY));
         if (room != null) room.leave(playerId);
@@ -225,9 +222,8 @@ public final class TableBlockEntity extends BlockEntity {
 
     private void clearSeats(boolean unloading) {
         // 下座回调会同步移除登记。按实例清理，避免误伤相同位置重放的新桌。
-        for (SeatEntity seat : Set.copyOf(occupied)) {
-            if (unloading) seat.discard();
-            else seat.dismountAndDiscard();
+        for (TableMount seat : Set.copyOf(occupied)) {
+            seat.detachFromTable(unloading);
         }
     }
 

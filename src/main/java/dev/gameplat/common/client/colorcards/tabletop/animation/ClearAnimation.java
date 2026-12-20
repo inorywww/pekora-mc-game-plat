@@ -1,7 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.animation;
 
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.PublicAction.Cleared;
 import dev.gameplat.engine.games.colorcards.PublicAction.Played;
 

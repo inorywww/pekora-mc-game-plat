@@ -2,9 +2,9 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.ManageCaps;
-import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.SeatEntry;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.ManageCaps;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Personal;

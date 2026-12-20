@@ -1,6 +1,6 @@
 package dev.gameplat.forge.registry;
 
-import dev.gameplat.common.world.table.SeatEntity;
+import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;

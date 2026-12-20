@@ -1,9 +1,9 @@
 package dev.gameplat.common.client.colorcards.tabletop.effects;
 
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Phase;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
 import dev.gameplat.engine.games.colorcards.CardEffect.ShieldUse;
 import dev.gameplat.engine.games.colorcards.CardEffect.Shielded;
 import dev.gameplat.engine.games.colorcards.CardEffect.Skipped;

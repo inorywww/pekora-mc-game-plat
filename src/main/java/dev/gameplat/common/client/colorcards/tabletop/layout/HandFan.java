@@ -2,7 +2,7 @@ package dev.gameplat.common.client.colorcards.tabletop.layout;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 
 import java.util.List;
 import java.util.UUID;

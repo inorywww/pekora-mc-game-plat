@@ -2,8 +2,8 @@ package dev.gameplat.common.client.colorcards.tabletop.playback;
 
 import dev.gameplat.common.client.colorcards.tabletop.animation.CardFlight;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.PublicPiles;
 
 import java.util.ArrayList;

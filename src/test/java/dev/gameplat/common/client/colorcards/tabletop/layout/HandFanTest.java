@@ -1,7 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.layout;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import net.minecraft.core.Direction;
 import org.joml.Vector3f;
 import org.junit.Test;
