@@ -48,7 +48,13 @@
 
 [OpeningDeal](src/main/java/dev/gameplat/common/client/colorcards/tabletop/OpeningDeal.java) 按先手和顺时针席位轮流发牌，每 50 毫秒起飞一张，飞行 250 毫秒，最后由 `CardMotion.opening` 在 300 毫秒内从摸牌堆翻至中央。发牌沿用双面牌背，起始牌沿用公开顶牌与牌背的贴图、尺寸及程序回退。无新增素材。调整动线或牌面尺寸后运行 `OpeningDealTest` 和 `CardMotionTest`。
 
+[CardMotion](src/main/java/dev/gameplat/common/client/colorcards/tabletop/CardMotion.java) 按桌心局部坐标沿抛物弧线（弧高 0.23 格）驱动发牌、单张摸牌、出牌翻面、清空牌背收拢与 400 毫秒洗牌成叠 180° 翻回角落，均复现 `ThinCardModel` 牌背与牌面几何，所有顶点保持在 `TableBlockEntity.tabletopBounds`（1.75 格上界）内，无新增外部素材。修改弧高或翻面曲线需重新编译并运行 `CardMotionTest` / `RecycleAnimationTest`。
+
 [DrawAnimation](src/main/java/dev/gameplat/common/client/colorcards/tabletop/DrawAnimation.java) 复用双面牌背与扇面槽位。每张飞行 250 毫秒，同段牌依次起飞。`TabletopRenderer.drawNotice` 在席位锚点向内 0.12 格、向上 0.55 格处绘制朝向观察者的金色 `+N`，使用游戏字体与阴影，缩放 0.022 格/像素。提示由项目代码绘制，无外部素材。牌背沿用下方资源与回退方式。调整数字位置、颜色或节奏需重新编译，运行 `DrawAnimationTest` 并实机检查四向遮挡。
+
+组合出牌在 [TabletopPlayback](src/main/java/dev/gameplat/common/client/colorcards/tabletop/TabletopPlayback.java) 按每张 80 毫秒错峰起落（五张 620 毫秒完成），并由 `TabletopRenderer.drawComboNotice` 在中央弃牌堆上方 0.52 格处绘制朝向观察者的金色组合提示（缩放 0.020 格/像素，持续 1500 毫秒、尾段 300 毫秒淡出，下一独立动作开始立即打断），文本走 `gui.pekora_game_plat.color_cards.combo_{same_number,straight}`，无新增外部素材。调整位置或时长需重新编译，运行 `ComboAnimationTest` 并在 5.2.21 实机复查遮挡。
+
+同色清空由 [ClearAnimation](src/main/java/dev/gameplat/common/client/colorcards/tabletop/ClearAnimation.java) 与 `CardMotion.clearBack` 驱动附带数字牌全程以双面牌背收拢，清空牌最后翻面盖顶。[TabletopEffects](src/main/java/dev/gameplat/common/client/colorcards/tabletop/TabletopEffects.java) 复用原版白底 `minecraft:textures/block/white_concrete.png` 与 `entityTranslucent` 统一绘制简单 3D 桌面效果（同色清空光带、常驻/500 毫秒翻转方向箭头环、防御反弹与顺向绕行弧线、600 毫秒禁止符号 `⊘`、[PenaltyStyle](src/main/java/dev/gameplat/common/client/colorcards/tabletop/PenaltyStyle.java) 驱动的 +10/+12 旋转能量环、万能待选四色缓转环与 400 毫秒顶牌内框扩色、600 毫秒护盾主动清色银白波纹与席位前方蓝白防御弧面、[LightningStyle](src/main/java/dev/gameplat/common/client/colorcards/tabletop/LightningStyle.java) 驱动的紫色雷球 2～8 级电弧、8 封顶双层环、顺/逆时针偏弧传递尾迹、500 毫秒双色判定环与击盾/手牌前方落雷锯齿电弧、以及最后一张手牌泛金外框与常驻金色标识、1000 毫秒赢家席位双层胜利金环/中央星芒/升散光点与平局中央银金收束环，均在 1.75 格渲染上界内且不改光照、不生成真实落雷，无新增外部素材）；`TabletopRenderer` 负责中央总减牌数（`clear_color_notice`）、席位上方双人反转奖励（`reverse_bonus_notice`，1500 毫秒）、报单提示（`announce_one_world`，1500 毫秒）、2～12 危险分级普通惩罚（含 `penalty_capped` 封顶文案、合并放大传递、接受向摸牌堆收拢及雷击并存期 40% 调暗恢复）与雷球威力（`lightning_power` / `lightning_capped`）文字绘制。修改几何或节奏需重新编译并运行 `ClearAnimationTest` / `ReverseSkipAnimationTest` / `PenaltyAnimationTest` / `WildColorAnimationTest` / `ShieldAnimationTest` / `LightningHoldPassTest` / `LightningStrikeAnimationTest` / `AnnounceAndEndAnimationTest`。
 
 ### 席位扇形牌背
 
@@ -108,7 +114,9 @@
 
 | 对象 | 位置与约定 |
 | --- | --- |
-| 手牌布局与命中 | [CardHandLayout](src/main/java/dev/gameplat/common/client/colorcards/CardHandLayout.java) 单牌布局尺寸为 **36×52** GUI 单位（宽高比 9:13），默认间距 4，牌多时重叠至最小步进 18 并启用横向滚动；选中上移 12，悬停上移 5。点击命中自右向左按同一矩形边界判定，**不受 PNG 像素尺寸影响** |
+| 手牌布局与命中 | [CardHandLayout](src/main/java/dev/gameplat/common/client/colorcards/CardHandLayout.java) 单牌布局尺寸为 **36×52** GUI 单位（宽高比 9:13），默认间距 4，牌多时重叠至最小步进 18 并启用横向滚动；选中上移 12，悬停上移 5。[HandReorder](src/main/java/dev/gameplat/common/client/colorcards/HandReorder.java) 按 `card.id()` 对槽位坐标与悬停/选中高度统一做 180 毫秒 `smoothstep` 连续插值（无新增贴图），悬停点击选中直接从当前悬停高度平滑继续上浮，底部命中延伸至静止底边防抖动，**不受 PNG 像素尺寸影响** |
+| 收牌淡入与高光 | [HandArrival](src/main/java/dev/gameplat/common/client/colorcards/HandArrival.java) 配合 [OpeningDeal](src/main/java/dev/gameplat/common/client/colorcards/tabletop/OpeningDeal.java) 在发牌牌背临近本人席位最后 40%（约 100 毫秒）平滑淡入个人手牌；新摸牌按 `card.id()` 抬高 8 像素并由 [CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/CardFaceRenderer.java) 叠加金白高光共 600 毫秒（无新增外部贴图，程序卡面与自定义 PNG 均直接生效，关闭重开界面不误亮） |
+| 出牌离手淡出 | [HandDeparture](src/main/java/dev/gameplat/common/client/colorcards/HandDeparture.java) 仅在服务端确认手牌移除后，从上一帧显示坐标向上抬起 26 像素并在 220 毫秒内经 [CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/CardFaceRenderer.java) 淡出（仅绘制不拦截点击，无新增外部贴图）；世界 300 毫秒席位飞出翻面复用上方 `TabletopScene` 与 `CardMotion` |
 | 选牌状态机 | [HandSelection](src/main/java/dev/gameplat/common/client/colorcards/HandSelection.java) 保留逐张点选顺序，排序不改变序号；取消中间牌导致组合失效时保留选择、禁用出牌并提示原因，换回合或超时自动清除 |
 | 牌面资源路径 | [CardTextures](src/main/java/dev/gameplat/common/client/colorcards/CardTextures.java) 按 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png` 查找正面覆盖图，`<color>` 为 `red`、`yellow`、`blue`、`green`、`none`，`<face>` 为 `0`～`9`、`reverse`、`skip`、`draw_two`、`clear_color`、`wild`、`wild_draw_four`、`shield`、`lightning`。同牌面两张副本共享同一路径（共 60 张正面） |
 | 牌背资源路径 | `assets/pekora_game_plat/textures/gui/color_cards/card_back.png` |

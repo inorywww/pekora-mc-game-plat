@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.ColorCardsActionRequest;
@@ -12,10 +13,12 @@ import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot.SeatStatus
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
 import dev.gameplat.common.world.table.SeatEntity;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.ColorCardsView.Personal;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Table;
 import dev.gameplat.engine.games.colorcards.Settlement;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -52,6 +55,8 @@ public final class ColorCardsScreen extends Screen {
     private final Consumer<ColorCardsManageRequest> sendManage;
     private final Runnable stopWatching;
     private final HandSelection selection = new HandSelection();
+    private final HandReorder handReorder = new HandReorder();
+    private final HandDeparture handDeparture = new HandDeparture();
     private int scrollOffset;
     private boolean looking;
     private boolean waitingForRelease;
@@ -72,6 +77,7 @@ public final class ColorCardsScreen extends Screen {
     @Override
     protected void init() {
         releaseCursor();
+        resetHandAnimations();
         waitingForRelease = GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),
                 GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
     }
@@ -98,15 +104,22 @@ public final class ColorCardsScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         var snapshotOpt = ClientColorCards.current();
-        if (snapshotOpt.isEmpty()) return;
+        if (snapshotOpt.isEmpty()) {
+            resetHandAnimations();
+            return;
+        }
         var snapshot = snapshotOpt.get();
         selection.sync(snapshot);
 
         if (snapshot.settlement().isPresent()) {
+            resetHandAnimations();
             renderSettlement(g, snapshot, snapshot.settlement().get(), mouseX, mouseY);
             return;
         }
-        if (snapshot.table().isEmpty()) return;
+        if (snapshot.table().isEmpty()) {
+            resetHandAnimations();
+            return;
+        }
         renderMatch(g, snapshot, snapshot.table().get(), mouseX, mouseY);
     }
 
@@ -118,6 +131,7 @@ public final class ColorCardsScreen extends Screen {
         var preview = selection.evaluate(snapshot);
         var personalOpt = snapshot.personal();
         if (personalOpt.isEmpty()) {
+            resetHandAnimations();
             // 旁观视图：底部提供提示与明确的退出旁观按钮。
             Button exitBtn = ColorCardsUiLayout.exitSpectatingButton(width, height);
             Component msg = Component.translatable("gui.pekora_game_plat.color_cards.spectating_hint");
@@ -133,9 +147,16 @@ public final class ColorCardsScreen extends Screen {
         }
 
         var personal = personalOpt.get();
-        var handLayout = CardHandLayout.compute(width, height, personal.hand(),
+        long now = Util.getMillis();
+        var handContext = handContext(snapshot, personal);
+        var handTarget = CardHandLayout.compute(width, height, personal.hand(),
                 preview.orderMap(), preview.interactiveIds(), scrollOffset);
-        scrollOffset = handLayout.scrollOffset();
+        scrollOffset = handTarget.scrollOffset();
+        String hoveredCardId = (looking || pendingConfirm != null)
+                ? null : handReorder.hoverHitTest(handContext, handTarget, mouseX, mouseY, now).orElse(null);
+        var handFrame = displayedHandFrame(snapshot, table, personal, handTarget, handContext, hoveredCardId, now);
+        var handLayout = handFrame.layout();
+        var departingGhosts = handDeparture.sample(handContext, handFrame, now);
 
         // 操作按钮条与选牌预览提示（弹出管理二次确认弹窗时暂停绘制，避免文字穿透重叠）。
         if (pendingConfirm == null) {
@@ -172,18 +193,24 @@ public final class ColorCardsScreen extends Screen {
             }
         }
 
-        // 手牌条背景与逐张绘制（裁剪在视口范围内，与 hitTest 边界完全一致）。
+        // 手牌条背景与逐张绘制（裁剪在视口范围内，与 hitTest 边界完全一致；悬停上浮已由 HandReorder 连续插值）。
         int stripTop = handLayout.baseY() - CardHandLayout.SELECTED_LIFT - 4;
         g.fill(handLayout.viewportLeft() - 2, stripTop, handLayout.viewportRight() + 2, height - 4, 0x6412100C);
-        var hoveredSlot = (looking || pendingConfirm != null)
-                ? Optional.<CardHandLayout.Slot>empty() : handLayout.hitTest(mouseX, mouseY);
         g.enableScissor(handLayout.viewportLeft(), 0, handLayout.viewportRight(), height);
-        for (var slot : handLayout.slots()) {
-            boolean hovered = hoveredSlot.filter(h -> h.index() == slot.index()).isPresent();
-            int drawY = hovered && !slot.selected() && slot.interactive()
-                    ? slot.y() - CardHandLayout.HOVER_LIFT : slot.y();
-            CardFaceRenderer.drawCard(g, font, slot.card(), slot.x(), drawY, slot.width(), slot.height(),
-                    slot.interactive(), slot.selected(), slot.orderNumber(), hovered);
+        var slots = handLayout.slots();
+        var visuals = handFrame.visuals();
+        for (int i = 0; i < slots.size(); i++) {
+            var slot = slots.get(i);
+            var visual = visuals.get(i);
+            if (visual.alpha() <= 0.01f) continue;
+            boolean hovered = slot.card().id().equals(hoveredCardId);
+            CardFaceRenderer.drawCard(g, font, slot.card(), slot.x(), slot.y(), slot.width(), slot.height(),
+                    slot.interactive(), slot.selected(), slot.orderNumber(), hovered,
+                    visual.alpha(), visual.highlight());
+        }
+        for (var ghost : departingGhosts) {
+            CardFaceRenderer.drawCard(g, font, ghost.card(), ghost.x(), ghost.y(),
+                    ghost.width(), ghost.height(), true, false, 0, false, ghost.alpha(), 0.0f);
         }
         g.disableScissor();
 
@@ -285,8 +312,9 @@ public final class ColorCardsScreen extends Screen {
         String fittedSeats = font.plainSubstrByWidth(seatLine.toString(), Math.max(40, centerW - topCardW - 20));
         g.drawString(font, fittedSeats, infoX, 27, TEXT_MUTED);
 
-        if (snapshot.announcedPlayer().isPresent()) {
-            UUID who = snapshot.announcedPlayer().get();
+        var announced = ClientColorCards.announcement(Util.getMillis());
+        if (announced.isPresent()) {
+            UUID who = announced.get();
             Component announce = Component.translatable("gui.pekora_game_plat.color_cards.announce_one",
                     playerName(snapshot, who));
             g.drawString(font, announce, infoX, 40, TEXT_GOLD);
@@ -367,6 +395,7 @@ public final class ColorCardsScreen extends Screen {
         var snapshotOpt = ClientColorCards.current();
         if (snapshotOpt.isEmpty()) return true;
         var snapshot = snapshotOpt.get();
+        selection.sync(snapshot);
 
         if (snapshot.settlement().isPresent()) {
             var box = ColorCardsUiLayout.settlementBox(width, height, snapshot.settlement().get().entries().size());
@@ -403,9 +432,15 @@ public final class ColorCardsScreen extends Screen {
 
         var personal = snapshot.personal().get();
         var preview = selection.evaluate(snapshot);
-        var handLayout = CardHandLayout.compute(width, height, personal.hand(),
+        long now = Util.getMillis();
+        var handContext = handContext(snapshot, personal);
+        var handTarget = CardHandLayout.compute(width, height, personal.hand(),
                 preview.orderMap(), preview.interactiveIds(), scrollOffset);
-        scrollOffset = handLayout.scrollOffset();
+        scrollOffset = handTarget.scrollOffset();
+        String hoveredCardId = handReorder.hoverHitTest(handContext, handTarget, mouseX, mouseY, now).orElse(null);
+        var handFrame = displayedHandFrame(snapshot, snapshot.table().get(), personal,
+                handTarget, handContext, hoveredCardId, now);
+        var handLayout = handFrame.layout();
 
         var pausedBtn = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
         if (pausedBtn.isPresent() && pausedBtn.get().contains(mouseX, mouseY)) {
@@ -420,7 +455,8 @@ public final class ColorCardsScreen extends Screen {
             return true;
         }
 
-        handLayout.hitTest(mouseX, mouseY).ifPresent(slot -> selection.toggle(snapshot, slot.card()));
+        handFrame.clickTarget(mouseX, mouseY)
+                .ifPresent(slot -> selection.toggle(snapshot, slot.card()));
         return true;
     }
 
@@ -461,9 +497,35 @@ public final class ColorCardsScreen extends Screen {
         var hand = snapshotOpt.get().personal().get().hand();
         var layout = CardHandLayout.compute(width, height, hand, java.util.Map.of(), Set.of(), scrollOffset);
         if (layout.canScroll()) {
-            scrollOffset = Mth.clamp(scrollOffset - (int) Math.signum(delta) * 24, 0, layout.maxScroll());
+            int previous = layout.scrollOffset();
+            int next = Mth.clamp(previous - (int) Math.signum(delta) * 24, 0, layout.maxScroll());
+            scrollOffset = next;
+            int dx = previous - next;
+            handReorder.shiftHorizontal(dx);
+            handDeparture.shiftHorizontal(dx);
         }
         return true;
+    }
+
+    private void resetHandAnimations() {
+        handReorder.reset();
+        handDeparture.reset();
+    }
+
+    private HandReorder.Context handContext(ColorCardsSnapshot snapshot, Personal personal) {
+        return new HandReorder.Context(snapshot.tableId(), snapshot.roundId(), personal.seat(), width, height);
+    }
+
+    private HandArrival.Frame displayedHandFrame(ColorCardsSnapshot snapshot, Table table, Personal personal,
+                                                 CardHandLayout target, HandReorder.Context context,
+                                                 @javax.annotation.Nullable String hoveredCardId, long now) {
+        var reordered = handReorder.sample(context, target, hoveredCardId, now);
+        // 正常操作不等动画：已有本人决策或牌局暂停时直接全不透明展示，不受发牌淡入遮挡。
+        Optional<float[]> dealAlphas = (personal.decision().isPresent() || table.paused())
+                ? Optional.empty()
+                : ClientTabletops.openingDealAlphas(snapshot.dimension(), snapshot.center(),
+                snapshot.tableId(), snapshot.roundId(), personal.seat());
+        return ClientColorCards.handArrival().apply(reordered, dealAlphas, now);
     }
 
     @Override

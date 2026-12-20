@@ -1,12 +1,21 @@
 package dev.gameplat.common.game.colorcards;
 
+import dev.gameplat.common.client.colorcards.CardHandLayout;
+import dev.gameplat.common.client.colorcards.HandArrival;
+import dev.gameplat.common.client.colorcards.HandDeparture;
+import dev.gameplat.common.client.colorcards.HandReorder;
+import dev.gameplat.common.client.colorcards.tabletop.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.engine.games.colorcards.CardEffect.ColorChosen;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.PublicAction;
+import dev.gameplat.engine.games.colorcards.PublicAction.AnnouncedOne;
+import dev.gameplat.engine.games.colorcards.PublicAction.Cleared;
 import dev.gameplat.engine.games.colorcards.PublicAction.Drew;
 import dev.gameplat.engine.games.colorcards.PublicAction.Played;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.room.GameRoom.Member;
 import io.netty.buffer.Unpooled;
@@ -19,6 +28,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
@@ -177,5 +188,155 @@ public class TabletopDispatchTest {
         assertTrue(pending.drain().isEmpty());
         pending.add(draw);
         assertEquals(List.of(draw), pending.drain());
+    }
+
+    @Test
+    public void confirmedSinglePlayDrivesWorldFlightAndPersonalFadeWhileRejectedPlaysNothing() {
+        var game = start("red/7/1");
+        now = 2_000L;
+        assertTrue(game.tick());
+
+        var tracker = new TabletopTracker();
+        var playback = new TabletopPlayback();
+        var reorder = new HandReorder();
+        var arrival = new HandArrival();
+        var departure = new HandDeparture();
+
+        new TabletopDispatch(WORLD, POS, game).observe(tracker);
+        for (var update : flush(tracker)) {
+            playback.receive(update.tabletop().orElseThrow(), update.actions(), 2_000L, false);
+        }
+
+        var snapInitial = ColorCardsSync.project(WORLD, POS, game, A);
+        var personalInitial = snapInitial.personal().orElseThrow();
+        var ctx = new HandReorder.Context(TABLE, snapInitial.roundId(), personalInitial.seat(), 480, 270);
+        arrival.sync(snapInitial, 2_000L);
+        var initialLayout = CardHandLayout.compute(480, 270, personalInitial.hand(),
+                Map.of("red/7/1", 1), Set.of("red/7/1"), 0);
+        var initialFrame = arrival.apply(reorder.sample(ctx, initialLayout, 2_000L), Optional.empty(), 2_000L);
+        assertTrue(departure.sample(ctx, initialFrame, 2_000L).isEmpty());
+
+        var validToken = personalInitial.decision().orElseThrow().token();
+
+        // 拒绝场景：非行动玩家、非法单牌（蓝 1 不匹配红 9）、过期令牌均不发公开动作且不触发本人淡出。
+        assertFalse(game.play(B, validToken, List.of("red/0/1")).accepted());
+        assertFalse(game.play(A, validToken, List.of("blue/1/1")).accepted());
+        var staleToken = new Token(validToken.roundId(), validToken.number() - 1, validToken.seat());
+        assertFalse(game.play(A, staleToken, List.of("red/7/1")).accepted());
+
+        new TabletopDispatch(WORLD, POS, game).observe(tracker);
+        assertTrue(flush(tracker).isEmpty());
+        assertTrue(playback.sample(2_050L).isEmpty());
+        var snapAfterReject = ColorCardsSync.project(WORLD, POS, game, A);
+        var layoutAfterReject = CardHandLayout.compute(480, 270, snapAfterReject.personal().orElseThrow().hand(),
+                Map.of("red/7/1", 1), Set.of("red/7/1"), 0);
+        var frameAfterReject = arrival.apply(reorder.sample(ctx, layoutAfterReject, 2_050L), Optional.empty(), 2_050L);
+        assertTrue(departure.sample(ctx, frameAfterReject, 2_050L).isEmpty());
+
+        // 服务端确认合法单牌红 7：经线协议编解码后触发 300ms 世界飞出翻面，本人手牌同步抬起淡出。
+        assertTrue(game.play(A, validToken, List.of("red/7/1")).accepted());
+        new TabletopDispatch(WORLD, POS, game).observe(tracker);
+        var packets = flush(tracker);
+        assertEquals(1, packets.size());
+        var confirmed = packets.get(0);
+        assertEquals(List.of(new Played(8, RED, CardKind.NUMBER, 7)), confirmed.actions().get(0).events());
+
+        long playTime = 2_100L;
+        playback.receive(confirmed.tabletop().orElseThrow(), confirmed.actions(), playTime, false);
+        var cue = playback.sample(playTime).orElseThrow();
+        assertTrue(cue.durationMillis() >= 250 && cue.durationMillis() <= 350);
+        assertEquals(300, cue.durationMillis());
+
+        var worldStart = playback.scene(playTime);
+        assertEquals(1, worldStart.flights().size());
+        assertEquals(9, worldStart.piles().number());
+        assertEquals(1, worldStart.piles().discardSize());
+
+        var snapAfterPlay = ColorCardsSync.project(WORLD, POS, game, A);
+        arrival.sync(snapAfterPlay, playTime);
+        var layoutAfterPlay = CardHandLayout.compute(480, 270, snapAfterPlay.personal().orElseThrow().hand(),
+                Map.of(), Set.of(), 0);
+        var personalStart = arrival.apply(reorder.sample(ctx, layoutAfterPlay, playTime), Optional.empty(), playTime);
+        var ghostsStart = departure.sample(ctx, personalStart, playTime);
+        assertEquals(1, ghostsStart.size());
+        assertEquals("red/7/1", ghostsStart.get(0).card().id());
+
+        var worldMid = playback.scene(playTime + 150L);
+        assertEquals(1, worldMid.flights().size());
+        assertEquals(9, worldMid.piles().number());
+        var personalMid = arrival.apply(reorder.sample(ctx, layoutAfterPlay, playTime + 150L),
+                Optional.empty(), playTime + 150L);
+        var ghostsMid = departure.sample(ctx, personalMid, playTime + 150L);
+        assertEquals(1, ghostsMid.size());
+        assertTrue(ghostsMid.get(0).y() < ghostsStart.get(0).y());
+        assertTrue(ghostsMid.get(0).alpha() > 0f && ghostsMid.get(0).alpha() < 1f);
+
+        var worldEnd = playback.scene(playTime + 300L);
+        assertTrue(worldEnd.flights().isEmpty());
+        assertEquals(2, worldEnd.piles().discardSize());
+        assertEquals(7, worldEnd.piles().number());
+        var personalEnd = arrival.apply(reorder.sample(ctx, layoutAfterPlay, playTime + 300L),
+                Optional.empty(), playTime + 300L);
+        assertTrue(departure.sample(ctx, personalEnd, playTime + 300L).isEmpty());
+    }
+
+    @Test
+    public void clearColorActionIncludesClearCardInTotalAndExposesNoNumbersOnWireOrSpectator() {
+        // 玩家 A 手牌：red/clear_color/1 + 5 张红数字牌 + 1 张蓝 8；顶牌红 9。
+        var ids = new ArrayList<String>();
+        List<String> aHand = List.of("red/clear_color/1", "red/1/1", "red/2/1", "red/3/1",
+                "red/4/1", "red/5/1", "blue/8/1");
+        List<String> bHand = List.of("red/6/1", "yellow/2/1", "yellow/3/1",
+                "yellow/4/1", "yellow/5/1", "yellow/6/1", "yellow/7/1");
+        for (int i = 0; i < 7; i++) {
+            ids.add(aHand.get(i));
+            ids.add(bHand.get(i));
+        }
+        ids.add("red/9/1");
+        for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
+        var random = RoundRandom.scripted(99, List.of(8, 3), ids, 8, List.of());
+        var game = ColorCardsSession.start(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
+                Map.of(), random, () -> now, () -> {});
+        now = 2_000L;
+        assertTrue(game.tick());
+
+        var tracker = new TabletopTracker();
+        var playback = new TabletopPlayback();
+        new TabletopDispatch(WORLD, POS, game).observe(tracker);
+        for (var update : flush(tracker)) {
+            playback.receive(update.tabletop().orElseThrow(), update.actions(), 2_000L, false);
+        }
+
+        var token = game.view(A).personal().orElseThrow().decision().orElseThrow().token();
+        assertTrue(game.play(A, token, List.of("red/clear_color/1")).accepted());
+
+        // 经网络编码与解码后，仅包含清空牌、总减牌数 6（含清空牌本身）与报单，绝不含任何被清数字牌。
+        new TabletopDispatch(WORLD, POS, game).observe(tracker);
+        var packets = flush(tracker);
+        assertEquals(1, packets.size());
+        var events = packets.get(0).actions().get(0).events();
+        assertEquals(List.of(
+                new Played(8, RED, CardKind.CLEAR_COLOR, -1),
+                new Cleared(8, 6),
+                new AnnouncedOne(8)), events);
+        assertTrue("网络公开事件不得包含被清空的数字牌",
+                events.stream().noneMatch(e -> e instanceof Played p && p.kind() == CardKind.NUMBER));
+
+        // 旁观者快照不含私牌，且世界动画中收拢的数字牌全程仅展示牌背，清空牌最后盖顶。
+        var spectatorSnap = ColorCardsSync.project(WORLD, POS, game, new UUID(9, 9));
+        assertTrue(spectatorSnap.personal().isEmpty());
+        assertEquals(1, spectatorSnap.seats().get(0).remaining());
+        assertEquals(CardKind.CLEAR_COLOR, spectatorSnap.table().orElseThrow().top().kind());
+
+        playback.receive(packets.get(0).tabletop().orElseThrow(), packets.get(0).actions(), 2_100L, false);
+        var mid = playback.scene(2_200L);
+        assertTrue(mid.clearRibbon().isPresent());
+        assertEquals(6, mid.clearNotice().orElseThrow().totalRemoved());
+        assertFalse(mid.flights().isEmpty());
+        assertEquals(CardKind.NUMBER, mid.piles().kind());
+        assertEquals(9, mid.piles().number());
+        var done = playback.scene(2_700L);
+        assertEquals(CardKind.CLEAR_COLOR, done.piles().kind());
+        assertEquals(7, done.piles().discardSize());
     }
 }

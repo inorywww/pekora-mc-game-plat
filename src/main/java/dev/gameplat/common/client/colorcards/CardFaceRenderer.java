@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -25,31 +26,66 @@ public final class CardFaceRenderer {
 
     public static void drawCard(GuiGraphics g, Font font, Card card, int x, int y, int width, int height,
                                 boolean interactive, boolean selected, int orderNumber, boolean hovered) {
-        Optional<ResourceLocation> custom = CardTextures.resolveFace(card);
-        if (custom.isPresent()) {
-            g.blit(custom.get(), x, y, 0, 0, width, height, width, height);
-        } else {
-            drawProceduralFace(g, font, card, x, y, width, height);
-        }
+        drawCard(g, font, card, x, y, width, height, interactive, selected, orderNumber, hovered, 1.0f, 0.0f);
+    }
 
-        if (!interactive) {
-            g.fill(x, y, x + width, y + height, DISABLED_MASK);
+    public static void drawCard(GuiGraphics g, Font font, Card card, int x, int y, int width, int height,
+                                boolean interactive, boolean selected, int orderNumber, boolean hovered,
+                                float alpha, float newHighlight) {
+        float clampedAlpha = Math.max(0.0f, Math.min(1.0f, alpha));
+        if (clampedAlpha <= 0.01f) return;
+        float clampedHighlight = Math.max(0.0f, Math.min(1.0f, newHighlight));
+        boolean fading = clampedAlpha < 0.999f;
+        if (fading) {
+            // 先刷新之前的批量几何，确保程序矩形、文字与自定义贴图同步按目标透明度淡入。
+            g.flush();
+            RenderSystem.enableBlend();
+            g.setColor(1.0F, 1.0F, 1.0F, clampedAlpha);
         }
-        if (selected) {
-            drawOutline(g, x - 1, y - 1, width + 2, height + 2, SELECTED_BORDER);
-            drawOutline(g, x, y, width, height, SELECTED_BORDER);
-            if (orderNumber > 0) {
-                String badge = Integer.toString(orderNumber);
-                int bw = Math.max(11, font.width(badge) + 4);
-                int bx = x + width - bw - 1;
-                int by = y + 1;
-                g.fill(bx, by, bx + bw, by + 11, 0xFF211C12);
-                drawOutline(g, bx, by, bw, 11, SELECTED_BORDER);
-                g.drawCenteredString(font, badge, bx + bw / 2, by + 2, SELECTED_BORDER);
+        try {
+            Optional<ResourceLocation> custom = CardTextures.resolveFace(card);
+            if (custom.isPresent()) {
+                g.blit(custom.get(), x, y, 0, 0, width, height, width, height);
+            } else {
+                drawProceduralFace(g, font, card, x, y, width, height);
             }
-        } else if (hovered && interactive) {
-            drawOutline(g, x - 1, y - 1, width + 2, height + 2, HOVER_BORDER);
+
+            if (!interactive) {
+                g.fill(x, y, x + width, y + height, DISABLED_MASK);
+            }
+            if (clampedHighlight > 0.01f) {
+                g.fill(x, y, x + width, y + height, withAlpha(0xFFF8D6, Math.round(clampedHighlight * 54)));
+                drawOutline(g, x - 2, y - 2, width + 4, height + 4,
+                        withAlpha(0xFFE88A, Math.round(clampedHighlight * 180)));
+                drawOutline(g, x - 1, y - 1, width + 2, height + 2,
+                        withAlpha(0xFFF6CC, Math.round(clampedHighlight * 255)));
+            }
+            if (selected) {
+                drawOutline(g, x - 1, y - 1, width + 2, height + 2, SELECTED_BORDER);
+                drawOutline(g, x, y, width, height, SELECTED_BORDER);
+                if (orderNumber > 0) {
+                    String badge = Integer.toString(orderNumber);
+                    int bw = Math.max(11, font.width(badge) + 4);
+                    int bx = x + width - bw - 1;
+                    int by = y + 1;
+                    g.fill(bx, by, bx + bw, by + 11, 0xFF211C12);
+                    drawOutline(g, bx, by, bw, 11, SELECTED_BORDER);
+                    g.drawCenteredString(font, badge, bx + bw / 2, by + 2, SELECTED_BORDER);
+                }
+            } else if (hovered && interactive) {
+                drawOutline(g, x - 1, y - 1, width + 2, height + 2, HOVER_BORDER);
+            }
+        } finally {
+            if (fading) {
+                g.flush();
+                g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            }
         }
+    }
+
+    private static int withAlpha(int rgb, int alpha) {
+        int clamped = Math.max(0, Math.min(255, alpha));
+        return (clamped << 24) | (rgb & 0x00FFFFFF);
     }
 
     public static void drawCardBack(GuiGraphics g, Font font, int x, int y, int width, int height) {

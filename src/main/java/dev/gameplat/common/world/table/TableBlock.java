@@ -2,7 +2,6 @@ package dev.gameplat.common.world.table;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -38,29 +37,21 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
     @SuppressWarnings("deprecation")
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult hit) {
-        return TableBlock.showInfo(level, pos, player);
+        return TableBlock.inspectTable(level, pos, player);
     }
 
-    // 桌心和外围共用入口。只在服务端统计，避免客户端重复提示或显示过期椅位。
-    static InteractionResult showInfo(Level level, BlockPos center, Player player) {
-        if (!(level.getBlockState(center).getBlock() instanceof TableBlock table)) {
+    // 桌心和外围共用房间入口，椅位状态只在房间面板展示。
+    static InteractionResult inspectTable(Level level, BlockPos center, Player player) {
+        if (!(level.getBlockState(center).getBlock() instanceof TableBlock)) {
             return InteractionResult.PASS;
         }
-        if (!level.isClientSide) {
-            if (player instanceof ServerPlayer viewer
-                    && level.getBlockEntity(center) instanceof TableBlockEntity entity) {
-                if (entity.hasBlockedCorruptSnapshot()) {
-                    viewer.displayClientMessage(entity.corruptSnapshotMessage(), true);
-                    return InteractionResult.sidedSuccess(false);
-                }
+        if (!level.isClientSide && player instanceof ServerPlayer viewer
+                && level.getBlockEntity(center) instanceof TableBlockEntity entity) {
+            if (entity.hasBlockedCorruptSnapshot()) {
+                viewer.displayClientMessage(entity.corruptSnapshotMessage(), true);
+            } else {
                 RoomViews.inspect(viewer, entity);
-                if (entity.hasActiveMatch()) {
-                    return InteractionResult.sidedSuccess(false);
-                }
             }
-            int seats = TableSeats.at(level, center).size();
-            player.displayClientMessage(Component.translatable(
-                    "message.pekora_game_plat.table.info", table.getName(), seats), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

@@ -33,7 +33,7 @@ public final class TableSpaceBlock extends Block {
     @SuppressWarnings("deprecation")
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult hit) {
-        return TableBlock.showInfo(level, center(pos, state), player);
+        return TableBlock.inspectTable(level, center(pos, state), player);
     }
 
     @Override

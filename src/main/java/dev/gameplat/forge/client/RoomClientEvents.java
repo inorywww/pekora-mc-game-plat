@@ -7,7 +7,6 @@ import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.ColorCardsScreen;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
-import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
@@ -55,7 +54,7 @@ public final class RoomClientEvents {
         ClientTabletops.disconnect();
         ClientLeaderboard.clear();
         ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
-        ClientColorCards.replace(Optional.empty(), ColorCardsUpdate.Panel.CLOSE);
+        ClientColorCards.disconnect();
     }
 
     @SubscribeEvent

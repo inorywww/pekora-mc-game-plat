@@ -93,6 +93,9 @@ public class DrawAnimationTest {
 
         var empty = start(view(7, 0, 1), view(8, 0, 1), new LightningEffect.Accepted(SEAT, 5),
                 new Recycled(1), new Drew(SEAT, 1));
+        var strike = empty.scene(100);
+        assertEquals(0, strike.lightningStrike().orElseThrow().actualDraw());
+        assertEquals(1, strike.piles().discardSize());
         var automatic = empty.scene(900);
         assertEquals(1, automatic.flights().size());
         assertTrue(automatic.drawNotice().isEmpty());

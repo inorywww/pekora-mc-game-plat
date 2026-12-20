@@ -29,7 +29,6 @@
   "message.pekora_game_plat.chair.unavailable": "这个座位暂时不可用。",
   "block.pekora_game_plat.color_cards_table": "四色牌桌",
   "block.pekora_game_plat.game_chair": "桌游椅",
-  "message.pekora_game_plat.table.info": "%1$s · 可用椅位 %2$s/4",
   "message.pekora_game_plat.table.height": "桌子需要两格高的空间，请在建筑高度范围内放置。",
   "message.pekora_game_plat.table.border": "桌子不能超出世界边界。",
   "message.pekora_game_plat.table.support": "桌子中心下方需要稳固的支撑。",
@@ -109,5 +108,13 @@
   "gui.pekora_game_plat.color_cards.card_center_clear_color": "清空",
   "gui.pekora_game_plat.color_cards.card_center_wild": "变色",
   "gui.pekora_game_plat.color_cards.card_center_shield": "护盾",
-  "gui.pekora_game_plat.color_cards.card_center_lightning": "闪电"
+  "gui.pekora_game_plat.color_cards.card_center_lightning": "闪电",
+  "gui.pekora_game_plat.color_cards.combo_same_number": "同数字 %1$s ×%2$s",
+  "gui.pekora_game_plat.color_cards.combo_straight": "顺子 %1$s→%2$s ×%3$s",
+  "gui.pekora_game_plat.color_cards.clear_color_notice": "%1$s清空 -%2$s 张",
+  "gui.pekora_game_plat.color_cards.reverse_bonus_notice": "额外出牌 ×1",
+  "gui.pekora_game_plat.color_cards.penalty_capped": "+%1$s 封顶",
+  "gui.pekora_game_plat.color_cards.lightning_power": "雷 +%1$s",
+  "gui.pekora_game_plat.color_cards.lightning_capped": "雷 +%1$s 封顶",
+  "gui.pekora_game_plat.color_cards.announce_one_world": "报单！"
 }

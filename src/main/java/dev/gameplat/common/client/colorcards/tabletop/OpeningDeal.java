@@ -13,6 +13,8 @@ final class OpeningDeal {
     private static final int INTERVAL_MS = 50;
     private static final int FLIGHT_MS = 250;
     private static final int REVEAL_MS = 300;
+    // 牌背飞至本人席位最后 40%（约 100 毫秒）时触发个人手牌平滑淡入。
+    static final float FADE_START = 0.60f;
 
     private final long start;
     private final List<Hand> seats;
@@ -47,12 +49,46 @@ final class OpeningDeal {
         for (int i = landed; i < launched; i++) {
             var hand = seats.get((first + i) % seats.size());
             float progress = (elapsed - i * INTERVAL_MS) / (float) FLIGHT_MS;
-            flights.add(new TabletopScene.Flight(hand, i / seats.size(), initialStock - i, Optional.empty(), progress));
+            flights.add(TabletopScene.Flight.draw(hand, i / seats.size(), initialStock - i, progress));
         }
         boolean revealing = elapsed >= revealAt;
         var visible = new PublicPiles(initialStock - launched - (revealing ? 1 : 0), 0,
                 piles.kind(), piles.number(), piles.faceColor(), piles.awaitingColor());
         return Optional.of(new TabletopScene(visible, List.copyOf(hands), List.copyOf(flights),
                 revealing ? Optional.of((elapsed - revealAt) / (float) REVEAL_MS) : Optional.empty(), Optional.empty()));
+    }
+
+    boolean isFinished(long now) {
+        return Math.max(0, now - start) >= revealAt + REVEAL_MS;
+    }
+
+    /** 按本席每张牌背临近席位的进度输出个人手牌淡入透明度（0～1）；发牌结束后返回空。 */
+    Optional<float[]> seatFadeAlphas(int seat, long now) {
+        long elapsed = Math.max(0, now - start);
+        if (elapsed >= revealAt + REVEAL_MS) return Optional.empty();
+        int seatIndex = -1;
+        for (int i = 0; i < seats.size(); i++) {
+            if (seats.get(i).seat() == seat) {
+                seatIndex = i;
+                break;
+            }
+        }
+        if (seatIndex < 0) return Optional.empty();
+        int count = seats.get(seatIndex).count();
+        int offset = Math.floorMod(seatIndex - first, seats.size());
+        float[] alphas = new float[count];
+        for (int k = 0; k < count; k++) {
+            int launchAt = (k * seats.size() + offset) * INTERVAL_MS;
+            float flight = (elapsed - launchAt) / (float) FLIGHT_MS;
+            if (flight <= FADE_START) {
+                alphas[k] = 0f;
+            } else if (flight >= 1f) {
+                alphas[k] = 1f;
+            } else {
+                float t = (flight - FADE_START) / (1f - FADE_START);
+                alphas[k] = t * t * (3f - 2f * t);
+            }
+        }
+        return Optional.of(alphas);
     }
 }

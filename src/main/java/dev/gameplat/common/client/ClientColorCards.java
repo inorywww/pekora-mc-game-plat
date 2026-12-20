@@ -1,22 +1,32 @@
 package dev.gameplat.common.client;
 
+import dev.gameplat.common.client.colorcards.HandArrival;
 import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate.Panel;
+import net.minecraft.Util;
 
-import javax.annotation.Nullable;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /** 客户端主线程持有的单桌四色牌视图缓存。结算允许各自关闭，开新局自动清旧结算。 */
 public final class ClientColorCards {
+    private static final HandArrival HAND_ARRIVAL = new HandArrival();
     private static Optional<ColorCardsSnapshot> current = Optional.empty();
     private static boolean expanded;
-    @Nullable private static UUID dismissedSettlementRound;
+    // 离座只撤销订阅。同一连接内按桌记住已关闭的局，跨桌再返回也不重弹。
+    private static final Map<UUID, UUID> DISMISSED = new HashMap<>();
+    private static long announcementUntil;
 
     private ClientColorCards() {}
 
     public static Optional<ColorCardsSnapshot> current() {
         return current;
+    }
+
+    public static HandArrival handArrival() {
+        return HAND_ARRIVAL;
     }
 
     public static boolean expanded() {
@@ -30,14 +40,29 @@ public final class ClientColorCards {
 
     /** 各自关闭当前局结算界面回房间，不等待其他人，下一局开始自动覆盖。 */
     public static void dismissSettlement() {
-        current.filter(s -> s.settlement().isPresent()).ifPresent(s -> dismissedSettlementRound = s.roundId());
+        current.filter(s -> s.settlement().isPresent()).ifPresent(s -> DISMISSED.put(s.tableId(), s.roundId()));
         expanded = false;
     }
 
     public static boolean hasVisibleSettlement() {
         return current.filter(s -> s.settlement().isPresent())
-                .filter(s -> !s.roundId().equals(dismissedSettlementRound))
+                .filter(s -> !s.roundId().equals(DISMISSED.get(s.tableId())))
                 .isPresent();
+    }
+
+    public static void disconnect() {
+        DISMISSED.clear();
+        replace(Optional.empty(), Panel.CLOSE);
+    }
+
+    private static boolean hasSingleCard(ColorCardsSnapshot snapshot) {
+        return snapshot.table().isPresent() && snapshot.announcedPlayer().isPresent()
+                && snapshot.seats().stream().anyMatch(seat -> seat.remaining() == 1
+                        && seat.playerId().equals(snapshot.announcedPlayer()));
+    }
+
+    public static Optional<UUID> announcement(long nowMillis) {
+        return nowMillis < announcementUntil ? current.flatMap(ColorCardsSnapshot::announcedPlayer) : Optional.empty();
     }
 
     public static boolean hasActiveMatch() {
@@ -45,24 +70,32 @@ public final class ClientColorCards {
     }
 
     public static void replace(Optional<ColorCardsSnapshot> next, Panel panel) {
+        replace(next, panel, Util.getMillis());
+    }
+
+    public static void replace(Optional<ColorCardsSnapshot> next, Panel panel, long nowMillis) {
         if (next.isEmpty()) {
             current = Optional.empty();
             expanded = false;
-            dismissedSettlementRound = null;
+            announcementUntil = 0;
+            HAND_ARRIVAL.reset();
             return;
         }
         var snapshot = next.get();
         boolean sameTable = current.isPresent() && current.get().tableId().equals(snapshot.tableId());
         boolean sameRound = sameTable && current.get().roundId().equals(snapshot.roundId());
 
-        // 切换到新桌或新对局时清除旧结算关闭记录，避免遮挡新局结算。
-        if (!sameRound && !snapshot.roundId().equals(dismissedSettlementRound)) {
-            dismissedSettlementRound = null;
+        // 报单序号是事件，首次订阅、重发和重新入座都不重播旧提示。
+        if (!sameRound || !hasSingleCard(snapshot)) {
+            announcementUntil = 0;
+        } else if (snapshot.announceSeq() > current.orElseThrow().announceSeq()) {
+            announcementUntil = nowMillis + 1_500;
         }
 
         if (snapshot.settlement().isPresent()) {
-            expanded = !snapshot.roundId().equals(dismissedSettlementRound) && panel != Panel.CLOSE;
+            expanded = !snapshot.roundId().equals(DISMISSED.get(snapshot.tableId())) && panel != Panel.CLOSE;
         } else {
+            DISMISSED.remove(snapshot.tableId());
             expanded = switch (panel) {
                 case OPEN -> true;
                 case CLOSE -> false;
@@ -70,5 +103,6 @@ public final class ClientColorCards {
             };
         }
         current = next;
+        HAND_ARRIVAL.sync(snapshot, nowMillis);
     }
 }

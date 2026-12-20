@@ -42,7 +42,32 @@ public class ColorCardsNetworkTest {
 
     @After
     public void cleanup() {
-        ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+        ClientColorCards.disconnect();
+    }
+
+    @Test
+    public void announcementExpiresWithoutRefreshingAndCancelsOnDraw() {
+        var base = ColorCardsSync.project(DIM, POS, startScripted(), HOST);
+        ClientColorCards.replace(Optional.of(base), Panel.OPEN, 0);
+        var single = announced(base, 1, 1);
+        ClientColorCards.replace(Optional.of(single), Panel.KEEP, 100);
+        ClientColorCards.replace(Optional.of(single), Panel.KEEP, 900);
+        assertEquals(Optional.of(HOST), ClientColorCards.announcement(1599));
+        assertTrue(ClientColorCards.announcement(1600).isEmpty());
+        ClientColorCards.replace(Optional.of(announced(base, 1, 2)), Panel.KEEP, 1700);
+        ClientColorCards.replace(Optional.of(announced(base, 2, 1)), Panel.KEEP, 1800);
+        assertEquals(Optional.of(HOST), ClientColorCards.announcement(1801));
+        ClientColorCards.replace(Optional.of(announced(base, 2, 2)), Panel.KEEP, 1900);
+        assertTrue(ClientColorCards.announcement(1900).isEmpty());
+        ClientColorCards.replace(Optional.empty(), Panel.CLOSE, 2000);
+        ClientColorCards.replace(Optional.of(single), Panel.OPEN, 2100);
+        assertTrue(ClientColorCards.announcement(2100).isEmpty());
+    }
+
+    private static ColorCardsSnapshot announced(ColorCardsSnapshot base, long seq, int count) {
+        return new ColorCardsSnapshot(DIM, POS, TABLE_ID, base.roundId(),
+                List.of(new ColorCardsSnapshot.SeatEntry(0, HOST, "host", count)),
+                base.table(), base.personal(), Optional.empty(), seq, Optional.of(HOST));
     }
 
     @Test
@@ -257,9 +282,17 @@ public class ColorCardsNetworkTest {
         ClientColorCards.replace(Optional.of(settled), Panel.KEEP);
         assertTrue(ClientColorCards.hasVisibleSettlement());
         ClientColorCards.dismissSettlement();
+        assertEquals(Optional.of(settled), ClientColorCards.current());
+        assertFalse(ClientColorCards.hasActiveMatch());
         assertFalse(ClientColorCards.hasVisibleSettlement());
         assertFalse(ClientColorCards.expanded());
         ClientColorCards.replace(Optional.of(settled), Panel.KEEP);
+        assertFalse(ClientColorCards.hasVisibleSettlement());
+
+        // 离座收到空包，再查桌或重新入座收到 OPEN，旧结算仍保持关闭。
+        ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+        ClientColorCards.replace(Optional.of(settled), Panel.OPEN);
+        assertFalse(ClientColorCards.expanded());
         assertFalse(ClientColorCards.hasVisibleSettlement());
 
         var nextRound = startScripted();

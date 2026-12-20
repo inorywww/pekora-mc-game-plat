@@ -40,8 +40,8 @@ final class DrawAnimation {
             if (age >= FLIGHT_MS) {
                 landed++;
             } else {
-                flights.add(new TabletopScene.Flight(target, firstSlot + i, stock - i,
-                        Optional.empty(), age / (float) FLIGHT_MS));
+                flights.add(TabletopScene.Flight.draw(target, firstSlot + i, stock - i,
+                        age / (float) FLIGHT_MS));
             }
         }
         return new Transfer(launched, landed);

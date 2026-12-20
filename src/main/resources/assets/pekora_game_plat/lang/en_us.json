@@ -29,7 +29,6 @@
   "message.pekora_game_plat.chair.unavailable": "This seat is unavailable.",
   "block.pekora_game_plat.color_cards_table": "Four-Color Card Table",
   "block.pekora_game_plat.game_chair": "Game Chair",
-  "message.pekora_game_plat.table.info": "%1$s · Available seats %2$s/4",
   "message.pekora_game_plat.table.height": "The table needs two blocks of space within the build height.",
   "message.pekora_game_plat.table.border": "The table cannot extend beyond the world border.",
   "message.pekora_game_plat.table.support": "Place the center of the table on a solid surface.",
@@ -109,5 +108,13 @@
   "gui.pekora_game_plat.color_cards.card_center_clear_color": "CLR",
   "gui.pekora_game_plat.color_cards.card_center_wild": "WLD",
   "gui.pekora_game_plat.color_cards.card_center_shield": "SHD",
-  "gui.pekora_game_plat.color_cards.card_center_lightning": "LTN"
+  "gui.pekora_game_plat.color_cards.card_center_lightning": "LTN",
+  "gui.pekora_game_plat.color_cards.combo_same_number": "Same %1$s ×%2$s",
+  "gui.pekora_game_plat.color_cards.combo_straight": "Straight %1$s→%2$s ×%3$s",
+  "gui.pekora_game_plat.color_cards.clear_color_notice": "%1$s Clear -%2$s",
+  "gui.pekora_game_plat.color_cards.reverse_bonus_notice": "Extra Play ×1",
+  "gui.pekora_game_plat.color_cards.penalty_capped": "+%1$s MAX",
+  "gui.pekora_game_plat.color_cards.lightning_power": "Bolt +%1$s",
+  "gui.pekora_game_plat.color_cards.lightning_capped": "Bolt +%1$s MAX",
+  "gui.pekora_game_plat.color_cards.announce_one_world": "LAST CARD!"
 }

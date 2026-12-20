@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /** 仅客户端主线程访问。世界渲染按桌心查询，不依赖个人面板的开合或当前观看的桌子。 */
 public final class ClientTabletops {
@@ -33,7 +34,11 @@ public final class ClientTabletops {
 
     static Optional<TabletopScene> sceneAt(ResourceLocation dimension, BlockPos center, long now) {
         var playback = TABLES.get(new Location(dimension, center));
-        return playback == null ? Optional.empty() : Optional.of(playback.scene(now));
+        if (playback == null) return Optional.empty();
+        // 保留结算数据，但终局队列播完后，所有人都看到空桌。
+        if (playback.latest().phase() == ColorCardsTabletop.Phase.SETTLED
+                && playback.sample(now).isEmpty()) return Optional.empty();
+        return Optional.of(playback.scene(now));
     }
 
     public static Optional<TabletopPlayback.Frame> playbackAt(ResourceLocation dimension, BlockPos center) {
@@ -43,6 +48,17 @@ public final class ClientTabletops {
     static Optional<TabletopPlayback.Frame> playbackAt(ResourceLocation dimension, BlockPos center, long now) {
         var playback = TABLES.get(new Location(dimension, center));
         return playback == null ? Optional.empty() : playback.sample(now);
+    }
+
+    public static Optional<float[]> openingDealAlphas(ResourceLocation dimension, BlockPos center,
+                                                      UUID tableId, UUID roundId, int seat) {
+        return openingDealAlphas(dimension, center, tableId, roundId, seat, Util.getMillis());
+    }
+
+    static Optional<float[]> openingDealAlphas(ResourceLocation dimension, BlockPos center,
+                                               UUID tableId, UUID roundId, int seat, long now) {
+        var playback = TABLES.get(new Location(dimension, center));
+        return playback == null ? Optional.empty() : playback.openingDealAlphas(tableId, roundId, seat, now);
     }
 
     public static void connect(Connection next) {
