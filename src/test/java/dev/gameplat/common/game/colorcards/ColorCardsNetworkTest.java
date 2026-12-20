@@ -9,6 +9,7 @@ import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate.Panel;
 import dev.gameplat.engine.games.colorcards.ColorCards;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.PublicAction;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
@@ -74,7 +75,11 @@ public class ColorCardsNetworkTest {
             var current = inherited.decision().orElseThrow().token();
             assertFalse(session.act(HOST, token, Action.DRAW).accepted());
             assertFalse(session.act(HOST, current, Action.DRAW).accepted());
+            assertTrue(session.drainActions().isEmpty());
             assertTrue(session.act(WATCHER, current, Action.DRAW).accepted());
+            assertEquals(List.of(new PublicAction(List.of(new PublicAction.Drew(personal.seat(), 1)))),
+                    session.drainActions());
+            assertTrue(ColorCardsSync.project(DIM, POS, session, HOST).personal().isEmpty());
         }
     }
 
@@ -150,6 +155,10 @@ public class ColorCardsNetworkTest {
         assertTrue(settledSnap.table().isEmpty());
         assertTrue(settledSnap.personal().isEmpty());
         assertTrue(settledSnap.settlement().isPresent());
+        var actions = session.drainActions();
+        assertEquals(6, actions.size());
+        var last = actions.get(5).events();
+        assertTrue(last.get(last.size() - 1) instanceof PublicAction.RoundEnded);
 
         // 空更新清除包往返。
         var clear = encodeAndDecode(new ColorCardsUpdate(Optional.empty(), Panel.CLOSE)).update();
@@ -309,6 +318,8 @@ public class ColorCardsNetworkTest {
         var session = ColorCardsSession.start(TABLE_ID, room.members(),
                 Map.of(HOST, "Alice", GUEST, "Bob"),
                 RoundRandom.scripted(42L, seats, ids, seats.get(0), List.of()), () -> now, room::resetReadiness);
+        now += 2_000L;
+        assertTrue(session.tick());
 
         var oldTok = session.view(HOST).personal().orElseThrow().decision().orElseThrow().token();
         assertThrows(IllegalArgumentException.class,
@@ -371,8 +382,11 @@ public class ColorCardsNetworkTest {
         }
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
         var random = RoundRandom.scripted(42L, seats, ids, seats.get(0), List.of());
-        return ColorCardsSession.start(TABLE_ID, room.members(),
+        var session = ColorCardsSession.start(TABLE_ID, room.members(),
                 Map.of(HOST, "Alice", GUEST, "Bob"), random, () -> now, room::resetReadiness);
+        now += 2_000L;
+        assertTrue(session.tick());
+        return session;
     }
 
     private record Encoded(ColorCardsUpdate update, int bytes) {}

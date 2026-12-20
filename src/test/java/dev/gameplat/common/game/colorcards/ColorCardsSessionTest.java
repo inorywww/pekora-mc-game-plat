@@ -90,8 +90,18 @@ public class ColorCardsSessionTest {
 
         assertTrue(room.setReady(GUEST, true));
         assertTrue(room.requestStart(HOST, room.startRevision()));
-        var rematch = startScripted(room, names, room::resetReadiness);
+        var rematch = dealScripted(room, names, room::resetReadiness);
+        assertEquals(session.tableId(), rematch.tableId());
         assertNotEquals(session.roundId(), rematch.roundId());
+        assertEquals(2000, rematch.view(null).table().orElseThrow().remainingMillis());
+        assertEquals(7, rematch.view(HOST).personal().orElseThrow().hand().size());
+        assertFalse(rematch.act(HOST, firstToken, DRAW).accepted());
+        now += 1999;
+        assertFalse(rematch.tick());
+        assertTrue(rematch.view(HOST).personal().orElseThrow().decision().isEmpty());
+        now++;
+        assertTrue(rematch.tick());
+        assertTrue(rematch.view(HOST).personal().orElseThrow().decision().isPresent());
         assertFalse(rematch.act(HOST, firstToken, DRAW).accepted());
     }
 
@@ -174,6 +184,13 @@ public class ColorCardsSessionTest {
     }
 
     private ColorCardsSession startScripted(GameRoom room, Map<UUID, String> names, Runnable onSettled) {
+        var session = dealScripted(room, names, onSettled);
+        now += 2_000L;
+        assertTrue(session.tick());
+        return session;
+    }
+
+    private ColorCardsSession dealScripted(GameRoom room, Map<UUID, String> names, Runnable onSettled) {
         var ids = new ArrayList<>(List.of(
                 "red/0/1", "red/8/1",
                 "red/1/1", "red/9/1",

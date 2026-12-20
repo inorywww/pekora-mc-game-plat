@@ -32,6 +32,11 @@ final class HandFan {
         return LAYOUTS.get(Math.min(count, LIMIT));
     }
 
+    static List<Placement> excluding(List<Placement> fan, int count, int first, int reserved) {
+        return IntStream.range(0, fan.size()).filter(i -> i < first || i >= first + reserved)
+                .limit(count).mapToObj(fan::get).toList();
+    }
+
     private static List<Placement> layout(int size) {
         // 七张后保持总宽不变，绕牌底展开。沿深度错开，让重叠的牌面彼此平行。
         double step = STEP * 6 / Math.max(6, size - 1);

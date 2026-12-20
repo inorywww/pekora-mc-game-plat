@@ -109,7 +109,11 @@ public class ExtremeScenarioTest {
 
         // 弃牌区此时只有 3 张旧顶牌，接受 +12 时最多只能摸到 3 张，其余 9 张免除。
         int beforeHand = round.handSize(other.seatId());
-        assertEquals(ACCEPTED, round.acceptPenalty(other.playerId(), round.current().orElseThrow()));
+        var events = new ArrayList<PublicAction.Event>();
+        assertEquals(ACCEPTED, round.collect(events, () ->
+                round.acceptPenalty(other.playerId(), round.current().orElseThrow())));
+        assertEquals(List.of(new CardEffect.PenaltyAccepted(other.seatId(), 12),
+                new PublicAction.Recycled(3), new PublicAction.Drew(other.seatId(), 3)), events);
         guard.step("accept +12 with shortfall waiver");
         assertEquals(beforeHand + 3, round.handSize(other.seatId()));
         assertEquals(0, round.penaltyAmount());
@@ -358,7 +362,7 @@ public class ExtremeScenarioTest {
         // 闪电判定：D(YELLOW!=RED -> 3), C(YELLOW!=GREEN -> 4), A(YELLOW!=GREEN -> 5 并自动跳过 A), B(GREEN==GREEN 命中!)
         var random = RoundRandom.scripted(77L, seats.clockwise(), order, A.seatId(),
                 List.of(YELLOW, YELLOW, YELLOW, GREEN));
-        var round = new ColorCardsRound(ROUND_ID, seats, random, () -> 0L);
+        var round = RoundFixture.prepared(ROUND_ID, seats, random, () -> 0L);
         var guard = new RoundGuard(ROUND_ID, seats, round, 200, 5_000L);
         guard.verifyState();
 
@@ -394,7 +398,11 @@ public class ExtremeScenarioTest {
 
         // 闪电罚摸时已无牌。闪电结算回收后，B 无合法牌，正常阶段自动摸回闪电。
         int bBefore = round.handSize(B.seatId());
-        assertEquals(ACCEPTED, round.acceptLightning(B.playerId(), round.current().orElseThrow()));
+        var events = new ArrayList<PublicAction.Event>();
+        assertEquals(ACCEPTED, round.collect(events, () ->
+                round.acceptLightning(B.playerId(), round.current().orElseThrow())));
+        assertEquals(List.of(new LightningEffect.Accepted(B.seatId(), 5),
+                new PublicAction.Recycled(1), new PublicAction.Drew(B.seatId(), 1)), events);
         guard.step("B accepts empty-stock lightning and automatically draws the recycled bolt");
         assertEquals(bBefore + 1, round.handSize(B.seatId()));
         assertEquals(0, round.lightningPower());
@@ -473,7 +481,7 @@ public class ExtremeScenarioTest {
             if (seen.add(c.id())) order.add(c.id());
         }
         var random = RoundRandom.scripted(42L, seats.clockwise(), order, firstSeat, strikes);
-        return new ColorCardsRound(ROUND_ID, seats, random, clock);
+        return RoundFixture.prepared(ROUND_ID, seats, random, clock);
     }
 
     private static ColorCardsRound scriptedTimed(LongSupplier clock, List<Member> members, List<String> dealt,
@@ -493,7 +501,7 @@ public class ExtremeScenarioTest {
             if (!order.contains(card.id())) order.add(card.id());
         }
         var random = RoundRandom.scripted(42L, seats.clockwise(), order, members.get(0).seatId(), strikes);
-        return new ColorCardsRound(ROUND_ID, seats, random, clock);
+        return RoundFixture.prepared(ROUND_ID, seats, random, clock);
     }
 
     private static void addUnique(List<String> order, Set<String> seen, String id) {

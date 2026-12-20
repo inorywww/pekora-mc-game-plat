@@ -28,9 +28,9 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
-    // v6 新增独立的公共桌面下行包，v5 客户端无法解码。
+    // v9 的准备期快照增加一次性发牌标记，旧客户端无法解码。
     static final class Protocol {
-        static final String VERSION = "6";
+        static final String VERSION = "9";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);

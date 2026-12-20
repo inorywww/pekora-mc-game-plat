@@ -504,7 +504,10 @@ public class FixedDeckRegressionTest {
         }
         List<Integer> seats = members.stream().map(Member::seatId).toList();
         var random = RoundRandom.scripted(42L, seats, order, firstSeat, strikes);
-        return ColorCardsGame.start(members, random, () -> now);
+        var game = ColorCardsGame.start(members, random, () -> now);
+        now += 2_000L;
+        assertTrue(game.tick());
+        return game;
     }
 
     private static void addUnique(List<String> order, Set<String> seen, String id) {

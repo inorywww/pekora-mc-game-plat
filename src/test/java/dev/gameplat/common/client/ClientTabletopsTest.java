@@ -6,6 +6,7 @@ import dev.gameplat.common.game.colorcards.network.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.network.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.engine.games.colorcards.PublicPiles;
+import dev.gameplat.engine.games.colorcards.PublicTurn;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import net.minecraft.core.BlockPos;
@@ -154,7 +155,8 @@ public class ClientTabletopsTest {
     private static ColorCardsTabletop view(long table, long round) {
         return new ColorCardsTabletop(new UUID(1, table), new UUID(2, round), ColorCardsTabletop.Phase.PLAYING,
                 new PublicPiles(107, 1, CardKind.NUMBER, 7, CardColor.RED, false),
-                List.of(new ColorCardsTabletop.Hand(0, Optional.empty(), 7),
-                        new ColorCardsTabletop.Hand(2, Optional.empty(), 7)));
+                List.of(new ColorCardsTabletop.Hand(10, 0, Optional.empty(), 7),
+                        new ColorCardsTabletop.Hand(20, 2, Optional.empty(), 7)),
+                Optional.of(new PublicTurn(10, false, true, 0, Optional.empty())));
     }
 }

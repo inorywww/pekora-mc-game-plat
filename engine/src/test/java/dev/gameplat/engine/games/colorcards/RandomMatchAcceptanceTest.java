@@ -179,6 +179,8 @@ public class RandomMatchAcceptanceTest {
         int initialTotal = seats.clockwise().size() * RoundOpening.HAND_SIZE;
         var metrics = new MatchMetrics.Tracker(RoundOpening.HAND_SIZE);
         ColorCardsRound round = new ColorCardsRound(roundId, seats, random, () -> clock[0], metrics);
+        clock[0] += DecisionTimeout.PREPARING.millis;
+        assertTrue(round.tick());
         RoundGuard guard = new RoundGuard(roundId, seats, round, MAX_STEPS_PER_MATCH, MAX_WALL_MILLIS_PER_MATCH);
         Random actorRng = new Random(spec.actorSeed());
         Random illegalRng = new Random(spec.actorSeed() ^ 0x5DEECE66DL);

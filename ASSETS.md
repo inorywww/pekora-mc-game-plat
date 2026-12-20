@@ -40,6 +40,15 @@
 - [ThinCardModel](src/main/java/dev/gameplat/common/client/colorcards/tabletop/ThinCardModel.java) 由项目代码生成六面薄牌，厚 0.012 格。程序牌面与边框共边，字形略抬高，正反两个阅读方向各显示一次标识，6 和 9 带底线。颜色与语言键复用个人界面。底材运行时引用原版 `minecraft:textures/block/white_concrete.png`，不分发原版图片，无新增第三方素材。
 - 复用下方 `CardTextures` 的牌面和牌背路径。自定义图覆盖整个上表面，建议 7:10、不透明并自带双向标识。移除贴图后按 F3 + T 回退。模型几何或厚度调整需要重新编译。
 - 世界顶牌按服务端展示色查图。万能变色、万能摸四、防御护盾可选配 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png`，其中颜色为 `red`、`yellow`、`blue`、`green`，牌型为 `wild`、`wild_draw_four`、`shield`。例如蓝色摸四使用 `blue/wild_draw_four.png`。这 12 张变体均可省略，缺图时直接按指定色绘制原符号，避免无色整图挡住底色。手牌和无色状态仍用 `none/` 下的图，闪电使用 `none/lightning.png`。本次仅复用项目程序绘制，无新增外部素材。
+- [CardMotion](src/main/java/dev/gameplat/common/client/colorcards/tabletop/CardMotion.java) 复用静态薄牌的中心与朝向，沿弧线额外抬高最多 0.23 格。出牌在进度 20%～80% 绕长轴翻面，摸牌沿用双面牌背。平面按两端尺寸过渡，厚度固定。轨迹由项目代码计算，无新增素材。替换几何、弧高或尺寸后复跑 `CardMotionTest`，检查牌角是否仍在桌心方块底部以上 1.75 格的渲染范围内。
+
+### 飞牌与静态桌面
+
+[TabletopScene](src/main/java/dev/gameplat/common/client/colorcards/tabletop/TabletopScene.java) 为飞牌预留扇面位置，静态牌堆只画尚未起飞或已落地的牌。`TabletopRenderer` 调用 `ThinCardModel.drawFlying` 绘制公开出牌，沿用单牌 0.012 格厚度、7:10 牌面及现有牌背。正反贴图可独立替换，缺失时分别回退到程序牌面或深色金边牌背。摸牌两侧均走 `drawHandBack`。无新增外部素材。替换后用 F3 + T 重载，修改几何后复跑 `TabletopSceneTest`、`TabletopRendererTest` 和 `CardMotionTest`。
+
+[OpeningDeal](src/main/java/dev/gameplat/common/client/colorcards/tabletop/OpeningDeal.java) 按先手和顺时针席位轮流发牌，每 50 毫秒起飞一张，飞行 250 毫秒，最后由 `CardMotion.opening` 在 300 毫秒内从摸牌堆翻至中央。发牌沿用双面牌背，起始牌沿用公开顶牌与牌背的贴图、尺寸及程序回退。无新增素材。调整动线或牌面尺寸后运行 `OpeningDealTest` 和 `CardMotionTest`。
+
+[DrawAnimation](src/main/java/dev/gameplat/common/client/colorcards/tabletop/DrawAnimation.java) 复用双面牌背与扇面槽位。每张飞行 250 毫秒，同段牌依次起飞。`TabletopRenderer.drawNotice` 在席位锚点向内 0.12 格、向上 0.55 格处绘制朝向观察者的金色 `+N`，使用游戏字体与阴影，缩放 0.022 格/像素。提示由项目代码绘制，无外部素材。牌背沿用下方资源与回退方式。调整数字位置、颜色或节奏需重新编译，运行 `DrawAnimationTest` 并实机检查四向遮挡。
 
 ### 席位扇形牌背
 

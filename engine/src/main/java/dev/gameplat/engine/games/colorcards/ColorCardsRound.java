@@ -1,5 +1,6 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.games.colorcards.CardEffect.ShieldUse;
 import dev.gameplat.engine.games.colorcards.RoundDecisions.Window;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
@@ -17,7 +18,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /** 单局的正常出牌入口。对局线程先校验整个请求，再一次性移牌和推进决策。 */
 final class ColorCardsRound {
@@ -34,6 +37,8 @@ final class ColorCardsRound {
     private final RoundRandom random;
     private final TurnOrder turns;
     private final DrawObserver draws;
+    private static final Consumer<PublicAction.Event> IGNORE = event -> {};
+    private Consumer<PublicAction.Event> emit = IGNORE;
     private final CardZones zones;
     private final RoundDecisions decisions;
     private final Lightning lightning;
@@ -61,8 +66,9 @@ final class ColorCardsRound {
         decisions = opening.decisions();
         lightning = new Lightning(zones, random);
         colors = opening.colors();
-        penalty = opening.resolve(turns);
-        resumeTurn();
+        // 先固定牌序与首牌；首次推进由服务端 tick 驱动，不能在发牌期间替先手摸牌。
+        penalty = DrawPenalty.NONE;
+        decisions.open(opening.firstSeat(), DecisionTimeout.PREPARING);
     }
 
     private ColorCardsRound(RoundRandom random, TurnOrder turns, CardZones zones, RoundDecisions decisions,
@@ -211,6 +217,11 @@ final class ColorCardsRound {
                     "Penalty window conflicts with available defenses");
         }
         boolean valid = switch (openKind) {
+            case PREPARING -> turns.current().number() == 1 && turns.clockwise() && !turns.bonus()
+                    && !turns.current().skipped() && pending == null && !penalty.active()
+                    && lightning.power() == 0 && top().color() != CardColor.NONE
+                    && colors.equals(TableColors.opening(top())) && zones.discardPileSize() == 1
+                    && random.seats().stream().allMatch(seat -> zones.handSize(seat) == RoundOpening.HAND_SIZE);
             case KEEP, NORMAL -> pending == null && !turns.bonus() && !turns.current().skipped()
                     && expectedResponse == PenaltyResponse.NONE;
             case BONUS -> pending == null && turns.bonus() && !turns.current().skipped()
@@ -249,7 +260,7 @@ final class ColorCardsRound {
                     advance(false);
                 }
             }
-            case COLOR, ORDINARY, UNDEFENDED_ORDINARY, LIGHTNING, UNDEFENDED_LIGHTNING -> {}
+            case PREPARING, COLOR, ORDINARY, UNDEFENDED_ORDINARY, LIGHTNING, UNDEFENDED_LIGHTNING -> {}
         }
     }
 
@@ -325,6 +336,10 @@ final class ColorCardsRound {
         return decisions.resumeBy(seat);
     }
 
+    boolean preparing() {
+        return decisions.preparing();
+    }
+
     boolean paused() {
         return decisions.paused();
     }
@@ -343,6 +358,11 @@ final class ColorCardsRound {
         if (expired.isEmpty()) return false;
         int seat = turns.current().seat();
         switch (expired.get()) {
+            case PREPARING -> {
+                // 从已保存的首牌恢复效果。迟到的 tick 也从此刻起给足首个决策的完整时限。
+                penalty = RoundOpening.resolve(top().kind(), turns);
+                resumeTurn();
+            }
             case NORMAL -> {
                 if (zones.canDraw()) drawCards(seat, 1, DrawObserver.Cause.TIMEOUT);
                 advance(false);
@@ -371,13 +391,28 @@ final class ColorCardsRound {
     }
 
     private void drawCards(int seat, int count, DrawObserver.Cause cause) {
-        int received = zones.draw(seat, count).size();
+        int received = zones.draw(seat, count, emit).size();
         draws.received(cause, received, zones.handSize(seat));
     }
 
     // 旧档 KEEP 已在读档阶段迁移，运行期不再存在摸后保留窗口。
     Result keep(UUID actor, Window request) {
         return Result.REJECTED;
+    }
+
+    // 单线程内只在本次操作期间采集。连续自动摸牌共享同一顺序，异常退出也不保留上次列表。
+    <T> T collect(List<PublicAction.Event> events, Supplier<T> operation) {
+        if (emit != IGNORE) throw new IllegalStateException("Nested action collection");
+        boolean settledBefore = isSettled();
+        emit = events::add;
+        try {
+            T result = operation.get();
+            // 只记录首次进入终局的边界，读档、过期请求和后续 tick 都不重播。
+            if (!settledBefore && isSettled()) emit.accept(new PublicAction.RoundEnded(winner));
+            return result;
+        } finally {
+            emit = IGNORE;
+        }
     }
 
     Result play(UUID actor, Window request, List<String> ids) {
@@ -388,15 +423,20 @@ final class ColorCardsRound {
 
         int seat = request.seat();
         List<Card> cards = accepted.get();
-        int before = hand(seat).size();
+        int before = zones.handSize(seat);
         zones.beginPlay(seat, cards);
+        // 只投影已通过校验的提交序列。清空附带的数字牌从未公开，不能从弃牌区反推。
+        for (Card card : cards) emit.accept(PublicAction.Played.fromRevealed(seat, card));
         Card last = cards.get(cards.size() - 1);
         if (lightning.hit()) {
             // 防御闪电不替换桌面顶牌，也不影响同回合的普通惩罚。
             zones.discard(last);
             lightning.expire();
             Result result = finishHandChange(seat, before);
-            if (result != Result.WON) resumeTurn();
+            if (result != Result.WON) {
+                emit.accept(new CardEffect.Shielded(seat, ShieldUse.LIGHTNING));
+                resumeTurn();
+            }
             return result;
         }
         // 非收尾的闪电仍在结算区，后续放到场上，不能同时成为弃牌堆顶。
@@ -407,7 +447,10 @@ final class ColorCardsRound {
             colors = penalty.active() ? colors.afterDefense(last) : colors.afterPlay(last);
         }
         // 清空和附带弃牌只算一次操作，避免中途报单后又立即获胜。
-        if (last.kind() == CardKind.CLEAR_COLOR) zones.discardNumbers(seat, last.color());
+        if (last.kind() == CardKind.CLEAR_COLOR) {
+            zones.discardNumbers(seat, last.color());
+            emit.accept(new PublicAction.Cleared(seat, before - zones.handSize(seat)));
+        }
 
         // 必须先判断整手出完，最后一张万能牌无需选色，攻击也不再传给下家。
         Result result = finishHandChange(seat, before);
@@ -434,15 +477,23 @@ final class ColorCardsRound {
         switch (last.kind()) {
             case REVERSE -> {
                 turns.reverse();
+                emit.accept(new CardEffect.Reversed(seat, turns.nextSeat(), turns.clockwise(), penalty.active()));
                 // 防御反转只改变方向并传回惩罚，双人奖励仅限主动出牌。
                 if (!penalty.active() && turns.grantBonus() && hasPlay(seat)) {
                     decisions.open(seat, DecisionTimeout.BONUS);
+                    emit.accept(new CardEffect.BonusGranted(seat));
+                } else if (penalty.active()) {
+                    sendPenalty(last.kind());
                 } else advance(false);
             }
             case DRAW_TWO -> startAttack(last.kind());
             // 防御跳过消耗自己的回合，不能再越过下一位响应者。
-            case SKIP -> advance(!penalty.active());
+            case SKIP -> {
+                if (penalty.active()) sendPenalty(last.kind());
+                else advance(true);
+            }
             case SHIELD -> {
+                emit.accept(new CardEffect.Shielded(seat, penalty.active() ? ShieldUse.ORDINARY : ShieldUse.ACTIVE));
                 penalty = DrawPenalty.NONE;
                 advance(false);
             }
@@ -476,6 +527,7 @@ final class ColorCardsRound {
 
     private Result applyColor(CardColor choice) {
         colors = colors.afterChoice(pending.card(), choice);
+        emit.accept(new CardEffect.ColorChosen(pending.seat(), choice));
         CardKind kind = pending.card().kind();
         pending = null;
         // 选色前仍是出牌者的决策，选定后才向下家交付整笔攻击。
@@ -489,6 +541,11 @@ final class ColorCardsRound {
 
     private void startAttack(CardKind kind) {
         penalty = penalty.add(kind);
+        sendPenalty(kind);
+    }
+
+    private void sendPenalty(CardKind via) {
+        emit.accept(new CardEffect.PenaltySent(turns.current().seat(), turns.nextSeat(), via, penalty.amount()));
         advance(false);
     }
 
@@ -522,6 +579,7 @@ final class ColorCardsRound {
 
     private void applyPenalty(int seat) {
         // 一次完成跨牌堆补摸，余牌不足也免除剩余惩罚，不开启摸后选择。
+        emit.accept(new CardEffect.PenaltyAccepted(seat, penalty.amount()));
         drawCards(seat, penalty.amount(), DrawObserver.Cause.ORDINARY);
         penalty = DrawPenalty.NONE;
         advance(false);
@@ -552,9 +610,10 @@ final class ColorCardsRound {
     }
 
     private void applyLightning(int seat) {
-        int before = zones.handSize(seat);
-        lightning.accept(seat);
-        draws.received(DrawObserver.Cause.LIGHTNING, zones.handSize(seat) - before, zones.handSize(seat));
+        // 罚摸完成后才让闪电进入可回收区，随后本席仍可能触发正常自动摸牌。
+        emit.accept(new LightningEffect.Accepted(seat, lightning.power()));
+        drawCards(seat, lightning.power(), DrawObserver.Cause.LIGHTNING);
+        lightning.expire();
         resumeTurn();
     }
 
@@ -565,7 +624,13 @@ final class ColorCardsRound {
     }
 
     private void checkLightning() {
-        lightning.check(colors.lightning());
+        if (lightning.power() == 0) return;
+        int seat = turns.current().seat();
+        // 已按最新方向进入本席，此时才能确定来源。奖励出牌和选色期间不传递。
+        emit.accept(new LightningEffect.Passed(turns.previousSeat(), seat, turns.clockwise(), lightning.power()));
+        CardColor target = colors.lightning();
+        CardColor rolled = lightning.check(target);
+        emit.accept(new LightningEffect.Checked(seat, target, rolled, lightning.power()));
     }
 
     private boolean hasPlay(int seat) {
@@ -576,6 +641,10 @@ final class ColorCardsRound {
 
     // 当前席位已判定过闪电，仅为自动推进到的新席位判定。
     private void resumeTurn() {
+        // 被跳过的席位仍要先处理闪电。跨请求或读档后，从当前方向还原出牌席。
+        if (turns.current().skipped() && response() == PenaltyResponse.NONE) {
+            emit.accept(new CardEffect.Skipped(turns.previousSeat(), turns.current().seat()));
+        }
         // 自动摸牌算一次有效行动，重新计算僵局；连续多席用循环推进，避免递归。
         while (turns.seekDecision(() -> response() != PenaltyResponse.NONE,
                 seat -> zones.canDraw() || hasPlay(seat), this::checkLightning)) {
@@ -609,14 +678,18 @@ final class ColorCardsRound {
     }
 
     private Result finishHandChange(int seat, int before) {
-        int remaining = hand(seat).size();
+        int remaining = zones.handSize(seat);
         if (remaining == 0) {
             winner = OptionalInt.of(seat);
             penalty = DrawPenalty.NONE;
             pending = null;
             return Result.WON;
         }
-        return before >= 2 && remaining == 1 ? Result.ANNOUNCE_ONE : Result.PLAYED;
+        if (before >= 2 && remaining == 1) {
+            emit.accept(new PublicAction.AnnouncedOne(seat));
+            return Result.ANNOUNCE_ONE;
+        }
+        return Result.PLAYED;
     }
 
     Optional<Window> current() {

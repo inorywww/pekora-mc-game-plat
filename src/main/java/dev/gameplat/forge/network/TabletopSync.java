@@ -1,6 +1,6 @@
 package dev.gameplat.forge.network;
 
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.TabletopDispatch;
 import dev.gameplat.common.game.colorcards.TabletopTracker;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.common.world.table.ActiveMatches;
@@ -26,15 +26,14 @@ final class TabletopSync {
                     || level.getServer() != server) continue;
             var center = table.getBlockPos();
             var dimension = level.dimension().location();
-            ColorCardsTabletop view = null;
+            var session = table.latestSession();
+            if (session.isEmpty()) continue;
+            var dispatch = new TabletopDispatch(dimension, center, session.get());
             // 只查已跟踪此区块的玩家，不加载区块，也不依赖右键旁观或入座。
             for (var player : level.getChunkSource().chunkMap.getPlayers(new ChunkPos(center), false)) {
                 if (!TabletopTracker.nearby(player.level().dimension().location(), player.position(),
                         dimension, center)) continue;
-                if (view == null) view = table.tabletop().orElse(null);
-                if (view == null) break;
-                TRACKERS.computeIfAbsent(player.connection, ignored -> new TabletopTracker())
-                        .observe(dimension, center, view);
+                dispatch.observe(TRACKERS.computeIfAbsent(player.connection, ignored -> new TabletopTracker()));
             }
         }
         // 即便最后一张桌已被拆除，也要让上一刻的接收者收到移除包。

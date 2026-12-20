@@ -10,8 +10,11 @@ import dev.gameplat.engine.games.colorcards.PublicPiles;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.Assert.*;
@@ -51,6 +54,42 @@ public class TabletopRendererTest {
         for (int count : new int[]{1, 2, 4, 10, 107, 122}) {
             verifyMesh(count, false);
             verifyMesh(count, true);
+        }
+    }
+
+    @Test
+    public void flyingCardUsesSeparateFrontAndBackWithoutDuplicateSurfaces() {
+        var back = CardTextures.backLocation();
+        var face = CardTextures.faceLocation(StandardDeck.cards().get(0));
+        for (boolean customFace : List.of(false, true)) {
+            for (boolean customBack : List.of(false, true)) {
+                var textures = new ArrayList<ResourceLocation>();
+                var builder = new BufferBuilder(4096);
+                builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+                ThinCardModel.drawFlying(new PoseStack(), image -> {
+                    textures.add(image);
+                    return builder;
+                }, 0, 0, 0xFFFFFFFF, customFace ? Optional.of(face) : Optional.empty(),
+                        customBack ? Optional.of(back) : Optional.empty());
+                var mesh = builder.end();
+                try {
+                    var white = textures.get(0);
+                    var expected = new ArrayList<>(List.of(white));
+                    if (customBack) expected.add(back);
+                    if (customFace || customBack) expected.add(customFace ? face : white);
+                    assertEquals(expected, textures);
+                    int backQuads = customBack ? 1 : 5;
+                    int faceQuads = customFace ? 1 : 5;
+                    assertEquals((4 + backQuads + faceQuads) * 4, mesh.drawState().vertexCount());
+                    int stride = DefaultVertexFormat.NEW_ENTITY.getVertexSize();
+                    for (int i = 4; i < 4 + backQuads + faceQuads; i++) {
+                        float z = vertex(mesh.vertexBuffer(), 4 * i * stride).z;
+                        assertEquals(i < 4 + backQuads ? 0 : PileProfile.of(1).height(), z, 1e-6);
+                    }
+                } finally {
+                    mesh.release();
+                }
+            }
         }
     }
 

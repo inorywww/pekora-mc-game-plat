@@ -22,9 +22,9 @@ public class HandFanTest {
         var owner = new UUID(0, 1);
         var replacement = new UUID(0, 2);
         var spectator = new UUID(0, 3);
-        var before = new Hand(3, Optional.of(owner), 13);
-        var vacant = new Hand(3, Optional.empty(), 13);
-        var after = new Hand(3, Optional.of(replacement), 13);
+        var before = new Hand(10, 3, Optional.of(owner), 13);
+        var vacant = new Hand(10, 3, Optional.empty(), 13);
+        var after = new Hand(10, 3, Optional.of(replacement), 13);
         assertTrue(HandFan.forViewer(before, new UUID(0, 1)).isEmpty());
         assertEquals(12, HandFan.forViewer(before, replacement).size());
         for (var viewer : new UUID[]{owner, replacement, spectator}) {

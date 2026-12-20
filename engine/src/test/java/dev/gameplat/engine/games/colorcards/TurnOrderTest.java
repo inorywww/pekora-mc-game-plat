@@ -97,7 +97,7 @@ public class TurnOrderTest {
         assertEquals(PLAYED, play(round, A, REVERSE));
         assertFalse(round.bonusAvailable());
         assertTurn(round, B, 2);
-        assertEquals(2, round.current().orElseThrow().number());
+        assertEquals(3, round.current().orElseThrow().number()); // 序号 1 由服务端准备期占用。
         assertEquals(stock, round.stockSize());
     }
 

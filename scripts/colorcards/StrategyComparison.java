@@ -155,6 +155,11 @@ public final class StrategyComparison {
         int initialTotal = seats.clockwise().size() * DrawTracker.HAND_SIZE;
         DrawTracker tracker = new DrawTracker();
         ColorCardsRound round = tracker.start(roundId, seats, random, () -> clock[0]);
+        // 旧版对照组直接开局，新版的准备时间不计入策略回合或超时。
+        if (!DrawTracker.LEGACY) {
+            clock[0] += round.remainingMillis();
+            if (!round.tick()) throw new IllegalStateException("Preparation did not finish");
+        }
         Random actorRng = new Random(spec.actorSeed());
 
         int steps = 0;

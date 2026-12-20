@@ -1,8 +1,12 @@
 package dev.gameplat.engine.games.colorcards.api;
 
+import dev.gameplat.engine.games.colorcards.CardEffect;
 import dev.gameplat.engine.games.colorcards.ColorCardsGame;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
+import dev.gameplat.engine.games.colorcards.LightningEffect;
 import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.PublicAction.*;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.Settlement;
 import dev.gameplat.engine.games.colorcards.card.Card;
@@ -13,6 +17,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 
@@ -38,11 +43,54 @@ public class ColorCardsGameTest {
             if (!ids.contains(card.id())) ids.add(card.id());
         }
         var random = RoundRandom.scripted(42, List.of(2, 0), ids, 2, List.of(RED));
-        return ColorCardsGame.start(MEMBERS, random, () -> now);
+        var game = ColorCardsGame.start(MEMBERS, random, () -> now);
+        now += 2_000L;
+        assertTrue(game.tick());
+        return game;
     }
 
     private static Decision decision(ColorCardsGame game, UUID actor) {
         return game.view(actor).personal().orElseThrow().decision().orElseThrow();
+    }
+
+    @Test
+    public void playEventsUseLogicalSeatAndSubmissionOrderWithoutReplay() {
+        var game = start("red/0/1", "red/7/1");
+        var token = decision(game, A).token();
+        var cards = List.of("red/5/1", "red/4/1", "red/3/1", "red/2/1", "red/1/1");
+        for (var rejected : List.of(game.playWithEvents(B, token, cards),
+                game.playWithEvents(A, token, List.of("red/1/1", "red/1/1")),
+                game.playWithEvents(A, token, List.of("red/7/1")))) {
+            assertFalse(rejected.reply().accepted());
+            assertTrue(rejected.action().events().isEmpty());
+        }
+
+        var combo = game.playWithEvents(A, token, cards);
+        assertTrue(combo.reply().accepted());
+        assertEquals(List.of(new Played(2, RED, CardKind.NUMBER, 5), new Played(2, RED, CardKind.NUMBER, 4),
+                new Played(2, RED, CardKind.NUMBER, 3), new Played(2, RED, CardKind.NUMBER, 2),
+                new Played(2, RED, CardKind.NUMBER, 1)), combo.action().events());
+        var stale = game.playWithEvents(A, token, cards);
+        assertFalse(stale.reply().accepted());
+        assertTrue(stale.action().events().isEmpty());
+
+        var single = game.playWithEvents(B, decision(game, B).token(), List.of("red/7/1"));
+        assertEquals(List.of(new Played(0, RED, CardKind.NUMBER, 7)), single.action().events());
+        var one = game.playWithEvents(A, decision(game, A).token(), List.of("red/6/1"));
+        assertTrue(one.reply().announceOne());
+        assertEquals(List.of(new Played(2, RED, CardKind.NUMBER, 6), new AnnouncedOne(2)), one.action().events());
+    }
+
+    @Test
+    public void clearingToZeroNeverAnnouncesAnIntermediateSingle() {
+        var game = start("red/clear_color/1", "red/7/1");
+        var end = game.playWithEvents(A, decision(game, A).token(), List.of("red/clear_color/1"));
+        assertTrue(end.reply().accepted());
+        assertFalse(end.reply().announceOne());
+        assertEquals(List.of(new Played(2, RED, CardKind.CLEAR_COLOR, -1), new Cleared(2, 7),
+                new RoundEnded(OptionalInt.of(2))),
+                end.action().events());
+        assertTrue(game.view(A).settlement().isPresent());
     }
 
     @Test
@@ -148,6 +196,52 @@ public class ColorCardsGameTest {
     }
 
     @Test
+    public void voluntaryAndTimedDrawsAreIsolatedByRequest() {
+        var game = start("red/0/1", "red/7/1");
+        var token = decision(game, A).token();
+        var draw = game.actWithEvents(A, token, DRAW);
+        assertTrue(draw.reply().accepted());
+        assertEquals(List.of(new Drew(2, 1)), draw.action().events());
+        assertTrue(game.actWithEvents(A, token, DRAW).action().events().isEmpty());
+        assertTrue(game.tickWithEvents().action().events().isEmpty());
+        now += 30000;
+        var timeout = game.tickWithEvents();
+        assertTrue(timeout.advanced());
+        assertEquals(List.of(new Drew(0, 1)), timeout.action().events());
+        assertFalse(game.tickWithEvents().advanced());
+    }
+
+    @Test
+    public void forcedDrawsBelongToTheTriggeringPlayOrChoice() {
+        // B 有红 8，组合以绿 6 盖顶才会断色。A 第二个摸到绿 6，下一轮才可打出。
+        var game = start("green/6/2", "blue/7/1");
+        var play = game.playWithEvents(A, decision(game, A).token(), List.of("red/6/1", "green/6/2"));
+        assertEquals(List.of(new Played(2, RED, CardKind.NUMBER, 6), new Played(2, GREEN, CardKind.NUMBER, 6),
+                new Drew(0, 1), new Drew(2, 1), new Drew(0, 1)), play.action().events());
+
+        var wild = start("none/wild/1", "blue/7/1");
+        wild.play(A, decision(wild, A).token(), List.of("none/wild/1"));
+        var choice = wild.chooseColorWithEvents(A, decision(wild, A).token(), GREEN);
+        assertEquals(List.of(new CardEffect.ColorChosen(2, GREEN), new Drew(0, 1),
+                new Drew(2, 1), new Drew(0, 1)), choice.action().events());
+    }
+
+    @Test
+    public void timeoutAnnouncesChosenColorBeforeSendingDrawFour() {
+        var game = start("none/wild_draw_four/1", "none/shield/1");
+        var pending = game.playWithEvents(A, decision(game, A).token(), List.of("none/wild_draw_four/1"));
+        assertEquals(List.of(new Played(2, NONE, CardKind.WILD_DRAW_FOUR, Card.NO_NUMBER)),
+                pending.action().events());
+        now += 10000;
+        var timeout = game.tickWithEvents();
+        assertTrue(timeout.advanced());
+        // A 剩下的六张均为红色，超时选色确定。
+        assertEquals(List.of(new CardEffect.ColorChosen(2, RED),
+                new CardEffect.PenaltySent(2, 0, CardKind.WILD_DRAW_FOUR, 4)), timeout.action().events());
+        assertTrue(game.tickWithEvents().action().events().isEmpty());
+    }
+
+    @Test
     public void colorChoiceAndPenaltyShowOnlyCurrentLegalActions() {
         var game = start("none/wild_draw_four/1", "none/shield/1");
         game.play(A, decision(game, A).token(), List.of("none/wild_draw_four/1"));
@@ -161,7 +255,10 @@ public class ColorCardsGameTest {
         assertEquals(List.of("none/shield/1"), defense.playable().stream().map(Card::id).toList());
         assertFalse(defense.combinationsAllowed());
         assertTrue(game.view(A).personal().orElseThrow().decision().isEmpty());
-        assertTrue(game.act(B, defense.token(), ACCEPT_PENALTY).accepted());
+        var penalty = game.actWithEvents(B, defense.token(), ACCEPT_PENALTY);
+        assertTrue(penalty.reply().accepted());
+        assertEquals(List.of(new CardEffect.PenaltyAccepted(0, 4), new Drew(0, 4)),
+                penalty.action().events().subList(0, 2));
         assertEquals(11, game.view(B).personal().orElseThrow().hand().size());
     }
 
@@ -182,7 +279,9 @@ public class ColorCardsGameTest {
         assertTrue(game.resume(B));
         now += 2000;
         assertTrue(game.view(B).personal().orElseThrow().decision().isEmpty());
-        assertTrue(game.tick());
+        var strike = game.tickWithEvents();
+        assertTrue(strike.advanced());
+        assertEquals(List.of(new LightningEffect.Accepted(0, 2), new Drew(0, 2)), strike.action().events());
         assertEquals(9, game.view(B).personal().orElseThrow().hand().size());
     }
 }

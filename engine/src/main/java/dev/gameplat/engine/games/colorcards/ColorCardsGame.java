@@ -5,15 +5,22 @@ import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.room.GameRoom.Member;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /** 服务端单线程入口。身份、成员与时钟由宿主提供，每次开局生成独立对局 ID。 */
 public final class ColorCardsGame {
     public record Reply(boolean accepted, boolean announceOne) {}
+
+    /** 只返回本次请求的事件，拒绝时为空，不在牌局中缓存上次动作。 */
+    public record ActionResult(Reply reply, PublicAction action) {}
+
+    public record TickResult(boolean advanced, PublicAction action) {}
 
     private final UUID id;
     private final RoundSeats seats;
@@ -58,8 +65,16 @@ public final class ColorCardsGame {
         return RoundViews.publicSeats(seats, round);
     }
 
+    public boolean preparing() {
+        return round.preparing();
+    }
+
     public boolean paused() {
         return !round.isSettled() && round.paused();
+    }
+
+    public Optional<PublicTurn> publicTurn() {
+        return PublicTurn.from(round);
     }
 
     public PublicPiles publicPiles() {
@@ -84,6 +99,12 @@ public final class ColorCardsGame {
 
     public boolean tick() {
         return round.tick();
+    }
+
+    public TickResult tickWithEvents() {
+        var events = new ArrayList<PublicAction.Event>();
+        boolean advanced = round.collect(events, round::tick);
+        return new TickResult(advanced, new PublicAction(events));
     }
 
     public boolean updatePresence(UUID player, Presence state) {
@@ -128,6 +149,24 @@ public final class ColorCardsGame {
 
     public Reply play(UUID actor, Token token, List<String> ids) {
         return reply(round.play(actor, window(token), ids));
+    }
+
+    public ActionResult playWithEvents(UUID actor, Token token, List<String> ids) {
+        return collectReply(() -> play(actor, token, ids));
+    }
+
+    public ActionResult chooseColorWithEvents(UUID actor, Token token, CardColor color) {
+        return collectReply(() -> chooseColor(actor, token, color));
+    }
+
+    public ActionResult actWithEvents(UUID actor, Token token, Action action) {
+        return collectReply(() -> act(actor, token, action));
+    }
+
+    private ActionResult collectReply(Supplier<Reply> operation) {
+        var events = new ArrayList<PublicAction.Event>();
+        var reply = round.collect(events, operation);
+        return new ActionResult(reply, new PublicAction(events));
     }
 
     public Reply chooseColor(UUID actor, Token token, CardColor color) {

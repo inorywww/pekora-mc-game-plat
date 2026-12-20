@@ -41,7 +41,7 @@ public class RoundOpeningTest {
             Card top = deck.get(7 * count);
             assertEquals(top, start.zones().top().orElseThrow());
             assertEquals(TableColors.opening(top), start.colors());
-            assertTrue(start.pendingEffect().isEmpty());
+            assertEquals(NUMBER, top.kind());
             assertEquals(2, start.firstSeat());
             assertTrue(start.decisions().current().isEmpty());
             assertEquals(List.of(deck.get(7 * count + 1)), start.zones().draw(2, 1));
@@ -55,7 +55,7 @@ public class RoundOpeningTest {
         for (CardKind kind : List.of(REVERSE, SKIP, DRAW_TWO, CLEAR_COLOR)) {
             List<Card> deck = withOpening(2, kind);
             RoundOpening start = RoundOpening.deal(ROUND, seats, scripted(seats, deck));
-            assertEquals(kind, start.pendingEffect().orElseThrow());
+            assertEquals(kind, start.zones().top().orElseThrow().kind());
             assertTrue(start.decisions().current().isEmpty());
             assertEquals(deck.get(14), start.zones().top().orElseThrow());
             assertEquals(TableColors.opening(deck.get(14)), start.colors());

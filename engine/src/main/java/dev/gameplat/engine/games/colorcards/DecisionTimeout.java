@@ -6,6 +6,7 @@ import java.util.function.LongSupplier;
 
 /** 时限与到期动作在开窗时固定，后续查询不会重置计时。 */
 enum DecisionTimeout {
+    PREPARING("preparing", 2),
     NORMAL("normal", 30),
     KEEP("keep", 10),
     COLOR("color", 10),

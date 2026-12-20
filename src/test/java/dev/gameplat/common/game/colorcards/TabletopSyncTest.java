@@ -37,8 +37,12 @@ public class TabletopSyncTest {
                 "none/wild/1", "none/shield/1", "red/7/1"));
         for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
         var random = RoundRandom.scripted(42, List.of(20, 10), ids, 20, List.of());
-        return ColorCardsSession.start(table, List.of(new Member(A, 1, 20), new Member(B, 3, 10)),
-                Map.of(A, "Alice", B, "Bob"), random, () -> 0L, () -> {});
+        long[] clock = {0L};
+        var session = ColorCardsSession.start(table, List.of(new Member(A, 1, 20), new Member(B, 3, 10)),
+                Map.of(A, "Alice", B, "Bob"), random, () -> clock[0], () -> {});
+        clock[0] += 2_000L;
+        assertTrue(session.tick());
+        return session;
     }
 
     private static List<TabletopUpdate> flush(TabletopTracker tracker) {
@@ -68,13 +72,13 @@ public class TabletopSyncTest {
         assertTrue(session.yieldSeat(A));
         tracker.observe(WORLD, POS, session.tabletop());
         var vacant = flush(tracker).get(0).tabletop().orElseThrow();
-        assertEquals(new ColorCardsTabletop.Hand(1, Optional.empty(), 7), vacant.hands().get(0));
+        assertEquals(new ColorCardsTabletop.Hand(20, 1, Optional.empty(), 7), vacant.hands().get(0));
         assertTrue(session.takeOverSeat(20, replacement, "E", false));
         tracker.observe(WORLD, POS, session.tabletop());
         var updated = flush(tracker).get(0);
         assertEquals(first.key(), updated.key());
         var hands = updated.tabletop().orElseThrow().hands();
-        assertEquals(new ColorCardsTabletop.Hand(1, Optional.of(replacement), 7), hands.get(0));
+        assertEquals(new ColorCardsTabletop.Hand(20, 1, Optional.of(replacement), 7), hands.get(0));
         assertEquals(opening.hands().get(1), hands.get(1));
     }
 
@@ -180,11 +184,18 @@ public class TabletopSyncTest {
             assertFalse(bytes.readBoolean());
             assertEquals(2, bytes.readVarInt());
             for (var id : List.of(A, B)) {
+                assertEquals(id.equals(A) ? 20 : 10, bytes.readVarInt());
                 assertEquals(id.equals(A) ? 1 : 3, bytes.readByte());
                 assertTrue(bytes.readBoolean());
                 assertEquals(id, bytes.readUUID());
                 assertEquals(7, bytes.readVarInt());
             }
+            assertEquals(20, bytes.readVarInt());
+            assertFalse(bytes.readBoolean()); // 已完成发牌准备
+            assertTrue(bytes.readBoolean()); // 顺时针
+            assertEquals(0, bytes.readVarInt());
+            assertFalse(bytes.readBoolean()); // 无闪电
+            assertEquals(0, bytes.readUnsignedByte()); // 首包只有当前快照，无历史动作
             assertEquals(0, bytes.readableBytes());
         } finally {
             bytes.release();

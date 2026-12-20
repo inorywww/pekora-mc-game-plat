@@ -77,6 +77,10 @@ final class RoundDecisions {
         if (open.durationMillis() != timeoutKind.millis) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Decision duration does not match timeout kind");
         }
+        // 准备期短于离线宽限，正常暂停只改变已耗时间，不可能缩短准备上限。
+        if (timeoutKind == DecisionTimeout.PREPARING && open.limitMillis() != open.durationMillis()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid preparation time limit");
+        }
         var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
                 open.elapsedMillis(), open.limitMillis(), open.durationMillis());
         var window = new Window(roundId, open.number(), open.seat());
@@ -159,8 +163,13 @@ final class RoundDecisions {
         return Optional.of(timeout);
     }
 
+    boolean preparing() {
+        return current != null && timeout == DecisionTimeout.PREPARING;
+    }
+
+    // 准备期只借用暂停、存档和到期机制，内部窗口不向玩家签发操作令牌。
     Optional<Window> current() {
-        return Optional.ofNullable(current);
+        return preparing() ? Optional.empty() : Optional.ofNullable(current);
     }
 
     Optional<DecisionTimeout> currentTimeout() {
@@ -179,7 +188,7 @@ final class RoundDecisions {
      */
     Optional<List<Card>> tryAccept(UUID actor, Window request, List<String> ids,
                                    Predicate<List<Card>> legal) {
-        if (current == null || paused() || remainingMillis() == 0 || !current.equals(request)
+        if (current == null || preparing() || paused() || remainingMillis() == 0 || !current.equals(request)
                 || !seated(current.seat()) || !seats.controls(actor, current.seat())) {
             return Optional.empty();
         }

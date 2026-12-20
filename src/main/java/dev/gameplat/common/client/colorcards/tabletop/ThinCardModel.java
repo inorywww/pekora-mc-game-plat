@@ -25,17 +25,24 @@ final class ThinCardModel {
 
     static void draw(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer, int light, int overlay,
                      PileProfile profile, int fill, Optional<ResourceLocation> texture) {
-        drawBody(pose, buffer, light, overlay, profile, fill, texture, false);
+        drawBody(pose, buffer, light, overlay, profile, fill, texture, false, Optional.empty());
     }
 
     static void drawHandBack(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
                              int light, int overlay, Optional<ResourceLocation> texture) {
-        drawBody(pose, buffer, light, overlay, SINGLE, BACK_FILL, texture, true);
+        drawBody(pose, buffer, light, overlay, SINGLE, BACK_FILL, texture, true, texture);
+    }
+
+    static void drawFlying(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
+                           int light, int overlay, int fill, Optional<ResourceLocation> face,
+                           Optional<ResourceLocation> back) {
+        drawBody(pose, buffer, light, overlay, SINGLE, fill, face, true, back);
     }
 
     private static void drawBody(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
                                  int light, int overlay, PileProfile profile, int fill,
-                                 Optional<ResourceLocation> texture, boolean doubleSided) {
+                                 Optional<ResourceLocation> texture, boolean doubleSided,
+                                 Optional<ResourceLocation> back) {
         if (profile.bands() == 0) return;
         var solid = buffer.apply(WHITE);
         var frame = pose.last();
@@ -53,12 +60,12 @@ final class ThinCardModel {
             quad(frame, solid, light, overlay, tint, -W, H, -W, -H, bottom, top, -1, 0, 0);
             bottom = top;
         }
-        // 立放时两面均为牌背。先画完侧壁再切贴图，避免复用已结束的缓冲区。
+        // 立放和摸牌时两面均为牌背，出牌时仅正面使用公开图案。先画完侧壁再切贴图，避免复用已结束的缓冲区。
         if (doubleSided) {
             pose.pushPose();
             try {
                 pose.mulPose(Axis.YP.rotationDegrees(180));
-                surface(pose.last(), solid, buffer, light, overlay, fill, texture);
+                surface(pose.last(), solid, buffer, light, overlay, BACK_FILL, back);
             } finally {
                 pose.popPose();
             }
@@ -66,6 +73,8 @@ final class ThinCardModel {
         pose.pushPose();
         pose.translate(0, 0, profile.height());
         try {
+            // 背面贴图可能已经切换缓冲区，正面走程序回退时重新获取白底。
+            if (doubleSided && back.isPresent() && texture.isEmpty()) solid = buffer.apply(WHITE);
             surface(pose.last(), solid, buffer, light, overlay, fill, texture);
         } finally {
             pose.popPose();

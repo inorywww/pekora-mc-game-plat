@@ -36,6 +36,15 @@ final class RoundFixture {
         return timed(DecisionTimeout.MONOTONIC_MILLIS, members, prefix, opening, strikes, draws);
     }
 
+    // 已进入回合的规则测试统一走真实准备流程，保留调用方时钟的原点。
+    static ColorCardsRound prepared(UUID id, RoundSeats seats, RoundRandom random, LongSupplier clock) {
+        long[] offset = {-DecisionTimeout.PREPARING.millis};
+        var round = new ColorCardsRound(id, seats, random, () -> clock.getAsLong() + offset[0]);
+        offset[0] = 0;
+        if (!round.tick()) throw new AssertionError("Preparation did not finish");
+        return round;
+    }
+
     static ColorCardsRound timed(LongSupplier clock, List<Member> members, List<String> prefix,
                                  String opening, List<CardColor> strikes, String... draws) {
         var seats = new RoundSeats(members);
@@ -49,6 +58,6 @@ final class RoundFixture {
         order.addAll(List.of(draws));
         order.addAll(rest);
         var random = RoundRandom.scripted(42, seats.clockwise(), order, A.seatId(), strikes);
-        return new ColorCardsRound(new UUID(1, 1), seats, random, clock);
+        return prepared(new UUID(1, 1), seats, random, clock);
     }
 }

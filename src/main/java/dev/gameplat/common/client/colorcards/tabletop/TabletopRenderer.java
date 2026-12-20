@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.CardTextures;
-import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.engine.games.colorcards.PublicPiles;
@@ -33,29 +32,72 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
                        int light, int overlay) {
         var level = table.getLevel();
         if (level == null || table.isRemoved()) return;
-        var cached = ClientTabletops.at(level.dimension().location(), table.getBlockPos());
+        var cached = ClientTabletops.sceneAt(level.dimension().location(), table.getBlockPos());
         if (cached.isEmpty()) return;
 
         var layout = TabletopLayout.forFacing(table.getBlockState().getValue(TableBlock.FACING));
-        var piles = cached.get().piles();
+        var scene = cached.get();
+        var piles = scene.piles();
         if (piles.stockSize() > 0) {
             draw(layout.stock(), piles.stockSize(), null, pose, buffers, light, overlay);
         }
         if (piles.discardSize() > 0) {
             draw(layout.discard(), piles.discardSize(), piles, pose, buffers, light, overlay);
         }
-        drawHands(layout, cached.get(), pose, buffers, light, overlay);
+        if (scene.openingProgress().isPresent()) {
+            pose.pushPose();
+            try {
+                CardMotion.opening(layout, piles.stockSize() + 1).apply(pose, scene.openingProgress().get());
+                drawBody(1, piles, true, pose, buffers, light, overlay);
+            } finally {
+                pose.popPose();
+            }
+        }
+        drawHands(layout, scene, pose, buffers, light, overlay);
+        scene.drawNotice().ifPresent(notice -> drawNotice(layout, notice, pose, buffers, light));
+        for (var flight : scene.flights()) {
+            pose.pushPose();
+            try {
+                flight.motion(layout).apply(pose, flight.progress());
+                if (flight.face().isEmpty()) {
+                    ThinCardModel.drawHandBack(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
+                            light, overlay, CardTextures.resolveBack());
+                } else {
+                    var card = flight.face().get();
+                    var face = new PublicPiles(0, 1, card.kind(), card.number(), card.color(), false);
+                    drawBody(1, face, true, pose, buffers, light, overlay);
+                }
+            } finally {
+                pose.popPose();
+            }
+        }
     }
 
-    private void drawHands(TabletopLayout layout, ColorCardsTabletop view, PoseStack pose,
+    private void drawNotice(TabletopLayout layout, TabletopScene.DrawNotice notice, PoseStack pose,
+                            MultiBufferSource buffers, int light) {
+        var point = layout.hand(notice.chair()).offset(0, 0.12, 0.55);
+        String label = "+" + notice.count();
+        pose.pushPose();
+        try {
+            pose.translate(point.x, point.y, point.z);
+            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+            pose.scale(-0.022f, -0.022f, 0.022f);
+            font.drawInBatch(label, -font.width(label) / 2f, -font.lineHeight / 2f, 0xFFFFDB8D, true,
+                    pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    private void drawHands(TabletopLayout layout, TabletopScene scene, PoseStack pose,
                            MultiBufferSource buffers, int light, int overlay) {
         var player = Minecraft.getInstance().player;
         if (player == null) return;
         var viewer = player.getUUID();
         var back = CardTextures.resolveBack();
-        for (var hand : view.hands()) {
+        for (var hand : scene.hands()) {
             var anchor = layout.hand(hand.chairIndex());
-            for (var placement : HandFan.forViewer(hand, viewer)) {
+            for (var placement : scene.stationary(hand, viewer)) {
                 pose.pushPose();
                 try {
                     placement.apply(pose, anchor);
@@ -83,27 +125,37 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
 
     private void draw(TabletopLayout.Pile pile, int count, @Nullable PublicPiles piles,
                       PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        pose.pushPose();
+        try {
+            pile.apply(pose);
+            drawBody(count, piles, false, pose, buffers, light, overlay);
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    private void drawBody(int count, @Nullable PublicPiles piles, boolean flying, PoseStack pose,
+                          MultiBufferSource buffers, int light, int overlay) {
         var profile = PileProfile.of(count);
         var face = piles == null ? null : textureCard(piles);
         var texture = piles == null ? CardTextures.resolveBack() : CardTextures.resolve(
                 Minecraft.getInstance().getResourceManager(), CardTextures.tabletopLocation(face, piles.faceColor()));
-        pose.pushPose();
-        try {
-            pile.apply(pose);
-            int fill = fillColor(piles);
+        int fill = fillColor(piles);
+        if (flying) {
+            ThinCardModel.drawFlying(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
+                    light, overlay, fill, texture, CardTextures.resolveBack());
+        } else {
             ThinCardModel.draw(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
                     light, overlay, profile, fill, texture);
-            if (texture.isEmpty()) {
-                var label = face == null ? CardFaceRenderer.backMark() : CardFaceRenderer.centerLabel(face);
-                // 旋转后 6 和 9 的字形容易混淆，标出每个方向的数字底边。
-                if (face != null && (face.number() == 6 || face.number() == 9)) {
-                    label = label.copy().withStyle(ChatFormatting.UNDERLINE);
-                }
-                pose.translate(0, 0, profile.height());
-                ThinCardModel.labels(pose, buffers, light, font, label, face == null ? 0xFFFFDB8D : 0xFFFFFFFF);
+        }
+        if (texture.isEmpty()) {
+            var label = face == null ? CardFaceRenderer.backMark() : CardFaceRenderer.centerLabel(face);
+            // 旋转后 6 和 9 的字形容易混淆，标出每个方向的数字底边。
+            if (face != null && (face.number() == 6 || face.number() == 9)) {
+                label = label.copy().withStyle(ChatFormatting.UNDERLINE);
             }
-        } finally {
-            pose.popPose();
+            pose.translate(0, 0, profile.height());
+            ThinCardModel.labels(pose, buffers, light, font, label, face == null ? 0xFFFFDB8D : 0xFFFFFFFF);
         }
     }
 }

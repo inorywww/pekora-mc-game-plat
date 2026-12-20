@@ -54,9 +54,9 @@ public final class TableBlockEntity extends BlockEntity {
     }
 
     public static AABB tabletopBounds(BlockPos center) {
-        // Forge 默认取桌心碰撞箱，只到桌板顶面。额外覆盖整张桌子及其上方的牌。
+        // 额外覆盖桌面和飞牌。最高牌心约 1.40 格，翻面时再预留放大后半对角线约 0.31 格。
         int radius = TableSpaceBlock.RADIUS;
-        return new AABB(center).inflate(radius, 0, radius).expandTowards(0, 0.5, 0);
+        return new AABB(center).inflate(radius, 0, radius).expandTowards(0, 0.75, 0);
     }
 
     // 准备房间只在服务端按需创建，不写入桌子存档。

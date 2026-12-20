@@ -4,6 +4,7 @@ import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static dev.gameplat.engine.games.colorcards.ColorCardsRound.Result.*;
@@ -99,10 +100,16 @@ public class SpecialPlayTest {
     public void clearAnnouncesOnceThenFinalSpecialWinsWithoutChoosing() {
         for (String last : List.of(WILD, FOUR, "none/lightning/1")) {
             var round = start(List.of(A, B), clearHand(last));
-            assertEquals(ANNOUNCE_ONE, play(round, A, CLEAR));
+            var events = new ArrayList<PublicAction.Event>();
+            assertEquals(ANNOUNCE_ONE, round.collect(events, () -> play(round, A, CLEAR)));
+            assertEquals(List.of(PublicAction.Played.fromRevealed(A.seatId(), round.top()),
+                    new PublicAction.Cleared(A.seatId(), 6), new PublicAction.AnnouncedOne(A.seatId())), events);
             assertEquals(1, round.hand(A.seatId()).size());
             assertEquals(PLAYED, play(round, B, "red/8/1"));
-            assertEquals(WON, play(round, A, last));
+            events.clear();
+            assertEquals(WON, round.collect(events, () -> play(round, A, last)));
+            assertEquals(List.of(PublicAction.Played.fromRevealed(A.seatId(), round.top()),
+                    new PublicAction.RoundEnded(round.winner())), events);
             assertFalse(round.awaitingColor());
             assertTrue(round.current().isEmpty());
             var piles = PublicPiles.from(round);

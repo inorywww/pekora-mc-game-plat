@@ -136,7 +136,7 @@ public class StalemateTest {
         ids.add(rest.get(60).id());
         ids.add(14, top.id());
         var random = RoundRandom.scripted(42, seats.clockwise(), ids, A.seatId(), List.of());
-        var round = new ColorCardsRound(new UUID(1, 1), seats, random, clock);
+        var round = RoundFixture.prepared(new UUID(1, 1), seats, random, clock);
         while (round.stockSize() > 0) {
             Member actor = round.turn().seat() == A.seatId() ? A : B;
             var result = round.draw(actor.playerId(), round.current().orElseThrow());

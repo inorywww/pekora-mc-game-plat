@@ -6,6 +6,7 @@ import dev.gameplat.engine.games.colorcards.ColorCardsView;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.PublicAction;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.SnapshotException;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
@@ -35,13 +36,16 @@ public final class ColorCardsSession {
     private final Map<UUID, String> playerNames;
     private final Runnable onSettled;
     private final Runnable onDirty;
+    private final PendingTabletopActions pending = new PendingTabletopActions();
+    private boolean openingPending;
     private boolean settled;
     private long announceSeq;
     @Nullable private UUID announcedPlayer;
 
     private ColorCardsSession(UUID tableId, ColorCardsGame game, Map<Integer, Integer> seatChairs,
                               Map<UUID, String> playerNames, long announceSeq, @Nullable UUID announcedPlayer,
-                              Runnable onSettled, Runnable onDirty) {
+                              Runnable onSettled, Runnable onDirty, boolean newRound) {
+        this.openingPending = newRound;
         this.tableId = Objects.requireNonNull(tableId, "tableId");
         this.game = Objects.requireNonNull(game, "game");
         this.roundId = game.view(null).roundId();
@@ -62,13 +66,13 @@ public final class ColorCardsSession {
     public static ColorCardsSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
                                           long seed, Runnable onSettled, Runnable onDirty) {
         return new ColorCardsSession(tableId, ColorCardsGame.start(members, seed), chairsFrom(members),
-                names, 0L, null, onSettled, onDirty);
+                names, 0L, null, onSettled, onDirty, true);
     }
 
     static ColorCardsSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
                                    RoundRandom random, LongSupplier clockMillis, Runnable onSettled) {
         return new ColorCardsSession(tableId, ColorCardsGame.start(members, random, clockMillis),
-                chairsFrom(members), names, 0L, null, onSettled, () -> {});
+                chairsFrom(members), names, 0L, null, onSettled, () -> {}, true);
     }
 
     public static ColorCardsSession restore(UUID tableId, ColorCardsSave save, Map<Integer, Integer> seatChairs,
@@ -76,7 +80,7 @@ public final class ColorCardsSession {
                                             @Nullable UUID announcedPlayer, Runnable onSettled, Runnable onDirty)
             throws SnapshotException {
         return new ColorCardsSession(tableId, ColorCardsGame.restore(save), seatChairs, playerNames,
-                announceSeq, announcedPlayer, onSettled, onDirty);
+                announceSeq, announcedPlayer, onSettled, onDirty, false);
     }
 
     static ColorCardsSession restore(UUID tableId, ColorCardsSave save, Map<Integer, Integer> seatChairs,
@@ -84,7 +88,7 @@ public final class ColorCardsSession {
                                      @Nullable UUID announcedPlayer, LongSupplier clockMillis,
                                      Runnable onSettled, Runnable onDirty) throws SnapshotException {
         return new ColorCardsSession(tableId, ColorCardsGame.restore(save, clockMillis), seatChairs, playerNames,
-                announceSeq, announcedPlayer, onSettled, onDirty);
+                announceSeq, announcedPlayer, onSettled, onDirty, false);
     }
 
     private static Map<Integer, Integer> chairsFrom(List<Member> members) {
@@ -113,13 +117,13 @@ public final class ColorCardsSession {
 
     ColorCardsTabletop tabletop() {
         var hands = game.publicSeats().stream()
-                .map(s -> new ColorCardsTabletop.Hand(chairOfSeat(s.seat()).orElseThrow(),
+                .map(s -> new ColorCardsTabletop.Hand(s.seat(), chairOfSeat(s.seat()).orElseThrow(),
                         Optional.ofNullable(s.player()), s.remaining()))
                 .toList();
         var phase = settled ? ColorCardsTabletop.Phase.SETTLED
                 : game.paused()
                 ? ColorCardsTabletop.Phase.PAUSED : ColorCardsTabletop.Phase.PLAYING;
-        return new ColorCardsTabletop(tableId, roundId, phase, game.publicPiles(), hands);
+        return new ColorCardsTabletop(tableId, roundId, phase, game.publicPiles(), hands, game.publicTurn());
     }
 
     public ColorCardsSave exportSave() {
@@ -175,42 +179,52 @@ public final class ColorCardsSession {
 
     public ColorCardsGame.Reply play(UUID actor, Token token, List<String> cardIds) {
         if (settled) return REJECTED;
-        var reply = game.play(actor, token, cardIds);
-        if (reply.accepted()) finishAction(actor, reply);
-        return reply;
+        return finishAction(actor, game.playWithEvents(actor, token, cardIds));
     }
 
     public ColorCardsGame.Reply chooseColor(UUID actor, Token token, CardColor color) {
         if (settled) return REJECTED;
-        var reply = game.chooseColor(actor, token, color);
-        if (reply.accepted()) finishAction(actor, reply);
-        return reply;
+        return finishAction(actor, game.chooseColorWithEvents(actor, token, color));
     }
 
     public ColorCardsGame.Reply act(UUID actor, Token token, Action action) {
         if (settled) return REJECTED;
-        var reply = game.act(actor, token, action);
-        if (reply.accepted()) finishAction(actor, reply);
-        return reply;
+        return finishAction(actor, game.actWithEvents(actor, token, action));
     }
 
-    private void finishAction(UUID actor, ColorCardsGame.Reply reply) {
+    private ColorCardsGame.Reply finishAction(UUID actor, ColorCardsGame.ActionResult result) {
+        var reply = result.reply();
+        if (!reply.accepted()) return reply;
+        pending.add(result.action());
         if (reply.announceOne()) {
             announceSeq++;
             announcedPlayer = actor;
         }
         checkSettled();
         onDirty.run();
+        return reply;
+    }
+
+    // 只在新局第一轮分发时取一次。读档即使仍在准备期，也不重播发牌。
+    boolean consumeOpening() {
+        boolean pending = openingPending;
+        openingPending = false;
+        return pending && game.preparing() && !game.paused();
+    }
+
+    List<PublicAction> drainActions() {
+        return pending.drain();
     }
 
     public boolean tick() {
         if (settled) return false;
-        boolean changed = game.tick();
-        if (changed) {
+        var result = game.tickWithEvents();
+        if (result.advanced()) {
+            pending.add(result.action());
             checkSettled();
             onDirty.run();
         }
-        return changed;
+        return result.advanced();
     }
 
     /** 登录和区块重载只恢复在线状态，归座仍须通过实体挂载。 */

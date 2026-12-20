@@ -6,6 +6,13 @@ public record Card(CardColor color, CardKind kind, int number, int copy) {
     public static final int NO_NUMBER = -1;
 
     public Card {
+        validateFace(color, kind, number);
+        if (copy < 1 || copy > kind.copies) {
+            throw new IllegalArgumentException("Invalid copy for " + kind);
+        }
+    }
+
+    public static void validateFace(CardColor color, CardKind kind, int number) {
         Objects.requireNonNull(color);
         Objects.requireNonNull(kind);
         if (!kind.accepts(color)) {
@@ -13,9 +20,6 @@ public record Card(CardColor color, CardKind kind, int number, int copy) {
         }
         if (kind == CardKind.NUMBER ? (number < 0 || number > 9) : number != NO_NUMBER) {
             throw new IllegalArgumentException("Invalid number for " + kind);
-        }
-        if (copy < 1 || copy > kind.copies) {
-            throw new IllegalArgumentException("Invalid copy for " + kind);
         }
     }
 

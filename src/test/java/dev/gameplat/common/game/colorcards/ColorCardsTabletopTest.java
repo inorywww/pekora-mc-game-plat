@@ -59,7 +59,10 @@ public class ColorCardsTabletopTest {
                 "none/wild/1", "blue/4/1", "red/7/1"));
         for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
         var random = RoundRandom.scripted(42, List.of(20, 10), ids, 20, List.of());
-        var session = ColorCardsSession.start(TABLE, MEMBERS, Map.of(), random, () -> 0L, () -> {});
+        long[] clock = {0L};
+        var session = ColorCardsSession.start(TABLE, MEMBERS, Map.of(), random, () -> clock[0], () -> {});
+        clock[0] += 2_000L;
+        assertTrue(session.tick());
         play(session, A, "red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1");
         play(session, B, "red/8/1");
         play(session, A, "red/5/1");

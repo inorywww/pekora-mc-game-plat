@@ -652,7 +652,10 @@ public class PersistenceAndSeatControlTest {
         room.join(P1, 0);
         room.join(P2, 2);
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
-        return ColorCardsGame.start(room.members(), RoundRandom.seeded(seed, seats), () -> now);
+        var game = ColorCardsGame.start(room.members(), RoundRandom.seeded(seed, seats), () -> now);
+        now += 2_000L;
+        assertTrue(game.tick());
+        return game;
     }
 
     private ColorCardsGame startTwoPlayer(List<String> prefixIds, List<CardColor> lightningStrikes) {
@@ -665,6 +668,9 @@ public class PersistenceAndSeatControlTest {
         }
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
         var random = RoundRandom.scripted(42L, seats, ids, seats.get(0), lightningStrikes);
-        return ColorCardsGame.start(room.members(), random, () -> now);
+        var game = ColorCardsGame.start(room.members(), random, () -> now);
+        now += 2_000L;
+        assertTrue(game.tick());
+        return game;
     }
 }

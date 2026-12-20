@@ -1,7 +1,10 @@
 package dev.gameplat.common.client;
 
+import dev.gameplat.common.client.colorcards.tabletop.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.tabletop.TabletopScene;
 import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceLocation;
@@ -14,14 +17,32 @@ import java.util.Optional;
 public final class ClientTabletops {
     private record Location(ResourceLocation dimension, BlockPos center) {}
 
-    private static final Map<Location, ColorCardsTabletop> TABLES = new HashMap<>();
+    private static final Map<Location, TabletopPlayback> TABLES = new HashMap<>();
     private static Connection connection;
     private static long lastSequence;
 
     private ClientTabletops() {}
 
     public static Optional<ColorCardsTabletop> at(ResourceLocation dimension, BlockPos center) {
-        return Optional.ofNullable(TABLES.get(new Location(dimension, center)));
+        return Optional.ofNullable(TABLES.get(new Location(dimension, center))).map(TabletopPlayback::latest);
+    }
+
+    public static Optional<TabletopScene> sceneAt(ResourceLocation dimension, BlockPos center) {
+        return sceneAt(dimension, center, Util.getMillis());
+    }
+
+    static Optional<TabletopScene> sceneAt(ResourceLocation dimension, BlockPos center, long now) {
+        var playback = TABLES.get(new Location(dimension, center));
+        return playback == null ? Optional.empty() : Optional.of(playback.scene(now));
+    }
+
+    public static Optional<TabletopPlayback.Frame> playbackAt(ResourceLocation dimension, BlockPos center) {
+        return playbackAt(dimension, center, Util.getMillis());
+    }
+
+    static Optional<TabletopPlayback.Frame> playbackAt(ResourceLocation dimension, BlockPos center, long now) {
+        var playback = TABLES.get(new Location(dimension, center));
+        return playback == null ? Optional.empty() : playback.sample(now);
     }
 
     public static void connect(Connection next) {
@@ -30,17 +51,25 @@ public final class ClientTabletops {
     }
 
     public static void receive(Connection source, ResourceLocation currentDimension, TabletopUpdate update) {
+        receive(source, currentDimension, update, Util.getMillis());
+    }
+
+    static void receive(Connection source, ResourceLocation currentDimension, TabletopUpdate update, long now) {
         // 所有桌子共用同一条有序下行通道。移除后也保留序号，防止旧包复活桌面。
         if (connection == null || source != connection || update.sequence() <= lastSequence) return;
+        // 缺包时无法判断是哪桌少了前置状态。保留各桌静态快照，分别等下一包重新对齐。
+        boolean gap = update.sequence() != lastSequence + 1;
+        if (gap) TABLES.values().forEach(TabletopPlayback::interrupt);
         lastSequence = update.sequence();
         var key = update.key();
         if (!key.dimension().equals(currentDimension)) return;
         var location = new Location(key.dimension(), key.center());
         if (update.tabletop().isPresent()) {
             // TabletopUpdate 构造时已核对快照与包头的桌 ID 和局 ID。
-            TABLES.put(location, update.tabletop().get());
+            TABLES.computeIfAbsent(location, ignored -> new TabletopPlayback())
+                    .receive(update.tabletop().get(), update.actions(), now, update.opening() && !gap);
         } else {
-            var current = TABLES.get(location);
+            var current = at(key.dimension(), key.center()).orElse(null);
             if (current != null && current.tableId().equals(key.tableId())
                     && current.roundId().equals(key.roundId())) {
                 TABLES.remove(location);

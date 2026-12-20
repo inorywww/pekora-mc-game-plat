@@ -4,6 +4,7 @@ import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static dev.gameplat.engine.games.colorcards.ColorCardsRound.Result.*;
@@ -88,7 +89,14 @@ public class LightningResponseTest {
         assertEquals(8, round.penaltyAmount());
         assertTrue(round.awaitingLightning());
         var hit = round.current().orElseThrow();
-        assertEquals(WON, play(round, A, SHIELD));
+        var events = new ArrayList<PublicAction.Event>();
+        assertEquals(WON, round.collect(events, () -> round.play(A.playerId(), hit, List.of(SHIELD))));
+        assertEquals(List.of(new PublicAction.Played(A.seatId(), NONE, CardKind.SHIELD, Card.NO_NUMBER),
+                new PublicAction.RoundEnded(round.winner())), events);
+        events.clear();
+        assertEquals(REJECTED, round.collect(events, () -> round.play(A.playerId(), hit, List.of(SHIELD))));
+        assertFalse(round.collect(events, round::tick));
+        assertTrue(events.isEmpty());
         var piles = PublicPiles.from(round);
         assertEquals(CardKind.WILD_DRAW_FOUR, piles.kind());
         assertEquals(RED, piles.faceColor());

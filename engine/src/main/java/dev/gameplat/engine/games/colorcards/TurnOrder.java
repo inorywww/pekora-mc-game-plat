@@ -70,9 +70,17 @@ final class TurnOrder {
         return true;
     }
 
+    int nextSeat() {
+        return seats.next(current.seat(), clockwise);
+    }
+
+    int previousSeat() {
+        return seats.next(current.seat(), !clockwise);
+    }
+
     Turn advance(boolean skipped) {
         bonus = false;
-        int next = seats.next(current.seat(), clockwise);
+        int next = nextSeat();
         current = new Turn(current.number() + 1, next, skipped);
         return current;
     }

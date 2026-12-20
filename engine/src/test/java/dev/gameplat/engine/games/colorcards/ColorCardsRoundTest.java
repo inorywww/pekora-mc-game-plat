@@ -145,7 +145,7 @@ public class ColorCardsRoundTest {
             if (!order.contains(card)) order.add(card);
         }
         var random = RoundRandom.scripted(42, seats.clockwise(), order.stream().map(Card::id).toList(), 2, List.of());
-        return new ColorCardsRound(new UUID(1, 1), seats, random);
+        return RoundFixture.prepared(new UUID(1, 1), seats, random, DecisionTimeout.MONOTONIC_MILLIS);
     }
 
     private static Card blue(int number) {

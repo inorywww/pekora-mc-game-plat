@@ -43,6 +43,8 @@ public class ColorCardsPersistenceTest {
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
         var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "A", P2, "B"),
                 RoundRandom.seeded(17L, seats), () -> now[0], () -> {});
+        now[0] += 2_000L;
+        assertTrue(session.tick());
         int actor = session.view(null).table().orElseThrow().actingSeat();
         boolean first = actor == seats.get(0);
         now[0] = 12_000;
@@ -103,6 +105,8 @@ public class ColorCardsPersistenceTest {
         var dirtyCount = new AtomicInteger();
         var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
                 random, () -> clock[0], room::resetReadiness);
+        clock[0] += 2_000L;
+        assertTrue(session.tick());
 
         // P1 出万能摸四进入选色，消耗 4 秒后，P2 离线由 P3 替补（记录新名字和跨席历史）。
         var tok = session.view(P1).personal().orElseThrow().decision().orElseThrow().token();
@@ -265,6 +269,8 @@ public class ColorCardsPersistenceTest {
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
         var session = ColorCardsSession.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
                 RoundRandom.scripted(77L, seats, ids, seats.get(0), List.of()), () -> clock[0], () -> {});
+        clock[0] += 2_000L;
+        assertTrue(session.tick());
 
         // 1. 构造旧版 NBT：将牌库顶 red/9/1 移入席位 0 手牌，并写入 DrawnChoice + Timeout="keep"。
         CompoundTag legacyNbt = ColorCardsNbt.write(session);

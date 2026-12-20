@@ -47,7 +47,7 @@ public class RoundDrawTest {
         }
         var round = RoundFixture.start(members, prefix, "red/7/1", "none/wild/1");
         assertEquals(3, round.turn().number());
-        assertEquals(1, round.current().orElseThrow().number());
+        assertEquals(2, round.current().orElseThrow().number()); // 序号 1 由服务端准备期占用。
         assertEquals(RoundFixture.C.seatId(), round.turn().seat());
         assertEquals("red/7/1", round.hand(2).get(7).id());
         assertEquals("none/wild/1", round.hand(0).get(7).id());
@@ -140,6 +140,6 @@ public class RoundDrawTest {
             if (!ids.contains(card.id())) ids.add(card.id());
         }
         var random = RoundRandom.scripted(42, seats.clockwise(), ids, 2, List.of());
-        return new ColorCardsRound(new UUID(1, 1), seats, random);
+        return RoundFixture.prepared(new UUID(1, 1), seats, random, DecisionTimeout.MONOTONIC_MILLIS);
     }
 }

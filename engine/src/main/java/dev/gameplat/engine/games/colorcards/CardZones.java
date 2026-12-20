@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** 只负责实体牌的归属，出牌合法性和效果顺序由对局决定。 */
 final class CardZones {
@@ -126,6 +127,10 @@ final class CardZones {
     }
 
     List<Card> draw(int seat, int count) {
+        return draw(seat, count, ignored -> {});
+    }
+
+    List<Card> draw(int seat, int count, Consumer<PublicAction.Event> emit) {
         if (count < 0) {
             throw new IllegalArgumentException("Negative draw count");
         }
@@ -136,8 +141,12 @@ final class CardZones {
             if (stock.isEmpty()) {
                 stock.addAll(random.reshuffle(discards));
                 discards.clear();
+                emit.accept(new PublicAction.Recycled(stock.size()));
             }
-            drawn.add(stock.removeFirst());
+            // 每段只从当前牌堆取，恰好摸完时不提前触发下一次洗牌。
+            int batch = Math.min(count - drawn.size(), stock.size());
+            for (int i = 0; i < batch; i++) drawn.add(stock.removeFirst());
+            emit.accept(new PublicAction.Drew(seat, batch));
         }
         hand.addAll(drawn);
         return List.copyOf(drawn);

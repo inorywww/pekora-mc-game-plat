@@ -5,6 +5,7 @@ import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
@@ -25,7 +26,10 @@ public class CardZonesTest {
             zones.settleOnTop(card);
         }
         zones.verifyOwnership();
-        List<Card> drawn = zones.draw(1, 12);
+        var events = new ArrayList<PublicAction.Event>();
+        List<Card> drawn = zones.draw(1, 12, events::add);
+        assertEquals(List.of(new PublicAction.Drew(1, 5), new PublicAction.Recycled(7),
+                new PublicAction.Drew(1, 7)), events);
         assertEquals(deck.subList(117, 122), drawn.subList(0, 5));
         assertEquals(new HashSet<>(deck.subList(0, 7)), new HashSet<>(drawn.subList(5, 12)));
         assertEquals(drawn, zones.hand(1));
@@ -50,10 +54,14 @@ public class CardZonesTest {
         zones.beginPlay(3, List.of(pending));
         zones.verifyOwnership();
 
-        assertEquals(List.of(number), zones.draw(1, 12));
+        var events = new ArrayList<PublicAction.Event>();
+        assertEquals(List.of(number), zones.draw(1, 12, events::add));
+        assertEquals(List.of(new PublicAction.Recycled(1), new PublicAction.Drew(1, 1)), events);
         assertEquals(clear, zones.top().orElseThrow());
         assertEquals(bolt, zones.lightning().orElseThrow());
-        assertTrue(zones.draw(1, 1).isEmpty());
+        events.clear();
+        assertTrue(zones.draw(1, 1, events::add).isEmpty());
+        assertTrue(events.isEmpty());
         zones.verifyOwnership();
 
         zones.expireLightning();
@@ -61,6 +69,23 @@ public class CardZonesTest {
         assertEquals(List.of(bolt), zones.draw(1, 2));
         zones.settleOnTop(pending);
         assertEquals(List.of(clear), zones.draw(1, 2));
+        zones.verifyOwnership();
+    }
+
+    @Test
+    public void exactDrawWaitsForNextRequestAndRecyclesTheWholeDiscardPool() {
+        zones.draw(3, 121);
+        for (Card card : deck.subList(0, 5)) {
+            zones.beginPlay(3, List.of(card));
+            zones.settleOnTop(card);
+        }
+        var events = new ArrayList<PublicAction.Event>();
+        zones.draw(1, 1, events::add);
+        assertEquals(List.of(new PublicAction.Drew(1, 1)), events);
+        events.clear();
+        zones.draw(1, 1, events::add);
+        assertEquals(List.of(new PublicAction.Recycled(4), new PublicAction.Drew(1, 1)), events);
+        assertEquals(3, zones.stockSize());
         zones.verifyOwnership();
     }
 
