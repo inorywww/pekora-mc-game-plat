@@ -9,15 +9,15 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.ComboK
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
-import dev.gameplat.engine.games.colorcards.PublicAction;
-import dev.gameplat.engine.games.colorcards.PublicAction.AnnouncedOne;
-import dev.gameplat.engine.games.colorcards.PublicAction.Drew;
-import dev.gameplat.engine.games.colorcards.PublicAction.Played;
-import dev.gameplat.engine.games.colorcards.PublicPiles;
-import dev.gameplat.engine.games.colorcards.PublicTurn;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.AnnouncedOne;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Played;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
+import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 

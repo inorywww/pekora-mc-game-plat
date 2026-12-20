@@ -1,5 +1,7 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+
 import java.util.function.BooleanSupplier;
 import java.util.function.IntPredicate;
 

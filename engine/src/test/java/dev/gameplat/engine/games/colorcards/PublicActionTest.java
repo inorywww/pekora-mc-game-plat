@@ -1,7 +1,8 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.PublicAction.*;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
 import org.junit.Test;
 
 import java.util.ArrayList;

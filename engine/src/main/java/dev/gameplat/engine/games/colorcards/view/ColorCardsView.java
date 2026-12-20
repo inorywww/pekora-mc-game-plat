@@ -1,4 +1,4 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.view;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;

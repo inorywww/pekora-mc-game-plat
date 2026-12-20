@@ -7,10 +7,10 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.Strike
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
-import dev.gameplat.engine.games.colorcards.CardEffect.ShieldUse;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.ShieldUse;
 import dev.gameplat.engine.room.GameRoom.Member;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -146,7 +146,7 @@ public class FourSeatSpecialEffectsTest {
                     if (chosen.isPresent()) {
                         assertTrue(session.play(u, d.token(), List.of(chosen.get().id())).accepted());
                     } else {
-                        assertTrue(session.act(u, d.token(), dev.gameplat.engine.games.colorcards.ColorCardsView.Action.DRAW).accepted());
+                        assertTrue(session.act(u, d.token(), dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.DRAW).accepted());
                     }
                     t = dispatch(session, tracker, playback, t + 1_000L);
                     break;

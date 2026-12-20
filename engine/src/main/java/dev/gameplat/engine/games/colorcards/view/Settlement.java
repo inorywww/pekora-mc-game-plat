@@ -1,5 +1,6 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.view;
 
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.stats.MatchRecord;
 
 import java.util.HashMap;
@@ -29,7 +30,7 @@ public record Settlement(UUID roundId, List<Entry> entries) {
         return new MatchRecord<>(ColorCards.GAME.id(), roundId, results);
     }
 
-    static Settlement finish(UUID id, List<ColorCardsView.Seat> seats, OptionalInt winner) {
+    public static Settlement finish(UUID id, List<ColorCardsView.Seat> seats, OptionalInt winner) {
         return new Settlement(id, seats.stream().map(seat -> {
             Outcome result = winner.isEmpty() ? Outcome.DRAW
                     : winner.getAsInt() == seat.seat() ? Outcome.WIN : Outcome.LOSS;

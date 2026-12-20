@@ -1,7 +1,7 @@
 package dev.gameplat.common.game.colorcards.session;
 
-import dev.gameplat.engine.games.colorcards.PublicAction;
-import dev.gameplat.engine.games.colorcards.PublicAction.Drew;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
 import org.junit.Test;
 
 import java.util.Collections;

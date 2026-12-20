@@ -1,7 +1,7 @@
 package dev.gameplat.common.game.colorcards.network.update;
 
-import dev.gameplat.engine.games.colorcards.ColorCardsLeaderboard;
-import dev.gameplat.engine.games.colorcards.ColorCardsStats;
+import dev.gameplat.engine.games.colorcards.stats.ColorCardsLeaderboard;
+import dev.gameplat.engine.games.colorcards.stats.ColorCardsStats;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;

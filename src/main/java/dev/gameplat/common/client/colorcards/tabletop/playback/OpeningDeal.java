@@ -4,7 +4,7 @@ import dev.gameplat.common.client.colorcards.tabletop.animation.CardFlight;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
-import dev.gameplat.engine.games.colorcards.PublicPiles;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 
 import java.util.ArrayList;
 import java.util.List;

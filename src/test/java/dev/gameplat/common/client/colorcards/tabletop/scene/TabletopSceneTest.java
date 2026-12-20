@@ -6,11 +6,11 @@ import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
-import dev.gameplat.engine.games.colorcards.CardEffect;
-import dev.gameplat.engine.games.colorcards.PublicAction;
-import dev.gameplat.engine.games.colorcards.PublicAction.*;
-import dev.gameplat.engine.games.colorcards.PublicPiles;
-import dev.gameplat.engine.games.colorcards.PublicTurn;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
+import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import net.minecraft.core.Direction;
 import org.junit.Test;
 

@@ -2,13 +2,13 @@ package dev.gameplat.common.game.colorcards.session;
 
 import dev.gameplat.common.game.colorcards.persistence.TableMatchStorage;
 import dev.gameplat.common.game.colorcards.stats.AccountingFixture;
-import dev.gameplat.engine.games.colorcards.ColorCards;
-import dev.gameplat.engine.games.colorcards.ColorCardsView;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
-import dev.gameplat.engine.games.colorcards.Settlement;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 import dev.gameplat.engine.room.GameRoom;
 import org.junit.Rule;
 import org.junit.Test;
@@ -20,9 +20,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.DRAW;
-import static dev.gameplat.engine.games.colorcards.Settlement.Outcome.LOSS;
-import static dev.gameplat.engine.games.colorcards.Settlement.Outcome.WIN;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.DRAW;
+import static dev.gameplat.engine.games.colorcards.view.Settlement.Outcome.LOSS;
+import static dev.gameplat.engine.games.colorcards.view.Settlement.Outcome.WIN;
 import static org.junit.Assert.*;
 
 public class ColorCardsSessionTest {

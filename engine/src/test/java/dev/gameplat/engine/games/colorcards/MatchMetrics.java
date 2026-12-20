@@ -2,6 +2,7 @@ package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 
 import java.util.List;
 

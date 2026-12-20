@@ -1,4 +1,4 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.stats;
 
 import java.util.ArrayList;
 import java.util.Comparator;

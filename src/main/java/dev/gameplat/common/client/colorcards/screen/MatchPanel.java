@@ -7,7 +7,7 @@ import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Table;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;

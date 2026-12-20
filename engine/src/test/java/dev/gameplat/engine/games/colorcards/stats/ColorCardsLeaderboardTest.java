@@ -1,4 +1,4 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.stats;
 
 import org.junit.Test;
 
@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.ColorCardsLeaderboard.query;
+import static dev.gameplat.engine.games.colorcards.stats.ColorCardsLeaderboard.query;
 import static org.junit.Assert.*;
 
 public class ColorCardsLeaderboardTest {

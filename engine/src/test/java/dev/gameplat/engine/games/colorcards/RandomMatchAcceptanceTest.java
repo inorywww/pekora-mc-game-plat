@@ -1,14 +1,16 @@
 package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.ColorCardsRound.Result;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.RoundDecisions.Window;
-import dev.gameplat.engine.games.colorcards.Settlement.Outcome;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
+import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
@@ -23,8 +25,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static dev.gameplat.engine.games.colorcards.ColorCardsRound.Result.REJECTED;
-import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.*;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
 import static org.junit.Assert.*;
 
 /**

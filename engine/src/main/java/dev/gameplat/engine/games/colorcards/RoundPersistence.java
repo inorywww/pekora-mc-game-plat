@@ -1,0 +1,254 @@
+package dev.gameplat.engine.games.colorcards;
+
+import dev.gameplat.engine.games.colorcards.RoundState.PendingEffect;
+import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.DrawPenalty;
+import dev.gameplat.engine.games.colorcards.rules.SinglePlay;
+import dev.gameplat.engine.games.colorcards.rules.TableColors;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
+import java.util.function.LongSupplier;
+
+/** 快照转换只使用稳定的牌 ID。先校验旧窗口，再按当前规则迁移。 */
+final class RoundPersistence {
+    private RoundPersistence() {}
+
+    record Loaded(RoundSeats seats, RoundState state) {}
+
+    static Loaded restore(ColorCardsSave save, LongSupplier clockMillis) throws SnapshotException {
+        if (save == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Snapshot is null");
+        }
+        if (save.formatVersion() != ColorCardsSave.FORMAT_VERSION) {
+            throw new SnapshotException(SnapshotException.Reason.UNSUPPORTED_VERSION,
+                    "Unsupported snapshot format version: " + save.formatVersion());
+        }
+        if (save.roundId() == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Missing roundId");
+        }
+
+        Map<String, Card> index = new HashMap<>();
+        for (Card card : StandardDeck.cards()) index.put(card.id(), card);
+
+        List<Integer> clockwise = new ArrayList<>(save.seats().size());
+        Map<Integer, UUID> operators = new HashMap<>();
+        Map<Integer, List<Card>> hands = new HashMap<>();
+        for (var seatState : save.seats()) {
+            if (seatState == null) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Null seat state");
+            }
+            clockwise.add(seatState.seat());
+            operators.put(seatState.seat(), seatState.operator().orElse(null));
+            List<Card> hand = new ArrayList<>(seatState.hand().size());
+            for (String cardId : seatState.hand()) hand.add(resolveCard(index, cardId));
+            hands.put(seatState.seat(), hand);
+        }
+        RoundSeats seats = RoundSeats.restore(clockwise, operators, save.seatHistory());
+        RoundRandom random = RoundRandom.restored(seats.clockwise(),
+                save.shuffleSeed(), save.lightningSeed(), save.colorChoiceSeed());
+
+        List<Card> stock = new ArrayList<>(save.stock().size());
+        for (String cardId : save.stock()) stock.add(resolveCard(index, cardId));
+        List<Card> discards = new ArrayList<>(save.discards().size());
+        for (String cardId : save.discards()) discards.add(resolveCard(index, cardId));
+        Card top = resolveCard(index, save.topCard());
+        Card lightningCard = null;
+        if (save.lightningCard().isPresent()) {
+            lightningCard = resolveCard(index, save.lightningCard().get());
+            if (lightningCard.kind() != CardKind.LIGHTNING) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                        "Lightning slot holds non-lightning card: " + lightningCard.id());
+            }
+        }
+        CardZones zones = CardZones.restore(random, hands, stock, discards, top, lightningCard);
+
+        TableColors colors;
+        DrawPenalty penalty;
+        try {
+            colors = new TableColors(save.currentColor(), save.lightningColor());
+            penalty = new DrawPenalty(save.penaltyAmount());
+        } catch (RuntimeException ex) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, ex.getMessage());
+        }
+
+        TurnOrder turns = TurnOrder.restore(seats, save.turnNumber(), save.actingSeat(),
+                save.turnSkipped(), save.clockwise(), save.bonus());
+        Lightning lightning = Lightning.restore(zones, random, save.lightningPower(), save.lightningHit());
+
+        PendingEffect pending = null;
+        if (save.pendingWild().isPresent()) {
+            var pw = save.pendingWild().get();
+            Card card = resolveCard(index, pw.cardId());
+            if ((card.kind() != CardKind.WILD && card.kind() != CardKind.WILD_DRAW_FOUR)
+                    || pw.seat() != save.actingSeat() || !card.equals(top)) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                        "Inconsistent pending wild effect: " + pw);
+            }
+            pending = new PendingEffect(pw.seat(), card);
+        }
+
+        boolean hasDrawnChoice = save.drawnChoice().isPresent();
+        if (hasDrawnChoice) {
+            Card drawn = resolveCard(index, save.drawnChoice().get());
+            // 旧版只有刚摸到的牌可以单出时才会开启 KEEP。
+            if (!zones.hand(save.actingSeat()).contains(drawn)
+                    || !SinglePlay.matches(top, colors, drawn, zones.lightning().isPresent())) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                        "Invalid drawn choice card: " + drawn.id());
+            }
+        }
+
+        boolean stalemate = save.stalemate();
+        OptionalInt winner = save.winner();
+        if (stalemate && winner.isPresent()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Cannot be both stalemate and winner");
+        }
+        if (winner.isPresent()) {
+            int winSeat = winner.getAsInt();
+            if (!seats.contains(winSeat) || zones.handSize(winSeat) != 0) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid winner seat: " + winSeat);
+            }
+        }
+        boolean settled = stalemate || winner.isPresent();
+        if (settled && (hasDrawnChoice || pending != null)) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Settled round cannot carry pending wild or drawn choice");
+        }
+        if (!settled && save.openDecision().isPresent() && save.openDecision().get().seat() != save.actingSeat()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Open decision seat does not match acting seat");
+        }
+        RoundDecisions decisions = RoundDecisions.restore(save.roundId(), seats, zones, clockMillis,
+                save.decisionSequence(), save.openDecision(), settled);
+
+        RoundState state = new RoundState(random, turns, zones, decisions, lightning, colors,
+                pending, penalty, stalemate, winner);
+        if (!settled) {
+            DecisionTimeout openKind = decisions.currentTimeout().orElseThrow(() ->
+                    new SnapshotException(SnapshotException.Reason.CORRUPTED, "Active round missing decision timeout"));
+            validateOpenState(state, openKind, hasDrawnChoice);
+            migrateLegacyDecision(state, openKind);
+        }
+        return new Loaded(seats, state);
+    }
+
+    private static void validateOpenState(RoundState state, DecisionTimeout openKind, boolean hasDrawnChoice)
+            throws SnapshotException {
+        if (hasDrawnChoice != (openKind == DecisionTimeout.KEEP)) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Inconsistent drawnChoice with timeout kind: " + openKind.key);
+        }
+        PenaltyResponse expectedResponse = state.response();
+        // 恢复和正常开窗共用反制候选规则，避免有牌可防时误用无反制短时限。
+        if (expectedResponse != PenaltyResponse.NONE && openKind != state.responseTimeout()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Penalty window conflicts with available defenses");
+        }
+        boolean valid = switch (openKind) {
+            case PREPARING -> state.turns.current().number() == 1 && state.turns.clockwise() && !state.turns.bonus()
+                    && !state.turns.current().skipped() && state.pending() == null && !state.penalty().active()
+                    && state.lightning.power() == 0 && state.top().color() != CardColor.NONE
+                    && state.colors().equals(TableColors.opening(state.top())) && state.zones.discardPileSize() == 1
+                    && state.random.seats().stream().allMatch(seat -> state.zones.handSize(seat) == RoundOpening.HAND_SIZE);
+            case KEEP, NORMAL -> state.pending() == null && !state.turns.bonus() && !state.turns.current().skipped()
+                    && expectedResponse == PenaltyResponse.NONE;
+            case BONUS -> state.pending() == null && state.turns.bonus() && !state.turns.current().skipped()
+                    && expectedResponse == PenaltyResponse.NONE;
+            case COLOR -> state.pending() != null && !state.turns.current().skipped() && !state.lightning.hit();
+            case ORDINARY, UNDEFENDED_ORDINARY -> state.pending() == null && !state.turns.bonus()
+                    && !state.turns.current().skipped() && expectedResponse == PenaltyResponse.ORDINARY;
+            case LIGHTNING, UNDEFENDED_LIGHTNING -> state.pending() == null && !state.turns.bonus()
+                    && expectedResponse == PenaltyResponse.LIGHTNING;
+        };
+        if (!valid) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
+                    "Open decision " + openKind.key + " conflicts with round state");
+        }
+    }
+
+    private static void migrateLegacyDecision(RoundState state, DecisionTimeout openKind) {
+        var flow = new TurnProgression(state);
+        int seat = state.turns.current().seat();
+        switch (openKind) {
+            case KEEP -> {
+                // 旧版摸后选择已将牌放入手牌，按新规直接保留并推进一次，不重复摸牌。
+                state.decisions.clearForMigration();
+                flow.advance(false);
+            }
+            case NORMAL -> {
+                if (!state.hasPlay(seat)) {
+                    // 旧版无合法牌时曾停在普通窗口等待手动摸牌，按新规自动摸牌并推进。
+                    state.decisions.clearForMigration();
+                    flow.resumeTurn();
+                }
+            }
+            case BONUS -> {
+                if (!state.hasPlay(seat)) {
+                    // 旧版双人反转奖励无合法单牌时曾停在 10 秒窗口，按新规自动放弃且不摸牌。
+                    state.decisions.clearForMigration();
+                    flow.advance(false);
+                }
+            }
+            case PREPARING, COLOR, ORDINARY, UNDEFENDED_ORDINARY, LIGHTNING, UNDEFENDED_LIGHTNING -> {}
+        }
+    }
+
+    private static Card resolveCard(Map<String, Card> index, String id) throws SnapshotException {
+        if (id == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Null card ID");
+        }
+        Card card = index.get(id);
+        if (card == null) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Unknown card ID: " + id);
+        }
+        return card;
+    }
+
+    static ColorCardsSave exportSave(RoundState state, UUID roundId, RoundSeats seats) {
+        List<ColorCardsSave.SeatState> seatStates = seats.clockwise().stream()
+                .map(seat -> new ColorCardsSave.SeatState(seat, Optional.ofNullable(seats.player(seat)),
+                        state.zones.hand(seat).stream().map(Card::id).toList()))
+                .toList();
+        return new ColorCardsSave(
+                ColorCardsSave.FORMAT_VERSION,
+                roundId,
+                seatStates,
+                seats.boundHistory(),
+                state.zones.stock().stream().map(Card::id).toList(),
+                state.zones.discards().stream().map(Card::id).toList(),
+                state.top().id(),
+                state.zones.lightning().map(Card::id),
+                state.colors().current(),
+                state.colors().lightning(),
+                state.turns.current().number(),
+                state.turns.current().seat(),
+                state.turns.current().skipped(),
+                state.turns.clockwise(),
+                state.turns.bonus(),
+                state.penalty().amount(),
+                state.lightning.power(),
+                state.lightning.hit(),
+                state.pending() == null ? Optional.empty()
+                        : Optional.of(new ColorCardsSave.PendingWild(state.pending().seat(), state.pending().card().id())),
+                Optional.empty(),
+                state.decisions.sequence(),
+                state.decisions.exportOpenDecision(),
+                state.random.shuffleSeed(),
+                state.random.lightningSeed(),
+                state.random.colorChoiceSeed(),
+                state.stalemate(),
+                state.winner()
+        );
+    }
+}

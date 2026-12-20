@@ -1,5 +1,6 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;

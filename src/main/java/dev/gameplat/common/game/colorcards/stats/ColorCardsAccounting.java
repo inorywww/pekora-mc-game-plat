@@ -2,8 +2,8 @@ package dev.gameplat.common.game.colorcards.stats;
 
 import com.mojang.logging.LogUtils;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
-import dev.gameplat.engine.games.colorcards.ColorCards;
-import dev.gameplat.engine.games.colorcards.Settlement.Outcome;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
 import dev.gameplat.engine.stats.MatchLedger.Status;
 import dev.gameplat.engine.stats.MatchRecord;
 import net.minecraft.nbt.NbtIo;

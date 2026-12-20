@@ -1,8 +1,14 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
+import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import dev.gameplat.engine.room.GameRoom.Member;
 
 import java.util.ArrayList;
@@ -74,11 +80,11 @@ public final class ColorCardsGame {
     }
 
     public Optional<PublicTurn> publicTurn() {
-        return PublicTurn.from(round);
+        return RoundViews.turn(round);
     }
 
     public PublicPiles publicPiles() {
-        return PublicPiles.from(round);
+        return RoundViews.piles(round);
     }
 
     public ColorCardsView view(UUID viewer) {

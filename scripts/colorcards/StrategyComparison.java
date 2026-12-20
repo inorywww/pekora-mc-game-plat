@@ -1,10 +1,12 @@
 package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.ColorCardsRound.Result;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.RoundDecisions.Window;
-import dev.gameplat.engine.games.colorcards.Settlement.Outcome;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
+import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -22,7 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static dev.gameplat.engine.games.colorcards.ColorCardsRound.Result.REJECTED;
-import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
 
 /** 新旧引擎分别编译，同一组座位、种子和模拟策略共享一套驱动。 */
 public final class StrategyComparison {

@@ -4,12 +4,12 @@ import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.Presence;
-import dev.gameplat.engine.games.colorcards.PublicTurn;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
+import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import dev.gameplat.engine.room.GameRoom.Member;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -23,8 +23,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.DRAW;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.DRAW;
 import static org.junit.Assert.*;
 
 public class PublicTabletopStateTest {

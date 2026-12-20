@@ -1,7 +1,7 @@
 package dev.gameplat.common.game.colorcards.view;
 
-import dev.gameplat.engine.games.colorcards.ColorCardsView;
-import dev.gameplat.engine.games.colorcards.Settlement;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 

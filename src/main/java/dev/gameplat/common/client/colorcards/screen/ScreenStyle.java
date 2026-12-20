@@ -7,10 +7,10 @@ import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKin
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Table;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;

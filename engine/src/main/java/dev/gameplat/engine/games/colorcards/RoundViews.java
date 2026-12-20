@@ -1,16 +1,21 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.ColorCardsView.*;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.rules.SinglePlay;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.*;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
+import dev.gameplat.engine.games.colorcards.view.PublicTurn;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
 
 final class RoundViews {
     private RoundViews() {}
@@ -65,5 +70,33 @@ final class RoundViews {
         }
         if (!playable.isEmpty()) actions.add(PLAY);
         return new Decision(token, actions, playable, combinations, List.of());
+    }
+
+    static PublicPiles piles(ColorCardsRound round) {
+        var top = round.top();
+        boolean pending = round.awaitingColor();
+        // 闪电单独传递，实际顶牌仍留在原处。自由接色时不要让旧牌提示错误的颜色。
+        boolean wild = top.kind() == CardKind.WILD || top.kind() == CardKind.WILD_DRAW_FOUR;
+        if (round.colors().current() == CardColor.NONE
+                && (top.color() != CardColor.NONE || (wild && !pending && round.winner().isEmpty()))) {
+            return new PublicPiles(round.stockSize(), round.discardPileSize(),
+                    CardKind.LIGHTNING, -1, CardColor.NONE, false);
+        }
+        CardColor color = switch (top.kind()) {
+            // 等待选色时仍保存着先前的牌色，不能用它绘制新牌。
+            case WILD, WILD_DRAW_FOUR -> pending ? CardColor.NONE : round.colors().current();
+            case SHIELD -> round.colors().current();
+            default -> top.color();
+        };
+        return new PublicPiles(round.stockSize(), round.discardPileSize(), top.kind(), top.number(), color, pending);
+    }
+
+    static Optional<PublicTurn> turn(ColorCardsRound round) {
+        // 获胜时场上可能仍有未触发的闪电，结算画面不能继续展示它。
+        if (round.isSettled()) return Optional.empty();
+        Optional<PublicTurn.Bolt> bolt = round.lightningPower() == 0 ? Optional.empty()
+                : Optional.of(new PublicTurn.Bolt(round.lightningPower(), round.colors().lightning(), round.awaitingLightning()));
+        return Optional.of(new PublicTurn(round.turn().seat(), round.preparing(), round.clockwise(),
+                round.penaltyAmount(), bolt));
     }
 }

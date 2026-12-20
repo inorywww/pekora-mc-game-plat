@@ -1,10 +1,10 @@
 package dev.gameplat.engine.games.colorcards.api;
 
 import dev.gameplat.engine.games.colorcards.ColorCardsGame;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
-import dev.gameplat.engine.games.colorcards.PublicAction.Drew;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
 import static org.junit.Assert.*;
 
 public class PreparationTest {

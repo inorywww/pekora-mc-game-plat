@@ -1,8 +1,8 @@
 package dev.gameplat.common.game.colorcards.network.request;
 
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;

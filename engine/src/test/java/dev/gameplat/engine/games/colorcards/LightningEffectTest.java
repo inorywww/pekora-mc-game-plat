@@ -1,6 +1,9 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.LightningEffect.*;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.LightningEffect;
+import dev.gameplat.engine.games.colorcards.event.LightningEffect.*;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 

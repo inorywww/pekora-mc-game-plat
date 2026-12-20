@@ -1,5 +1,8 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 import org.junit.Test;
 
 import java.util.List;

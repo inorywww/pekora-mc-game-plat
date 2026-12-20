@@ -6,7 +6,7 @@ import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableItem;
 import dev.gameplat.common.world.table.TableSpaceBlock;
-import dev.gameplat.engine.games.colorcards.ColorCards;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;

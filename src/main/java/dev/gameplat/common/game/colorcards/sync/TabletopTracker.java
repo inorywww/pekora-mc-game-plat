@@ -3,7 +3,7 @@ package dev.gameplat.common.game.colorcards.sync;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate.Key;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.engine.games.colorcards.PublicAction;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;

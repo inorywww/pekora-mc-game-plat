@@ -38,7 +38,7 @@ public final class RoomPanel {
         g.pose().pushPose();
         g.pose().scale(box.scale(), box.scale(), 1);
         drawContents(mc, g, room, box);
-        if (room.game().equals(dev.gameplat.engine.games.colorcards.ColorCards.GAME.id())) {
+        if (room.game().equals(dev.gameplat.engine.games.colorcards.rules.ColorCards.GAME.id())) {
             LeaderboardPanel.drawOpen(g, mc.font, box);
         }
         g.pose().popPose();

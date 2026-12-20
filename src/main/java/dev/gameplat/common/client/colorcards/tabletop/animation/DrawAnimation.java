@@ -2,11 +2,11 @@ package dev.gameplat.common.client.colorcards.tabletop.animation;
 
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
-import dev.gameplat.engine.games.colorcards.CardEffect;
-import dev.gameplat.engine.games.colorcards.LightningEffect;
-import dev.gameplat.engine.games.colorcards.PublicAction.Drew;
-import dev.gameplat.engine.games.colorcards.PublicAction.Event;
-import dev.gameplat.engine.games.colorcards.PublicAction.Recycled;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.LightningEffect;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Event;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Recycled;
 
 import java.util.List;
 

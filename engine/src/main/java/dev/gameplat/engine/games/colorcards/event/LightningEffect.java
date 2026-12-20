@@ -1,8 +1,9 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.event;
 
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.rules.LightningPower;
 
-import static dev.gameplat.engine.games.colorcards.PublicAction.validateSeat;
+import static dev.gameplat.engine.games.colorcards.event.PublicAction.validateSeat;
 
 /** 雷球按实际经过的席位逐段传递，包括跳过、无牌可出和反转后的回程。 */
 public sealed interface LightningEffect extends PublicAction.Event {
@@ -39,7 +40,7 @@ public sealed interface LightningEffect extends PublicAction.Event {
     }
 
     private static void validatePower(int power) {
-        if (power < Lightning.INITIAL_POWER || power > Lightning.MAX_POWER) {
+        if (!LightningPower.valid(power)) {
             throw new IllegalArgumentException("Invalid lightning power");
         }
     }

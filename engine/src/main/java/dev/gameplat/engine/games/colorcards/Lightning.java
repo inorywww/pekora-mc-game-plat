@@ -2,12 +2,11 @@ package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.rules.LightningPower;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 
 /** 闪电跟随当前回合的席位，实体牌归 CardZones 管理。 */
 final class Lightning {
-    static final int INITIAL_POWER = 2;
-    static final int MAX_POWER = 8;
-
     private final CardZones zones;
     private final RoundRandom random;
     private int power;
@@ -24,7 +23,7 @@ final class Lightning {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                     "Lightning state present without lightning card");
         }
-        if (hasCard && (power < INITIAL_POWER || power > MAX_POWER)) {
+        if (hasCard && !LightningPower.valid(power)) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                     "Invalid lightning power: " + power);
         }
@@ -36,7 +35,7 @@ final class Lightning {
 
     void place(Card card) {
         zones.placeLightning(card);
-        power = INITIAL_POWER;
+        power = LightningPower.INITIAL;
     }
 
     int power() {
@@ -53,7 +52,7 @@ final class Lightning {
         if (hit) throw new IllegalStateException("Unresolved lightning strike");
         CardColor rolled = random.nextLightningColor();
         hit = rolled == target;
-        if (!hit) power = Math.min(MAX_POWER, power + 1);
+        if (!hit) power = Math.min(LightningPower.MAX, power + 1);
         return rolled;
     }
 

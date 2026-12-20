@@ -6,9 +6,9 @@ import dev.gameplat.common.client.colorcards.tabletop.style.LightningStyle;
 import dev.gameplat.common.client.colorcards.tabletop.style.PenaltyStyle;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
-import dev.gameplat.engine.games.colorcards.CardEffect;
-import dev.gameplat.engine.games.colorcards.PublicPiles;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 
 import java.util.List;
 import java.util.Optional;

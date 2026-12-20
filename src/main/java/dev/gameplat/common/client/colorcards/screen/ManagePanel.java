@@ -4,7 +4,7 @@ import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Table;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;

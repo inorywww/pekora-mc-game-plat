@@ -1,7 +1,9 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.view;
 
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.DrawPenalty;
+import dev.gameplat.engine.games.colorcards.rules.LightningPower;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -11,7 +13,7 @@ public record PublicTurn(int seat, boolean preparing, boolean clockwise, int pen
     // 雷球和普通惩罚都属于当前逻辑席位。两者并存时，hit 表示正在先处理雷击。
     public record Bolt(int power, CardColor targetColor, boolean hit) {
         public Bolt {
-            if (power < Lightning.INITIAL_POWER || power > Lightning.MAX_POWER
+            if (!LightningPower.valid(power)
                     || targetColor == null || targetColor == CardColor.NONE) {
                 throw new IllegalArgumentException("Invalid public lightning state");
             }
@@ -25,14 +27,5 @@ public record PublicTurn(int seat, boolean preparing, boolean clockwise, int pen
         if (preparing && (penalized || !clockwise || bolt.isPresent())) {
             throw new IllegalArgumentException("Unresolved opening cannot carry active effects");
         }
-    }
-
-    static Optional<PublicTurn> from(ColorCardsRound round) {
-        // 获胜时场上可能仍有未触发的闪电，结算画面不能继续展示它。
-        if (round.isSettled()) return Optional.empty();
-        Optional<Bolt> bolt = round.lightningPower() == 0 ? Optional.empty()
-                : Optional.of(new Bolt(round.lightningPower(), round.colors().lightning(), round.awaitingLightning()));
-        return Optional.of(new PublicTurn(round.turn().seat(), round.preparing(), round.clockwise(),
-                round.penaltyAmount(), bolt));
     }
 }

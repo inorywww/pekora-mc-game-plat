@@ -5,7 +5,7 @@ import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.SeatEntity;
-import dev.gameplat.engine.games.colorcards.ColorCards;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.forge.network.ColorCardsNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;

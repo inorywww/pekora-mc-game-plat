@@ -1,5 +1,7 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.room.GameRoom.Member;
 
 import java.util.Comparator;

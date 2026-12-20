@@ -1,8 +1,9 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.event;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 
 import java.util.List;
 import java.util.OptionalInt;
@@ -27,7 +28,7 @@ public record PublicAction(List<Event> events) {
             Card.validateFace(color, kind, number);
         }
 
-        static Played fromRevealed(int seat, Card revealed) {
+        public static Played fromRevealed(int seat, Card revealed) {
             return new Played(seat, revealed.color(), revealed.kind(), revealed.number());
         }
     }
@@ -67,7 +68,7 @@ public record PublicAction(List<Event> events) {
         }
     }
 
-    static void validateSeat(int seat) {
+    public static void validateSeat(int seat) {
         // 逻辑席位不等于桌边的 0～3 号椅位。
         if (seat < 0) throw new IllegalArgumentException("Invalid seat");
     }

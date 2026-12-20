@@ -1,8 +1,8 @@
 package dev.gameplat.common.game.colorcards.session;
 
 import dev.gameplat.common.compat.TeamAccess;
-import dev.gameplat.engine.games.colorcards.ColorCards;
 import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom;
 import org.junit.After;
 import org.junit.Test;

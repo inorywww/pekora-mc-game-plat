@@ -1,6 +1,8 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.CardEffect.*;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.*;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 

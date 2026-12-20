@@ -8,10 +8,10 @@ import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.card.CardTextures;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
-import dev.gameplat.engine.games.colorcards.PublicPiles;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
 

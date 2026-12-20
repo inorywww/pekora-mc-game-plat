@@ -35,7 +35,7 @@
 | `common/client` | `room` 房间和榜单 | 榜单共用房间面板的布局、缩放和入口，R7 保留同包。公共状态缓存不散入各绘制类。 |
 | `common/game/colorcards` | `session` 会话及权限、`persistence` 对局存档、`stats` 战绩、`sync` 同步、`view` 视图、`network/request` 请求、`network/update` 更新与编解码 | R8 权限暂随会话。网络内按请求、更新、编解码分类，同包协作紧密的消息与编解码器保留同包。 |
 | `common/world` | `table` 桌子、`seat` 座椅、`room` 房间订阅 | R9 保持物理椅位与游戏逻辑席位分离。桌面、桌边和椅子仍指向同一桌实例。 |
-| `engine/games/colorcards` | 沿用 `card`、`rules`，按依赖提取 `event`、`view`、`save`、`stats` 和回合内部协作组 | R10～R11 保留 ColorCardsGame 入口。回合、决策和效果先按职责拆类，只有消除互相访问后再分为 round、decision、effect 子包。 |
+| `engine/games/colorcards` | `card` 牌、`rules` 规则、`event` 事件、`view` 视图和结算、`save` 存档、`stats` 战绩 | R10～R11 保留 ColorCardsGame 入口。回合、决策和效果先按职责拆类，只有消除互相访问后再分为 round、decision、effect 子包。 |
 | `forge` | 沿用 `registry`、`client`、`network`、`event`、`compat` | 每次移动都检查平台接线和专用服务器类加载。保持可选依赖隔离。 |
 
 #### R2～R6 客户端实现
@@ -50,6 +50,13 @@
 - [会话和权限](src/main/java/dev/gameplat/common/game/colorcards/session)维护对局与待分发动作。每桌每刻通过 drainFrame 一次取走公开动作与开局标志。公开桌面和按接收者裁剪的快照放在 [view](src/main/java/dev/gameplat/common/game/colorcards/view)。编解码器只依赖视图和规则数据。跨包测试使用测试目录下的 SessionFixture 和 AccountingFixture。
 - [桌子](src/main/java/dev/gameplat/common/world/table)通过 TableSeats.Chair 查询朝向，通过 TableMount 跟踪乘客和清理实体。[座椅](src/main/java/dev/gameplat/common/world/seat)处理挂载与换座，成功后回调[房间](src/main/java/dev/gameplat/common/world/room)。RoomViews 管理订阅，MatchPanels 保存按连接、按桌生效的待处理面板请求。FurnitureRegistry 传入座椅实体类型、入座和查桌入口，RoomViews 不依赖 Forge 注册类。
 
+#### R10～R11 四色牌引擎
+
+- [ColorCardsGame](engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsGame.java) 保留对外入口。游戏定义在 rules.ColorCards。LightningPower 统一闪电威力边界，供事件、桌面视图和恢复校验使用。密封事件及其直接实现放在同一 event 包。RoundViews 读取回合并组装公开桌面与个人视图，视图数据不引用内部回合类。
+- [ColorCardsRound](engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsRound.java) 校验操作和分派超时。RoundState 持有本局唯一一套牌区、时钟与决策、随机流、进行中效果、胜负和事件收集器。RoundEffects 处理已通过校验的出牌与选色，TurnProgression 处理罚摸、传雷、跳过和自动摸牌。它们与决策窗口和牌区共用包级访问，保留在同一包。
+- [RoundPersistence](engine/src/main/java/dev/gameplat/engine/games/colorcards/RoundPersistence.java) 负责稳定牌 ID 与运行状态的转换。先检查存档和窗口是否一致，再复用 TurnProgression 迁移旧决策。跨层传递的快照和异常放在 save 包。
+- [策略对照脚本](scripts/colorcards/compare) 对当前和历史版本使用同一份策略。历史版本只调整临时驱动中的视图导入，历史引擎仍从固定提交读取。
+
 #### R1 依赖核对与迁移顺序
 
 基线 `3ae0baa`。使用 JDK 17 的 `jdeps -verbose:class -filter:none` 检查根工程和 engine 的 main、test 编译输出，再对照源码检查包级成员、常量、注册、脚本和测试。字节码检查不覆盖内联常量、字符串路径或运行时行为。
@@ -58,7 +65,7 @@
 2. **R3～R6 桌面**。TabletopEffects 依赖布局、牌堆厚度及场景数据。先在同包按特效拆类，只在共享数据可读时移入 effects。TabletopPlayback、TabletopScene 与 DrawAnimation、ClearAnimation 互相引用。先提取独立的帧输入、通知与轨迹参数，使投影不再接收整个播放队列，再分包。切勿为移动包直接公开投影内部状态。核对 TableRendererRegistration 和 17 个桌面测试源文件。
 3. **R7 输入**。ColorCardsScreen 保留 Minecraft 生命周期和事件转发，分离绘制与按键处理。同一份手牌布局用于显示和命中判定，保留选牌顺序、确认及关闭记录的生命周期。5.3 再改变输入行为。
 4. **R8～R9 服务端**。ColorCardsStatsNbt 随战绩读写迁移。ColorCardsSession 的测试时钟入口及桌面投影存在包级访问，先明确同步需要的只读数据。TabletopUpdate 与 PublicActionCodec、PublicEventCodec 联动。RoomViews 和 ChairInteraction 双向引用，TableSeats 同时识别桌椅方块，先明确座位变更通知和空间查询入口再拆包。保留损坏存档保护及同队校验。
-5. **R10～R11 引擎**。PublicAction.Event 是密封接口，当前无命名 Java 模块，直接实现 CardEffect、LightningEffect 必须和接口同包迁移。LightningEffect 还读取 Lightning 的包内常量。PublicTurn、PublicPiles 和 RoundViews 读取回合内部状态，先分离视图数据与组装逻辑。保留单一回合状态，避免复制可变牌堆。脚本 `scripts/colorcards/compare` 同时编译历史和当前引擎，StrategyComparison 与 current/DrawTracker 依赖包内 ColorCardsRound、RoundDecisions、RoundOpening 等。保留同包适配或按版本分开适配，不能改历史基线来消除差异。用 `bash scripts/colorcards/compare` 复查。
+5. **R10～R11 引擎**。PublicAction.Event 是密封接口，当前无命名 Java 模块，直接实现 CardEffect、LightningEffect 必须和接口同包迁移。R1 时 LightningEffect 读取 Lightning 的包内常量，PublicTurn、PublicPiles 和 RoundViews 读取回合内部状态。迁移时先分离视图数据与组装逻辑。保留单一回合状态，避免复制可变牌堆。脚本 `scripts/colorcards/compare` 同时编译历史和当前引擎，StrategyComparison 与 current/DrawTracker 依赖包内 ColorCardsRound、RoundDecisions、RoundOpening 等。保留同包适配或按版本分开适配，不能改历史基线来消除差异。用 `bash scripts/colorcards/compare` 复查。
 6. **跨层检查**。R1 基线中 engine 未发现引用 MC、Forge 或 common。common 中 CardTextures、ColorCardsStatsData 引用 GamePlat，RoomPanelScreen 调用 ColorCardsNetwork，RoomViews 引用 SeatRegistry（R9 已移除这项依赖）。迁移时检查这些反向依赖，优先通过现有平台入口传入必要能力。Forge 的 RoomNetwork 和 ColorCardsNetwork 有客户端处理入口，现有 AnimationDeterminismAndIsolationTest 明确排除这两个类。不得扩大排除范围来绕过测试，R13 另验独立服启动。
 
 ## 2. 注册与新增游戏

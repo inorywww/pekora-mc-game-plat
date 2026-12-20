@@ -1,7 +1,7 @@
 package dev.gameplat.common.game.colorcards.view;
 
-import dev.gameplat.engine.games.colorcards.PublicPiles;
-import dev.gameplat.engine.games.colorcards.PublicTurn;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
+import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 
 import java.util.List;
 import java.util.Optional;

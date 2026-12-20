@@ -1,6 +1,7 @@
 package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import org.junit.Test;
 
@@ -112,7 +113,7 @@ public class SpecialPlayTest {
                     new PublicAction.RoundEnded(round.winner())), events);
             assertFalse(round.awaitingColor());
             assertTrue(round.current().isEmpty());
-            var piles = PublicPiles.from(round);
+            var piles = RoundViews.piles(round);
             assertEquals(round.top().kind(), piles.kind());
             assertFalse(piles.awaitingColor());
             assertEquals(NONE, piles.faceColor());

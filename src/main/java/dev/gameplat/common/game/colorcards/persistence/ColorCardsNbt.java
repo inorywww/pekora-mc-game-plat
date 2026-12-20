@@ -1,14 +1,14 @@
 package dev.gameplat.common.game.colorcards.persistence;
 
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
-import dev.gameplat.engine.games.colorcards.ColorCards;
-import dev.gameplat.engine.games.colorcards.ColorCardsSave;
-import dev.gameplat.engine.games.colorcards.ColorCardsSave.OpenDecision;
-import dev.gameplat.engine.games.colorcards.ColorCardsSave.PendingWild;
-import dev.gameplat.engine.games.colorcards.ColorCardsSave.SeatState;
-import dev.gameplat.engine.games.colorcards.SnapshotException;
-import dev.gameplat.engine.games.colorcards.SnapshotException.Reason;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.OpenDecision;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.PendingWild;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.SeatState;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;

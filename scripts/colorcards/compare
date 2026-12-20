@@ -13,9 +13,16 @@ trap 'rm -rf "$tmp"' EXIT
 git archive "$baseline" engine/src/main/java | tar -xf - -C "$tmp"
 for version in legacy current; do
     src=engine/src/main/java
-    if [[ $version == legacy ]]; then src="$tmp/$src"; fi
+    driver=scripts/colorcards/StrategyComparison.java
+    if [[ $version == legacy ]]; then
+        src="$tmp/$src"
+        # 历史引擎的视图仍在根包。只适配临时驱动的导入，保留原始引擎和策略。
+        sed '/^import /s/dev\.gameplat\.engine\.games\.colorcards\.view\./dev.gameplat.engine.games.colorcards./' \
+            "$driver" > "$tmp/StrategyComparison.java"
+        driver="$tmp/StrategyComparison.java"
+    fi
     find "$src" -name '*.java' > "$tmp/sources"
     "${java_bin}javac" --release 17 -encoding UTF-8 -d "$tmp/$version" @"$tmp/sources" \
-        scripts/colorcards/*.java scripts/colorcards/"$version"/*.java
+        scripts/colorcards/DrawCounts.java "$driver" scripts/colorcards/"$version"/*.java
     "${java_bin}java" -Xmx512m -cp "$tmp/$version" dev.gameplat.engine.games.colorcards.StrategyComparison "$out/$version.json"
 done

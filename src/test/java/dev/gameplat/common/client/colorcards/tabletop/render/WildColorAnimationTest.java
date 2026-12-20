@@ -5,15 +5,15 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.Penalt
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
-import dev.gameplat.engine.games.colorcards.CardEffect.ColorChosen;
-import dev.gameplat.engine.games.colorcards.CardEffect.PenaltySent;
-import dev.gameplat.engine.games.colorcards.PublicAction;
-import dev.gameplat.engine.games.colorcards.PublicAction.Played;
-import dev.gameplat.engine.games.colorcards.PublicAction.RoundEnded;
-import dev.gameplat.engine.games.colorcards.PublicPiles;
-import dev.gameplat.engine.games.colorcards.PublicTurn;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.ColorChosen;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.PenaltySent;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Played;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.RoundEnded;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
+import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import org.junit.Test;
 
 import java.util.List;

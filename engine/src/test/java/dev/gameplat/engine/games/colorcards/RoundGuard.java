@@ -1,8 +1,9 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
-import dev.gameplat.engine.games.colorcards.Settlement.Entry;
-import dev.gameplat.engine.games.colorcards.Settlement.Outcome;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
+import dev.gameplat.engine.games.colorcards.view.Settlement.Entry;
+import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
 
 import java.util.ArrayList;
 import java.util.List;

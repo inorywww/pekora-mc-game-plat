@@ -1,6 +1,7 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.stats;
 
-import dev.gameplat.engine.games.colorcards.Settlement.Outcome;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
 import dev.gameplat.engine.stats.MatchLedger;
 
 /** 总场次由胜负平推导，不单独维护一个可能不同步的计数。 */

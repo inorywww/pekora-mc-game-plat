@@ -1,11 +1,11 @@
 package dev.gameplat.common.game.colorcards.network.update;
 
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
-import dev.gameplat.engine.games.colorcards.CardEffect.*;
-import dev.gameplat.engine.games.colorcards.LightningEffect.*;
-import dev.gameplat.engine.games.colorcards.PublicAction.*;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.*;
+import dev.gameplat.engine.games.colorcards.event.LightningEffect.*;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.List;

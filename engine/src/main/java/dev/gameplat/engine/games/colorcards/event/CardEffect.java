@@ -1,4 +1,4 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.event;
 
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -6,7 +6,7 @@ import dev.gameplat.engine.games.colorcards.rules.DrawPenalty;
 
 import java.util.Objects;
 
-import static dev.gameplat.engine.games.colorcards.PublicAction.validateSeat;
+import static dev.gameplat.engine.games.colorcards.event.PublicAction.validateSeat;
 
 /** 已生效的公开牌效。跨席动作使用逻辑席位，同席动作只记录本席。 */
 public sealed interface CardEffect extends PublicAction.Event {

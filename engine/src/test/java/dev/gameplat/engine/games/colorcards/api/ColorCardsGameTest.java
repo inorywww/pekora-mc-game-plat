@@ -1,16 +1,16 @@
 package dev.gameplat.engine.games.colorcards.api;
 
-import dev.gameplat.engine.games.colorcards.CardEffect;
 import dev.gameplat.engine.games.colorcards.ColorCardsGame;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
-import dev.gameplat.engine.games.colorcards.LightningEffect;
 import dev.gameplat.engine.games.colorcards.Presence;
-import dev.gameplat.engine.games.colorcards.PublicAction.*;
-import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
-import dev.gameplat.engine.games.colorcards.Settlement;
 import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.LightningEffect;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
@@ -21,10 +21,10 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.*;
-import static dev.gameplat.engine.games.colorcards.Settlement.Outcome.WIN;
-import static dev.gameplat.engine.games.colorcards.Settlement.Outcome.LOSS;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
+import static dev.gameplat.engine.games.colorcards.view.Settlement.Outcome.LOSS;
+import static dev.gameplat.engine.games.colorcards.view.Settlement.Outcome.WIN;
 import static org.junit.Assert.*;
 
 public class ColorCardsGameTest {
@@ -239,6 +239,37 @@ public class ColorCardsGameTest {
         assertEquals(List.of(new CardEffect.ColorChosen(2, RED),
                 new CardEffect.PenaltySent(2, 0, CardKind.WILD_DRAW_FOUR, 4)), timeout.action().events());
         assertTrue(game.tickWithEvents().action().events().isEmpty());
+    }
+
+    @Test
+    public void restoringMidChoicePreservesTimeoutAndDispatchesPenaltyOnlyOnce() throws Exception {
+        var original = start("none/wild_draw_four/1", "none/shield/1");
+        assertTrue(original.play(A, decision(original, A).token(), List.of("none/wild_draw_four/1")).accepted());
+        now += 3_000;
+        var restored = ColorCardsGame.restore(original.exportSnapshot(), () -> now);
+        assertTrue(restored.paused());
+        assertTrue(restored.updatePresence(A, Presence.SEATED));
+        assertTrue(restored.updatePresence(B, Presence.SEATED));
+
+        // 原局与续局共用测试时钟，均应只剩 7 秒，不能提前让 B 接罚。
+        now += 6_999;
+        assertFalse(restored.tickWithEvents().advanced());
+        assertEquals(Set.of(CHOOSE_COLOR), decision(restored, A).actions());
+        assertEquals(0, restored.publicTurn().orElseThrow().penalty());
+        now++;
+        var timeout = restored.tickWithEvents();
+        assertEquals(original.tickWithEvents(), timeout);
+        assertEquals(List.of(new CardEffect.ColorChosen(2, RED),
+                new CardEffect.PenaltySent(2, 0, CardKind.WILD_DRAW_FOUR, 4)), timeout.action().events());
+
+        var token = decision(restored, B).token();
+        var accepted = restored.actWithEvents(B, token, ACCEPT_PENALTY);
+        assertEquals(original.actWithEvents(B, decision(original, B).token(), ACCEPT_PENALTY), accepted);
+        assertTrue(accepted.reply().accepted());
+        assertTrue(restored.actWithEvents(B, token, ACCEPT_PENALTY).action().events().isEmpty());
+        assertEquals(11, restored.view(B).personal().orElseThrow().hand().size());
+        assertEquals(original.exportSnapshot().stock(), restored.exportSnapshot().stock());
+        assertEquals(original.publicTurn(), restored.publicTurn());
     }
 
     @Test

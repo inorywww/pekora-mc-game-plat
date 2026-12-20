@@ -1,8 +1,8 @@
 package dev.gameplat.common.game.colorcards.network.update;
 
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.engine.games.colorcards.PublicAction;
-import dev.gameplat.engine.games.colorcards.PublicAction.*;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;

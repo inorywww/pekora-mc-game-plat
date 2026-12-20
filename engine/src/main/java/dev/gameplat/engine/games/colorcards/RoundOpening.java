@@ -2,6 +2,7 @@ package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.rules.DrawPenalty;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 
@@ -11,7 +12,7 @@ import java.util.function.LongSupplier;
 /** 开局交给回合逻辑的初始状态，牌区和决策窗口由同一局继续使用。 */
 record RoundOpening(CardZones zones, RoundDecisions decisions, int firstSeat,
                     TableColors colors) {
-    static final int HAND_SIZE = 7;
+    static final int HAND_SIZE = ColorCards.OPENING_HAND_SIZE;
 
     static DrawPenalty resolve(CardKind kind, TurnOrder turns) {
         // 首翻没有出牌者，反转不赠送行动，跳过和摸二直接作用于随机先手。

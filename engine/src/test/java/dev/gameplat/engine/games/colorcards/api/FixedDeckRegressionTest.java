@@ -2,16 +2,16 @@ package dev.gameplat.engine.games.colorcards.api;
 
 import dev.gameplat.engine.games.colorcards.ColorCardsGame;
 import dev.gameplat.engine.games.colorcards.ColorCardsGame.Reply;
-import dev.gameplat.engine.games.colorcards.ColorCardsView;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Decision;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
-import dev.gameplat.engine.games.colorcards.Settlement;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
@@ -21,10 +21,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.ColorCardsView.Action.*;
-import static dev.gameplat.engine.games.colorcards.Settlement.Outcome.LOSS;
-import static dev.gameplat.engine.games.colorcards.Settlement.Outcome.WIN;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
+import static dev.gameplat.engine.games.colorcards.view.Settlement.Outcome.LOSS;
+import static dev.gameplat.engine.games.colorcards.view.Settlement.Outcome.WIN;
 import static org.junit.Assert.*;
 
 /** 4A.3.1：经公开入口 ColorCardsGame 用固定牌序回归规则、报单、收尾、非法请求、超时与结算。 */

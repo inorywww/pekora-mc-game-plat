@@ -2,8 +2,8 @@ package dev.gameplat.common.game.colorcards.persistence;
 
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.engine.games.colorcards.SnapshotException;
-import dev.gameplat.engine.games.colorcards.SnapshotException.Reason;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;

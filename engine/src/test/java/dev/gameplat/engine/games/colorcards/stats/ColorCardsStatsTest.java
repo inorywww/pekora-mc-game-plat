@@ -1,13 +1,14 @@
-package dev.gameplat.engine.games.colorcards;
+package dev.gameplat.engine.games.colorcards.stats;
 
-import dev.gameplat.engine.games.colorcards.Settlement.Entry;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
+import dev.gameplat.engine.games.colorcards.view.Settlement.Entry;
 import org.junit.Test;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.Settlement.Outcome.*;
+import static dev.gameplat.engine.games.colorcards.view.Settlement.Outcome.*;
 import static dev.gameplat.engine.stats.MatchLedger.Status.*;
 import static org.junit.Assert.*;
 

@@ -1,7 +1,7 @@
 package dev.gameplat.engine.room;
 
 import dev.gameplat.engine.GameId;
-import dev.gameplat.engine.games.colorcards.ColorCards;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.registry.GameDefinition;
 import org.junit.Test;
 

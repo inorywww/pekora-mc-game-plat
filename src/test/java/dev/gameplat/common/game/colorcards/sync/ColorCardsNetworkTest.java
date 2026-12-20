@@ -8,14 +8,14 @@ import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
-import dev.gameplat.engine.games.colorcards.ColorCards;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.Presence;
-import dev.gameplat.engine.games.colorcards.PublicAction;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.room.GameRoom;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -279,7 +279,7 @@ public class ColorCardsNetworkTest {
         // 模拟结算关闭：各自关闭后同局结算不再重开，但新局开始自动清除旧关闭标记。
         var settled = new ColorCardsSnapshot(DIM, POS, TABLE_ID, snap1.roundId(), snap1.seats(),
                 Optional.empty(), Optional.empty(),
-                Optional.of(new dev.gameplat.engine.games.colorcards.Settlement(snap1.roundId(), List.of())),
+                Optional.of(new dev.gameplat.engine.games.colorcards.view.Settlement(snap1.roundId(), List.of())),
                 0L, Optional.empty());
         ClientColorCards.replace(Optional.of(settled), Panel.KEEP);
         assertTrue(ClientColorCards.hasVisibleSettlement());

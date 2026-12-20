@@ -1,6 +1,6 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;

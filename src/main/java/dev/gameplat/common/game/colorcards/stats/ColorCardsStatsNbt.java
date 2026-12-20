@@ -1,8 +1,8 @@
 package dev.gameplat.common.game.colorcards.stats;
 
-import dev.gameplat.engine.games.colorcards.ColorCards;
-import dev.gameplat.engine.games.colorcards.ColorCardsStats;
-import dev.gameplat.engine.games.colorcards.Settlement.Outcome;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.colorcards.stats.ColorCardsStats;
+import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
 import dev.gameplat.engine.stats.MatchLedger;
 import dev.gameplat.engine.stats.MatchRecord;
 import net.minecraft.nbt.CompoundTag;
