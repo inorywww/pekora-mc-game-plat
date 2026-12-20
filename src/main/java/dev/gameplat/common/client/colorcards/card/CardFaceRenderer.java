@@ -20,18 +20,18 @@ public final class CardFaceRenderer {
     private static final int TEXT_LIGHT = 0xFFFDF8EE;
     private static final int SELECTED_BORDER = 0xFFFFD85E;
     private static final int HOVER_BORDER = 0xE0FFFFFF;
-    private static final int DISABLED_MASK = 0x8A000000;
+    private static final int DISABLED_MASK = 0x59000000;
 
     private CardFaceRenderer() {}
 
     public static void drawCard(GuiGraphics g, Font font, Card card, int x, int y, int width, int height,
                                 boolean interactive, boolean selected, int orderNumber, boolean hovered) {
-        drawCard(g, font, card, x, y, width, height, interactive, selected, orderNumber, hovered, 1.0f, 0.0f);
+        drawCard(g, font, card, x, y, width, height, interactive, selected, orderNumber, hovered, 1.0f, 0.0f, false);
     }
 
     public static void drawCard(GuiGraphics g, Font font, Card card, int x, int y, int width, int height,
                                 boolean interactive, boolean selected, int orderNumber, boolean hovered,
-                                float alpha, float newHighlight) {
+                                float alpha, float newHighlight, boolean compact) {
         float clampedAlpha = Math.max(0.0f, Math.min(1.0f, alpha));
         if (clampedAlpha <= 0.01f) return;
         float clampedHighlight = Math.max(0.0f, Math.min(1.0f, newHighlight));
@@ -47,7 +47,7 @@ public final class CardFaceRenderer {
             if (custom.isPresent()) {
                 g.blit(custom.get(), x, y, 0, 0, width, height, width, height);
             } else {
-                drawProceduralFace(g, font, card, x, y, width, height);
+                drawProceduralFace(g, font, card, x, y, width, height, compact);
             }
 
             if (!interactive) {
@@ -66,8 +66,9 @@ public final class CardFaceRenderer {
                 if (orderNumber > 0) {
                     String badge = Integer.toString(orderNumber);
                     int bw = Math.max(11, font.width(badge) + 4);
-                    int bx = x + width - bw - 1;
-                    int by = y + 1;
+                    // 叠牌时右边会被下一张遮住，序号放到左侧可见部分。
+                    int bx = x + 1;
+                    int by = y + height - 12;
                     g.fill(bx, by, bx + bw, by + 11, 0xFF211C12);
                     drawOutline(g, bx, by, bw, 11, SELECTED_BORDER);
                     g.drawCenteredString(font, badge, bx + bw / 2, by + 2, SELECTED_BORDER);
@@ -102,7 +103,8 @@ public final class CardFaceRenderer {
         }
     }
 
-    private static void drawProceduralFace(GuiGraphics g, Font font, Card card, int x, int y, int width, int height) {
+    private static void drawProceduralFace(GuiGraphics g, Font font, Card card, int x, int y, int width, int height,
+                                           boolean compact) {
         int bg = fillColor(card.color());
         int border = borderColor(card.color());
         g.fill(x, y, x + width, y + height, bg);
@@ -116,10 +118,11 @@ public final class CardFaceRenderer {
         }
 
         Component corner = cornerLabel(card);
-        Component center = centerLabel(card);
         int textColor = card.kind() == CardKind.LIGHTNING ? 0xFFFFEA61 : TEXT_LIGHT;
         g.drawString(font, corner, x + 3, y + 3, textColor, true);
-        g.drawCenteredString(font, center, x + width / 2, y + (height - font.lineHeight) / 2 + 1, textColor);
+        if (!compact) {
+            g.drawCenteredString(font, centerLabel(card), x + width / 2, y + (height - font.lineHeight) / 2 + 1, textColor);
+        }
     }
 
     private static void drawWildQuadrants(GuiGraphics g, int x, int y, int w, int h) {

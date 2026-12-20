@@ -4,7 +4,6 @@ import dev.gameplat.common.client.colorcards.hand.CardHandLayout.Slot;
 import dev.gameplat.engine.games.colorcards.card.Card;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +28,6 @@ public final class HandDeparture {
             return nowMillis >= startMillis + DURATION_MS;
         }
 
-        ActiveGhost shiftedX(int dx) {
-            return new ActiveGhost(card, originX + dx, originY, width, height, startMillis);
-        }
-
         Ghost sample(long nowMillis) {
             double t = HandTiming.progress(nowMillis, startMillis, DURATION_MS);
             double eased = HandTiming.smoothstep(t);
@@ -52,19 +47,6 @@ public final class HandDeparture {
         activeGhosts.clear();
     }
 
-    /** 玩家滚轮横向滚动时同步平移上一帧基线与离手残影，保持与手牌条一致。 */
-    public void shiftHorizontal(int dx) {
-        if (dx == 0) return;
-        for (var entry : lastVisibleSlots.entrySet()) {
-            Slot s = entry.getValue();
-            entry.setValue(new Slot(s.index(), s.card(), s.x() + dx, s.y(), s.width(), s.height(),
-                    s.selected(), s.orderNumber(), s.interactive()));
-        }
-        for (int i = 0; i < activeGhosts.size(); i++) {
-            activeGhosts.set(i, activeGhosts.get(i).shiftedX(dx));
-        }
-    }
-
     /** 根据当前帧布局检测服务端确认离手的手牌并采样全部仍在淡出的残影。 */
     public List<Ghost> sample(HandReorder.Context nextContext, HandArrival.Frame currentFrame, long nowMillis) {
         Objects.requireNonNull(nextContext, "nextContext");
@@ -80,11 +62,8 @@ public final class HandDeparture {
             return List.of();
         }
 
-        Set<String> currentIds = new HashSet<>(slots.size());
-        for (Slot slot : slots) {
-            currentIds.add(slot.card().id());
-        }
-
+        // 补牌可能把原有手牌挤到下一页。只有整手中已消失的实体才算离手。
+        Set<String> currentIds = currentFrame.layout().pages().handIds();
         for (var entry : lastVisibleSlots.entrySet()) {
             if (!currentIds.contains(entry.getKey())) {
                 Slot origin = entry.getValue();

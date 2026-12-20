@@ -1,0 +1,95 @@
+package dev.gameplat.common.client.colorcards.ring;
+
+import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.engine.games.colorcards.PublicTimer;
+import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.rules.TableColors;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.After;
+import org.junit.Test;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static dev.gameplat.engine.games.colorcards.card.CardColor.RED;
+import static org.junit.Assert.*;
+
+public class TurnProgressTest {
+    private static final UUID PLAYER = new UUID(544, 1);
+
+    private void receive(PublicTimer timer, long remaining, boolean paused, Panel panel, long now) {
+        var table = new Table(new Card(RED, CardKind.NUMBER, 1, 1), new TableColors(RED, RED),
+                80, 8, true, 0, 0, false, remaining, paused, timer);
+        var view = new ColorCardsSnapshot(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
+                new UUID(544, 2), new UUID(544, 3), List.of(new ColorCardsSnapshot.SeatEntry(8, PLAYER, "A", 5)),
+                Optional.of(table), Optional.empty(), Optional.empty(), 0, Optional.empty());
+        ClientColorCards.replace(Optional.of(view), panel, now);
+    }
+
+    private void check(long now, long millis, float fraction) {
+        var progress = ClientColorCards.progress(now).orElseThrow();
+        assertEquals(8, progress.seat());
+        assertEquals(millis, progress.remainingMillis());
+        assertEquals(fraction, progress.fraction(), .0001f);
+    }
+
+    @After
+    public void clear() {
+        ClientColorCards.disconnect();
+    }
+
+    @Test
+    public void interpolateEveryDurationWithoutPersonalData() {
+        for (long duration : List.of(30000L, 15000L, 10000L)) {
+            receive(new PublicTimer(1, duration), duration, false, Panel.OPEN, 100);
+            check(90, duration, 1f);
+            check(100 + duration / 2, duration / 2, .5f);
+            check(100 + duration * 2, 0, 0f);
+            assertEquals(duration, ClientColorCards.current().orElseThrow().table().orElseThrow().remainingMillis());
+        }
+    }
+
+    @Test
+    public void collapseAndReopenUseFreshServerTimeEvenOnSameSeat() {
+        var timer = new PublicTimer(1, 10000);
+        receive(timer, 10000, false, Panel.OPEN, 0);
+        ClientColorCards.collapse();
+        check(500, 9500, .95f);
+        receive(timer, 8800, false, Panel.KEEP, 1000);
+        assertFalse(ClientColorCards.expanded());
+        check(1100, 8700, .87f);
+        receive(timer, 8000, false, Panel.OPEN, 2000);
+        assertTrue(ClientColorCards.expanded());
+        check(2200, 7800, .78f);
+        receive(new PublicTimer(2, 10000), 10000, false, Panel.KEEP, 2250);
+        check(2300, 9950, .995f);
+    }
+
+    @Test
+    public void graceShortensTheNumeratorAndPauseFreezesIt() {
+        var timer = new PublicTimer(5, 30000);
+        receive(timer, 5000, false, Panel.OPEN, 0);
+        check(500, 4500, .15f);
+        receive(timer, 4500, true, Panel.KEEP, 500);
+        check(60500, 4500, .15f);
+        receive(timer, 29500, false, Panel.KEEP, 60500);
+        check(61000, 29000, 29f / 30);
+    }
+
+    @Test
+    public void preparationClosedWindowAndDisconnectClearProgress() {
+        receive(PublicTimer.PREPARING, 1500, false, Panel.OPEN, 0);
+        assertTrue(ClientColorCards.progress(50).isEmpty());
+        receive(PublicTimer.NONE, 0, true, Panel.KEEP, 500);
+        assertTrue(ClientColorCards.progress(700).isEmpty());
+        receive(new PublicTimer(1, 10000), 10000, false, Panel.OPEN, 1000);
+        ClientColorCards.disconnect();
+        assertTrue(ClientColorCards.progress(1100).isEmpty());
+    }
+}

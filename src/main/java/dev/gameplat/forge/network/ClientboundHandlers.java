@@ -1,6 +1,6 @@
 package dev.gameplat.forge.network;
 
-import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
+import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.network.RoomUpdate;
@@ -11,7 +11,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** 两端注册同一套消息。只有客户端安装接收逻辑，独立服不解析界面类。 */
-public record ClientboundHandlers(Consumer<RoomUpdate> room, Consumer<ColorCardsUpdate> cards,
+public record ClientboundHandlers(Consumer<RoomUpdate> room, BiConsumer<Connection, CardDelivery> cards,
                                   Consumer<LeaderboardUpdate> leaderboard,
                                   BiConsumer<Connection, TabletopUpdate> tabletop) {
     private static volatile ClientboundHandlers handlers;

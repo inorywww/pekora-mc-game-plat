@@ -24,8 +24,8 @@ public class CardFaceRendererTest {
         assertEquals("Language key sets must match exactly", zhKeys, enKeys);
         assertFalse(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_keep"));
         assertFalse(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_keep"));
-        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_select"));
-        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_select_no_draw"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_first_mismatch"));
+        assertFalse(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_ready_play"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_play"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.close_settlement"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_exit_spectating"));

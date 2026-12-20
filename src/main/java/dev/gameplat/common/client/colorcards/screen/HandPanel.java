@@ -8,6 +8,7 @@ import dev.gameplat.common.client.colorcards.hand.HandArrival;
 import dev.gameplat.common.client.colorcards.hand.HandDeparture;
 import dev.gameplat.common.client.colorcards.hand.HandReorder;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.hand.DefensePreview;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Personal;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
@@ -17,15 +18,19 @@ import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.Optional;
 
-import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
-
 final class HandPanel {
     private final HandReorder handReorder = new HandReorder();
     private final HandDeparture handDeparture = new HandDeparture();
+    private final ActionFeedback feedback = new ActionFeedback();
     private final CardInspection inspection = new CardInspection();
-    private int scrollOffset;
+    private int page;
+    private String hovered;
+    private HandReorder.Context pageContext;
 
-    record Sample(HandArrival.Frame frame, HandReorder.Context context, String hoveredCardId, long now) {}
+    record Sample(ColorCardsSnapshot snapshot, HandArrival.Frame frame, HandReorder.Context context, String hoveredCardId, long now,
+                  boolean choosing, HandSelection.Preview preview, Optional<DefensePreview> defense) {
+        boolean multiple() { return preview.selected().size() > 1; }
+    }
 
     // 两条路径都采样动画中的实际位置，点击不使用排序后的最终坐标。
     Sample sample(ColorCardsSnapshot snapshot, HandSelection.Preview preview, int width, int height,
@@ -34,65 +39,125 @@ final class HandPanel {
         var personal = snapshot.personal().orElseThrow();
         long now = Util.getMillis();
         var handContext = handContext(snapshot, personal, width, height);
+        if (!handContext.equals(pageContext)) {
+            reset();
+            pageContext = handContext;
+        }
         var handTarget = CardHandLayout.compute(width, height, personal.hand(),
-                preview.orderMap(), preview.interactiveIds(), scrollOffset);
-        scrollOffset = handTarget.scrollOffset();
-        String hoveredCardId = blocked
-                ? null : handReorder.hoverHitTest(handContext, handTarget, mouseX, mouseY, now).orElse(null);
-        var handFrame = displayedHandFrame(snapshot, table, personal, handTarget, handContext, hoveredCardId, now);
-        return new Sample(handFrame, handContext, hoveredCardId, now);
+                preview.orderMap(), preview.interactiveIds(), page, preview.outcome().automatic());
+        if (page != handTarget.pages().page()) {
+            inspection.reset();
+            hovered = null;
+        }
+        page = handTarget.pages().page();
+        // 选色期间仍保留手牌，避免悬停说明遮住圆盘。
+        blocked |= ColorWheel.decision(snapshot).isPresent();
+        // 先计算重排和收牌抬升后的实际牌面，悬停目标再驱动下一帧的上浮。
+        var handFrame = displayedHandFrame(snapshot, table, personal, handTarget, handContext,
+                blocked ? null : hovered, now);
+        hovered = blocked ? null : handFrame.hoverTarget(mouseX, mouseY, hovered).orElse(null);
+        feedback.sync(snapshot);
+        return new Sample(snapshot, handFrame, handContext, hovered, now,
+                personal.decision().isPresent(), preview, DefensePreview.from(snapshot, preview));
     }
 
-    void draw(GuiGraphics g, Font font, int width, int height, Sample sample, boolean inspecting) {
+    void draw(GuiGraphics g, Font font, int height, Sample sample) {
         var handFrame = sample.frame();
         var handLayout = handFrame.layout();
         var hoveredCardId = sample.hoveredCardId();
         var departingGhosts = handDeparture.sample(sample.context(), handFrame, sample.now());
 
-        // 手牌条背景与逐张绘制（裁剪在视口范围内，与 hitTest 边界完全一致；悬停上浮已由 HandReorder 连续插值）。
+        // 放大牌最后绘制，不能由右侧邻牌或离手残影遮挡。
         int stripTop = handLayout.baseY() - CardHandLayout.SELECTED_LIFT - 4;
-        g.fill(handLayout.viewportLeft() - 2, stripTop, handLayout.viewportRight() + 2, height - 4, 0x6412100C);
-        g.enableScissor(handLayout.viewportLeft(), 0, handLayout.viewportRight(), height);
+        g.fill(handLayout.viewportLeft() - 2, stripTop, handLayout.viewportRight() + 2, height - 7, 0x6412100C);
+        int top = -1;
         var slots = handLayout.slots();
         var visuals = handFrame.visuals();
         for (int i = 0; i < slots.size(); i++) {
             var slot = slots.get(i);
             var visual = visuals.get(i);
             if (visual.alpha() <= 0.01f) continue;
-            boolean hovered = slot.card().id().equals(hoveredCardId);
-            CardFaceRenderer.drawCard(g, font, slot.card(), slot.x(), slot.y(), slot.width(), slot.height(),
-                    inspecting || slot.interactive(), slot.selected(), slot.orderNumber(), hovered,
-                    visual.alpha(), visual.highlight());
+            if (slot.card().id().equals(hoveredCardId)) {
+                top = i;
+                continue;
+            }
+            var face = HandFace.of(slot, sample.choosing(), sample.multiple(), false);
+            face.draw(g, font, slot, visual, false, HandFace.covered(slots, i), sample.preview());
+            flash(g, face, slot.card().id(), sample.now());
         }
         for (var ghost : departingGhosts) {
             CardFaceRenderer.drawCard(g, font, ghost.card(), ghost.x(), ghost.y(),
-                    ghost.width(), ghost.height(), true, false, 0, false, ghost.alpha(), 0.0f);
+                    ghost.width(), ghost.height(), true, false, 0, false, ghost.alpha(), 0.0f, false);
         }
-        g.disableScissor();
-        if (inspecting) inspection.draw(g, font, sample);
-        else inspection.reset();
+        HandPageControls.draw(g, font, handLayout);
+        if (top >= 0) {
+            var slot = slots.get(top);
+            var face = HandFace.of(slot, sample.choosing(), sample.multiple(), true);
+            // 字体阴影也会写深度，单靠绘制顺序不能完全盖住邻牌文字。
+            g.pose().pushPose();
+            try {
+                g.pose().translate(0, 0, 10);
+                face.draw(g, font, slot, visuals.get(top), true, false, sample.preview());
+                boolean overLimit = sample.defense().filter(d -> d.before().active())
+                        .filter(d -> d.exceedsLimit(slot.card().kind())).isPresent();
+                flash(g, face, slot.card().id(), sample.now());
+                String reason = null;
+                if (sample.choosing() && !slot.interactive() && !slot.selected()) {
+                    reason = overLimit ? "over_limit" : ActionFeedback.reason(sample.snapshot(), slot.card().kind(),
+                            !sample.preview().selected().isEmpty(), sample.preview().outcome().automatic().contains(slot.card().id()));
+                }
+                inspection.draw(g, font, slot, face, handLayout.baseY(), sample.now(), reason);
+            } finally {
+                g.pose().popPose();
+            }
+        } else {
+            inspection.reset();
+        }
+    }
 
-        if (handLayout.canScroll()) {
-            int y = handLayout.baseY() + CardHandLayout.CARD_HEIGHT / 2 - 4;
-            if (handLayout.scrollOffset() > 0) g.drawCenteredString(font, "<", 6, y, TEXT_GOLD);
-            if (handLayout.scrollOffset() < handLayout.maxScroll()) g.drawCenteredString(font, ">", width - 6, y, TEXT_GOLD);
+    private void flash(GuiGraphics g, HandFace face, String id, long now) {
+        if (!feedback.flashing(id, now)) return;
+        for (int i = 0; i < 2; i++) {
+            g.renderOutline(face.x() + i, face.y() + i, face.width() - 2 * i, face.height() - 2 * i, 0xFFFF3838);
         }
+    }
+
+    void invalid(String id) {
+        inspection.reset();
+        feedback.invalid(id, Util.getMillis());
+    }
+
+    void drawNotice(GuiGraphics g, Font font, Sample sample) {
+        boolean expired = ClientColorCards.progress(sample.now()).filter(p -> p.remainingMillis() == 0).isPresent();
+        if (ClientColorCards.waiting(sample.now())) {
+            ActionFeedback.waiting(g, ActionFeedback.statusY(sample), sample.now());
+        } else if (ClientColorCards.rejected(sample.snapshot(), sample.now())) {
+            ActionFeedback.notice(g, font, ActionFeedback.statusY(sample), "rejected");
+        } else if (feedback.timeout(expired && !ClientColorCards.alreadySubmitted(sample.snapshot()), sample.now())) {
+            ActionFeedback.notice(g, font, ActionFeedback.statusY(sample), "time_up");
+        }
+    }
+
+    void dismissDescription() {
+        inspection.dismiss();
     }
 
     boolean page(CardHandLayout layout, double x, double y) {
         int next = layout.pageAt(x, y);
-        if (next == scrollOffset) return false;
-        int dx = scrollOffset - next;
-        scrollOffset = next;
-        handReorder.shiftHorizontal(dx);
-        handDeparture.shiftHorizontal(dx);
+        if (next == page) return false;
+        hovered = null;
+        page = next;
+        handReorder.reset();
+        handDeparture.reset();
         inspection.reset();
         return true;
     }
 
     void reset() {
         inspection.reset();
-        scrollOffset = 0;
+        hovered = null;
+        page = 0;
+        pageContext = null;
         handReorder.reset();
         handDeparture.reset();
     }

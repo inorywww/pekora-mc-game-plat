@@ -114,9 +114,17 @@
 
 ## 四色牌对局界面原型
 
-[screen 目录](src/main/java/dev/gameplat/common/client/colorcards/screen)中，MatchPanel 绘制对局信息与操作条，HandPanel 绘制个人手牌，CardInspection 沿用 CardFaceRenderer 放大约 15%，悬停功能牌 800 毫秒后用原版提示框显示语言文件的 `inspect_*` 文案，ManagePanel 绘制管理按钮与确认框，SettlementPanel 绘制结算。ScreenStyle 集中处理按钮样式、颜色与文本，CollapsedHint 用 2 GUI 单位高的进度条提示本人行动，HandPanel 在单排超宽时提供两侧 12 GUI 单位宽的翻页热区和原版字体箭头。沿用项目自绘矩形、原版字体和语言文件，无新增外部素材。
+[头像圆环](src/main/java/dev/gameplat/common/client/colorcards/ring)由项目代码绘制，背景透明。RingLayout 按 GUI 尺寸采用 16、20 或 24 单位方形头像。RingPortrait 和房间共用 [PlayerPortrait](src/main/java/dev/gameplat/common/client/PlayerPortrait.java)，从原版连接读取当前玩家皮肤，缺图回退原版默认皮肤，空席不取皮肤。状态使用原版字体及语言文件中的 `status_away`、`status_offline` 和 `seat_vacant`，本人三角用矩形绘制。RingBadge 右下角数字向左扩展至三位，报单画金色内框和数字，左上角的 7×9 闪电用项目自绘矩形，不依赖符号字体。RingTrack 以点线、7 个切向箭头和两层青白描边表现方向及行动席，暂停时绘制两道短竖线。TurnRing 统一分层，RingTimer 用 2 单位宽细条或方形外圈绘制进度，按青、橙、红分级，阈值为剩余 10 秒和 5 秒。更换样式只改绘制层，不打包玩家皮肤或第三方资源。
 
-尺寸以 GUI 单位计算。替换按钮背景时保留 ColorCardsUiLayout 的点击矩形，手牌沿用 CardHandLayout 的视口和裁剪边界。当前原型直接由代码绘制，后续贴图缺失时应回退到这些绘制方法。牌面资源沿用下节约定。
+[screen 目录](src/main/java/dev/gameplat/common/client/colorcards/screen)中，MatchPanel 绘制个人操作提示和按钮，HandPanel 绘制个人手牌，HandFace 沿用 CardFaceRenderer 将悬停牌置顶放大约 15%，等待时保持亮度，选中金边、多选才在左下显示序号，程序牌面重叠时仅保留左上牌值，悬停恢复完整牌面，禁用时叠加 35% 黑色遮罩，CardInspection 悬停功能牌 800 毫秒后用原版字体按最大 156 GUI 单位换行，深色底金边显示语言文件的 `inspect_*` 文案，避让操作行和上排手牌，点击收起。ManagePanel 绘制管理按钮与确认框，SettlementPanel 绘制结算。ScreenStyle 集中处理按钮样式、颜色与文本，CollapsedHint 用 2 GUI 单位高的进度条提示本人行动，按 [TurnProgress](src/main/java/dev/gameplat/common/client/colorcards/ring/TurnProgress.java) 从服务端快照平滑倒数，剩余 5 秒进入警示色，HandPageControls 在多页时绘制两侧 12 GUI 单位宽的翻页按钮和底部页点，当前页亮白、含已选牌的页点加金边，单页隐藏。沿用项目自绘矩形、原版字体和语言文件，无新增外部素材。
+
+[私人预告](src/main/java/dev/gameplat/common/client/colorcards/ring/RingPreview.java)沿用圆环坐标，反转在内圈画一对青色方向箭头，跳过、摸牌攻击和闪电为目标头像加半透明边框，分别附叉号、加牌数或 EffectIcons 闪电图形。HandFace 在可追加牌左侧画 3 单位宽青条，用浅金色遮罩和边框标出同色清空附带牌。MatchPanel 普通回合使用两个 78×20 按钮，中间留 50 单位避开桌面顶牌，清空时标减牌数，收尾时出牌按钮外绘 3 层金色描边。素材均为项目自绘图元与游戏字体，无新增第三方资源。替换时保留本人可见性、原有点击区域和程序绘制回退。
+
+[ColorWheel](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorWheel.java) 由 HandArea.wheel 定位，外半径最多 36 GUI 单位，内圈留空，悬停外扩 3 单位而命中区固定。红菱形、黄三角、蓝圆形、绿方形与牌面底色对应。[DecisionOverlay](src/main/java/dev/gameplat/common/client/colorcards/screen/DecisionOverlay.java) 在按钮上方或窄屏顶部显示惩罚和奖励，反制按钮各 92×20，奖励各 78×20。[EffectIcons](src/main/java/dev/gameplat/common/client/colorcards/card/EffectIcons.java) 为圆环和操作区共用的闪电、反转图形。以上均为项目原创程序绘制，文字使用游戏字体及现有语言文件，无新增外部素材。后续换肤替换绘制层，保留图形区分、中心空区、命中范围和低分辨率布局，缺图时回退到当前绘制。
+
+[ActionFeedback](src/main/java/dev/gameplat/common/client/colorcards/screen/ActionFeedback.java) 和 HandPanel 绘制短提示、误点红框与等待图标。红框沿实际悬停牌边缘向内 2 GUI 单位，持续 150 毫秒。八点等待图标占 20×18，按 100 毫秒轮换亮度。CardInspection 复用悬停说明框展示不可用原因，提示文字来自中英文语言文件。均为原创程序绘制，使用游戏字体。替换时保留时间、区域和不同亮度，缺图回退到当前绘制，无外部素材。
+
+尺寸以 GUI 单位计算。替换按钮背景时保留 ColorCardsUiLayout 的点击矩形。[手牌布局](src/main/java/dev/gameplat/common/client/colorcards/hand)由 HandArea 和 CardHandLayout 提供边界。单牌 36×52，横向步进至少 18，双排间距按行首相隔 76 计算。页点中心距底部 11，计时条距底部 5。替换外观时保留实体 ID 与点击矩形，放大牌绘制在上层。当前原型直接由代码绘制，后续贴图缺失时应回退到这些绘制方法。牌面资源沿用下节约定。
 
 ## 四色牌牌面与换肤约定
 
@@ -124,7 +132,7 @@
 
 | 对象 | 位置与约定 |
 | --- | --- |
-| 手牌布局与命中 | [CardHandLayout](src/main/java/dev/gameplat/common/client/colorcards/hand/CardHandLayout.java) 单牌布局尺寸为 **36×52** GUI 单位（宽高比 9:13），默认间距 4，牌多时重叠至最小步进 18 并启用横向滚动；选中上移 12，悬停上移 5。[HandReorder](src/main/java/dev/gameplat/common/client/colorcards/hand/HandReorder.java) 按 `card.id()` 对槽位坐标与悬停/选中高度统一做 180 毫秒 `smoothstep` 连续插值（无新增贴图），悬停点击选中直接从当前悬停高度平滑继续上浮，底部命中延伸至静止底边防抖动，**不受 PNG 像素尺寸影响** |
+| 手牌布局与命中 | [CardHandLayout](src/main/java/dev/gameplat/common/client/colorcards/hand/CardHandLayout.java) 单牌布局尺寸为 **36×52** GUI 单位（宽高比 9:13），默认间距 4，颜色组间额外留 6。先收组间距，再叠至最小步进 18。HandArea 按窗口空间决定单双排，HandRow 计算行宽，HandPages 按容量分页，左右按钮翻页。选中上移 12，悬停可操作牌上移 5。[HandReorder](src/main/java/dev/gameplat/common/client/colorcards/hand/HandReorder.java) 按 `card.id()` 对槽位坐标与悬停/选中高度统一做 180 毫秒 `smoothstep` 连续插值（无新增贴图），悬停点击选中直接从当前悬停高度平滑继续上浮，原牌底边只保持悬停防抖，点击按动画中的实际槽位判断，**不受 PNG 像素尺寸影响** |
 | 收牌淡入与高光 | [HandArrival](src/main/java/dev/gameplat/common/client/colorcards/hand/HandArrival.java) 配合 [OpeningDeal](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/OpeningDeal.java) 在发牌牌背临近本人席位最后 40%（约 100 毫秒）平滑淡入个人手牌；新摸牌按 `card.id()` 抬高 8 像素并由 [CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 叠加金白高光共 600 毫秒（无新增外部贴图，程序卡面与自定义 PNG 均直接生效，关闭重开界面不误亮） |
 | 出牌离手淡出 | [HandDeparture](src/main/java/dev/gameplat/common/client/colorcards/hand/HandDeparture.java) 仅在服务端确认手牌移除后，从上一帧显示坐标向上抬起 26 像素并在 220 毫秒内经 [CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 淡出（仅绘制不拦截点击，无新增外部贴图）；世界 300 毫秒席位飞出翻面复用上方 `TabletopScene` 与 `CardMotion` |
 | 选牌状态机 | [HandSelection](src/main/java/dev/gameplat/common/client/colorcards/hand/HandSelection.java) 保留逐张点选顺序，排序不改变序号；取消中间牌导致组合失效时保留选择、禁用出牌并提示原因，换回合或超时自动清除 |

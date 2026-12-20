@@ -1,7 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import com.mojang.blaze3d.platform.Window;
-import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
+import dev.gameplat.common.client.colorcards.hand.HandArea;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.client.colorcards.input.CardPressGuard.Context;
@@ -45,7 +45,8 @@ final class DecisionPointer {
     void place(Window window, int width, int height, ColorCardsSnapshot snapshot, boolean confirming) {
         if (width <= 0 || height <= 0 || window.getScreenWidth() <= 0 || window.getScreenHeight() <= 0) return;
         int rows = snapshot.settlement().map(result -> result.entries().size()).orElse(0);
-        int y = safeY(width, height, rows, confirming);
+        int cards = snapshot.personal().map(p -> p.hand().size()).orElse(0);
+        int y = safeY(width, height, rows, confirming, cards);
         // GLFW 使用窗口坐标。高分屏的帧缓冲尺寸和 GUI 缩放倍数都不能直接代替窗口尺寸。
         awaitingMove = true;
         GLFW.glfwSetCursorPos(window.getWindow(), window.getScreenWidth() * 0.5,
@@ -53,11 +54,11 @@ final class DecisionPointer {
     }
 
     static int safeY(int width, int height, int settlementRows, boolean confirming) {
-        int base = CardHandLayout.baseY(height);
-        int bottom = ColorCardsUiLayout.actionBarY(base) + ColorCardsUiLayout.BUTTON_HEIGHT;
-        int handTop = base - CardHandLayout.SELECTED_LIFT;
-        // 极矮窗口可能没有足够的间隙，此时避开整排控件。
-        int y = handTop - bottom >= 12 ? (bottom + handTop) / 2 : 8;
+        return safeY(width, height, settlementRows, confirming, 0);
+    }
+
+    static int safeY(int width, int height, int settlementRows, boolean confirming, int cards) {
+        int y = HandArea.fit(width, height, cards).pointerY();
         if (settlementRows > 0) {
             y = Math.min(y, ColorCardsUiLayout.settlementBox(width, height, settlementRows).top() - 8);
         } else if (confirming) {

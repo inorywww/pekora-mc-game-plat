@@ -10,7 +10,7 @@
 
 ## 现在到哪了
 
-**阶段 4 已通过验收。** [路径 A 和路径 B](#阶段-4d-记录)均完成，4D.8 已通过用户双端试玩。阶段 5 专项设计 5/5 和摸牌新规均已确认。[阶段 5.0（四色牌摸牌新规）](#阶段-50-记录)已全部完成（5/5）并通过 10 万局五组策略对照及独立服双端实机验收。5.0 审查收尾已通过自动回归，5.1 立体桌面已完成（11/11），含用户双端试玩和后续布局优化。[5.2 动画与反馈](#阶段-52-记录)已通过验收（32/32），包括三端异常实测、双端完整对局、原桌重开和用户复验。[专项重构 R](DEVELOPMENT_PLAN.md#专项重构-r) 的 13 项工程任务已完成，R13 自动验收和用户双端试玩均已通过。[5.3 智能输入与反制时机](DEVELOPMENT_PLAN.md#53-智能输入任务拆分)已完成 20/20 项，自动测试和用户双端试玩均已通过。下一步拆分 5.4。详见 [当前步骤与交接](TASKS.md#当前步骤与交接)。
+**阶段 4 已通过验收。** [路径 A 和路径 B](#阶段-4d-记录)均完成，4D.8 已通过用户双端试玩。阶段 5 专项设计 5/5 和摸牌新规均已确认。[阶段 5.0（四色牌摸牌新规）](#阶段-50-记录)已全部完成（5/5）并通过 10 万局五组策略对照及独立服双端实机验收。5.0 审查收尾已通过自动回归，5.1 立体桌面已完成（11/11），含用户双端试玩和后续布局优化。[5.2 动画与反馈](#阶段-52-记录)已通过验收（32/32），包括三端异常实测、双端完整对局、原桌重开和用户复验。[专项重构 R](DEVELOPMENT_PLAN.md#专项重构-r) 的 13 项工程任务已完成，R13 自动验收和用户双端试玩均已通过。[5.3 智能输入与反制时机](DEVELOPMENT_PLAN.md#53-智能输入任务拆分)已完成 20/20 项，自动测试和用户双端试玩均已通过。[5.4 对局界面](DEVELOPMENT_PLAN.md#54-对局界面任务拆分)已完成 38/38 项，自动验收和两轮用户双端试玩通过。下一步拆分 5.5 界面状态与管理。详见 [当前步骤与交接](TASKS.md#当前步骤与交接)。
 
 - [x] Mac 已装 JDK 17，日常使用的默认 Java 仍是 21。Cursor 已有 Java 和 Gradle 扩展。
 - [x] 确定用 Minecraft Java 版 1.20.1、Forge 47.4.28 和 Java 17 开发。
@@ -58,7 +58,7 @@
 | 4 · 恢复 | [x] 4C.5 已在真实独立服 + 双端实测中场下座点击他椅/桌面自动归位、拆椅补椅提示、全员下线真停服重启后暂停冻时（剩余毫秒零误差）与手牌一致、手动恢复及到齐自动恢复 |
 | 4 · 替补 | [x] 4C.6 已在真实独立服 + 三客户端（`TableA`/`TableB`/`TableC`）实测主动让座空席接手、离线同队替补原房主（接替前零私牌、接替后继承精确手牌与座位）、防跨席窥牌、二次确认清档不结算及终局房主交接；FTB Teams 真实模组联调待 Windows 整合包实测（阶段 7） |
 | 4 · 结算 | [x] 重复载入不重复计分。四色牌无筹码，新局重新发牌，续局保留手牌。清档或拆桌不结算未完成对局，历史战绩仍在 |
-| 5 · 展示 | [ ] 检查旁观者实际收到的数据。测试等待时环顾、响应时指针、逐张点选和按钮确认、Esc 逐层关闭和原版菜单焦点。[5.3 自动验收与输入试玩](#阶段-53-记录)已通过，正式界面联查留给 5.4～5.5 |
+| 5 · 展示 | [ ] 检查旁观者实际收到的数据。测试等待时环顾、响应时指针、逐张点选和按钮确认、Esc 逐层关闭和原版菜单焦点。[5.3 自动验收与输入试玩](#阶段-53-记录)和 [5.4 对局界面与手牌交互](#阶段-54-记录)已通过，5.5 界面状态与管理待验收 |
 | 6～7 · 实机 | [ ] 记录界面缩放、资源包、整合包版本、客户端与服务端测试结果，以及已知冲突 |
 
 ## 后续阶段与完成标准
@@ -80,6 +80,217 @@
 - 在本机 Mac 使用现有 JDK 17 和 Gradle 离线缓存。由本地已退出的 Check211 测试世界各复制一份至 `run/play/saves/Playground` 与 `run/automation/saves/Automation`。两套运行目录共约 40 MB。原 `run/client` 保留。
 - 试玩与自动测试客户端同时进入各自的中文创造世界。试玩端在启动后通过客户端资源重载读到新增测试资源，测试端单独退出后，试玩端仍运行。随后通过本机 JDI 将临时类方法返回值从 1 改为 2，并在同一进程确认生效。两端均已退出。
 - 使用临时验证脚本测试，未手动点击 Cursor 的附加按钮或按 F3 + T。未测试 Windows、数据包重载和游戏业务类的热替换。普通构建与试玩快照已核对不含验证类。用法见 [固定试玩与热更新](README.md#固定试玩与热更新)。
+
+## 阶段 5.4 记录
+
+**六组 38/38 项已完成，自动验收和最终双端试玩通过。** 沿用 5.3 已验收的玩法和智能输入。[详细计划](DEVELOPMENT_PLAN.md#54-对局界面任务拆分)按依赖分组，执行状态见[当前看板](TASKS.md)。
+
+| 任务范围 | 交付内容 | 计划验证 |
+| --- | --- | --- |
+| 5.4.1～4 | 席位与计时数据 | 逻辑席顺序、时限、暂停和数据隔离 |
+| 5.4.5～10 | 头像圆环与公共信息 | 双端核对方向、报单、闪电和计时 |
+| 5.4.11～19 | 手牌布局与动画 | 小窗口、双排、跨页选牌和首次手感试玩 |
+| 5.4.20～26 | 普通出牌与私人预览 | 重选防误摸、组合与双端隐私 |
+| 5.4.27～32 | 特殊决策 | 选色、叠罚、闪电和反转奖励 |
+| 5.4.33～38 | 操作反馈与综合验收 | 延迟、拒绝、同步、全量构建与最终试玩 |
+
+### 5.4.1 整理圆环席位顺序 · 1/38
+
+`RingSeats` 按服务器席位列表旋转到本人视角，不受行牌方向影响。`./scripts/gradle17 --offline :test --tests "*RingSeatsTest"` 3 项通过，使用真实会话投影覆盖相邻和对座、三人缺椅、四人换位、非连续席号、让座接替及旁观。未绘制界面。
+
+### 5.4.2 核对公开计时数据 · 2/38
+
+`RoundDecisions` 和 `ColorCardsRound` 用 `PublicTimer` 区分准备、无决策和计时窗口，仅公开独立窗口标识和原始时长。换令牌不重开计时。`./scripts/gradle17 --offline :engine:test --tests "*PublicTimerTest" --tests "*DecisionTimeoutTest"` 通过 14 项，覆盖同席奖励转选色、两类反制、宽限与暂停。网络投影留到下一项。
+
+### 5.4.3 接通计时同步 · 3/38
+
+`RoundViews`、`ColorCardsSnapshot` 和 `ColorCardsUpdate` 已同步窗口标识及总时长。协议 v10 双端拒绝 v9，不改存档及 `TabletopUpdate`。`./scripts/gradle17 --offline :test --tests "*ColorCards*Test" --tests "*PackageBoundaryTest"` 通过 32 项，含编解码、同秒换窗、跨秒去重、暂停重连、旁观隔离和协议版本判断。真实双端联机留到组末。
+
+### 5.4.4 计算平滑进度 · 4/38
+
+`ClientColorCards` 按接收时刻校准 `TurnProgress`，已有收起提示复用进度。`./scripts/gradle17 --offline :test --tests "*TurnProgressTest" --tests "*CardInputModeTest" --tests "*CardPressGuardTest" --tests "*RingSeatsTest"` 通过 22 项。可控时钟覆盖 30、15、10 秒插值、暂停冻结、断线缩时、同席换窗、收起再展开和零点不操作。圆环尚未绘制。
+
+### 第一组回归与审查
+
+- 首次干净构建发现 `FixedDeckRegressionTest` 的固定牌序对照局因随机窗口标识导致桌面不等。改为会话内独立递增的公开编号，保留原断言。仅开启决策时递增，准备期、换人及归位不占号。读档从头编号，存档和私人令牌均不变。
+- `./scripts/gradle17 --offline :engine:test --tests "*FixedDeckRegressionTest" --tests "*PublicTimerTest" --tests "*DecisionTimeoutTest" :test --tests "*ColorCardsTimerSyncTest"` 复测 25 项通过，含审查时补充的非法编号与时长组合。
+- 使用本机隔离副本执行 `caffeinate -d python3 .local/check5404/run.py`，调整编号前后各通过一次。真实独立服和两个简中客户端使用固定场景，验证本人席位、等待者公开计时、暂停恢复、13 次操作后结算清除进度和原桌重开。两端局号一致，三个进程正常退出。旁观权限为服务端编解码检查，未启动第三客户端。
+- 最终 `./scripts/gradle17 --offline clean build --rerun-tasks` 通过 465 项（根工程 235，引擎 230，无失败或跳过）。已审查第一组代码、测试及文档，核对 JAR 含三项新功能类，未混入临时验证类。协议兼容性通过版本判定测试，未另起 v9 客户端。下一组从 5.4.5 开始绘制圆环，本组未安排用户试玩。
+
+### 5.4.5 布局圆环 · 5/38
+
+`RingLayout` 使用缩放后的 GUI 尺寸和参与席位计算头像位置，参与者固定在下方，旁观不加本人标记。`./scripts/gradle17 --offline :test --tests "*RingLayoutTest" --tests "*RingSeatsTest"` 通过 5 项，覆盖 2～4 席、缺椅、座序和 320×240～1920×1080 的逻辑窗口。实际绘制在后续任务接入。
+
+### 5.4.6 绘制头像和在座状态 · 6/38
+
+`PlayerPortrait` 复用原版皮肤及默认回退，`RingPortrait` 处理本人三角、暂离、离线及空席，不缓存旧操作者。`./scripts/gradle17 --offline :test --tests "*PlayerPortraitTest" --tests "*RingPortraitTest" --tests "*RingSeatsTest" --tests "*RoomPanelLayoutTest"` 实际命中前 3 个测试类，5 项通过。头像观感留待 5.4.10。
+
+### 5.4.7 绘制余牌与状态标记 · 7/38
+
+`RingBadge` 用余牌数控制金色内框和数字，提示事件只短暂提亮，闪电跟随当前持有席。`./scripts/gradle17 --offline :test --tests "*RingBadgeTest" --tests "*ColorCardsNetworkTest" --tests "*PublicTabletopStateTest"` 通过 14 项，覆盖补牌、三位数、闪电传递与移除。叠层观感待实机检查。
+
+### 5.4.8 绘制方向和行动高亮 · 8/38
+
+`RingMotion` 和 `RingTrack` 按 5.5 秒一圈绘制箭头，行动框 250 毫秒移至服务端目标。`./scripts/gradle17 --offline :test --tests "*RingMotionTest" --tests "*RingLayoutTest" --tests "*RingBadgeTest"` 通过 7 项，覆盖反转、跳过、连续推进、暂停与换局，尚未在游戏中观察。
+
+### 5.4.9 接入无秒数计时并移除重复信息 · 9/38
+
+`TurnRing` 接入对局和主动旁观，`RingTimer` 按实际剩余毫秒分级。`MatchPanel` 保留个人决策及暂停提示，移除旧顶栏、名单、倒计时秒数及重复等待文字。`./scripts/gradle17 --offline :test --tests "*Ring*Test" --tests "*TurnProgressTest" --tests "*CardInputModeTest" --tests "*ColorCardsUiLayoutTest" --tests "*ColorCardsNetworkTest"` 通过 33 项。联机与遮挡检查见 5.4.10。
+
+### 5.4.10 圆环实机联查 · 10/38
+
+`caffeinate -d python3 .local/check5410/run.py` 使用隔离副本、独立服与两个简中客户端，两轮输出 `CHECK5410 ALL OK`。首轮 A 失焦隐藏界面，并排固定图与管理区重叠。改为模拟 A 前台状态，三四席分别原位绘制，并将轨道改为批量提交、7 个错位箭头。复测同局 `8cf2e4ca` 两端读到相同的 18 秒快照和闪电威力 3，核对逆时针方向、本人在下、A 报单、B 持闪电、本人底部计时和对方外圈。另测 R 回正（帧率上限 30 和 120）、右键环顾、切窗、资源重载、收起和过期点击，暂停恢复后完成结算、重开，三进程正常退出。
+
+本机临时截图位于 `.local/check5410/screenshots/`，`pair-a.png`、`pair-b.png` 为双端对照，`fixed-3.png`、`fixed-4.png` 为固定视图，包含三位数、离线、暂离和空席。`aim.png`、`after-reload.png` 记录回正和重载。三四席未使用多人实连，未做用户手感验收。
+
+### 第二组回归与审查
+
+- `./scripts/gradle17 --offline clean build --rerun-tasks` 通过 476 项（根工程 246，引擎 230，零失败、错误或跳过）。检查 JAR 中的头像与圆环类，未混入联机验证类、测试夹具和截图。
+- 已检查本组代码、测试、文档及新增文件，确认公开信息、计时显示与操作授权分离，未调整玩法、网络协议或存档。下一组 5.4.11～19 开始处理手牌区域和动画。手牌仍沿用原布局，管理按钮留到 5.5 收纳。
+
+### 5.4.11 划分底部可用区域 · 11/38
+
+`HandArea` 统一手牌、操作行、悬停、页点、计时和预留选色盘的边界。`DecisionPointer` 按行数避开操作区域，矮窗口提示移到顶部。 `./scripts/gradle17 --offline :test --tests "*HandAreaTest" --tests "*DecisionPointerTest" --tests "*ColorCardsUiLayoutTest"` 通过 6 项。实机联查见 5.4.19。
+
+### 5.4.12 单排居中与颜色分组 · 12/38
+
+`HandRow` 按颜色留空、先缩组间距后叠牌，验证空手、单张、重复牌、居中及临界宽度。 `./scripts/gradle17 --offline :test --tests "*HandRowTest" --tests "*CardHandLayoutTest" --tests "*HandReorderTest"` 通过 13 项。实机联查见 5.4.19。
+
+### 5.4.13 双排与容量计算 · 13/38
+
+`HandPages` 计算当前页和双排位置，保留最小 18 单位横向点击宽度。六种窗口逐一覆盖 1～122 张，检查顺序、行列边界和实体唯一性。 `./scripts/gradle17 --offline :test --tests "*HandPagesTest" --tests "*HandRowTest" --tests "*HandAreaTest"` 通过 5 项。实机联查见 5.4.19。
+
+### 5.4.14 接入翻页按钮与圆点 · 14/38
+
+`CardHandLayout` 按页提供可见槽位，`HandPageControls` 使用两侧按钮和带选择标记的页点。窗口变动重算容量，牌局、席位切换重置页码。跨页选择、取消及末页回退通过，滚轮沿用吞掉输入。 `./scripts/gradle17 --offline :test --tests "*HandPagesTest" --tests "*CardHandLayoutTest" --tests "*HandReorderTest" --tests "*CardPressGuardTest"` 通过 21 项。实机联查见 5.4.19。
+
+### 5.4.15 对齐动画与点击 · 15/38
+
+`HandReorder` 按页重置轨迹，`HandArrival.Frame` 在最终坐标逆序判断命中，收牌抬升、透明遮挡、换排和翻页都经过测试。 `./scripts/gradle17 --offline :test --tests "*HandMotionHitTest" --tests "*HandReorderTest" --tests "*HandArrivalTest" --tests "*CardHandLayoutTest"` 通过 19 项。实机联查见 5.4.19。
+
+### 5.4.16 接入新牌和离手反馈 · 16/38
+
+`HandDeparture` 按整手 ID 排除换页和补牌挤出，仅对已移除的可见牌生成残影。`./scripts/gradle17 --offline :test --tests "*HandArrivalTest" --tests "*HandDepartureTest" --tests "*HandMotionHitTest" :engine:test --tests "*LightningResponseTest"` 通过 18 项（客户端 11，引擎 7），含多张插入、跨页减牌、重连及闪电罚摸后即时反制。
+
+### 5.4.17 统一悬停与选中外观 · 17/38
+
+`HandFace` 悬停上移放大约 15% 并置顶，选中保留金边，多选才显示左下角序号，跨页保留顺序。等待不压暗，禁用遮罩 35%，环顾关闭悬停。 `./scripts/gradle17 --offline :test --tests "*HandFaceTest" --tests "*HandReorderTest" --tests "*HandMotionHitTest" --tests "*CardInputModeTest" --tests "*CardInspectionTest"` 通过 20 项。实机联查见 5.4.19。
+
+### 5.4.18 复用功能牌说明 · 18/38
+
+`CardInspection` 在个人操作和左 Alt 查看时共用计时，点选收起、移出及翻页重置。核对中英文各 8 个非空说明键，按字体换行与边缘定位。 `./scripts/gradle17 --offline :test --tests "*CardInspectionTest" --tests "*HandFaceTest" --tests "*CardInputModeTest" --tests "*DecisionPointerTest"` 通过 17 项。实机联查见 5.4.19。
+
+### 5.4.19 第一轮手感验收 · 19/38
+
+- 本机运行 `caffeinate -d python3 .local/check5419/run.py`，使用独立副本、两个简中客户端和仅监听 `127.0.0.1:25566` 的测试服。三轮均输出 `CHECK5419 ALL OK`，每轮双端与测试服均正常退出。固定牌序实测含旁观包检查、等待环顾、操作指针、原版界面、超时、离座暂停与归位、叠罚、护盾、13 步结算及原桌重开。
+- B 端另外注入本地 122 张测试手牌，未提交给服务器。427×240 GUI 下验证单排、跨页选牌顺序、已选页标记与滚轮，854×480 下验证双排、下排点击、翻页和减至 12 张时页码回退。固定悬停反转牌约 1.1 秒捕获说明，游戏字体按 156 单位将英文样例折为两行，中文为一行。截图保存在本机 `.local/check5419/screenshots/`，可看 `arrival.png`、`cross.png`、`inspect.png` 和 `clamp.png`。
+- 截图复查发现叠牌截字和序号盖住牌值，改为重叠时简化程序牌面、序号放左下。随后修复邻牌文字穿透放大层和说明框遮挡按钮。分别运行 `./scripts/gradle17 --offline :test --tests "*HandFaceTest" --tests "*CardInspectionTest" --tests "*HandPagesTest" --tests "*HandMotionHitTest"` 通过 11 项，在同一命令追加 `--tests "*ColorCardsUiLayoutTest"` 通过 13 项。最终双端截图已复核。
+- 用户双端试玩通过。简中 TableA、TableB 同时在线，用户反馈没有问题。两端正常退出，独立服执行 `stop` 后确认全部维度已保存，三个进程退出码均为 0。
+
+### 第三组自动回归与审查
+
+`./scripts/gradle17 --offline clean build --rerun-tasks` 通过 493 项（根工程 263，引擎 230，零失败、错误或跳过）。核对发布 JAR 包含手牌布局、分页、绘制与说明类，未混入临时联查代码、测试类或截图。审查第三组源码、测试与文档，覆盖新增文件，修正美术指南旧滚动描述。第三组未改玩法、协议或存档。
+
+### 5.4.20 区分追加、替换与取消 · 20/38
+
+`HandSelection` 先判取消，再按规则候选追加，仅单选且无法追加时才替换为合法单牌。覆盖缺第三张、取消中间牌、重复牌、跨页与换窗。 `./scripts/gradle17 --offline :test --tests "*HandSelectionTest" --tests "*CardHandLayoutTest" --tests "*HandPagesTest" --tests "*HandReorderTest"` 通过 16 项。
+
+### 5.4.21 显示可操作性 · 21/38
+
+可追加牌显示青色条，可替换牌保持正常，禁用牌沿用 35% 遮罩。取消或切换决策刷新候选，悬停禁用的出牌按钮显示组合原因，移除常驻末牌提示。 `./scripts/gradle17 --offline :test --tests "*HandSelectionTest" --tests "*CardFaceRendererTest" --tests "*HandFaceTest" --tests "*ColorCardsUiLayoutTest" --tests "*CardHandLayoutTest"` 通过 14 项。
+
+### 5.4.22 固定双按钮 · 22/38
+
+普通回合固定左摸牌或重选、右出牌，牌堆不可摸时禁用，客户端按提交令牌锁定本次操作。`./scripts/gradle17 --offline :engine:test --tests "*RoundDrawTest"` 另通过 6 项，覆盖主动摸牌结束回合和无牌可出自动推进。 `./scripts/gradle17 --offline :test --tests "*ColorCardsUiLayoutTest" --tests "*CardPressGuardTest" --tests "*CardInputModeTest" --tests "*HandSelectionTest"` 通过 21 项。
+
+### 5.4.23 拦截重选后的误操作 · 23/38
+
+`CardPressGuard` 让重选或 Esc 后的旧画面失效，鼠标重选后阻断同位置 250 毫秒内的第二次点击。覆盖摸牌、接受、放弃、移开另点和指针恢复。 `./scripts/gradle17 --offline :test --tests "*CardPressGuardTest" --tests "*DecisionPointerTest" --tests "*CardInputModeTest" --tests "*EscapeActionTest" --tests "*ColorCardsUiLayoutTest"` 通过 26 项。
+
+### 5.4.24 预览方向与目标 · 24/38
+
+`RingPreview` 只在本人普通回合按当前真实座次投影。覆盖双人至四人、逆序、缺椅、换席、撤选、旁观和主动护盾。实际收包对照见 5.4.26。 `./scripts/gradle17 --offline :test --tests "*RingPreviewTest" --tests "*RingSeatsTest" --tests "*RingLayoutTest" --tests "*RingMotionTest" --tests "*ColorCardsTimerSyncTest"` 通过 13 项。
+
+### 5.4.25 预览同色清空和收尾 · 25/38
+
+同色清空按整手计算附带数字牌和总减牌数，跨页标亮，不进入手动选择序列。可获胜时显示金色出牌按钮外框，隐藏不会触发的后续效果。 `./scripts/gradle17 --offline :test --tests "*HandSelectionTest" --tests "*CardHandLayoutTest" --tests "*HandPagesTest" --tests "*HandFaceTest" --tests "*RingPreviewTest" --tests "*ColorCardsUiLayoutTest"` 通过 21 项。
+
+### 5.4.26 普通回合双端联查 · 26/38
+
+- `caffeinate -d python3 .local/check5426/run.py` 在本机副本启动独立服和两个简中客户端，三轮均输出 `CHECK5426 ALL OK`。固定牌序与时钟，经服务端正常摸牌将双方手牌增至 25 张，再由 TableB 点击摸牌，TableA 摸牌后双方各 26 张。双端最终确认同桌、同局结算，所有进程正常退出。
+- TableB 依次点选数字、反转、摸二并重选。双击重选未误摸牌。出红 1、2、3 后余 23 张，翻页选同色清空，自动标亮另页 16 张红色数字牌，点击附带牌不能取消。仅提交清空牌 ID，服务端结算后余 6 张。随后反转、跳过、摸二，最后一张护盾出完获胜。TableB 共 9 次实际操作，每次双击只产生一个请求，提交前手牌保持原数。
+- 选中摸二时对照 TableA 和 TableB 的实际画面。TableA 收到的快照和公共桌面保持不变。后两轮另查服务端发送缓存，确认桌面与公开席位相同、手牌分别归本人、仅 TableB 有决策。另以编解码核对旁观者无手牌。截图位于本机 `.local/check5426/screenshots/`，包括 `attack.png`、`viewer.png`、`straight.png`、`automatic.png` 和 `last.png`。
+- 首轮发现普通操作按钮挡住部分桌面顶牌，双按钮之间改留 50 GUI 单位。预告图标向圆心内移，目标框先于余牌数绘制，最终截图核对通过。三、四人预告通过单元测试，实机为两人固定牌序。本项为自动联查，第四组没有单独的玩家试玩结论。
+
+### 第四组回归与审查
+
+- 布局调整后运行 `./scripts/gradle17 --offline :test --tests "*CardHandLayoutTest" --tests "*HandSelectionTest" --tests "*HandFaceTest" --tests "*RingPreviewTest" --tests "*ColorCardsUiLayoutTest" --tests "*CardPressGuardTest"` 通过 28 项。
+- 最终运行 `./scripts/gradle17 --offline clean build --rerun-tasks` 通过 504 项（根工程 274，引擎 230，零失败、错误或跳过）。已核对发布包内的手牌、圆环和输入类，中英文各 125 个键一致，无临时联查、测试类或截图。
+- 已复查第四组源码、测试及文档，合并重复的选牌测试样本，更新 README、架构、素材和更新日志。未改变牌局规则、网络格式或存档。下一组处理选色、普通反制、闪电和双人反转奖励。
+
+### 5.4.27 绘制四色选择盘 · 27/38
+
+四色盘采用菱形、三角、圆形和方形标识，按 GUI 尺寸避让操作区，中心和分隔线不可选，悬停外扩不改变命中。 `./scripts/gradle17 --offline :test --tests "*ColorWheelTest" --tests "*HandAreaTest" --tests "*DecisionPointerTest"` 通过 7 项。
+
+### 5.4.28 接通选色 · 28/38
+
+移除四色矩形按钮，仅在本人已收到选色令牌时显示圆盘，点击只允许服务端指定颜色。覆盖原色、旧帧双击、Esc 收起、超时、摸四和最后一张。实机复开见组末联查。 引擎另跑 `./scripts/gradle17 --offline :engine:test --tests "*DecisionTimeoutTest" --tests "*SpecialPlayTest"`，通过 17 项。 `./scripts/gradle17 --offline :test --tests "*ColorWheelTest" --tests "*ColorCardsUiLayoutTest" --tests "*CardInspectionTest" --tests "*CardInputModeTest" --tests "*CardPressGuardTest" --tests "*EscapeActionTest"` 通过 28 项。
+
+### 5.4.29 普通反制按钮与提示 · 29/38
+
+反制窗口沿用底边进度条，显示当前 +N 和封顶标识。服务端可选牌决定可点击范围，选中后由接受切到重选，确认按钮显示具体反制动作。 引擎另跑 `./scripts/gradle17 --offline :engine:test --tests "*PenaltyTest" --tests "*DefenseTest" --tests "*ResponseOptionsTest"`，通过 19 项。 `./scripts/gradle17 --offline :test --tests "*ResponseButtonsTest" --tests "*ColorCardsUiLayoutTest" --tests "*HandSelectionTest" --tests "*CardPressGuardTest" --tests "*RingTimerTest"` 通过 21 项。
+
+### 5.4.30 反制目标与总额预览 · 30/38
+
+本人圆环预告反弹或转移的实际目标及总额，摸四待选色保留预告。覆盖双向、抵消、封顶、超限与防御收尾。 引擎另跑 `./scripts/gradle17 --offline :engine:test --tests "*DefenseTest" --tests "*SpecialPlayTest" --tests "*PenaltyTest"`，通过 23 项。 `./scripts/gradle17 --offline :test --tests "*DefensePreviewTest" --tests "*RingPreviewTest" --tests "*ResponseButtonsTest" --tests "*CardInspectionTest" --tests "*HandSelectionTest"` 通过 18 项。
+
+### 5.4.31 闪电与连续惩罚 · 31/38
+
+闪电并存普通惩罚时，雷击和威力高亮，待处理的普通张数调暗。已验证无盾直罚、连续无解、新摸牌可反制、护盾收尾、换窗计时和拦截旧点击。 引擎另跑 `./scripts/gradle17 --offline :engine:test --tests "*ConsecutivePenaltyTest" --tests "*LightningResponseTest" --tests "*DecisionTimeoutTest"`，通过 22 项。 `./scripts/gradle17 --offline :test --tests "*ResponseButtonsTest" --tests "*ColorCardsUiLayoutTest" --tests "*CardPressGuardTest" --tests "*HandArrivalTest" --tests "*TurnProgressTest" --tests "*RingBadgeTest"` 通过 27 项。
+
+### 5.4.32 双人反转奖励 · 32/38
+
+双人主动反转展示反转符号与 ×1，允许放弃或确认一张，改选不组合。验证无牌和超时放弃、不摸牌、奖励不连锁以及防御反转无奖励。 引擎另跑 `./scripts/gradle17 --offline :engine:test --tests "*TurnOrderTest" --tests "*DecisionTimeoutTest" --tests "*DefenseTest" --tests "*LightningResponseTest" --tests "*CardEffectTest" --tests "*PublicTimerTest"`，通过 39 项。 `./scripts/gradle17 --offline :test --tests "*ResponseButtonsTest" --tests "*ColorCardsUiLayoutTest" --tests "*RingPreviewTest" --tests "*HandSelectionTest" --tests "*CardPressGuardTest"` 通过 25 项。
+
+### 第五组回归与审查
+
+- 两次运行本地临时脚本 `caffeinate -d python3 .local/check5432/run.py`，使用简中双客户端及独立服副本，限本机 127.0.0.1:25566。固定牌序和服务端测试时钟，走真实请求与快照。两轮均为两端同桌同局结算，脚本报告 `CHECK5432 ALL OK`，客户端正常退出，独立服收到 `stop`，三进程退出码均为 0。
+- 双人主动反转奖励改选摸二，对方跨色补至 +4，摸四叠至 +8 的预告持续到选色。Esc 收起后右键原桌再次选色，点中心无提交，双击红色只提交一次。防御反转没有奖励，护盾消除惩罚。随后雷击 +4 和普通 +2 并存，护盾挡雷后进入独立的 15 秒普通窗口，最后一张跳过直接获胜。旁观投影未含私人数据。
+- 复查截图后收紧奖励箭头，避免悬停说明遮挡四色盘，复用同一帧的手牌与反制预告。复跑 ColorWheel、ResponseButtons、DefensePreview、RingPreview、CardInspection 共 18 项，追加极窄布局检查并复跑 ColorWheelTest。第二轮实机确认奖励图形完整。多人反制方向、超时、无解和极窄窗口由自动测试覆盖，本组没有安排用户试玩。
+- `./scripts/gradle17 --offline clean build --rerun-tasks` 通过 **515 项**（根工程 285，引擎 230，零失败、错误或跳过）。编译有 API 弃用提示。复查第五组实现、测试、新增文件及文档，`git diff --check` 通过。发布包中英文各 128 个键一致，包含四色盘、决策提示和反制预告，未混入临时验证类、测试类或截图。第五组未改玩法、网络格式或存档。
+
+### 5.4.33 反馈无效操作和超时 · 33/38
+
+误点不可用牌只闪红 150 毫秒，悬停解释原因。本人本地倒计时结束提示约 1.5 秒，换窗清除，实际结算仍等服务端。覆盖时限边界、换窗和布局，双语实机检查留到联查。 `./scripts/gradle17 --offline :test --tests "*ActionFeedbackTest" --tests "*CardInspectionTest" --tests "*HandSelectionTest" --tests "*CardPressGuardTest" --tests "*TurnProgressTest" --tests "*HandFaceTest"` 根工程通过 27 项。
+
+### 5.4.34 补齐提交结果与拒绝处理 · 34/38
+
+协议升级至 v11，个人快照按连接递增排序。提交结果只返回当前请求者，拒绝重试使用新编号。覆盖同决策重复、迟到拒绝、更正合法牌、撤销私人权限及旧局请求。首轮测试枚举同名，修正导入后通过。 `./scripts/gradle17 --offline :test --tests "*SubmissionTrackerTest" --tests "*CardPressGuardTest" --tests "*HandSelectionTest" --tests "*ColorCardsNetworkTest" --tests "*ColorCardsProtocolTest" --tests "*ColorCardsUiLayoutTest"` 根工程通过 28 项。
+
+### 5.4.35 处理慢响应与重新同步 · 35/38
+
+超过 500 毫秒显示等待图标。3 秒无响应后每 3 秒只发送尝试编号，服务端按连接另限 2 秒，返回当前授权视图。验证收起重开、查询只含编号、迟到快照、撤权与断线。 `./scripts/gradle17 --offline :test --tests "*SubmissionTrackerTest" --tests "*CardPressGuardTest" --tests "*ColorCardsNetworkTest" --tests "*ColorCardsProtocolTest" --tests "*ClientColorCardsTest"` 根工程通过 22 项。
+
+### 5.4.36 联机异常与隐私回归 · 36/38
+
+临时场景修正重构前的包名后，`caffeinate -d python3 .local/check5436/run.py` 通过三端旁观、跨桌、B 让座、C 接替和 B 撤权，真实重启后 A/C 双端重连核对暂停原局、归座恢复和继续操作。`caffeinate -d python3 .local/check54361/run.py` 在简中双端拦截已解码回执，验证延迟、两次非法出牌拒绝、保留选择、模拟丢弃第二次拒绝后一次查询恢复、旧回执不解锁重试。B 收到 8 次接受，A 没收到 B 的回执。已核对切窗、背包、聊天、误点红框、摸四选色、雷击接普通反制及结算。两套隔离场景均正常停服退出。 `./scripts/gradle17 --offline :test --tests "*SubmissionTrackerTest" --tests "*CardPressGuardTest" --tests "*CardInputModeTest" --tests "*ColorCardsNetworkTest" --tests "*RingPreviewTest" --tests "*DefensePreviewTest" --tests "*ClientTabletopsTest" --tests "*HandSelectionTest" --tests "*ColorCardsProtocolTest"` 根工程通过 47 项。
+
+### 5.4.37 全量自动验收 · 37/38
+
+`caffeinate -d python3 .local/check5437/run.py` 最终双端同桌结算并原桌重开，局号从 `1732ca72` 变为 `db314be4`，两端一致。核对新局私人席位、计时、选择、报单、等待和动画所属局。客户端用固定三、四席快照补查圆环布局，用游戏字体检查两种语言提示的宽度与换行。完整联机对局使用两个简中客户端，未运行四人完整实局。前几轮临时脚本在准备面板关闭后漏读结果、重开后沿用旧席号，已改为独立读取房间状态和按当局 UUID 核对席位，未为此改变正式房间逻辑。 `./scripts/gradle17 --offline clean build --rerun-tasks` 根工程通过 294 项。
+
+### 第六组自动回归与审查
+
+- 干净构建通过 **524 项**，根工程 294 项、引擎 230 项，零失败、错误或跳过。编译仍有 API 弃用提示。确认协议 v11 拒绝旧版本，语言文件各 136 个键且键集相同。发布包含新反馈、查询和回执类，无测试场景、测试类或截图。
+- 已审查本组代码、测试、资源和文档。复查后补上在途提交中断、归座又获得同一令牌时的只读查询，避免旧锁一直保留。调整窄屏反馈位置，针对性测试 18 项通过，随后复跑完整联查与干净构建。`git diff --check` 和新增 Java 文件归属检查通过。本组未改游戏规则及存档格式。
+
+### 5.4.38 最终玩家验收与归档 · 38/38
+
+- 2026-12-20 按[本机双人联机测试](README.md#本机双人联机测试)启动独立服和简中客户端 TableA、TableB，`list` 确认 2/2 在线。用户反馈本次试玩没有发现问题，最终验收通过，无玩家反馈引起的修复项。三、四席布局和网络异常的覆盖范围见上方自动验收记录。
+- 两端正常退出，服务端确认两位玩家均离开。控制台执行 `stop` 后玩家数据和所有维度保存完成，三个运行任务均以 0 退出。
+- 推送前 Bugbot 审查发现双人反转奖励时，点同色清空自动带走的数字牌会误换牌。新增 ResponseButtonsTest 用例先复现，再修正 HandSelection 的单牌候选过滤。定向复测 ResponseButtonsTest、HandSelectionTest 通过，其他合法功能牌仍可替换，解除清空预览后数字牌可重新点选。该修正未另开双端试玩。
+- 修正后执行 `./scripts/gradle17 --offline clean build --rerun-tasks`，525 项通过（根工程 295、引擎 230），无失败、错误或跳过。检查发布 JAR，未混入临时联查类和测试资源，中英文语言键各 136 项且一致。
+- 5.4 完成。下一步拆分 5.5 界面状态与管理，阶段 5 整体验收仍待完成。
 
 ## 阶段 5.3 记录
 

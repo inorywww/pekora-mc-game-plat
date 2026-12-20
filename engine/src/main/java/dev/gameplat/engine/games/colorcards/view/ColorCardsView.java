@@ -1,5 +1,6 @@
 package dev.gameplat.engine.games.colorcards.view;
 
+import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
@@ -20,7 +21,7 @@ public record ColorCardsView(UUID roundId, List<Seat> seats, Optional<Table> tab
 
     public record Table(Card top, TableColors colors, int stockSize, int actingSeat,
                         boolean clockwise, int penalty, int lightningPower, boolean lightningHit,
-                        long remainingMillis, boolean paused) {}
+                        long remainingMillis, boolean paused, PublicTimer timer) {}
 
     public record Personal(int seat, List<Card> hand, Optional<Decision> decision) {
         public Personal {

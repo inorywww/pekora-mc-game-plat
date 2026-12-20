@@ -43,7 +43,17 @@ public final class HandArrival {
 
         // 悬停允许延伸到原位以避免抖动，点击只接受当前帧可见的牌面。
         public Optional<Slot> clickTarget(double x, double y) {
-            return layout.hitTest(x, y).filter(slot -> visuals.get(slot.index()).alpha() > 0.01f);
+            return layout.hitTest(x, y, i -> visuals.get(i).alpha() > 0.01f);
+        }
+
+        /** 仅在原悬停牌上浮的底边保留悬停，不扩大点击范围，也不抢邻牌命中。 */
+        public Optional<String> hoverTarget(double x, double y, @Nullable String previous) {
+            var hit = clickTarget(x, y);
+            if (hit.isPresent()) return hit.map(slot -> slot.card().id());
+            if (previous == null) return Optional.empty();
+            return clickTarget(x, y - CardHandLayout.HOVER_LIFT)
+                    .filter(slot -> !slot.selected() && slot.interactive() && previous.equals(slot.card().id()))
+                    .map(slot -> slot.card().id());
         }
     }
 
@@ -120,8 +130,7 @@ public final class HandArrival {
             visuals.add(new Visual(alpha, highlight, liftY));
         }
 
-        var combined = new CardHandLayout(layout.viewportLeft(), layout.viewportRight(),
-                layout.baseY(), layout.scrollOffset(), layout.maxScroll(), adjustedSlots);
+        var combined = new CardHandLayout(layout.pages(), adjustedSlots);
         return new Frame(combined, visuals);
     }
 

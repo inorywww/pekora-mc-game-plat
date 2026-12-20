@@ -1,9 +1,6 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
-
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
@@ -27,15 +24,6 @@ public enum DecisionTimeout {
     DecisionTimeout(String key, int seconds) {
         this.key = key;
         millis = TimeUnit.SECONDS.toMillis(seconds);
-    }
-
-    /** 供客户端按已公开的操作绘制进度，不影响服务端截止时间。 */
-    public static long durationMillis(Set<Action> actions) {
-        if (actions.contains(Action.CHOOSE_COLOR)) return COLOR.millis;
-        if (actions.contains(Action.ACCEPT_LIGHTNING)) return LIGHTNING.millis;
-        if (actions.contains(Action.ACCEPT_PENALTY)) return ORDINARY.millis;
-        if (actions.contains(Action.PASS_BONUS)) return BONUS.millis;
-        return NORMAL.millis;
     }
 
     boolean legacyPenalty() {

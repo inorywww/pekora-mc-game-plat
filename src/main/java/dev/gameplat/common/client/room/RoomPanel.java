@@ -1,11 +1,10 @@
 package dev.gameplat.common.client.room;
 
+import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.network.RoomView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 
 import static dev.gameplat.common.client.room.RoomPanelLayout.BUTTON_HEIGHT;
@@ -83,9 +82,7 @@ public final class RoomPanel {
                                    RoomView.Member member, boolean self) {
         int left = box.left() + PADDING;
         int size = box.rowHeight() >= 28 ? 16 : 12;
-        var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(member.playerId());
-        var skin = info == null ? DefaultPlayerSkin.getDefaultSkin(member.playerId()) : info.getSkinLocation();
-        PlayerFaceRenderer.draw(g, skin, left, middle - size / 2, size);
+        PlayerPortrait.draw(g, member.playerId(), left, middle - size / 2, size);
         var status = label(member.host() ? "host" : member.ready() ? "ready" : "waiting");
         int statusX = box.right() - PADDING - mc.font.width(status);
         int nameX = left + size + 5;

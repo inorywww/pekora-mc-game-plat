@@ -9,6 +9,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
+import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -44,6 +45,28 @@ public class HandArrivalTest {
     @After
     public void resetClientState() {
         ClientColorCards.replace(Optional.empty(), Panel.CLOSE, 0L);
+    }
+
+    @Test
+    public void penaltyCardsOnDifferentPagesLightUpAndAreImmediatelyClickable() {
+        var sorted = CardHandLayout.sortByColor(StandardDeck.cards());
+        int last = HandArea.capacity(320) + 1;
+        var hand = sorted.subList(0, last + 1);
+        var arrival = new HandArrival();
+        arrival.sync(snapshot(ROUND_ID, 0, sorted.subList(1, last), false), 0);
+        arrival.sync(snapshot(ROUND_ID, 0, hand, true), 100);
+        for (int i = 0; i <= 1; i++) {
+            var added = hand.get(i == 0 ? 0 : last);
+            var target = CardHandLayout.compute(320, 240, hand, Map.of(), Set.of(added.id()), i);
+            var frame = arrival.apply(target, Optional.empty(), 100);
+            var slot = frame.layout().slots().stream().filter(s -> s.card().equals(added)).findFirst().orElseThrow();
+            assertTrue(slot.interactive());
+            assertEquals(1f, frame.visuals().get(slot.index()).highlight(), 0);
+            assertEquals(slot, frame.clickTarget(slot.x() + 1, slot.y() + 2).orElseThrow());
+        }
+        arrival.sync(null, 110);
+        arrival.sync(snapshot(ROUND_ID, 0, hand, true), 120);
+        assertFalse(arrival.hasActiveHighlights(120));
     }
 
     @Test
@@ -247,7 +270,8 @@ public class HandArrivalTest {
     private static ColorCardsSnapshot snapshot(UUID roundId, int seat, List<Card> hand, boolean withDecision) {
         var top = card("red/3/1");
         var table = new Table(top, new TableColors(CardColor.RED, CardColor.RED),
-                80, seat, true, 0, 0, false, 30_000L, false);
+                80, seat, true, 0, 0, false, 30_000L, false,
+                new PublicTimer(1, 30_000L));
         Optional<Decision> decision = withDecision
                 ? Optional.of(new Decision(new Token(roundId, 1L, seat),
                 Set.of(Action.PLAY, Action.DRAW), hand, true, List.of()))

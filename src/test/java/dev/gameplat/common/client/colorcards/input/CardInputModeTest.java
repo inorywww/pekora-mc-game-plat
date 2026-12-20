@@ -6,6 +6,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.ManageCaps;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
+import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -47,7 +48,8 @@ public class CardInputModeTest {
 
     private ColorCardsSnapshot snapshot(Decision decision) {
         var table = new Table(new Card(RED, CardKind.NUMBER, 1, 1), new TableColors(RED, RED),
-                80, acting, true, 0, 0, false, remaining, paused);
+                80, acting, true, 0, 0, false, remaining, paused,
+                new PublicTimer(1, 30_000L));
         return new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND,
                 List.of(new SeatEntry(8, Optional.of(A), "A", HAND.size(), status)),
                 Optional.of(table), Optional.of(new Personal(8, HAND, Optional.ofNullable(decision))),
@@ -55,20 +57,20 @@ public class CardInputModeTest {
     }
 
     @Test
-    public void collapsedProgressRequiresLiveSeatedDecisionAndUsesItsOwnDuration() {
+    public void collapsedHintRequiresLiveSeatedDecision() {
         remaining = 7500;
-        assertEquals(.25f, CardInputMode.collapsedProgress(snapshot(NORMAL), A), .001);
-        assertEquals(0, CardInputMode.collapsedProgress(snapshot(NORMAL), B), 0);
-        assertEquals(0, CardInputMode.collapsedProgress(snapshot(null), A), 0);
+        assertTrue(CardInputMode.showCollapsedHint(snapshot(NORMAL), A));
+        assertFalse(CardInputMode.showCollapsedHint(snapshot(NORMAL), B));
+        assertFalse(CardInputMode.showCollapsedHint(snapshot(null), A));
         var penalty = new Decision(TOKEN, Set.of(PLAY, ACCEPT_PENALTY), HAND, false, List.of());
-        assertEquals(.5f, CardInputMode.collapsedProgress(snapshot(penalty), A), .001);
+        assertTrue(CardInputMode.showCollapsedHint(snapshot(penalty), A));
         var choose = new Decision(TOKEN, Set.of(CHOOSE_COLOR), List.of(), false, List.of(RED));
-        assertEquals(.75f, CardInputMode.collapsedProgress(snapshot(choose), A), .001);
+        assertTrue(CardInputMode.showCollapsedHint(snapshot(choose), A));
         paused = true;
-        assertEquals(0, CardInputMode.collapsedProgress(snapshot(choose), A), 0);
+        assertFalse(CardInputMode.showCollapsedHint(snapshot(choose), A));
         paused = false;
         status = SeatStatus.AWAY;
-        assertEquals(0, CardInputMode.collapsedProgress(snapshot(choose), A), 0);
+        assertFalse(CardInputMode.showCollapsedHint(snapshot(choose), A));
     }
 
     private static void waiting(ColorCardsSnapshot view, UUID viewer) {

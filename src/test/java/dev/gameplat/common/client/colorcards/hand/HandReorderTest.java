@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.hand;
 
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
+import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -219,7 +220,7 @@ public class HandReorderTest {
     }
 
     @Test
-    public void snapsOnContextChangeOrResetAndShiftsWithManualScroll() {
+    public void snapsOnContextChangeResetAndPageChange() {
         var reorder = new HandReorder();
         var ctx1 = new HandReorder.Context(TABLE_ID, ROUND_ID, 0, 480, 270);
         var hand1 = List.of(card("red/5/1"), card("blue/5/1"), card("green/5/1"));
@@ -246,29 +247,14 @@ public class HandReorderTest {
         assertFalse(reorder.isAnimating(1_100L));
         assertEquals(slotOf(layout2, "red/5/1").x(), slotOf(afterReset, "red/5/1").x());
 
-        // 手动滚轮滚动时同步平移轨迹：即时响应滚动且不打断正在进行的重排。
+        // 翻页不再横移旧轨迹，下一页直接显示自己的牌。
         var many = StandardDeck.cards().subList(0, 26);
-        var scrollCtx = new HandReorder.Context(TABLE_ID, ROUND_ID, 0, 320, 240);
-        var manyFull = CardHandLayout.compute(320, 240, many, Map.of(), Set.of(), 0);
-        assertTrue(manyFull.canScroll());
-        reorder.sample(scrollCtx, manyFull, 2_000L);
-
-        var manyMinusFirst = many.subList(1, many.size());
-        var targetScroll0 = CardHandLayout.compute(320, 240, manyMinusFirst, Map.of(), Set.of(), 0);
-        var trackedId = targetScroll0.slots().get(0).card().id();
-        reorder.sample(scrollCtx, targetScroll0, 2_000L);
-        int xBeforeWheel = slotOf(reorder.sample(scrollCtx, targetScroll0, 2_060L), trackedId).x();
-
-        int wheelDelta = 24;
-        reorder.shiftHorizontal(-wheelDelta);
-        var targetScroll24 = CardHandLayout.compute(320, 240, manyMinusFirst, Map.of(), Set.of(), wheelDelta);
-        var afterWheel = reorder.sample(scrollCtx, targetScroll24, 2_060L);
-        assertEquals(xBeforeWheel - wheelDelta, slotOf(afterWheel, trackedId).x());
-        assertTrue(reorder.isAnimating(2_060L));
-
-        var settledAfterWheel = reorder.sample(scrollCtx, targetScroll24, 2_000L + HandReorder.DURATION_MS);
-        assertEquals(slotOf(targetScroll24, trackedId).x(), slotOf(settledAfterWheel, trackedId).x());
-        assertFalse(reorder.isAnimating(2_000L + HandReorder.DURATION_MS));
+        var first = CardHandLayout.compute(320, 240, many, Map.of(), Set.of(), 0);
+        var second = CardHandLayout.compute(320, 240, many, Map.of(), Set.of(), 1);
+        assertEquals(2, first.pages().count());
+        reorder.sample(ctx1, first, 2000L);
+        assertEquals(second, reorder.sample(ctx1, second, 2060L));
+        assertFalse(reorder.isAnimating(2060L));
     }
 
     @Test
@@ -286,7 +272,7 @@ public class HandReorderTest {
         double bottomEdgeY = baseY + CardHandLayout.CARD_HEIGHT - 2; // 牌底最后 2px，用于检查防抖动。
 
         // 2) 鼠标移到牌底边缘：触发悬停上浮，180ms 后停在 baseY - HOVER_LIFT，且底部边缘持续命中不抖动。
-        assertEquals(Optional.of("red/5/1"), reorder.hoverHitTest(ctx, unselectedTarget, mouseX, bottomEdgeY, 1_000L));
+        assertEquals(Optional.of("red/5/1"), new HandArrival().apply(unselectedTarget, Optional.empty(), 1000).hoverTarget(mouseX, bottomEdgeY, null));
         var hoverStart = reorder.sample(ctx, unselectedTarget, "red/5/1", 1_000L);
         assertEquals(baseY, slotOf(hoverStart, "red/5/1").y());
         var hoverSettled = reorder.sample(ctx, unselectedTarget, "red/5/1", 1_000L + HandReorder.DURATION_MS);
@@ -294,7 +280,7 @@ public class HandReorderTest {
         assertEquals(hoverY, slotOf(hoverSettled, "red/5/1").y());
         assertEquals("悬停上浮后底边 2px 仍应保持命中，不得反复闪烁",
                 Optional.of("red/5/1"),
-                reorder.hoverHitTest(ctx, unselectedTarget, mouseX, bottomEdgeY, 1_000L + HandReorder.DURATION_MS));
+                new HandArrival().apply(hoverSettled, Optional.empty(), 1200).hoverTarget(mouseX, bottomEdgeY, "red/5/1"));
 
         // 3) 悬停状态下点击选中：必须直接从 baseY - HOVER_LIFT 继续向上滑到 baseY - SELECTED_LIFT，绝不掉回 baseY。
         var selectedTarget = CardHandLayout.compute(480, 270, hand,
@@ -355,7 +341,8 @@ public class HandReorderTest {
 
     private static ColorCardsSnapshot snapshot(long decisionNumber, Card top, List<Card> hand,
                                                List<Card> playable, boolean combo) {
-        var table = new Table(top, new TableColors(top.color(), top.color()), 40, 0, true, 0, 0, false, 30_000L, false);
+        var table = new Table(top, new TableColors(top.color(), top.color()), 40, 0, true, 0, 0, false, 30_000L, false,
+                new PublicTimer(1, 30_000L));
         var decision = new Decision(new Token(ROUND_ID, decisionNumber, 0),
                 Set.of(Action.PLAY, Action.DRAW), playable, combo, List.of());
         var personal = new Personal(0, hand, Optional.of(decision));

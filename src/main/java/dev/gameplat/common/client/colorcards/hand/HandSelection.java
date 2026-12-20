@@ -5,7 +5,6 @@ import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
-
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
 
 import java.util.ArrayList;
@@ -26,17 +25,24 @@ import javax.annotation.Nullable;
  */
 public final class HandSelection {
     public record Preview(boolean canSubmit, List<Card> selected, Map<String, Integer> orderMap,
-                          Set<String> interactiveIds, PlaySelection.Status status, Optional<Card> finalCard) {
+                          Set<String> interactiveIds, Set<String> replacements,
+                          PlaySelection.Status status, Optional<Card> finalCard, PlayOutcome outcome) {
         public Preview {
             selected = List.copyOf(selected);
             orderMap = Map.copyOf(orderMap);
             interactiveIds = Set.copyOf(interactiveIds);
+            replacements = Set.copyOf(replacements);
+        }
+
+        public boolean appendable(String id) {
+            return !selected.isEmpty() && interactiveIds.contains(id) && !replacements.contains(id);
         }
     }
 
     @Nullable private UUID tableId;
     @Nullable private UUID roundId;
     @Nullable private Token token;
+    @Nullable private Decision previous;
     private final List<String> selectedIds = new ArrayList<>();
 
     public boolean hasSelection() {
@@ -62,40 +68,33 @@ public final class HandSelection {
         if (!snapshot.tableId().equals(tableId) || !snapshot.roundId().equals(roundId)
                 || next == null || next.seat() != personal.seat() || !next.equals(token)) {
             resetContext(snapshot.tableId(), snapshot.roundId(), next);
+            previous = personal.decision().orElse(null);
             return;
         }
         Set<String> inHand = new HashSet<>();
         for (Card c : personal.hand()) inHand.add(c.id());
         selectedIds.removeIf(id -> !inHand.contains(id));
+        var decision = personal.decision().orElseThrow();
+        // 仅在合法选项被更正时复核首张。玩家自己撤选留下的无效组合仍可继续编辑。
+        if (previous != null && !previous.equals(decision) && !selectedIds.isEmpty()
+                && decision.playable().stream().noneMatch(card -> card.id().equals(selectedIds.get(0)))) clear();
+        previous = decision;
     }
 
     private void resetContext(@Nullable UUID tableId, @Nullable UUID roundId, @Nullable Token token) {
         this.tableId = tableId;
         this.roundId = roundId;
         this.token = token;
+        previous = null;
         selectedIds.clear();
     }
 
-    /** 单击手牌：已选则取消（后续序号前移），未选且为合法候选则加入；非组合阶段单选自动切换。 */
+    /** 可追加时优先保留原选择。先判断取消，失效的组合也能逐张撤回。 */
     public boolean toggle(ColorCardsSnapshot snapshot, Card card) {
-        sync(snapshot);
-        if (snapshot.personal().isEmpty() || snapshot.table().isEmpty()) return false;
-        var decisionOpt = snapshot.personal().get().decision();
-        if (decisionOpt.isEmpty() || !decisionOpt.get().actions().contains(Action.PLAY)) return false;
-
-        if (selectedIds.remove(card.id())) return true;
-
-        var decision = decisionOpt.get();
-        if (!decision.combinationsAllowed()) {
-            boolean legalSingle = decision.playable().stream().anyMatch(c -> c.id().equals(card.id()));
-            if (!legalSingle) return false;
-            selectedIds.clear();
-            selectedIds.add(card.id());
-            return true;
-        }
-
         Preview current = evaluate(snapshot);
+        if (selectedIds.remove(card.id())) return true;
         if (!current.interactiveIds().contains(card.id())) return false;
+        if (current.replacements().contains(card.id())) selectedIds.clear();
         selectedIds.add(card.id());
         return true;
     }
@@ -107,7 +106,8 @@ public final class HandSelection {
         }
         var personal = snapshot.personal().get();
         var decisionOpt = personal.decision();
-        if (decisionOpt.isEmpty() || !decisionOpt.get().actions().contains(Action.PLAY)) {
+        if (decisionOpt.isEmpty() || decisionOpt.get().token().seat() != personal.seat()
+                || !decisionOpt.get().actions().contains(Action.PLAY)) {
             return emptyPreview();
         }
         Decision decision = decisionOpt.get();
@@ -124,14 +124,20 @@ public final class HandSelection {
             }
         }
 
+        Set<String> playable = new HashSet<>();
+        for (Card c : decision.playable()) {
+            if (byId.containsKey(c.id())) playable.add(c.id());
+        }
         if (!decision.combinationsAllowed()) {
-            Set<String> playable = new HashSet<>();
-            for (Card c : decision.playable()) playable.add(c.id());
             boolean canSubmit = selected.size() == 1 && playable.contains(selected.get(0).id());
             PlaySelection.Status status = selected.isEmpty() ? PlaySelection.Status.EMPTY
                     : canSubmit ? PlaySelection.Status.SINGLE : PlaySelection.Status.FIRST_MISMATCH;
-            return new Preview(canSubmit, selected, orderMap, playable, status,
-                    canSubmit ? Optional.of(selected.get(0)) : Optional.empty());
+            var outcome = PlayOutcome.predict(personal.hand(), selected, canSubmit);
+            playable.removeAll(selectedIds);
+            // 双人反转奖励也能打同色清空，自动带走的数字牌不能替换清空牌。
+            playable.removeAll(outcome.automatic());
+            return new Preview(canSubmit, selected, orderMap, playable, selected.isEmpty() ? Set.of() : playable, status,
+                    canSubmit ? Optional.of(selected.get(0)) : Optional.empty(), outcome);
         }
 
         var table = snapshot.table().get();
@@ -139,10 +145,23 @@ public final class HandSelection {
                 table.lightningPower() > 0, personal.hand(), selected);
         Set<String> interactive = new HashSet<>();
         for (Card c : eval.candidates()) interactive.add(c.id());
-        return new Preview(eval.canSubmit(), selected, orderMap, interactive, eval.status(), eval.finalCard());
+        // 首牌必须能单出。后续牌可跨色同点，不能再按单出条件过滤。
+        if (selected.isEmpty()) interactive.retainAll(playable);
+        var outcome = PlayOutcome.predict(personal.hand(), selected, eval.canSubmit());
+        Set<String> replacements = Set.of();
+        if (selected.size() == 1) {
+            playable.removeAll(selectedIds);
+            playable.removeAll(interactive);
+            playable.removeAll(outcome.automatic());
+            replacements = playable;
+            interactive.addAll(replacements);
+        }
+        return new Preview(eval.canSubmit(), selected, orderMap, interactive, replacements,
+                eval.status(), eval.finalCard(), outcome);
     }
 
     private static Preview emptyPreview() {
-        return new Preview(false, List.of(), Map.of(), Set.of(), PlaySelection.Status.EMPTY, Optional.empty());
+        return new Preview(false, List.of(), Map.of(), Set.of(), Set.of(),
+                PlaySelection.Status.EMPTY, Optional.empty(), PlayOutcome.NONE);
     }
 }

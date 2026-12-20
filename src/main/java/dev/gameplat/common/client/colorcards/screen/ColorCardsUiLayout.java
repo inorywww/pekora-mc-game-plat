@@ -1,9 +1,9 @@
 package dev.gameplat.common.client.colorcards.screen;
 
-import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
+import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.hand.HandArea;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
-import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
 
@@ -19,15 +19,15 @@ import java.util.Set;
 public final class ColorCardsUiLayout {
     public enum ButtonKind {
         CONFIRM_PLAY, DRAW, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
-        CLEAR_SELECTION, CHOOSE_COLOR, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
+        CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
         YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE
     }
 
     public record Button(ButtonKind kind, int x, int y, int width, int height,
-                         boolean enabled, Optional<CardColor> color, int targetSeat) {
+                         boolean enabled, int targetSeat) {
         public Button(ButtonKind kind, int x, int y, int width, int height,
-                      boolean enabled, Optional<CardColor> color) {
-            this(kind, x, y, width, height, enabled, color, -1);
+                      boolean enabled) {
+            this(kind, x, y, width, height, enabled, -1);
         }
 
         public boolean contains(double mouseX, double mouseY) {
@@ -35,13 +35,17 @@ public final class ColorCardsUiLayout {
         }
     }
 
-    public static final int BUTTON_HEIGHT = 20;
+    public static final int BUTTON_HEIGHT = HandArea.ACTION_HEIGHT;
     public static final int BUTTON_GAP = 6;
+    // 最宽的反制操作行在桌心两侧各留 92 单位，供手牌说明避让。
+    static final int RESPONSE_WIDTH = 92;
+    static final int ACTION_GAP = 50;
+    static final int ACTION_ROW_WIDTH = RESPONSE_WIDTH * 2 + ACTION_GAP;
 
     private ColorCardsUiLayout() {}
 
     static int actionBarY(int handBaseY) {
-        return Math.max(76, handBaseY - CardHandLayout.SELECTED_LIFT - BUTTON_HEIGHT - 16);
+        return HandArea.buttonY(handBaseY);
     }
 
     /** 生成当前决策窗口下的底部操作栏按钮，居中排布在手牌栏上方。 */
@@ -54,37 +58,22 @@ public final class ColorCardsUiLayout {
         Set<Action> actions = decision.actions();
         int barY = actionBarY(handBaseY);
 
-        var specs = new ArrayList<ButtonSpec>();
-        if (actions.contains(Action.CHOOSE_COLOR)) {
-            for (CardColor color : decision.colorChoices()) {
-                specs.add(new ButtonSpec(ButtonKind.CHOOSE_COLOR, 54, true, Optional.of(color)));
-            }
-        } else if (actions.contains(Action.ACCEPT_LIGHTNING)) {
-            if (actions.contains(Action.PLAY)) {
-                specs.add(new ButtonSpec(ButtonKind.CONFIRM_PLAY, 86, preview.canSubmit(), Optional.empty()));
-            }
-            specs.add(new ButtonSpec(ButtonKind.ACCEPT_LIGHTNING, 98, true, Optional.empty()));
-        } else if (actions.contains(Action.ACCEPT_PENALTY)) {
-            if (actions.contains(Action.PLAY)) {
-                specs.add(new ButtonSpec(ButtonKind.CONFIRM_PLAY, 78, preview.canSubmit(), Optional.empty()));
-            }
-            specs.add(new ButtonSpec(ButtonKind.ACCEPT_PENALTY, 98, true, Optional.empty()));
-        } else if (actions.contains(Action.PASS_BONUS)) {
-            if (actions.contains(Action.PLAY)) {
-                specs.add(new ButtonSpec(ButtonKind.CONFIRM_PLAY, 78, preview.canSubmit(), Optional.empty()));
-            }
-            specs.add(new ButtonSpec(ButtonKind.PASS_BONUS, 78, true, Optional.empty()));
-        } else {
-            specs.add(new ButtonSpec(ButtonKind.CONFIRM_PLAY, 78,
-                    actions.contains(Action.PLAY) && preview.canSubmit(), Optional.empty()));
-            if (actions.contains(Action.DRAW)) {
-                specs.add(new ButtonSpec(ButtonKind.DRAW, 68, true, Optional.empty()));
-            }
-            if (!preview.selected().isEmpty()) {
-                specs.add(new ButtonSpec(ButtonKind.CLEAR_SELECTION, 68, true, Optional.empty()));
-            }
-        }
-        return centerRow(screenWidth, barY, specs);
+        // 无解时服务端直接推进。所有可操作窗口都保持左侧次要动作、右侧确认。
+        if (actions.contains(Action.CHOOSE_COLOR) || !actions.contains(Action.PLAY)
+                || decision.playable().isEmpty()) return List.of();
+        ButtonKind left;
+        if (actions.contains(Action.ACCEPT_LIGHTNING)) left = ButtonKind.ACCEPT_LIGHTNING;
+        else if (actions.contains(Action.ACCEPT_PENALTY)) left = ButtonKind.ACCEPT_PENALTY;
+        else if (actions.contains(Action.PASS_BONUS)) left = ButtonKind.PASS_BONUS;
+        else left = ButtonKind.DRAW;
+        int width = left == ButtonKind.ACCEPT_LIGHTNING || left == ButtonKind.ACCEPT_PENALTY ? RESPONSE_WIDTH : 78;
+        if (!preview.selected().isEmpty()) left = ButtonKind.CLEAR_SELECTION;
+        boolean ready = !ClientColorCards.alreadySubmitted(snapshot);
+        int x = Math.max(8, (screenWidth - 2 * width - ACTION_GAP) / 2);
+        return List.of(new Button(left, x, barY, width, BUTTON_HEIGHT,
+                        ready && (left != ButtonKind.DRAW || actions.contains(Action.DRAW))),
+                new Button(ButtonKind.CONFIRM_PLAY, x + width + ACTION_GAP, barY, width, BUTTON_HEIGHT,
+                        ready && preview.canSubmit()));
     }
 
     /** 暂停态下在座参与者手牌上方的手动恢复按钮。 */
@@ -95,31 +84,31 @@ public final class ColorCardsUiLayout {
         int barY = actionBarY(handBaseY);
         int buttonWidth = Math.min(116, Math.max(88, screenWidth - 24));
         return Optional.of(new Button(ButtonKind.RESUME_MATCH,
-                (screenWidth - buttonWidth) / 2, barY, buttonWidth, BUTTON_HEIGHT, true, Optional.empty()));
+                (screenWidth - buttonWidth) / 2, barY, buttonWidth, BUTTON_HEIGHT, true));
     }
 
-    /** 右侧桌局管理按钮列（让出座位、清空对局、接替空席/离线席位），位于右上惩罚条下方。 */
+    /** 右侧桌局管理按钮列（让出座位、清空对局、接替空席/离线席位）。 */
     public static List<Button> manageButtons(int screenWidth, ColorCardsSnapshot snapshot) {
         if (snapshot.table().isEmpty() || snapshot.settlement().isPresent()) return List.of();
         var manage = snapshot.manage();
         int buttonWidth = Math.min(104, Math.max(76, screenWidth / 4));
         int x = Math.max(8, screenWidth - buttonWidth - 8);
-        // 顶部居中信息条底边在 y=56，管理按钮列从 y=62 起排布，避免窄屏/大缩放时重叠。
+        // 沿用当前操作区坐标，管理入口在 5.5 统一收纳。
         int y = 62;
         int step = BUTTON_HEIGHT + 4;
 
         var buttons = new ArrayList<Button>();
         if (manage.canYield()) {
-            buttons.add(new Button(ButtonKind.YIELD_SEAT, x, y, buttonWidth, BUTTON_HEIGHT, true, Optional.empty()));
+            buttons.add(new Button(ButtonKind.YIELD_SEAT, x, y, buttonWidth, BUTTON_HEIGHT, true));
             y += step;
         }
         for (int seatId : manage.takeoverSeats()) {
             buttons.add(new Button(ButtonKind.TAKE_OVER_SEAT, x, y, buttonWidth, BUTTON_HEIGHT,
-                    true, Optional.empty(), seatId));
+                    true, seatId));
             y += step;
         }
         if (manage.canClear()) {
-            buttons.add(new Button(ButtonKind.CLEAR_MATCH, x, y, buttonWidth, BUTTON_HEIGHT, true, Optional.empty()));
+            buttons.add(new Button(ButtonKind.CLEAR_MATCH, x, y, buttonWidth, BUTTON_HEIGHT, true));
         }
         return List.copyOf(buttons);
     }
@@ -134,9 +123,9 @@ public final class ColorCardsUiLayout {
         int btnY = top + height - BUTTON_HEIGHT - 10;
         int total = btnW * 2 + BUTTON_GAP;
         int bx = left + (width - total) / 2;
-        Button confirm = new Button(ButtonKind.CONFIRM_MANAGE, bx, btnY, btnW, BUTTON_HEIGHT, true, Optional.empty());
+        Button confirm = new Button(ButtonKind.CONFIRM_MANAGE, bx, btnY, btnW, BUTTON_HEIGHT, true);
         Button cancel = new Button(ButtonKind.CANCEL_MANAGE, bx + btnW + BUTTON_GAP, btnY,
-                btnW, BUTTON_HEIGHT, true, Optional.empty());
+                btnW, BUTTON_HEIGHT, true);
         return new ConfirmBox(left, top, width, height, confirm, cancel);
     }
 
@@ -150,7 +139,7 @@ public final class ColorCardsUiLayout {
         int buttonWidth = Math.min(112, Math.max(84, screenWidth - 24));
         return new Button(ButtonKind.EXIT_SPECTATING,
                 (screenWidth - buttonWidth) / 2, Math.max(76, screenHeight - BUTTON_HEIGHT - 10),
-                buttonWidth, BUTTON_HEIGHT, true, Optional.empty());
+                buttonWidth, BUTTON_HEIGHT, true);
     }
 
     /** 独立结算面板的边界与底部关闭按钮。 */
@@ -164,7 +153,7 @@ public final class ColorCardsUiLayout {
         int buttonWidth = Math.min(148, width - 24);
         Button close = new Button(ButtonKind.CLOSE_SETTLEMENT,
                 left + (width - buttonWidth) / 2, top + height - BUTTON_HEIGHT - 10,
-                buttonWidth, BUTTON_HEIGHT, true, Optional.empty());
+                buttonWidth, BUTTON_HEIGHT, true);
         return new SettlementBox(left, top, width, height, rowHeight, close);
     }
 
@@ -179,20 +168,5 @@ public final class ColorCardsUiLayout {
             if (button.contains(mouseX, mouseY)) return Optional.of(button);
         }
         return Optional.empty();
-    }
-
-    private record ButtonSpec(ButtonKind kind, int width, boolean enabled, Optional<CardColor> color) {}
-
-    private static List<Button> centerRow(int screenWidth, int y, List<ButtonSpec> specs) {
-        if (specs.isEmpty()) return List.of();
-        int total = -BUTTON_GAP;
-        for (var spec : specs) total += spec.width() + BUTTON_GAP;
-        int x = Math.max(8, (screenWidth - total) / 2);
-        var result = new ArrayList<Button>(specs.size());
-        for (var spec : specs) {
-            result.add(new Button(spec.kind(), x, y, spec.width(), BUTTON_HEIGHT, spec.enabled(), spec.color()));
-            x += spec.width() + BUTTON_GAP;
-        }
-        return List.copyOf(result);
     }
 }

@@ -13,11 +13,21 @@ import java.util.UUID;
 
 /** 客户端仅提交操作意图与决策凭证，服务端按连接和权威状态校验。 */
 public record ColorCardsActionRequest(UUID tableId, UUID roundId, long decisionNumber, int seat,
-                                      Action action, List<String> cardIds, Optional<CardColor> color) {
+                                      Action action, List<String> cardIds, Optional<CardColor> color, long attempt) {
     private static final int MAX_SELECTED_CARDS = 5;
     private static final int MAX_CARD_ID_LENGTH = 32;
 
+    public ColorCardsActionRequest(UUID tableId, UUID roundId, long decisionNumber, int seat,
+                                   Action action, List<String> cardIds, Optional<CardColor> color) {
+        this(tableId, roundId, decisionNumber, seat, action, cardIds, color, 0);
+    }
+
+    public ColorCardsActionRequest withAttempt(long number) {
+        return new ColorCardsActionRequest(tableId, roundId, decisionNumber, seat, action, cardIds, color, number);
+    }
+
     public ColorCardsActionRequest {
+        if (attempt < 0) throw new IllegalArgumentException("Negative attempt");
         Objects.requireNonNull(tableId, "tableId");
         Objects.requireNonNull(roundId, "roundId");
         Objects.requireNonNull(action, "action");
@@ -59,6 +69,7 @@ public record ColorCardsActionRequest(UUID tableId, UUID roundId, long decisionN
         }
         out.writeBoolean(color.isPresent());
         color.ifPresent(out::writeEnum);
+        out.writeVarLong(attempt);
     }
 
     public static ColorCardsActionRequest decode(FriendlyByteBuf in) {
@@ -76,6 +87,6 @@ public record ColorCardsActionRequest(UUID tableId, UUID roundId, long decisionN
             cardIds.add(in.readUtf(MAX_CARD_ID_LENGTH));
         }
         Optional<CardColor> color = in.readBoolean() ? Optional.of(in.readEnum(CardColor.class)) : Optional.empty();
-        return new ColorCardsActionRequest(tableId, roundId, decisionNumber, seat, action, cardIds, color);
+        return new ColorCardsActionRequest(tableId, roundId, decisionNumber, seat, action, cardIds, color, in.readVarLong());
     }
 }

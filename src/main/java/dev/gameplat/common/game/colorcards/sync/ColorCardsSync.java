@@ -74,17 +74,11 @@ public final class ColorCardsSync {
     }
 
     /** 服务端按连接身份、实际乘坐、桌实例、对局 ID 与决策窗口逐级校验客户端意图。 */
-    public static void handleAction(ServerPlayer player, ColorCardsActionRequest request) {
-        if (player.isSpectator() || !player.isAlive()) return;
-        if (!(player.getVehicle() instanceof SeatEntity seat) || seat.isRemoved()
-                || seat.getFirstPassenger() != player) return;
-        var table = seat.table();
-        if (table == null || table.isRemoved() || table.getLevel() != player.level()
-                || !table.tableId().equals(request.tableId())) return;
-        var sessionOpt = table.activeSession();
-        if (sessionOpt.isEmpty()) return;
-        var session = sessionOpt.get();
-        dispatchAction(session, player.getUUID(), request);
+    public static boolean handleAction(ServerPlayer player, ColorCardsActionRequest request) {
+        if (player.isSpectator() || !player.isAlive()) return false;
+        var table = seatedTable(player, request.tableId());
+        if (table == null) return false;
+        return table.activeSession().map(session -> dispatchAction(session, player.getUUID(), request)).orElse(false);
     }
 
     /** 在已核对桌子与乘坐身份后分发动作；拒绝跨局、过期令牌及已废弃的 KEEP 请求。 */

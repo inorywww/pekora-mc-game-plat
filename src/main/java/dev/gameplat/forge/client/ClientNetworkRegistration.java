@@ -20,7 +20,12 @@ public final class ClientNetworkRegistration {
     public static void register(FMLClientSetupEvent event) {
         ClientboundHandlers.install(new ClientboundHandlers(
                 update -> ClientRoom.replace(update.view(), update.panel()),
-                update -> ClientColorCards.replace(update.snapshot(), update.panel()),
+                (source, delivery) -> {
+                    var mc = Minecraft.getInstance();
+                    if (mc.getConnection() == null || mc.getConnection().getConnection() != source || mc.level == null) return;
+                    if (delivery.update().snapshot().filter(s -> !s.dimension().equals(mc.level.dimension().location())).isPresent()) return;
+                    ClientColorCards.receive(delivery, net.minecraft.Util.getMillis());
+                },
                 ClientLeaderboard::receive,
                 (source, update) -> {
                     // 应用消息时再检查连接与维度，切换世界后不能把旧桌面带入新世界。

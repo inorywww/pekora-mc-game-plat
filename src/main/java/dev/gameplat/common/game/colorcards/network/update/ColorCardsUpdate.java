@@ -4,6 +4,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.ManageCaps;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
+import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -65,6 +66,8 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
             out.writeBoolean(t.lightningHit());
             out.writeVarLong(Math.max(0L, t.remainingMillis()));
             out.writeBoolean(t.paused());
+            out.writeVarLong(t.timer().windowId());
+            out.writeVarLong(t.timer().durationMillis());
         }
 
         // 仅当接收者是当前对局在座参与者时才编码私牌与合法操作。
@@ -151,8 +154,12 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
             boolean lightningHit = in.readBoolean();
             long remainingMillis = in.readVarLong();
             boolean paused = in.readBoolean();
+            var timer = new PublicTimer(in.readVarLong(), in.readVarLong());
+            if (remainingMillis < 0 || remainingMillis > timer.durationMillis()) {
+                throw new IllegalArgumentException("Invalid remaining time");
+            }
             table = Optional.of(new Table(top, colors, stockSize, actingSeat, clockwise, penalty,
-                    lightningPower, lightningHit, remainingMillis, paused));
+                    lightningPower, lightningHit, remainingMillis, paused, timer));
         }
 
         Optional<Personal> personal = Optional.empty();

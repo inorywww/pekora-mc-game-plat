@@ -25,6 +25,7 @@ final class RoundDecisions {
     private DecisionTimeout timeout;
     private long sequence;
     private Window current;
+    private PublicTimer timer = PublicTimer.NONE;
 
     RoundDecisions(UUID roundId, RoundSeats seats, CardZones zones) {
         this(roundId, seats, zones, DecisionTimeout.MONOTONIC_MILLIS);
@@ -49,6 +50,7 @@ final class RoundDecisions {
         this.sequence = sequence;
         this.timeout = timeout;
         this.current = current;
+        if (current != null) timer = timer.next(timeout);
     }
 
     static RoundDecisions restore(UUID roundId, RoundSeats seats, CardZones zones, LongSupplier clockMillis,
@@ -114,8 +116,13 @@ final class RoundDecisions {
         if (current != null) throw new IllegalStateException("Decision already open");
         this.timeout = timeout;
         clock.start(seat, timeout.millis);
+        timer = timer.next(timeout);
         current = new Window(roundId, ++sequence, seat);
         return current;
+    }
+
+    PublicTimer publicTimer() {
+        return current == null ? PublicTimer.NONE : timer;
     }
 
     long remainingMillis() {

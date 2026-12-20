@@ -101,6 +101,10 @@ final class ColorCardsRound {
         return state.decisions.seated(seat);
     }
 
+    PublicTimer publicTimer() {
+        return state.decisions.publicTimer();
+    }
+
     long remainingMillis() {
         return state.decisions.remainingMillis();
     }

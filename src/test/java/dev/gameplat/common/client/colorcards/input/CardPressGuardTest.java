@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.input;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
@@ -31,7 +32,8 @@ public class CardPressGuardTest {
     private static ColorCardsSnapshot view(Token token, long remaining) {
         var card = new Card(NONE, CardKind.WILD, Card.NO_NUMBER, 1);
         var table = new Table(card, new TableColors(RED, RED), 70,
-                token == null ? 8 : 3, true, 0, 0, false, remaining, false);
+                token == null ? 8 : 3, true, 0, 0, false, remaining, false,
+                new PublicTimer(1, 30_000L));
         var decision = Optional.ofNullable(token).map(t -> t.equals(COLOR_TOKEN)
                 ? new Decision(t, Set.of(CHOOSE_COLOR), List.of(), false, List.of(RED, GREEN, BLUE, YELLOW))
                 : new Decision(t, Set.of(PLAY, DRAW), List.of(card), true, List.of()));
@@ -108,6 +110,38 @@ public class CardPressGuardTest {
         guard.presented(color, POINTER, false);
         assertFalse(guard.allowClick(color, POINTER, false, 102, 91, 1100));
         assertTrue(guard.allowClick(color, POINTER, false, 100, 90, 1250));
+    }
+
+    @Test
+    public void sameTokenResetCannotActivateNewLeftAction() {
+        for (var action : List.of(DRAW, ACCEPT_PENALTY, ACCEPT_LIGHTNING, PASS_BONUS)) {
+            var input = new CardPressGuard();
+            var v = view(PLAY_TOKEN, 30000);
+            var hand = v.personal().orElseThrow().hand();
+            var d = new Decision(PLAY_TOKEN, Set.of(action, PLAY), hand, action == DRAW, List.of());
+            var snap = new ColorCardsSnapshot(v.dimension(), v.center(), TABLE, ROUND, v.seats(), v.table(),
+                    Optional.of(new Personal(3, hand, Optional.of(d))), Optional.empty(), 0, Optional.empty());
+            input.presented(snap, POINTER, false);
+            assertTrue(input.allowClick(snap, POINTER, false, 110, 140, 0));
+            input.selectionCleared(true);
+            assertFalse(input.allowClick(snap, POINTER, false, 110, 140, 40));
+            input.presented(snap, POINTER, false);
+            assertFalse(input.allowClick(snap, POINTER, false, 113, 142, 249));
+            assertTrue(input.allowClick(snap, POINTER, false, 110, 140, 250));
+        }
+    }
+
+    @Test
+    public void escapeWaitsForRedrawAndResetAllowsDistinctTarget() {
+        var snap = view(PLAY_TOKEN, 30000);
+        guard.presented(snap, POINTER, false);
+        guard.selectionCleared(false);
+        assertFalse(guard.allowClick(snap, POINTER, false, 110, 140, 100));
+        guard.presented(snap, POINTER, false);
+        assertTrue(guard.allowClick(snap, POINTER, false, 110, 140, 120));
+        guard.selectionCleared(true);
+        guard.presented(snap, POINTER, false);
+        assertTrue(guard.allowClick(snap, POINTER, false, 120, 178, 150));
     }
 
     @Test

@@ -1,21 +1,16 @@
 package dev.gameplat.common.client.colorcards.screen;
 
-import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
-import dev.gameplat.engine.games.colorcards.card.CardColor;
-import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
-import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
-import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
 
 final class ScreenStyle {
@@ -34,8 +29,6 @@ final class ScreenStyle {
         int bg;
         if (!button.enabled()) {
             bg = 0x503A3A38;
-        } else if (button.kind() == ButtonKind.CHOOSE_COLOR && button.color().isPresent()) {
-            bg = CardFaceRenderer.fillColor(button.color().get());
         } else if (button.kind() == ButtonKind.CONFIRM_PLAY || button.kind() == ButtonKind.CLOSE_SETTLEMENT
                 || button.kind() == ButtonKind.RESUME_MATCH || button.kind() == ButtonKind.TAKE_OVER_SEAT
                 || button.kind() == ButtonKind.CONFIRM_MANAGE) {
@@ -53,48 +46,23 @@ final class ScreenStyle {
                 button.enabled() ? TEXT_MAIN : TEXT_MUTED);
     }
 
-    static Component decisionHint(ColorCardsSnapshot snapshot, Table table, HandSelection.Preview preview) {
-        var actions = snapshot.personal().flatMap(p -> p.decision()).map(d -> d.actions()).orElse(Set.of());
-        if (actions.contains(Action.CHOOSE_COLOR)) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_choose_color");
-        }
-        if (actions.contains(Action.ACCEPT_LIGHTNING)) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_lightning", table.lightningPower());
-        }
-        if (actions.contains(Action.ACCEPT_PENALTY)) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_penalty", table.penalty());
-        }
-        if (actions.contains(Action.PASS_BONUS)) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_bonus");
-        }
-        if (preview.status() == PlaySelection.Status.NEEDS_THIRD) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_needs_third");
-        }
-        if (preview.status() == PlaySelection.Status.INVALID_COMBINATION
-                || preview.status() == PlaySelection.Status.NO_COMPLETION) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_invalid_combo");
-        }
-        if (preview.canSubmit() && preview.finalCard().isPresent()) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_ready_play",
-                    preview.selected().size(), CardFaceRenderer.centerLabel(preview.finalCard().get()));
-        }
-        if (!actions.contains(Action.DRAW)) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.hint_select_no_draw");
-        }
-        return Component.translatable("gui.pekora_game_plat.color_cards.hint_select");
+    static Optional<Component> decisionHint(HandSelection.Preview preview, boolean hoveringPlay) {
+        if (!hoveringPlay || preview.canSubmit() || preview.selected().isEmpty()) return Optional.empty();
+        return Optional.of(Component.translatable(switch (preview.status()) {
+            case NEEDS_THIRD -> "gui.pekora_game_plat.color_cards.hint_needs_third";
+            case FIRST_MISMATCH -> "gui.pekora_game_plat.color_cards.hint_first_mismatch";
+            default -> "gui.pekora_game_plat.color_cards.hint_invalid_combo";
+        }));
     }
 
-    static Component buttonLabel(Button button, ColorCardsSnapshot snapshot, Table table) {
+    static Component buttonLabel(Button button, ColorCardsSnapshot snapshot) {
         return switch (button.kind()) {
             case CONFIRM_PLAY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_play");
             case DRAW -> Component.translatable("gui.pekora_game_plat.color_cards.btn_draw");
             case PASS_BONUS -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_bonus");
-            case ACCEPT_LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_lightning",
-                    table.lightningPower());
-            case ACCEPT_PENALTY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_penalty",
-                    table.penalty());
+            case ACCEPT_LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_lightning");
+            case ACCEPT_PENALTY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_penalty");
             case CLEAR_SELECTION -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear");
-            case CHOOSE_COLOR -> colorName(button.color().orElse(CardColor.RED));
             case CLOSE_SETTLEMENT -> Component.translatable("gui.pekora_game_plat.color_cards.close_settlement");
             case EXIT_SPECTATING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_exit_spectating");
             case RESUME_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.btn_resume");
@@ -107,37 +75,6 @@ final class ScreenStyle {
         };
     }
 
-    static Component colorName(CardColor color) {
-        return Component.translatable(switch (color) {
-            case RED -> "gui.pekora_game_plat.color_cards.color_red";
-            case YELLOW -> "gui.pekora_game_plat.color_cards.color_yellow";
-            case BLUE -> "gui.pekora_game_plat.color_cards.color_blue";
-            case GREEN -> "gui.pekora_game_plat.color_cards.color_green";
-            case NONE -> "gui.pekora_game_plat.color_cards.color_any";
-        });
-    }
-
-    static int colorTint(CardColor color) {
-        return switch (color) {
-            case RED -> 0xFFFF8686;
-            case YELLOW -> 0xFFFFDF73;
-            case BLUE -> 0xFF7CB8FF;
-            case GREEN -> 0xFF7CE895;
-            case NONE -> TEXT_GOLD;
-        };
-    }
-
-    static String formatSeatEntry(SeatEntry entry) {
-        String base = entry.status() == SeatStatus.VACANT
-                ? Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString()
-                : entry.name();
-        return switch (entry.status()) {
-            case SEATED, VACANT -> base;
-            case AWAY -> base + "(" + Component.translatable("gui.pekora_game_plat.color_cards.status_away").getString() + ")";
-            case OFFLINE -> base + "(" + Component.translatable("gui.pekora_game_plat.color_cards.status_offline").getString() + ")";
-        };
-    }
-
     static String seatDisplayName(ColorCardsSnapshot snapshot, int seat) {
         for (SeatEntry entry : snapshot.seats()) {
             if (entry.seat() == seat) {
@@ -147,10 +84,6 @@ final class ScreenStyle {
             }
         }
         return "#" + seat;
-    }
-
-    static String seatName(ColorCardsSnapshot snapshot, int seat) {
-        return seatDisplayName(snapshot, seat);
     }
 
     static String playerName(ColorCardsSnapshot snapshot, UUID playerId) {

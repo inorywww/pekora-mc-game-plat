@@ -1,8 +1,10 @@
 package dev.gameplat.forge.network;
 
+import dev.gameplat.common.game.colorcards.network.request.CardRefresh;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.network.request.LeaderboardRequest;
+import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
@@ -13,6 +15,7 @@ import dev.gameplat.common.world.room.MatchPanels;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -26,9 +29,9 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
-    // v9 的准备期快照增加一次性发牌标记，旧客户端无法解码。
+    // v11 给提交加请求编号，并按连接排序个人快照与回执。
     static final class Protocol {
-        static final String VERSION = "9";
+        static final String VERSION = "11";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);
@@ -40,20 +43,39 @@ public final class ColorCardsNetwork {
             () -> Protocol.VERSION, Protocol::accepts, Protocol::accepts);
     private static final Map<ServerPlayer, ColorCardsSnapshot> LAST = new WeakHashMap<>();
 
+    private static final Map<ServerGamePacketListenerImpl, Long> SEQUENCES = new WeakHashMap<>();
+
+    private static final Map<ServerGamePacketListenerImpl, Long> REFRESH_AFTER = new WeakHashMap<>();
+
     private ColorCardsNetwork() {}
 
+    private static void deliver(ServerPlayer player, long attempt, CardDelivery.Result result, ColorCardsUpdate update) {
+        long sequence = SEQUENCES.merge(player.connection, 1L, Long::sum);
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new CardDelivery(sequence, attempt, result, update));
+    }
+
+    private static void reply(ServerPlayer player, long attempt, CardDelivery.Result result) {
+        // 只重新投影发送者当前有权查看的桌子，绝不按请求里的桌号查私牌。
+        var current = ColorCardsSync.current(player);
+        var panel = current.isPresent() ? ColorCardsUpdate.Panel.KEEP : ColorCardsUpdate.Panel.CLOSE;
+        deliver(player, attempt, result, new ColorCardsUpdate(current, panel));
+    }
+
     public static void register() {
-        CHANNEL.messageBuilder(ColorCardsUpdate.class, 0, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(ColorCardsUpdate::encode)
-                .decoder(ColorCardsUpdate::decode)
-                .consumerMainThread((msg, ctx) -> ClientboundHandlers.current().cards().accept(msg))
+        CHANNEL.messageBuilder(CardDelivery.class, 0, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(CardDelivery::encode)
+                .decoder(CardDelivery::decode)
+                .consumerMainThread((msg, ctx) -> ClientboundHandlers.current().cards().accept(ctx.get().getNetworkManager(), msg))
                 .add();
         CHANNEL.messageBuilder(ColorCardsActionRequest.class, 1, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ColorCardsActionRequest::encode)
                 .decoder(ColorCardsActionRequest::decode)
                 .consumerMainThread((request, ctx) -> {
                     var player = ctx.get().getSender();
-                    if (player != null) ColorCardsSync.handleAction(player, request);
+                    if (player == null) return;
+                    boolean accepted = ColorCardsSync.handleAction(player, request);
+                    if (request.attempt() > 0) reply(player, request.attempt(),
+                            accepted ? CardDelivery.Result.ACCEPTED : CardDelivery.Result.REJECTED);
                 }).add();
         CHANNEL.messageBuilder(ColorCardsManageRequest.class, 2, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ColorCardsManageRequest::encode)
@@ -80,6 +102,21 @@ public final class ColorCardsNetwork {
                 .consumerMainThread((update, ctx) ->
                         ClientboundHandlers.current().tabletop().accept(ctx.get().getNetworkManager(), update))
                 .add();
+        CHANNEL.messageBuilder(CardRefresh.class, 6, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(CardRefresh::encode)
+                .decoder(CardRefresh::decode)
+                .consumerMainThread((request, ctx) -> {
+                    var player = ctx.get().getSender();
+                    if (player == null) return;
+                    long now = net.minecraft.Util.getMillis();
+                    if (now < REFRESH_AFTER.getOrDefault(player.connection, Long.MIN_VALUE)) return;
+                    REFRESH_AFTER.put(player.connection, now + 2000);
+                    reply(player, request.attempt(), CardDelivery.Result.REFRESHED);
+                }).add();
+    }
+
+    public static void refresh(CardRefresh request) {
+        CHANNEL.sendToServer(request);
     }
 
     public static void requestLeaderboard(LeaderboardRequest request) {
@@ -123,7 +160,7 @@ public final class ColorCardsNetwork {
                 if (panel == ColorCardsUpdate.Panel.KEEP && next.sameSyncState(prev)) continue;
                 LAST.put(player, next);
             }
-            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new ColorCardsUpdate(snapshot, panel));
+            deliver(player, 0, CardDelivery.Result.UPDATE, new ColorCardsUpdate(snapshot, panel));
         }
     }
 }

@@ -1,0 +1,30 @@
+package dev.gameplat.common.client.colorcards.card;
+
+import net.minecraft.client.gui.GuiGraphics;
+
+/** 圆环和决策栏共用的像素符号，避免依赖字体是否含特殊图标。 */
+public final class EffectIcons {
+    private EffectIcons() {}
+
+    public static void drawBolt(GuiGraphics g, int x, int y) {
+        g.fill(x - 1, y - 1, x + 8, y + 10, 0xEF221F36);
+        for (int i = 0; i < 4; i++) {
+            g.fill(x + 3 - i, y + i, x + 7 - i, y + i + 1, 0xFFFFE887);
+            g.fill(x + 3 - i, y + 5 + i, x + 7 - i, y + 6 + i, 0xFFFFD056);
+        }
+        g.fill(x, y + 4, x + 7, y + 5, 0xFFFFE887);
+    }
+
+    public static void drawReverse(GuiGraphics g, int cx, int cy, boolean clockwise, int spacing) {
+        for (int sign : new int[]{-1, 1}) {
+            int y = cy + sign * spacing;
+            int dx = clockwise ? -sign : sign;
+            g.fill(cx - 6, y, cx + 7, y + 2, 0xCD9FFFF0);
+            for (int i = 1; i <= 3; i++) {
+                int x = cx + dx * (7 - i);
+                g.fill(x, y - i, x + 2, y - i + 1, 0xCD9FFFF0);
+                g.fill(x, y + 1 + i, x + 2, y + 2 + i, 0xCD9FFFF0);
+            }
+        }
+    }
+}

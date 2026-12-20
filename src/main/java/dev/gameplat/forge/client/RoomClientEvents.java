@@ -69,6 +69,10 @@ public final class RoomClientEvents {
     public static void updatePanel(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
+        // 背包和聊天只接管输入，不中断已有请求的状态核对。
+        if (mc.level != null && mc.player != null && mc.getConnection() != null) {
+            ClientColorCards.pollRefresh(net.minecraft.Util.getMillis()).ifPresent(ColorCardsNetwork::refresh);
+        }
         if (mc.screen != null && !(mc.screen instanceof RoomPanelScreen) && !(mc.screen instanceof ColorCardsScreen)) {
             return;
         }

@@ -19,6 +19,10 @@ public record DrawPenalty(int amount) {
         return amount > 0;
     }
 
+    public boolean capped() {
+        return amount == LIMIT;
+    }
+
     public boolean canRespond(Card card, CardColor current) {
         if (!active()) return false;
         // 封顶只限制增加张数，反弹、转移和抵消仍然可用。

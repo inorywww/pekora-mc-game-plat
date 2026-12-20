@@ -3,7 +3,6 @@ package dev.gameplat.common.client.colorcards.input;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
-import dev.gameplat.engine.games.colorcards.DecisionTimeout;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -29,11 +28,9 @@ public enum CardInputMode {
     }
 
     /** 收起后只提示本人能操作的限时决策，暂停恢复和结算没有倒计时。 */
-    public static float collapsedProgress(ColorCardsSnapshot snapshot, UUID viewer) {
-        var table = snapshot.table().orElse(null);
-        if (table == null || table.paused() || !needsPlayerInput(snapshot, viewer)) return 0;
-        var decision = snapshot.personal().orElseThrow().decision().orElseThrow();
-        return Math.min(1f, (float) table.remainingMillis() / DecisionTimeout.durationMillis(decision.actions()));
+    public static boolean showCollapsedHint(ColorCardsSnapshot snapshot, UUID viewer) {
+        return snapshot.table().filter(t -> !t.paused() && t.timer().hasDecision()).isPresent()
+                && needsPlayerInput(snapshot, viewer);
     }
 
     private static boolean needsPlayerInput(ColorCardsSnapshot snapshot, UUID viewer) {

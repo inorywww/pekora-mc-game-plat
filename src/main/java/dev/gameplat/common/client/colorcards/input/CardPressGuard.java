@@ -16,6 +16,7 @@ public final class CardPressGuard {
     private Context shown;
     private Context lastClick;
     private long lastTime;
+    private boolean lastClearedSelection;
     private long blockUntil;
 
     // 部分平台先报告窗口激活，再投递用于激活的点击，期间可能已渲染新帧。
@@ -45,6 +46,12 @@ public final class CardPressGuard {
         keys.clear();
     }
 
+    /** 重选不改变决策令牌，但同一位置下一帧可能已变为摸牌、接受或放弃。 */
+    public void selectionCleared(boolean byMouse) {
+        shown = null;
+        if (byMouse) lastClearedSelection = true;
+    }
+
     public void presented(ColorCardsSnapshot snapshot, CardInputMode mode, boolean confirming) {
         shown = Context.of(snapshot, mode, confirming);
     }
@@ -70,10 +77,11 @@ public final class CardPressGuard {
         var current = Context.of(snapshot, mode, confirming);
         // 收到新快照但还没画出新按钮时，点击仍针对上一帧。
         if (!current.equals(shown)) return false;
-        boolean repeated = lastClick != null && !lastClick.equals(current)
+        boolean repeated = lastClick != null && (lastClearedSelection || !lastClick.equals(current))
                 && now - lastTime < DOUBLE_CLICK_MS
                 && Math.abs(x - lastX) <= RADIUS && Math.abs(y - lastY) <= RADIUS;
         if (repeated) return false;
+        lastClearedSelection = false;
         lastClick = current;
         lastTime = now;
         lastX = x;

@@ -5,6 +5,7 @@ import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.input.EscapeAction;
+import dev.gameplat.common.client.colorcards.ring.TurnRing;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
@@ -34,6 +35,7 @@ public final class ColorCardsScreen extends Screen {
     private final Consumer<ColorCardsActionRequest> sendAction;
     private final Consumer<ColorCardsManageRequest> sendManage;
     private final Runnable stopWatching;
+    private final TurnRing ring = new TurnRing();
     private final HandSelection selection = new HandSelection();
     private final HandPanel hand = new HandPanel();
     private final ManagePanel manage;
@@ -88,11 +90,11 @@ public final class ColorCardsScreen extends Screen {
     }
 
     private void renderMatch(GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
-        var panel = new MatchPanel(font, width, height, controls.looking());
-        panel.renderTopBars(g, snapshot, table);
-        manage.renderManageBar(font, width, height, controls.looking(), g, snapshot, table, mouseX, mouseY);
-
+        var panel = new MatchPanel(font, width, controls.looking());
         var preview = selection.evaluate(snapshot);
+        ring.draw(g, font, snapshot, preview);
+        manage.renderManageBar(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
+
         var personalOpt = snapshot.personal();
         if (personalOpt.isEmpty()) {
             hand.reset();
@@ -104,25 +106,28 @@ public final class ColorCardsScreen extends Screen {
             int y = exitBtn.y() - 24;
             g.fill(x, y, x + w, y + 18, BG_DARK);
             g.drawCenteredString(font, msg, width / 2, y + 5, TEXT_MUTED);
-            drawButton(font, g, exitBtn, buttonLabel(exitBtn, snapshot, table),
+            drawButton(font, g, exitBtn, buttonLabel(exitBtn, snapshot),
                     !manage.confirming() && !controls.looking() && exitBtn.contains(mouseX, mouseY));
-            if (manage.confirming()) manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, table, mouseX, mouseY);
+            if (manage.confirming()) manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
             return;
         }
 
-        var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, controls.looking() || manage.confirming());
+        boolean blocked = controls.looking() || manage.confirming() || controls.mode() == CardInputMode.FREE_LOOK;
+        var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, blocked);
         if (!manage.confirming()) {
-            panel.renderActions(g, snapshot, table, preview, sample.frame().layout(), mouseX, mouseY);
+            panel.renderActions(g, snapshot, table, sample, mouseX, mouseY);
         }
-        hand.draw(g, font, width, height, sample, controls.mode() == CardInputMode.INSPECT && !controls.looking());
+        hand.draw(g, font, height, sample);
+        if (!manage.confirming()) hand.drawNotice(g, font, sample);
         if (manage.confirming()) {
-            manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, table, mouseX, mouseY);
+            manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
         }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!controls.allowMouse(mouseX, mouseY, button)) return true;
+        hand.dismissDescription();
         var snapshot = ClientColorCards.current().orElseThrow();
         selection.sync(snapshot);
 
@@ -154,6 +159,14 @@ public final class ColorCardsScreen extends Screen {
             return true;
         }
 
+        if (ClientColorCards.alreadySubmitted(snapshot)) return true;
+        var choice = ColorWheel.decision(snapshot);
+        if (choice.isPresent()) {
+            var decision = choice.get();
+            ColorWheel.choice(handLayout.pages().area().wheel(), decision, mouseX, mouseY)
+                    .ifPresent(color -> submit(ColorCardsActionRequest.chooseColor(snapshot.tableId(), decision.token(), color)));
+            return true;
+        }
         var buttons = ColorCardsUiLayout.actionButtons(width, handLayout.baseY(), snapshot, preview);
         var hitBtn = ColorCardsUiLayout.hitButton(buttons, mouseX, mouseY);
         if (hitBtn.isPresent()) {
@@ -161,8 +174,9 @@ public final class ColorCardsScreen extends Screen {
             return true;
         }
 
-        handFrame.clickTarget(mouseX, mouseY)
-                .ifPresent(slot -> selection.toggle(snapshot, slot.card()));
+        handFrame.clickTarget(mouseX, mouseY).ifPresent(slot -> {
+            if (!selection.toggle(snapshot, slot.card())) hand.invalid(slot.card().id());
+        });
         return true;
     }
 
@@ -170,6 +184,7 @@ public final class ColorCardsScreen extends Screen {
         if (!button.enabled()) return;
         if (button.kind() == ButtonKind.CLEAR_SELECTION) {
             selection.clear();
+            controls.selectionCleared(true);
             return;
         }
         var decisionOpt = snapshot.personal().flatMap(p -> p.decision());
@@ -188,15 +203,13 @@ public final class ColorCardsScreen extends Screen {
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_LIGHTNING));
             case ACCEPT_PENALTY -> submit(
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_PENALTY));
-            case CHOOSE_COLOR -> button.color().ifPresent(color ->
-                    submit(ColorCardsActionRequest.chooseColor(tableId, token, color)));
             case CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
                     YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE -> { }
         }
     }
 
     private void submit(ColorCardsActionRequest request) {
-        if (ClientColorCards.beginSubmission(request.tableId(), request.token())) sendAction.accept(request);
+        ClientColorCards.prepare(request).ifPresent(sendAction);
     }
 
     @Override
@@ -228,7 +241,10 @@ public final class ColorCardsScreen extends Screen {
                 case CANCEL_MANAGE -> manage.cancel();
                 case CLOSE_SETTLEMENT -> closeSettlement();
                 case EXIT_SPECTATING -> exitSpectating();
-                case CLEAR_SELECTION -> selection.clear();
+                case CLEAR_SELECTION -> {
+                    selection.clear();
+                    controls.selectionCleared(false);
+                }
                 case COLLAPSE -> {
                     ClientColorCards.collapse();
                     minecraft.setScreen(null);

@@ -6,8 +6,10 @@ import static org.junit.Assert.*;
 
 public class ColorCardsProtocolTest {
     @Test
-    public void bothEndsRequirePublicTabletopProtocol() {
-        assertTrue(ColorCardsNetwork.Protocol.accepts("9"));
+    public void bothEndsRequireSubmissionProtocol() {
+        assertTrue(ColorCardsNetwork.Protocol.accepts("11"));
+        assertFalse(ColorCardsNetwork.Protocol.accepts("10"));
+        assertFalse(ColorCardsNetwork.Protocol.accepts("9"));
         assertFalse(ColorCardsNetwork.Protocol.accepts("8"));
         assertFalse(ColorCardsNetwork.Protocol.accepts("7"));
         assertFalse(ColorCardsNetwork.Protocol.accepts("6"));

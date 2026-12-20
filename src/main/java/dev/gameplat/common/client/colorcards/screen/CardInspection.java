@@ -1,7 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
-import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
+import dev.gameplat.common.client.colorcards.hand.HandArea;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -10,45 +10,78 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 import java.util.Objects;
 
-/** 等待时仅放大本人手牌，说明层不改变原始命中区域。 */
+/** 本人操作和等待查看共用说明计时。 */
 final class CardInspection {
     private String hovered;
     private long since;
+    private boolean dismissed;
 
     void reset() {
         hovered = null;
+        dismissed = false;
+    }
+
+    void dismiss() {
+        dismissed = true;
     }
 
     boolean showDescription(String id, CardKind kind, long now) {
+        return showDescription(id, kind != CardKind.NUMBER, now);
+    }
+
+    private boolean showDescription(String id, boolean explain, long now) {
         if (!Objects.equals(id, hovered)) {
             hovered = id;
+            dismissed = false;
             since = now;
         }
-        return kind != CardKind.NUMBER && now - since >= 800;
+        return !dismissed && explain && now - since >= 800;
     }
 
-    void draw(GuiGraphics g, Font font, HandPanel.Sample sample) {
-        var slots = sample.frame().layout().slots();
-        for (int i = 0; i < slots.size(); i++) {
-            var slot = slots.get(i);
-            if (!slot.card().id().equals(sample.hoveredCardId()) || sample.frame().visuals().get(i).alpha() < 1) continue;
-            drawFace(g, font, slot);
-            return;
-        }
-        reset();
-    }
-
-    private void drawFace(GuiGraphics g, Font font, CardHandLayout.Slot slot) {
-        int w = Math.round(slot.width() * 1.15f);
-        int h = Math.round(slot.height() * 1.15f);
-        int x = slot.x() - (w - slot.width()) / 2;
-        int y = slot.y() - (h - slot.height());
+    void draw(GuiGraphics g, Font font, CardHandLayout.Slot slot, HandFace face, int baseY, long now, String reason) {
         var card = slot.card();
-        CardFaceRenderer.drawCard(g, font, card, x, y, w, h, true, false, 0, true, 1f, 0f);
-        if (showDescription(card.id(), card.kind(), net.minecraft.Util.getMillis())) {
-            var text = Component.translatable("gui.pekora_game_plat.color_cards.inspect_"
-                    + card.kind().name().toLowerCase(Locale.ROOT));
-            g.renderTooltip(font, text, x + w / 2, y - font.lineHeight);
+        if (showDescription(card.id(), reason != null || card.kind() != CardKind.NUMBER, now)) {
+            var text = reason != null ? Component.translatable("gui.pekora_game_plat.color_cards." + reason)
+                    : Component.translatable("gui.pekora_game_plat.color_cards.inspect_"
+                            + card.kind().name().toLowerCase(Locale.ROOT));
+            var lines = font.split(text, wrapWidth(g.guiWidth()));
+            int width = lines.stream().mapToInt(font::width).max().orElse(0) + 10;
+            int height = lines.size() * font.lineHeight + 8;
+            var box = place(face, baseY, width, height, g.guiWidth(), g.guiHeight());
+            g.fill(box.x(), box.y(), box.x() + width, box.y() + height, 0xF21B1821);
+            g.renderOutline(box.x(), box.y(), width, height, 0xFFBCA878);
+            int y = box.y() + 4;
+            for (var line : lines) {
+                g.drawString(font, line, box.x() + 5, y, 0xFFFFF3DA, false);
+                y += font.lineHeight;
+            }
         }
+    }
+
+    static int wrapWidth(int screenWidth) {
+        return Math.max(1, Math.min(156, screenWidth - 20));
+    }
+
+    record Origin(int x, int y) {}
+
+    static Origin place(HandFace face, int baseY, int width, int height, int screenWidth, int screenHeight) {
+        int x = face.x() + (face.width() - width) / 2;
+        // 下排的说明也放在整手上方，给居中的操作行留出空间。
+        int y = Math.min(face.y(), baseY - HandArea.MAX_LIFT) - height - 5;
+        int left = (screenWidth - ColorCardsUiLayout.ACTION_ROW_WIDTH) / 2 - 5;
+        int right = screenWidth - left;
+        if (y < 4) {
+            y = face.y() + face.height() + 5;
+        } else if (x + width > left && x < right) {
+            if (left >= width + 4) {
+                x = face.x() + face.width() / 2 < screenWidth / 2 ? left - width : right;
+            } else {
+                // 窄窗口放在顶部提示下方，避开出牌按钮和桌心。
+                y = Math.min(y, 24);
+                x = (screenWidth - width) / 2;
+            }
+        }
+        return new Origin(Math.max(4, Math.min(x, screenWidth - width - 4)),
+                Math.max(4, Math.min(y, screenHeight - height - 4)));
     }
 }

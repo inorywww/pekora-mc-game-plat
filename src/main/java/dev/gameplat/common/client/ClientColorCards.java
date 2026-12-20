@@ -1,6 +1,11 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.client.colorcards.hand.HandArrival;
+import dev.gameplat.common.client.colorcards.input.SubmissionTracker;
+import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
+import dev.gameplat.common.game.colorcards.network.request.CardRefresh;
+import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
+import dev.gameplat.common.client.colorcards.ring.TurnProgress;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
@@ -16,9 +21,10 @@ import java.util.UUID;
 public final class ClientColorCards {
     private static final HandArrival HAND_ARRIVAL = new HandArrival();
     private static Optional<ColorCardsSnapshot> current = Optional.empty();
+    private static long receivedAt;
     private static boolean expanded;
-    private static UUID submittedTable;
-    private static Token submitted;
+    private static SubmissionTracker submissions = new SubmissionTracker();
+    private static long lastSequence;
     // 离座只撤销订阅。同一连接内按桌记住已关闭的局，跨桌再返回也不重弹。
     private static final Map<UUID, UUID> DISMISSED = new HashMap<>();
     private static long announcementUntil;
@@ -27,6 +33,12 @@ public final class ClientColorCards {
 
     public static Optional<ColorCardsSnapshot> current() {
         return current;
+    }
+
+    // 接收时校准，收起面板和打开背包都不改变计时起点。
+    public static Optional<TurnProgress> progress(long nowMillis) {
+        return current.flatMap(ColorCardsSnapshot::table)
+                .flatMap(table -> TurnProgress.sample(table, receivedAt, nowMillis));
     }
 
     public static HandArrival handArrival() {
@@ -56,18 +68,50 @@ public final class ClientColorCards {
 
     // 收起界面、切去背包和倒计时刷新都不是新决策。只保留最近一次提交，不缓存手牌。
     public static boolean beginSubmission(UUID tableId, Token token) {
+        return begin(tableId, token) != 0;
+    }
+
+    public static Optional<ColorCardsActionRequest> prepare(ColorCardsActionRequest action) {
+        long attempt = begin(action.tableId(), action.token());
+        return attempt == 0 ? Optional.empty() : Optional.of(action.withAttempt(attempt));
+    }
+
+    private static long begin(UUID tableId, Token token) {
         var snapshot = current.orElse(null);
         if (!expanded || snapshot == null || !snapshot.tableId().equals(tableId)
                 || !snapshot.roundId().equals(token.roundId())
                 || snapshot.table().filter(t -> !t.paused() && t.remainingMillis() > 0
                         && t.actingSeat() == token.seat()).isEmpty()
                 || snapshot.personal().filter(p -> p.seat() == token.seat())
-                .flatMap(p -> p.decision()).filter(d -> d.token().equals(token)).isEmpty()) return false;
-        if (submitted != null && tableId.equals(submittedTable) && submitted.roundId().equals(token.roundId())
-                && token.number() <= submitted.number()) return false;
-        submittedTable = tableId;
-        submitted = token;
-        return true;
+                .flatMap(p -> p.decision()).filter(d -> d.token().equals(token)).isEmpty()) return 0;
+        return submissions.begin(snapshot, token, Util.getMillis());
+    }
+
+    public static boolean alreadySubmitted(ColorCardsSnapshot snapshot) {
+        return submissions.locked(snapshot);
+    }
+
+    public static boolean waiting(long now) {
+        return submissions.waiting(now);
+    }
+
+    public static Optional<CardRefresh> pollRefresh(long now) {
+        return submissions.poll(now);
+    }
+
+    public static boolean rejected(ColorCardsSnapshot snapshot, long now) {
+        return submissions.rejected(snapshot, now);
+    }
+
+    public static void receive(CardDelivery delivery, long now) {
+        boolean reply = delivery.attempt() != 0;
+        if (reply && !submissions.awaiting(delivery.attempt())) return;
+        if (delivery.sequence() > lastSequence) {
+            lastSequence = delivery.sequence();
+            replace(delivery.update().snapshot(), delivery.update().panel(), now);
+        }
+        // 计时推送可能比拒绝回执更早到达。只处理仍在等的尝试，不回滚画面。
+        if (reply && submissions.awaiting(delivery.attempt())) submissions.resolve(delivery.result(), now);
     }
 
     public static void unload(ResourceLocation dimension) {
@@ -78,8 +122,8 @@ public final class ClientColorCards {
     }
 
     public static void disconnect() {
-        submittedTable = null;
-        submitted = null;
+        submissions = new SubmissionTracker();
+        lastSequence = 0;
         DISMISSED.clear();
         replace(Optional.empty(), Panel.CLOSE);
     }
@@ -103,6 +147,7 @@ public final class ClientColorCards {
     }
 
     public static void replace(Optional<ColorCardsSnapshot> next, Panel panel, long nowMillis) {
+        submissions.sync(next.orElse(null), nowMillis);
         if (next.isEmpty()) {
             current = Optional.empty();
             expanded = false;
@@ -132,6 +177,7 @@ public final class ClientColorCards {
             };
         }
         current = next;
+        receivedAt = nowMillis;
         HAND_ARRIVAL.sync(snapshot, nowMillis);
     }
 }

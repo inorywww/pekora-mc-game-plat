@@ -94,6 +94,10 @@ final class CardControls {
         return true;
     }
 
+    void selectionCleared(boolean byMouse) {
+        presses.selectionCleared(byMouse);
+    }
+
     void mouseMoved(double x, double y) {
         pointer.moved();
         if (syncInput() && input.move(minecraft, screen.width, screen.height, x, y)) recenter.cancel();

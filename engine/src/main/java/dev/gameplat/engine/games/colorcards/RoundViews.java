@@ -31,10 +31,11 @@ final class RoundViews {
             return new ColorCardsView(id, counts, Optional.empty(), Optional.empty(),
                     Optional.of(Settlement.finish(id, counts, round.winner())));
         }
-        long remaining = round.remainingMillis();
+        var timer = round.publicTimer();
+        long remaining = Math.min(round.remainingMillis(), timer.durationMillis());
         var table = new Table(round.top(), round.colors(), round.stockSize(), round.turn().seat(),
                 round.clockwise(), round.penaltyAmount(), round.lightningPower(), round.awaitingLightning(),
-                remaining, round.paused());
+                remaining, round.paused(), timer);
         // 先核实绑定和在座状态，旁观路径只读取各席张数。
         var personal = seats.clockwise().stream()
                 .filter(seat -> seats.controls(viewer, seat) && round.seated(seat))

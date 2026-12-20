@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import javax.annotation.Nullable;
 
@@ -52,54 +51,16 @@ public final class HandReorder {
             return fromY + (toY - fromY) * t;
         }
 
-        Track shiftedX(int dx) {
-            return new Track(fromX + dx, fromY, toX + dx, toY, startMillis);
-        }
     }
 
     @Nullable private Context context;
+    private int page;
     private final Map<String, Track> tracks = new LinkedHashMap<>();
 
     /** 清空全部轨迹；退出个人手牌视图、进入结算或重新打开界面时调用。 */
     public void reset() {
         context = null;
         tracks.clear();
-    }
-
-    /** 玩家滚轮横向滚动时同步平移当前轨迹，确保手动滚动即时响应且不打断重排动画。 */
-    public void shiftHorizontal(int dx) {
-        if (dx == 0 || tracks.isEmpty()) return;
-        for (var entry : tracks.entrySet()) {
-            entry.setValue(entry.getValue().shiftedX(dx));
-        }
-    }
-
-    /**
-     * 按当前已插值的画面位置自右向左检测悬停牌。
-     * 未选中牌的底部命中范围延伸至静止底边（baseY + height），避免悬停上浮 5px 时在底部边缘抖动。
-     */
-    public Optional<String> hoverHitTest(Context nextContext, CardHandLayout target,
-                                         double mouseX, double mouseY, long nowMillis) {
-        Objects.requireNonNull(nextContext, "nextContext");
-        Objects.requireNonNull(target, "target");
-        if (mouseX < target.viewportLeft() || mouseX >= target.viewportRight()) {
-            return Optional.empty();
-        }
-        boolean sameContext = nextContext.equals(context);
-        List<Slot> slots = target.slots();
-        for (int i = slots.size() - 1; i >= 0; i--) {
-            Slot slot = slots.get(i);
-            Track existing = sameContext ? tracks.get(slot.card().id()) : null;
-            int curX = existing == null ? slot.x() : (int) Math.round(existing.xAt(nowMillis));
-            int curY = existing == null ? slot.y() : (int) Math.round(existing.yAt(nowMillis));
-            int bottom = slot.selected()
-                    ? curY + slot.height()
-                    : Math.max(curY + slot.height(), target.baseY() + slot.height());
-            if (mouseX >= curX && mouseX < curX + slot.width() && mouseY >= curY && mouseY < bottom) {
-                return Optional.of(slot.card().id());
-            }
-        }
-        return Optional.empty();
     }
 
     /** 根据当前单调时钟采样画面布局；新增牌直接落位，已移除牌立即清理轨迹。 */
@@ -116,7 +77,8 @@ public final class HandReorder {
         Objects.requireNonNull(nextContext, "nextContext");
         Objects.requireNonNull(target, "target");
 
-        if (!nextContext.equals(context)) {
+        if (!nextContext.equals(context) || page != target.pages().page()) {
+            page = target.pages().page();
             context = nextContext;
             tracks.clear();
             if (target.slots().isEmpty()) {
@@ -130,8 +92,7 @@ public final class HandReorder {
                         slot.x(), goalY, slot.width(), slot.height(),
                         slot.selected(), slot.orderNumber(), slot.interactive()));
             }
-            return new CardHandLayout(target.viewportLeft(), target.viewportRight(), target.baseY(),
-                    target.scrollOffset(), target.maxScroll(), initial);
+            return new CardHandLayout(target.pages(), initial);
         }
 
         if (target.slots().isEmpty()) {
@@ -166,8 +127,7 @@ public final class HandReorder {
 
         tracks.clear();
         tracks.putAll(updated);
-        return new CardHandLayout(target.viewportLeft(), target.viewportRight(), target.baseY(),
-                target.scrollOffset(), target.maxScroll(), displayed);
+        return new CardHandLayout(target.pages(), displayed);
     }
 
     private static int targetY(Slot slot, @Nullable String hoveredCardId) {

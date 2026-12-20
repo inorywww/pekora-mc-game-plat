@@ -17,6 +17,32 @@ public class HandDepartureTest {
     private static final UUID ROUND_ID = new UUID(52, 180);
 
     @Test
+    public void hiddenCardIsNotPlayedButRemovingLastPageCardStillLeavesOneGhost() {
+        var departure = new HandDeparture();
+        var arrival = new HandArrival();
+        var ctx = new HandReorder.Context(TABLE_ID, ROUND_ID, 0, 320, 240);
+        var sorted = CardHandLayout.sortByColor(StandardDeck.cards());
+        int cap = HandArea.capacity(320);
+        var original = sorted.subList(1, cap + 1);
+        var larger = sorted.subList(0, cap + 1);
+        var smaller = sorted.subList(0, cap);
+        var a = CardHandLayout.compute(320, 240, original, Map.of(), Set.of(), 0);
+        var b = CardHandLayout.compute(320, 240, larger, Map.of(), Set.of(), 0);
+        var c = CardHandLayout.compute(320, 240, larger, Map.of(), Set.of(), 1);
+        var d = CardHandLayout.compute(320, 240, smaller, Map.of(), Set.of(), 1);
+        departure.sample(ctx, arrival.apply(a, Optional.empty(), 0), 0);
+        assertTrue(departure.sample(ctx, arrival.apply(b, Optional.empty(), 10), 10).isEmpty());
+        assertTrue(departure.sample(ctx, arrival.apply(c, Optional.empty(), 20), 20).isEmpty());
+        var frame = arrival.apply(d, Optional.empty(), 30);
+        var ghosts = departure.sample(ctx, frame, 30);
+        assertEquals(0, frame.layout().pages().page());
+        assertEquals(1, ghosts.size());
+        assertEquals(sorted.get(cap), ghosts.get(0).card());
+        assertNotEquals(ghosts.get(0).card(), frame.clickTarget(ghosts.get(0).x() + 2, ghosts.get(0).y() + 2)
+                .orElseThrow().card());
+    }
+
+    @Test
     public void confirmedSinglePlayLiftsAndFadesOutWithoutBlockingRemainingHand() {
         var reorder = new HandReorder();
         var arrival = new HandArrival();
@@ -71,7 +97,7 @@ public class HandDepartureTest {
     }
 
     @Test
-    public void resetsOnContextChangeShiftsOnScrollAndClampsClock() {
+    public void resetsOnContextChangeAndClampsClock() {
         var arrival = new HandArrival();
         var departure = new HandDeparture();
         var ctx = new HandReorder.Context(TABLE_ID, ROUND_ID, 0, 480, 270);
@@ -95,10 +121,7 @@ public class HandDepartureTest {
         assertEquals(originY, clamped.get(0).y());
         assertEquals(1.0f, clamped.get(0).alpha(), 1e-4f);
 
-        // 手动滚轮平移同步移动离手残影。
-        departure.shiftHorizontal(-24);
-        var shifted = departure.sample(ctx, frame2, 1_050L);
-        assertEquals(originX - 24, shifted.get(0).x());
+        assertEquals(originX, departure.sample(ctx, frame2, 1_050L).get(0).x());
 
         // 切换局次/窗口尺寸/reset 立即清理残影。
         var nextRoundCtx = new HandReorder.Context(TABLE_ID, new UUID(99, 1), 0, 480, 270);

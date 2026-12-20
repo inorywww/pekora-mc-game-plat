@@ -4,7 +4,6 @@ import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
-import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -55,15 +54,15 @@ final class ManagePanel {
     }
 
     void renderManageBar(Font font, int width, int height, boolean looking,
-                         GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
+                         GuiGraphics g, ColorCardsSnapshot snapshot, int mouseX, int mouseY) {
         for (Button button : ColorCardsUiLayout.manageButtons(width, snapshot)) {
-            drawButton(font, g, button, buttonLabel(button, snapshot, table),
+            drawButton(font, g, button, buttonLabel(button, snapshot),
                     pendingConfirm == null && !looking && button.contains(mouseX, mouseY));
         }
     }
 
     void renderConfirmModal(Font font, int width, int height, boolean looking,
-                         GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
+                         GuiGraphics g, ColorCardsSnapshot snapshot, int mouseX, int mouseY) {
         var box = ColorCardsUiLayout.confirmBox(width, height);
         g.fill(0, 0, width, height, 0xB0000000);
         g.fill(box.left() - 1, box.top() - 1, box.right() + 1, box.bottom() + 1, 0xFF0E0C09);
@@ -79,9 +78,9 @@ final class ManagePanel {
         };
         g.drawCenteredString(font, font.plainSubstrByWidth(prompt.getString(), box.width() - 16),
                 box.left() + box.width() / 2, box.top() + 18, TEXT_MAIN);
-        drawButton(font, g, box.confirmButton(), buttonLabel(box.confirmButton(), snapshot, table),
+        drawButton(font, g, box.confirmButton(), buttonLabel(box.confirmButton(), snapshot),
                 !looking && box.confirmButton().contains(mouseX, mouseY));
-        drawButton(font, g, box.cancelButton(), buttonLabel(box.cancelButton(), snapshot, table),
+        drawButton(font, g, box.cancelButton(), buttonLabel(box.cancelButton(), snapshot),
                 !looking && box.cancelButton().contains(mouseX, mouseY));
     }
 

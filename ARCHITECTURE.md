@@ -46,7 +46,11 @@
 
 #### R7～R9 界面与 MC 公共层
 
-- [ColorCardsScreen](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 管理界面生命周期和事件转发。房间和牌局共用 [TableInput](src/main/java/dev/gameplat/common/client/TableInput.java) 处理右键环顾、背包和聊天。仅牌局界面根据最新快照驱动自动环顾，TableLook 区分等待与右键环顾。捕获期间保留 Screen，沿用原版灵敏度和纵轴反转，松开右键不会终止等待环顾。[四色牌输入](src/main/java/dev/gameplat/common/client/colorcards/input)负责 Esc 顺序和输入模式判断。CardInputMode 只读取当前快照、查看者身份和界面状态，不操作鼠标。操作指针也用于弹窗，不能作为出牌凭证。DecisionPointer 只在等待环顾切到操作时定位一次，复用手牌和操作栏布局，按窗口尺寸转换 GUI 坐标。收到新移动事件前忽略旧悬停与左键坐标。HeldInputs 在界面接管时采集已按下的键与鼠标按钮，CardPressGuard 记录松开状态和最近绘制的决策。ClientColorCards 跨界面重建保留最近提交的桌 ID 和令牌，断开连接后清理。服务端仍负责最终校验。管理确认先于结算、旁观、清空选择和收起。HandPanel.sample 同时服务于绘制和点击，按当前动画时间定位手牌。
+- [ColorCardsScreen](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 管理界面生命周期和事件转发。房间和牌局共用 [TableInput](src/main/java/dev/gameplat/common/client/TableInput.java) 处理右键环顾、背包和聊天。仅牌局界面根据最新快照驱动自动环顾，TableLook 区分等待与右键环顾。捕获期间保留 Screen，沿用原版灵敏度和纵轴反转，松开右键不会终止等待环顾。[四色牌输入](src/main/java/dev/gameplat/common/client/colorcards/input)负责 Esc 顺序和输入模式判断。CardInputMode 只读取当前快照、查看者身份和界面状态，不操作鼠标。操作指针也用于弹窗，不能作为出牌凭证。DecisionPointer 只在等待环顾切到操作时定位一次，复用手牌和操作栏布局，按窗口尺寸转换 GUI 坐标。收到新移动事件前忽略旧悬停与左键坐标。HeldInputs 在界面接管时采集已按下的键与鼠标按钮，CardPressGuard 记录松开状态和最近绘制的决策。ClientColorCards 跨界面重建保留最近提交的桌 ID 和令牌，断开连接后清理。服务端仍负责最终校验。管理确认先于结算、旁观、清空选择和收起。HandPanel.sample 同时服务于绘制和点击，按当前动画时间定位手牌。HandArea 计算 GUI 分区，HandPages 按整手实体 ID 维护分页和选中页，CardHandLayout 的下标只对应当前页。HandReorder 处理同页重排，HandArrival 合并收牌偏移和发牌透明度，HandDeparture 核对整手 ID 后才生成离手残影。HandFace 的悬停放大不参与点击。
+
+[HandSelection](src/main/java/dev/gameplat/common/client/colorcards/hand/HandSelection.java) 依据服务端提供的可单出牌与共享规则 PlaySelection 计算追加、替换、取消。PlayOutcome 只计算本人手牌里的自动附带牌和收尾标志，RingPreview 从当前快照和选择推导方向及目标。预告不进入网络、桌面同步或存档。出牌仅发送手动点选的实体 ID，按原序提交。CardPressGuard 在重选后等待新帧，防止同一按钮变为摸牌时连点穿透。ClientColorCards 复用提交记录锁定当前决策。
+
+特殊决策共用私人决策令牌和点击保护。[DefensePreview](src/main/java/dev/gameplat/common/client/colorcards/hand/DefensePreview.java) 根据服务端可出牌、当前桌面和本人选择，用引擎的 DrawPenalty 计算反制前后张数。反弹按反方向找下家，转移沿当前方向。摸四待选色时从公开顶牌和未累加的惩罚推导预告，选色确认后才采用新快照。雷击与普通惩罚分窗，各自使用公开时限与私人令牌。
 - [会话和权限](src/main/java/dev/gameplat/common/game/colorcards/session)维护对局与待分发动作。每桌每刻通过 drainFrame 一次取走公开动作与开局标志。公开桌面和按接收者裁剪的快照放在 [view](src/main/java/dev/gameplat/common/game/colorcards/view)。编解码器只依赖视图和规则数据。跨包测试使用测试目录下的 SessionFixture 和 AccountingFixture。
 - [桌子](src/main/java/dev/gameplat/common/world/table)通过 TableSeats.Chair 查询朝向，通过 TableMount 跟踪乘客和清理实体。[座椅](src/main/java/dev/gameplat/common/world/seat)处理挂载与换座，成功后回调[房间](src/main/java/dev/gameplat/common/world/room)。RoomViews 管理订阅，MatchPanels 保存按连接、按桌生效的待处理面板请求。FurnitureRegistry 传入座椅实体类型、入座和查桌入口，RoomViews 不依赖 Forge 注册类。
 
@@ -110,11 +114,17 @@
 
 `StartRequest` 只传桌实例 ID 和房主当前看到的开局序号。服务端重新检查所有席位的实际乘坐、房主、人数和准备状态。开局序号由整个准备房间维护，重建时随机起号，进出、换座、准备状态改变或重置后失效。每个序号只接受一次。阶段 3 仅向房主返回 `START_ACCEPTED`（开局校验通过），不锁定座位、不发牌，阶段 4 再接入正式对局。
 
-世界桌面独立于个人面板。四色牌协议 v9 的 `TabletopUpdate` 承载公共牌面、牌堆大小、阶段以及逻辑席位与椅位、操作者和余牌数的对应关系。报单标记由余牌数推导。未结算时附带 `PublicTurn`，包含当前逻辑席位、准备状态、方向、累计普通惩罚和可选的雷球状态（威力、判定色、是否命中）。雷球与普通惩罚归属当前席，暂停时保留，终局移除回合信息。世界快照不携带私牌、操作令牌、历史事件或不断变化的毫秒倒计时。服务端按区块跟踪和桌心距离（暂用不足 8 格）筛选接收者。每个连接按维度、桌心、桌实例和局号去重，更新与移除共用递增序号。空内容只撤销指定旧局，不关闭私人界面。结算保留内存桌面，仍仅持久化未结束的对局。客户端通过 `ClientTabletops.at(dimension, center)` 查询。连接内按下行序号过滤重复和迟到包，卸载世界只清理对应维度，断线时清空全部桌面和序号。
+四色牌当前协议 **v11**，双方必须同步更新。上行操作附带本次尝试编号，原有桌、局、席、决策令牌与乘坐校验仍然生效。个人下行由 CardDelivery 封装，连接内序号防止迟到视图回滚。普通快照不解除同一决策的锁。回执只回请求者，按其当前订阅重新投影，明确拒绝后允许在同一决策中重试，过期尝试不能解锁后来的提交。私人预览不随回执广播。
 
-v9 沿用 v8 的动作区，在快照后附加本次更新的公开动作，首次同步只发快照，移除包没有动作区。每包最多 32 组请求（1 字节组数），合计最多 512 个事件（每组 2 字节事件数，组内不能为空）。`PublicActionCodec` 按结算顺序保留分组，终局事件只能出现在结算快照的末尾。`PublicEventCodec` 用同包手牌行索引引用逻辑席位，出牌只传公开牌面，摸牌和清空只传席位与数量。拒绝未知事件、越界索引、截断及多余数据。
+超过 500 毫秒显示等待图标。提交后 3 秒无响应，每 3 秒最多发一次 CardRefresh，仅携带尝试编号。服务端按连接另限每 2 秒一次，不按客户端指定位置读取数据，不重放动作。若查询仍返回同一决策，允许本人重试。换窗、离席和断线终止在途查询。若重新归座仍收到原来待确认的令牌，另用新编号核对一次当前视图。
 
-v9 仅在准备期快照的 `preparing` 后写入一个字节的 `opening` 标记。新建会话的第一次 `TabletopDispatch` 消费标记，所有当刻可见连接共用，无人接收时也不保留。读档不会创建标记。标记只允许出现在进行中的初始发牌快照，不能与动作批次混用。迟加入、重连或序号缺失直接采用最新快照，客户端不会从手牌张数推测新局。
+四色牌协议 v10 在 `ColorCardsUpdate` 的桌面暂停标志后增加两个 VarLong，分别表示公开计时窗口标识和原始总毫秒数。准备期为 0 和 2000，无决策为 0 和 0。决策窗口只提供会话内顺序递增的公开编号及 10、15 或 30 秒的时长。窗口内按剩余时间向上取整到秒去重，换窗立即刷新。归位和接替可以换操作令牌，计时标识保持不变。读档时从头编号，不写入存档。仅当前在座操作者接收私人决策。这些计时字段沿用到 v11。
+
+世界桌面独立于个人面板。四色牌协议 v11 的 `TabletopUpdate` 承载公共牌面、牌堆大小、阶段以及逻辑席位与椅位、操作者和余牌数的对应关系。报单标记由余牌数推导。未结算时附带 `PublicTurn`，包含当前逻辑席位、准备状态、方向、累计普通惩罚和可选的雷球状态（威力、判定色、是否命中）。雷球与普通惩罚归属当前席，暂停时保留，终局移除回合信息。世界快照不携带私牌、操作令牌、历史事件或不断变化的毫秒倒计时。服务端按区块跟踪和桌心距离（暂用不足 8 格）筛选接收者。每个连接按维度、桌心、桌实例和局号去重，更新与移除共用递增序号。空内容只撤销指定旧局，不关闭私人界面。结算保留内存桌面，仍仅持久化未结束的对局。客户端通过 `ClientTabletops.at(dimension, center)` 查询。连接内按下行序号过滤重复和迟到包，卸载世界只清理对应维度，断线时清空全部桌面和序号。
+
+v11 沿用 v8 的动作区，在快照后附加本次更新的公开动作，首次同步只发快照，移除包没有动作区。每包最多 32 组请求（1 字节组数），合计最多 512 个事件（每组 2 字节事件数，组内不能为空）。`PublicActionCodec` 按结算顺序保留分组，终局事件只能出现在结算快照的末尾。`PublicEventCodec` 用同包手牌行索引引用逻辑席位，出牌只传公开牌面，摸牌和清空只传席位与数量。拒绝未知事件、越界索引、截断及多余数据。
+
+自 v9 起，仅在准备期快照的 `preparing` 后写入一个字节的 `opening` 标记。新建会话的第一次 `TabletopDispatch` 消费标记，所有当刻可见连接共用，无人接收时也不保留。读档不会创建标记。标记只允许出现在进行中的初始发牌快照，不能与动作批次混用。迟加入、重连或序号缺失直接采用最新快照，客户端不会从手牌张数推测新局。
 
 每局的 `PendingTabletopActions` 仅暂存本刻已确认的非空动作，包括自动推进，既不存档也不跨刻积压。超限时丢弃整批动画，保留最终快照。每刻末 `TabletopSync` 为每桌创建一次 `TabletopDispatch`，即使无人接收也取走动作，有接收者才生成共享快照。`TabletopTracker` 仅对上一刻也看到同维度、桌心、桌实例和局号的连接附加动作。有动作时即使快照相同也下发。路过者、主动旁观者和参与者共用公共数据，个人面板独立按当前操作者投影。
 
