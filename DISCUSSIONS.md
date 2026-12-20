@@ -195,6 +195,8 @@
 - [x] 记录续接点，支持意外中断和跨会话交接。
 - [x] 将按需阅读、增量验证、简化美术与简短汇报写入 AGENTS.md。
 
+- [x] 在 5.2 和 5.3 之间安排[专项重构 R](DEVELOPMENT_PLAN.md#专项重构-r)，合并目录整理与大文件拆分。按职责组织源码和测试，将规模预警及包访问约束写入[工程文件组织](AGENTS.md#工程文件组织)。
+
 ## MChjong 参考行为
 
 参考本地 compat/1.20.1 分支 c5f985d7 的 README、TableSession、MaidTables、TableViewController 与 MahjongTableBlockEntity。以下来自静态阅读，只作对照，不是本项目的默认规则。按阶段可借鉴的代码见 [MChjong 可借鉴代码索引](MCHJONG_REFERENCE.md)。

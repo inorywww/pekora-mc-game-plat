@@ -4,7 +4,7 @@ import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientTabletops;
-import dev.gameplat.common.client.colorcards.ColorCardsScreen;
+import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;

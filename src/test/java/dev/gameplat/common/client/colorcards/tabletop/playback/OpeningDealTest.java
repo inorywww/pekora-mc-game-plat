@@ -1,0 +1,127 @@
+package dev.gameplat.common.client.colorcards.tabletop.playback;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.gameplat.common.client.colorcards.tabletop.animation.CardMotion;
+import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
+import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
+import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Phase;
+import dev.gameplat.engine.games.colorcards.PublicPiles;
+import dev.gameplat.engine.games.colorcards.PublicTurn;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import net.minecraft.core.Direction;
+import org.joml.Vector3f;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.Assert.*;
+
+public class OpeningDealTest {
+    private static final long START = 5000;
+    private static final UUID WATCHER = new UUID(1, 99);
+
+    private static ColorCardsTabletop view(int mask, int first, Phase phase) {
+        var hands = new ArrayList<Hand>();
+        for (int chair = 0; chair < 4; chair++) {
+            if ((mask & (1 << chair)) != 0) {
+                hands.add(new Hand(20 - chair, chair, Optional.of(new UUID(1, chair)), 7));
+            }
+        }
+        return new ColorCardsTabletop(new UUID(2, 1), new UUID(3, mask), phase,
+                new PublicPiles(121 - 7 * hands.size(), 1, CardKind.DRAW_TWO, -1, CardColor.BLUE, false),
+                hands, Optional.of(new PublicTurn(hands.get(first).seat(), true, true, 0, Optional.empty())));
+    }
+
+    @Test
+    public void dealsClockwiseFromEveryStarterWithoutCompressingEmptyChairs() {
+        for (int mask = 0; mask < 16; mask++) {
+            int n = Integer.bitCount(mask);
+            if (n < 2) continue;
+            for (int first = 0; first < n; first++) {
+                var view = view(mask, first, Phase.PLAYING);
+                var playback = new TabletopPlayback();
+                playback.receive(view, List.of(), START, true);
+                int reveal = (7 * n - 1) * 50 + 250;
+                for (int t = 0; t < reveal; t += 25) {
+                    var scene = playback.scene(START + t);
+                    assertEquals(0, scene.piles().discardSize());
+                    assertTrue(scene.openingProgress().isEmpty());
+                    int shown = scene.piles().stockSize() + scene.flights().size();
+                    for (var hand : scene.hands()) {
+                        shown += hand.count();
+                        assertEquals(hand.count(), scene.stationary(hand, WATCHER).size());
+                        assertTrue(scene.stationary(hand, hand.operator().orElseThrow()).isEmpty());
+                    }
+                    assertEquals(122, shown);
+                    for (var flight : scene.flights()) {
+                        int index = 122 - flight.pileSize();
+                        assertEquals(view.hands().get((first + index) % n), flight.hand());
+                        assertEquals(index / n, flight.slot());
+                        assertTrue(flight.face().isEmpty());
+                        assertEquals((t - index * 50) / 250f, flight.progress(), 0.00001);
+                    }
+                    if (t % 50 == 0 && t / 50 < 7 * n) {
+                        assertEquals(121 - t / 50, scene.piles().stockSize());
+                        assertEquals(0, scene.flights().get(scene.flights().size() - 1).progress(), 0);
+                    }
+                }
+                var flip = playback.scene(START + reveal);
+                assertEquals(view.hands(), flip.hands());
+                assertTrue(flip.flights().isEmpty());
+                assertEquals(0, flip.openingProgress().orElseThrow(), 0);
+                assertEquals(view.piles().stockSize(), flip.piles().stockSize());
+                assertEquals(0, flip.piles().discardSize());
+                assertEquals(0.5f, playback.scene(START + reveal + 150).openingProgress().orElseThrow(), 0);
+                assertTrue(reveal + 300 <= 2000);
+                assertEquals(view.piles(), playback.scene(START + reveal + 300).piles());
+                assertSame(view, playback.latest());
+            }
+        }
+    }
+
+    @Test
+    public void openingFlipsFromStockBackToCenteredFaceForEveryFacing() {
+        for (var facing : Direction.Plane.HORIZONTAL) {
+            var layout = TabletopLayout.forFacing(facing);
+            var motion = CardMotion.opening(layout, 94);
+            var start = new PoseStack();
+            motion.apply(start, 0);
+            assertEquals(-1, start.last().pose().transformDirection(new Vector3f(0, 0, 1)).y, 1e-5);
+            var stock = layout.stock().anchor().base();
+            var back = start.last().pose().transformPosition(new Vector3f());
+            assertEquals(stock.x, back.x, 1e-5);
+            assertEquals(stock.y + PileProfile.of(94).height(), back.y, 1e-5);
+            assertEquals(stock.z, back.z, 1e-5);
+            var end = new PoseStack();
+            motion.apply(end, 1);
+            var target = new PoseStack();
+            layout.discard().apply(target);
+            assertTrue(target.last().pose().equals(end.last().pose(), 1e-5f));
+        }
+    }
+
+    @Test
+    public void lateJoinPauseAndInterruptDoNotReplayAndRematchStartsFresh() {
+        var game = view(5, 1, Phase.PLAYING);
+        var playback = new TabletopPlayback();
+        playback.receive(game, List.of(), START);
+        assertEquals(game.hands(), playback.scene(START).hands());
+        var next = view(15, 3, Phase.PLAYING);
+        playback.receive(next, List.of(), START + 100, true);
+        assertEquals(5, playback.scene(START + 350).flights().size());
+        playback.receive(view(15, 3, Phase.PAUSED), List.of(), START + 400);
+        assertEquals(next.hands(), playback.scene(START + 400).hands());
+        playback.receive(next, List.of(), START + 500);
+        assertTrue(playback.scene(START + 500).flights().isEmpty());
+        playback.receive(game, List.of(), START + 600, true);
+        assertTrue(playback.scene(START + 1600).openingProgress().isPresent());
+        playback.interrupt();
+        assertEquals(game.piles(), playback.scene(START + 1601).piles());
+    }
+}

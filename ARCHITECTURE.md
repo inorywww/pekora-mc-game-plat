@@ -24,6 +24,37 @@
 
 入口 `dev.gameplat.forge.GamePlat` 只负责初始化和接入注册。注册按内容分组放在 `forge.registry`，例如桌椅的方块、对应物品与创造栏归入 `FurnitureRegistry`。注册类不处理摆放、座位、读档或绘制。随着功能落地，按上表的依赖边界和实际职责拆分，具体约定见 [工程文件组织](AGENTS.md#工程文件组织)。
 
+### 专项重构包规划
+
+[专项重构 R](DEVELOPMENT_PLAN.md#专项重构-r) 的目标布局如下。路径相对各源码根的 `dev/gameplat/`，每项按实际依赖落地。R1 只记录方案，实际迁移状态见[看板](TASKS.md)。保持两个 Gradle 工程和单 JAR 发布方式，公共协议数据与实现分离。
+
+| 根路径 | 按职责规划的子包 | 迁移要点 |
+| --- | --- | --- |
+| `common/client/colorcards` | `card` 牌面和贴图、`hand` 手牌、`screen` 界面、`input` 输入 | R2 先归类已有文件，R7 再拆界面和输入。牌面供手牌及桌面共用，不能反向依赖界面。 |
+| `common/client/colorcards/tabletop` | `layout` 空间布局、`animation` 轨迹、`playback` 时序、`scene` 投影、`style` 危险等级样式、`effects` 特效、`render` 绘制 | R3～R6 先整理绘制和共享数据，再分离队列与投影。绘制消费场景，动画进度不决定游戏结果。 |
+| `common/client` | `room` 房间、`leaderboard` 榜单 | R7 核对公共面板调用。只在能独立维护时迁移榜单，公共状态缓存不散入各绘制类。 |
+| `common/game/colorcards` | `session` 会话及权限、`persistence` 对局存档、`stats` 战绩、`sync` 同步、`network` 消息 | R8 权限暂随会话。网络内按请求、更新、编解码分类，同包协作紧密的消息与编解码器保留同包。 |
+| `common/world` | `table` 桌子、`seat` 座椅、`room` 房间订阅 | R9 保持物理椅位与游戏逻辑席位分离。桌面、桌边和椅子仍指向同一桌实例。 |
+| `engine/games/colorcards` | 沿用 `card`、`rules`，按依赖提取 `event`、`view`、`save`、`stats` 和回合内部协作组 | R10～R11 保留 ColorCardsGame 入口。回合、决策和效果先按职责拆类，只有消除互相访问后再分为 round、decision、effect 子包。 |
+| `forge` | 沿用 `registry`、`client`、`network`、`event`、`compat` | 每次移动都检查平台接线和专用服务器类加载。保持可选依赖隔离。 |
+
+#### R2～R6 客户端实现
+
+- [牌面与资源](src/main/java/dev/gameplat/common/client/colorcards/card)和[手牌](src/main/java/dev/gameplat/common/client/colorcards/hand)由 screen 调用。手牌点击沿用当前显示帧，牌面同时供个人界面与世界桌面使用。界面生命周期和输入拆分留给 R7。
+- [TabletopPlayback](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/TabletopPlayback.java) 持有队列，传给场景的是只读 PlaybackFrame 和当前提示。SceneSampler 决定投影或回退。SceneProjection 计算手牌、牌堆与飞牌位置，EffectProjection 处理方向、惩罚和特效。两者仅在本帧使用，TabletopScene 返回绘制数据。布局和运动代码不依赖队列。
+- [TabletopRenderer](src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/TabletopRenderer.java) 保持原有透明绘制顺序。场景与特效共享的 LightningStyle、PenaltyStyle 放在 style，避免场景反向依赖绘制层。资源替换入口见[美术资源指南](ASSETS.md)。
+
+#### R1 依赖核对与迁移顺序
+
+基线 `3ae0baa`。使用 JDK 17 的 `jdeps -verbose:class -filter:none` 检查根工程和 engine 的 main、test 编译输出，再对照源码检查包级成员、常量、注册、脚本和测试。字节码检查不覆盖内联常量、字符串路径或运行时行为。
+
+1. **R2 手牌与贴图**。将 CardTextures、CardFaceRenderer 移至 card，CardHandLayout、HandSelection、HandArrival、HandDeparture、HandReorder 移至 hand，ColorCardsScreen、ColorCardsUiLayout 移至 screen。CardHandLayoutTest 中的贴图探测断言依赖包内 CardTextures.resolve，ColorCardsUiLayoutTest 的角标断言依赖包内 CardFaceRenderer.cornerLabel。分别抽到 card 的测试，其余断言留在对应功能包。同步修改 ClientColorCards、TabletopRenderer、ClientResourceRegistration、RoomClientEvents 及 ASSETS.md。
+2. **R3～R6 桌面**。TabletopEffects 依赖布局、牌堆厚度及场景数据。先在同包按特效拆类，只在共享数据可读时移入 effects。TabletopPlayback、TabletopScene 与 DrawAnimation、ClearAnimation 互相引用。先提取独立的帧输入、通知与轨迹参数，使投影不再接收整个播放队列，再分包。切勿为移动包直接公开投影内部状态。核对 TableRendererRegistration 和 17 个桌面测试源文件。
+3. **R7 输入**。ColorCardsScreen 保留 Minecraft 生命周期和事件转发，分离绘制与按键处理。同一份手牌布局用于显示和命中判定，保留选牌顺序、确认及关闭记录的生命周期。5.3 再改变输入行为。
+4. **R8～R9 服务端**。ColorCardsStatsNbt 随战绩读写迁移。ColorCardsSession 的测试时钟入口及桌面投影存在包级访问，先明确同步需要的只读数据。TabletopUpdate 与 PublicActionCodec、PublicEventCodec 联动。RoomViews 和 ChairInteraction 双向引用，TableSeats 同时识别桌椅方块，先明确座位变更通知和空间查询入口再拆包。保留损坏存档保护及同队校验。
+5. **R10～R11 引擎**。PublicAction.Event 是密封接口，当前无命名 Java 模块，直接实现 CardEffect、LightningEffect 必须和接口同包迁移。LightningEffect 还读取 Lightning 的包内常量。PublicTurn、PublicPiles 和 RoundViews 读取回合内部状态，先分离视图数据与组装逻辑。保留单一回合状态，避免复制可变牌堆。脚本 `scripts/colorcards/compare` 同时编译历史和当前引擎，StrategyComparison 与 current/DrawTracker 依赖包内 ColorCardsRound、RoundDecisions、RoundOpening 等。保留同包适配或按版本分开适配，不能改历史基线来消除差异。用 `bash scripts/colorcards/compare` 复查。
+6. **跨层检查**。当前 engine 未发现引用 MC、Forge 或 common。common 中 CardTextures、ColorCardsStatsData 引用 GamePlat，RoomPanelScreen 调用 ColorCardsNetwork，RoomViews 引用 SeatRegistry。迁移时检查这些反向依赖，优先通过现有平台入口传入必要能力。Forge 的 RoomNetwork 和 ColorCardsNetwork 有客户端处理入口，现有 AnimationDeterminismAndIsolationTest 明确排除这两个类。不得扩大排除范围来绕过测试，R13 另验独立服启动。
+
 ## 2. 注册与新增游戏
 
 内部注册表通过稳定标识关联专属桌、可选规则和客户端表现。同一麻将桌可列出川麻与日麻。显示名交给语言文件，桌布、牌背、图标等资源可由资源包替换。存档不使用翻译文本或枚举序号标识玩法。

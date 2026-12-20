@@ -1,0 +1,227 @@
+package dev.gameplat.common.client.colorcards.tabletop.render;
+
+import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
+import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
+import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Hand;
+import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Phase;
+import dev.gameplat.engine.games.colorcards.CardEffect.BonusGranted;
+import dev.gameplat.engine.games.colorcards.CardEffect.PenaltySent;
+import dev.gameplat.engine.games.colorcards.CardEffect.Reversed;
+import dev.gameplat.engine.games.colorcards.CardEffect.ShieldUse;
+import dev.gameplat.engine.games.colorcards.CardEffect.Shielded;
+import dev.gameplat.engine.games.colorcards.CardEffect.Skipped;
+import dev.gameplat.engine.games.colorcards.PublicAction;
+import dev.gameplat.engine.games.colorcards.PublicAction.Drew;
+import dev.gameplat.engine.games.colorcards.PublicAction.Played;
+import dev.gameplat.engine.games.colorcards.PublicPiles;
+import dev.gameplat.engine.games.colorcards.PublicTurn;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import org.junit.Test;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
+import static dev.gameplat.engine.games.colorcards.card.CardKind.*;
+import static org.junit.Assert.*;
+
+public class ReverseSkipAnimationTest {
+    private static final UUID TABLE_ID = new UUID(52, 22);
+    private static final UUID ROUND_ID = new UUID(52, 220);
+
+    @Test
+    public void activeReverseFlipsIn500msAndTwoPlayerBonusShowsInterruptibleNotice() {
+        var playback = new TabletopPlayback();
+        var before = twoPlayer(7, 7, true, 1, RED, NUMBER, 5);
+        var after = twoPlayer(6, 7, false, 2, RED, REVERSE, -1);
+        var action = new PublicAction(List.of(
+                new Played(20, RED, REVERSE, -1),
+                new Reversed(20, 10, false, false),
+                new BonusGranted(20)));
+
+        playback.receive(before, List.of(), 0);
+        playback.receive(after, List.of(action), 0);
+
+        // 0..300ms：反转牌飞行，尚未翻转方向环。
+        assertTrue(playback.scene(150).reverseEffect().isEmpty());
+        assertTrue(playback.scene(150).indicators().clockwise());
+        assertTrue(playback.scene(150).bonusNotice().isEmpty());
+
+        // 300..800ms（精确 500ms）：方向箭头翻转并沿新方向指向对席。
+        assertEquals(500, playback.sample(300).orElseThrow().durationMillis());
+        var midRev = playback.scene(550).reverseEffect().orElseThrow();
+        assertFalse(midRev.clockwise());
+        assertFalse(midRev.defense());
+        assertEquals(0, midRev.sourceChair());
+        assertEquals(2, midRev.targetChair());
+        assertEquals(0.5f, midRev.progress(), 1e-4f);
+
+        // 800ms：双人反转奖励「额外出牌 ×1」亮起，停留 1500ms（后 300ms 淡出）。
+        var atBonus = playback.scene(800);
+        assertTrue(atBonus.reverseEffect().isEmpty());
+        var bonus = atBonus.bonusNotice().orElseThrow();
+        assertEquals(0, bonus.chair());
+        assertEquals(1.0f, bonus.alpha(), 1e-4f);
+        var label = (TranslatableContents) NoticeRenderer.bonusLabel().getContents();
+        assertEquals("gui.pekora_game_plat.color_cards.reverse_bonus_notice", label.getKey());
+
+        assertEquals(1.0f, playback.scene(2_000).bonusNotice().orElseThrow().alpha(), 1e-4f);
+        assertEquals(0.5f, playback.scene(2_150).bonusNotice().orElseThrow().alpha(), 1e-4f);
+        assertTrue(playback.scene(2_300).bonusNotice().isEmpty());
+
+        // 玩家在奖励提示余辉期间立刻执行下一次动作时，提示立即被打断。
+        var p2 = new TabletopPlayback();
+        p2.receive(before, List.of(), 0);
+        p2.receive(after, List.of(action), 0);
+        assertTrue(p2.scene(900).bonusNotice().isPresent());
+        p2.receive(twoPlayer(5, 7, false, 3, RED, NUMBER, 3),
+                List.of(new PublicAction(List.of(new Played(20, RED, NUMBER, 3)))), 1_250);
+        assertTrue("下一独立动作开始时应立即打断奖励提示", p2.scene(1_250).bonusNotice().isEmpty());
+    }
+
+    @Test
+    public void activeSkipLightsForbiddenSymbolFor600msAndDefersBehindLightning() {
+        // 情况 A：普通主动跳过，牌落地后在目标席亮起 600ms 禁止符号。
+        var p1 = new TabletopPlayback();
+        var before = twoPlayer(7, 7, true, 1, BLUE, NUMBER, 4);
+        var after = twoPlayer(6, 7, true, 2, BLUE, SKIP, -1);
+        p1.receive(before, List.of(), 0);
+        p1.receive(after, List.of(new PublicAction(List.of(
+                new Played(20, BLUE, SKIP, -1), new Skipped(20, 10)))), 0);
+        assertTrue(p1.scene(200).skipEffect().isEmpty());
+        assertEquals(600, p1.sample(300).orElseThrow().durationMillis());
+        var midSkip = p1.scene(600).skipEffect().orElseThrow();
+        assertEquals(0, midSkip.sourceChair());
+        assertEquals(2, midSkip.targetChair());
+        assertFalse(midSkip.bypass());
+        assertEquals(0, midSkip.amount());
+        assertEquals(0.5f, midSkip.progress(), 1e-4f);
+        assertTrue(p1.scene(900).skipEffect().isEmpty());
+
+        // 情况 B：目标席持有闪电时，出跳过牌先不触发禁止符号；等闪电防御完成后才播放 600ms 延后跳过。
+        var p2 = new TabletopPlayback();
+        p2.receive(before, List.of(), 0);
+        p2.receive(after, List.of(new PublicAction(List.of(new Played(20, BLUE, SKIP, -1)))), 0);
+        assertTrue(p2.scene(350).skipEffect().isEmpty());
+
+        var afterShield = twoPlayer(6, 6, true, 3, BLUE, SKIP, -1);
+        p2.receive(afterShield, List.of(new PublicAction(List.of(
+                new Played(10, NONE, SHIELD, -1),
+                new Shielded(10, ShieldUse.LIGHTNING),
+                new Skipped(20, 10)))), 500);
+        // 500..800ms 护盾飞牌，800..1400ms 护盾挡雷：此时禁止符号仍未出现。
+        assertTrue(p2.scene(650).skipEffect().isEmpty());
+        assertTrue(p2.scene(1_100).skipEffect().isEmpty());
+        // 1400..2000ms（精确 600ms）：闪电解决后才亮起禁止符号。
+        assertEquals(600, p2.sample(1_400).orElseThrow().durationMillis());
+        var deferred = p2.scene(1_700).skipEffect().orElseThrow();
+        assertEquals(0, deferred.sourceChair());
+        assertEquals(2, deferred.targetChair());
+        assertFalse(deferred.bypass());
+        assertEquals(0.5f, deferred.progress(), 1e-4f);
+        assertTrue(p2.scene(2_000).skipEffect().isEmpty());
+    }
+
+    @Test
+    public void defenseReverseReboundsPenaltyAndDefenseSkipBypassesForward() {
+        var playback = new TabletopPlayback();
+        var s0 = fourPlayer(true, 6, 1, GREEN, DRAW_TWO, -1);
+        var s1 = fourPlayer(false, 6, 2, GREEN, REVERSE, -1);
+        var s2 = fourPlayer(false, 6, 3, GREEN, SKIP, -1);
+
+        // 防御反转：席位 30（chair 1）将 +6 沿原路反弹回席位 20（chair 0）。
+        playback.receive(s0, List.of(), 0);
+        playback.receive(s1, List.of(new PublicAction(List.of(
+                new Played(30, GREEN, REVERSE, -1),
+                new Reversed(30, 20, false, true),
+                new PenaltySent(30, 20, REVERSE, 6)))), 0);
+
+        assertEquals(500, playback.sample(300).orElseThrow().durationMillis());
+        var rev = playback.scene(550).reverseEffect().orElseThrow();
+        assertTrue(rev.defense());
+        assertFalse(rev.clockwise());
+        assertEquals(1, rev.sourceChair());
+        assertEquals(0, rev.targetChair());
+        assertEquals(0.5f, rev.progress(), 1e-4f);
+
+        // 紧随其后的 PenaltySent(via=REVERSE) 保持反弹指向弧线可见。
+        var rebound = playback.scene(900).reverseEffect().orElseThrow();
+        assertTrue(rebound.defense());
+        assertEquals(1, rebound.sourceChair());
+        assertEquals(0, rebound.targetChair());
+
+        // 防御跳过：席位 20（chair 0）用跳过让 +6 绕过本席沿逆时针传给席位 50（chair 3）。
+        playback.receive(s2, List.of(new PublicAction(List.of(
+                new Played(20, GREEN, SKIP, -1),
+                new PenaltySent(20, 50, SKIP, 6)))), 2_000);
+        assertEquals(600, playback.sample(2_300).orElseThrow().durationMillis());
+        var bypass = playback.scene(2_600).skipEffect().orElseThrow();
+        assertTrue(bypass.bypass());
+        assertEquals(6, bypass.amount());
+        assertEquals(0, bypass.sourceChair());
+        assertEquals(3, bypass.targetChair());
+        assertEquals(0.5f, bypass.progress(), 1e-4f);
+        assertTrue(playback.scene(2_900).skipEffect().isEmpty());
+    }
+
+    @Test
+    public void pauseInterruptAndLateJoinRecoverDirectionWithoutReplayingTransientEffects() {
+        var playback = new TabletopPlayback();
+        var before = twoPlayer(7, 7, true, 1, RED, NUMBER, 5);
+        var after = twoPlayer(6, 7, false, 2, RED, REVERSE, -1);
+        playback.receive(before, List.of(), 0);
+        playback.receive(after, List.of(new PublicAction(List.of(
+                new Played(20, RED, REVERSE, -1),
+                new Reversed(20, 10, false, false),
+                new BonusGranted(20)))), 0);
+        assertTrue(playback.scene(500).reverseEffect().isPresent());
+
+        // 暂停立即清理短暂翻转效果与奖励提示，同时保留最新方向快照（逆时针）。
+        var paused = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PAUSED,
+                after.piles(), after.hands(), after.turn());
+        playback.receive(paused, List.of(), 550);
+        var pausedScene = playback.scene(550);
+        assertTrue(pausedScene.reverseEffect().isEmpty());
+        assertTrue(pausedScene.skipEffect().isEmpty());
+        assertTrue(pausedScene.bonusNotice().isEmpty());
+        assertFalse(playback.latest().turn().orElseThrow().clockwise());
+
+        // 中途加入仅同步最新方向状态，不补播历史翻转或跳过动画。
+        var lateJoin = new TabletopPlayback();
+        lateJoin.receive(after, List.of(), 1_000);
+        assertFalse(lateJoin.latest().turn().orElseThrow().clockwise());
+        assertTrue(lateJoin.scene(1_000).reverseEffect().isEmpty());
+        assertTrue(lateJoin.scene(1_000).skipEffect().isEmpty());
+        assertTrue(lateJoin.scene(1_000).bonusNotice().isEmpty());
+
+        // interrupt 也彻底清理。
+        playback.receive(after, List.of(), 1_100);
+        playback.receive(twoPlayer(6, 8, false, 2, RED, REVERSE, -1),
+                List.of(new PublicAction(List.of(new Drew(10, 1)))), 1_100);
+        playback.interrupt();
+        assertTrue(playback.scene(1_150).flights().isEmpty());
+    }
+
+    private static ColorCardsTabletop twoPlayer(int countA, int countB, boolean clockwise, int discard,
+                                                CardColor color, CardKind kind, int number) {
+        return new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PLAYING,
+                new PublicPiles(100, discard, kind, number, color, false),
+                List.of(new Hand(20, 0, Optional.of(new UUID(1, 1)), countA),
+                        new Hand(10, 2, Optional.of(new UUID(2, 2)), countB)),
+                Optional.of(new PublicTurn(20, false, clockwise, 0, Optional.empty())));
+    }
+
+    private static ColorCardsTabletop fourPlayer(boolean clockwise, int penalty, int discard,
+                                                 CardColor color, CardKind kind, int number) {
+        return new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PLAYING,
+                new PublicPiles(90, discard, kind, number, color, false),
+                List.of(new Hand(20, 0, Optional.of(new UUID(1, 1)), 6),
+                        new Hand(30, 1, Optional.of(new UUID(1, 2)), 6),
+                        new Hand(40, 2, Optional.of(new UUID(1, 3)), 6),
+                        new Hand(50, 3, Optional.of(new UUID(1, 4)), 6)),
+                Optional.of(new PublicTurn(20, false, clockwise, penalty, Optional.empty())));
+    }
+}

@@ -1,9 +1,8 @@
 package dev.gameplat.common.game.colorcards;
 
-import dev.gameplat.common.client.colorcards.tabletop.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;
-import dev.gameplat.engine.games.colorcards.ColorCardsView.Token;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.room.GameRoom.Member;

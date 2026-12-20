@@ -1,7 +1,8 @@
 package dev.gameplat.common.client;
 
-import dev.gameplat.common.client.colorcards.tabletop.TabletopPlayback;
-import dev.gameplat.common.client.colorcards.tabletop.TabletopScene;
+import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
+import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import net.minecraft.Util;
@@ -41,11 +42,11 @@ public final class ClientTabletops {
         return Optional.of(playback.scene(now));
     }
 
-    public static Optional<TabletopPlayback.Frame> playbackAt(ResourceLocation dimension, BlockPos center) {
+    public static Optional<PlaybackFrame> playbackAt(ResourceLocation dimension, BlockPos center) {
         return playbackAt(dimension, center, Util.getMillis());
     }
 
-    static Optional<TabletopPlayback.Frame> playbackAt(ResourceLocation dimension, BlockPos center, long now) {
+    static Optional<PlaybackFrame> playbackAt(ResourceLocation dimension, BlockPos center, long now) {
         var playback = TABLES.get(new Location(dimension, center));
         return playback == null ? Optional.empty() : playback.sample(now);
     }

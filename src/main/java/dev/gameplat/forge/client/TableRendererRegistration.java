@@ -1,6 +1,6 @@
 package dev.gameplat.forge.client;
 
-import dev.gameplat.common.client.colorcards.tabletop.TabletopRenderer;
+import dev.gameplat.common.client.colorcards.tabletop.render.TabletopRenderer;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.registry.FurnitureRegistry;
 import net.minecraftforge.api.distmarker.Dist;

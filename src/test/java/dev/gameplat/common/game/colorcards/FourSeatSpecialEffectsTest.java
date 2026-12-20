@@ -1,13 +1,12 @@
 package dev.gameplat.common.game.colorcards;
 
-import dev.gameplat.common.client.colorcards.tabletop.TabletopPlayback;
-import dev.gameplat.common.client.colorcards.tabletop.TabletopScene.LightningPhase;
-import dev.gameplat.common.client.colorcards.tabletop.TabletopScene.PenaltyPhase;
-import dev.gameplat.common.client.colorcards.tabletop.TabletopScene.StrikeOutcome;
+import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningPhase;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.PenaltyPhase;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.StrikeOutcome;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.engine.games.colorcards.CardEffect.ShieldUse;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
-import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.room.GameRoom.Member;

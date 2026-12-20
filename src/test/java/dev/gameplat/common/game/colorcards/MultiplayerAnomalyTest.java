@@ -1,13 +1,13 @@
 package dev.gameplat.common.game.colorcards;
 
 import dev.gameplat.common.client.ClientTabletops;
-import dev.gameplat.common.client.colorcards.tabletop.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.ColorCardsTabletop.Phase;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.engine.games.colorcards.ColorCardsView;
+import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
-import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.room.GameRoom.Member;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;

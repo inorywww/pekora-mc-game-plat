@@ -1,10 +1,10 @@
 package dev.gameplat.common.game.colorcards;
 
-import dev.gameplat.common.client.colorcards.CardHandLayout;
-import dev.gameplat.common.client.colorcards.HandArrival;
-import dev.gameplat.common.client.colorcards.HandDeparture;
-import dev.gameplat.common.client.colorcards.HandReorder;
-import dev.gameplat.common.client.colorcards.tabletop.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
+import dev.gameplat.common.client.colorcards.hand.HandArrival;
+import dev.gameplat.common.client.colorcards.hand.HandDeparture;
+import dev.gameplat.common.client.colorcards.hand.HandReorder;
+import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.network.TabletopUpdate;
 import dev.gameplat.engine.games.colorcards.CardEffect.ColorChosen;
 import dev.gameplat.engine.games.colorcards.ColorCardsView.Action;

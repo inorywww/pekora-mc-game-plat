@@ -1,6 +1,6 @@
 package dev.gameplat.forge.client;
 
-import dev.gameplat.common.client.colorcards.CardTextures;
+import dev.gameplat.common.client.colorcards.card.CardTextures;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.api.distmarker.Dist;
