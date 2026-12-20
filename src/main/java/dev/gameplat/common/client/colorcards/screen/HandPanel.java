@@ -8,6 +8,7 @@ import dev.gameplat.common.client.colorcards.hand.HandArrival;
 import dev.gameplat.common.client.colorcards.hand.HandDeparture;
 import dev.gameplat.common.client.colorcards.hand.HandReorder;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.hand.HandTransform;
 import dev.gameplat.common.client.colorcards.hand.DefensePreview;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Personal;
@@ -23,18 +24,24 @@ final class HandPanel {
     private final HandDeparture handDeparture = new HandDeparture();
     private final ActionFeedback feedback = new ActionFeedback();
     private final CardInspection inspection = new CardInspection();
+    private final HandTransform.Motion zoom = new HandTransform.Motion();
+    private Presented presented;
     private int page;
     private String hovered;
     private HandReorder.Context pageContext;
 
     record Sample(ColorCardsSnapshot snapshot, HandArrival.Frame frame, HandReorder.Context context, String hoveredCardId, long now,
-                  boolean choosing, HandSelection.Preview preview, Optional<DefensePreview> defense) {
+                  HandTransform transform, boolean choosing, HandSelection.Preview preview, Optional<DefensePreview> defense) {
         boolean multiple() { return preview.selected().size() > 1; }
     }
 
-    // 两条路径都采样动画中的实际位置，点击不使用排序后的最终坐标。
+    // 只用上一次真正绘制的牌位命中，低帧率下点击也不会被下一帧缩放或重排带偏。
+    record Presented(HandArrival.Frame frame, HandTransform transform) {}
+
+    Presented presented() { return presented; }
+
     Sample sample(ColorCardsSnapshot snapshot, HandSelection.Preview preview, int width, int height,
-                  double mouseX, double mouseY, boolean blocked) {
+                  double mouseX, double mouseY, boolean blocked, boolean compact) {
         var table = snapshot.table().orElseThrow();
         var personal = snapshot.personal().orElseThrow();
         long now = Util.getMillis();
@@ -55,13 +62,27 @@ final class HandPanel {
         // 先计算重排和收牌抬升后的实际牌面，悬停目标再驱动下一帧的上浮。
         var handFrame = displayedHandFrame(snapshot, table, personal, handTarget, handContext,
                 blocked ? null : hovered, now);
-        hovered = blocked ? null : handFrame.hoverTarget(mouseX, mouseY, hovered).orElse(null);
+        var transform = zoom.sample(width, height, compact, now);
+        hovered = blocked ? null : handFrame.hoverTarget(transform.localX(mouseX), transform.localY(mouseY), hovered).orElse(null);
         feedback.sync(snapshot);
-        return new Sample(snapshot, handFrame, handContext, hovered, now,
+        return new Sample(snapshot, handFrame, handContext, hovered, now, transform,
                 personal.decision().isPresent(), preview, DefensePreview.from(snapshot, preview));
     }
 
     void draw(GuiGraphics g, Font font, int height, Sample sample) {
+        var transform = sample.transform();
+        presented = new Presented(sample.frame(), transform);
+        g.pose().pushPose();
+        try {
+            g.pose().translate(transform.offsetX(), transform.offsetY(), 0);
+            g.pose().scale(transform.scale(), transform.scale(), 1);
+            drawCards(g, font, height, sample);
+        } finally {
+            g.pose().popPose();
+        }
+    }
+
+    private void drawCards(GuiGraphics g, Font font, int height, Sample sample) {
         var handFrame = sample.frame();
         var handLayout = handFrame.layout();
         var hoveredCardId = sample.hoveredCardId();
@@ -147,6 +168,7 @@ final class HandPanel {
         if (next == page) return false;
         hovered = null;
         page = next;
+        presented = null;
         handReorder.reset();
         handDeparture.reset();
         inspection.reset();
@@ -158,6 +180,8 @@ final class HandPanel {
         hovered = null;
         page = 0;
         pageContext = null;
+        presented = null;
+        zoom.reset();
         handReorder.reset();
         handDeparture.reset();
     }

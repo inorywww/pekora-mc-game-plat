@@ -71,11 +71,6 @@ record MatchPanel(Font font, int width, boolean looking) {
             var resumeBtnOpt = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
             if (resumeBtnOpt.isPresent()) {
                 Button resumeBtn = resumeBtnOpt.get();
-                int statusY = resumeBtn.y() - 14;
-                Component hint = Component.translatable("gui.pekora_game_plat.color_cards.paused_hint");
-                int hw = font.width(hint) + 12;
-                g.fill((width - hw) / 2, statusY - 2, (width + hw) / 2, statusY + font.lineHeight + 2, 0xA8181612);
-                g.drawCenteredString(font, hint, width / 2, statusY, TEXT_WARN);
                 drawButton(font, g, resumeBtn, buttonLabel(resumeBtn, snapshot),
                         !looking && resumeBtn.contains(mouseX, mouseY));
             }

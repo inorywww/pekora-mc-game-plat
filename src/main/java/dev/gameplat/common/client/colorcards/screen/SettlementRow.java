@@ -1,0 +1,27 @@
+package dev.gameplat.common.client.colorcards.screen;
+
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+/** 仅供展示。身份和余牌取自终局记录，不根据重开的房间反查席位。 */
+record SettlementRow(Settlement.Entry result, String name, boolean local) {
+    static List<SettlementRow> from(ColorCardsSnapshot snapshot, UUID viewer) {
+        // 终局数据已按椅位排列。稳定置顶赢家，不能按不连续的逻辑席号重排。
+        return snapshot.settlement().orElseThrow().entries().stream()
+                .sorted(Comparator.comparing((Settlement.Entry e) -> e.outcome() != Settlement.Outcome.WIN))
+                .map(e -> new SettlementRow(e, nameOf(snapshot, e.player()), viewer.equals(e.player())))
+                .toList();
+    }
+
+    private static String nameOf(ColorCardsSnapshot snapshot, UUID player) {
+        if (player == null) return "";
+        for (var seat : snapshot.seats()) {
+            if (seat.playerId().filter(player::equals).isPresent() && !seat.name().isBlank()) return seat.name();
+        }
+        return player.toString().substring(0, 8);
+    }
+}

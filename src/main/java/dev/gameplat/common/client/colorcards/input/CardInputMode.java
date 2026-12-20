@@ -27,9 +27,16 @@ public enum CardInputMode {
         return inspectHeld ? INSPECT : FREE_LOOK;
     }
 
+    /** 管理和提前恢复也有指针，不能把它们当作本人的出牌窗口。 */
+    public boolean allowsCardAction(ColorCardsSnapshot snapshot, UUID viewer) {
+        return this == POINTER && snapshot.settlement().isEmpty()
+                && snapshot.table().filter(t -> !t.paused()).isPresent() && needsPlayerInput(snapshot, viewer);
+    }
+
     /** 收起后只提示本人能操作的限时决策，暂停恢复和结算没有倒计时。 */
     public static boolean showCollapsedHint(ColorCardsSnapshot snapshot, UUID viewer) {
-        return snapshot.table().filter(t -> !t.paused() && t.timer().hasDecision()).isPresent()
+        return snapshot.settlement().isEmpty()
+                && snapshot.table().filter(t -> !t.paused() && t.timer().hasDecision()).isPresent()
                 && needsPlayerInput(snapshot, viewer);
     }
 

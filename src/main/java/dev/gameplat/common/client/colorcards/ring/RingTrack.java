@@ -1,19 +1,20 @@
 package dev.gameplat.common.client.colorcards.ring;
 
 import com.mojang.math.Axis;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 /** 透明轨道画在头像下层。箭头切线始终指向行牌方向。 */
 final class RingTrack {
     private RingTrack() {}
 
-    static void draw(GuiGraphics g, RingLayout layout, RingMotion.Frame frame, boolean clockwise, boolean paused) {
+    static void draw(GuiGraphics g, RingLayout layout, RingMotion.Frame frame, boolean clockwise) {
         // 轨道只有纯色图元，合并提交，避免每个点和箭头笔画都单独刷新。
-        g.drawManaged(() -> drawTrack(g, layout, frame, clockwise, paused));
+        g.drawManaged(() -> drawTrack(g, layout, frame, clockwise));
     }
 
     private static void drawTrack(GuiGraphics g, RingLayout layout, RingMotion.Frame frame,
-                                  boolean clockwise, boolean paused) {
+                                  boolean clockwise) {
         int mid = layout.center(), radius = layout.radius();
         for (int i = 0; i < 48; i++) {
             double angle = i * Math.PI / 24;
@@ -34,10 +35,13 @@ final class RingTrack {
             }
             g.pose().popPose();
         }
-        if (paused) {
-            g.fill(mid - 4, mid - 5, mid - 1, mid + 5, 0xFFFFE1A0);
-            g.fill(mid + 1, mid - 5, mid + 4, mid + 5, 0xFFFFE1A0);
-        }
+    }
+
+    static void pause(GuiGraphics g, Font font, int mid, String attendance) {
+        g.fill(mid - 11, mid - 12, mid + 11, mid + 12, 0xCC191920);
+        g.fill(mid - 4, mid - 10, mid - 1, mid - 2, 0xFFFFE1A0);
+        g.fill(mid + 1, mid - 10, mid + 4, mid - 2, 0xFFFFE1A0);
+        g.drawCenteredString(font, attendance, mid, mid + 1, 0xFFF5F2E8);
     }
 
     static void highlight(GuiGraphics g, RingLayout layout, RingMotion.Frame frame) {

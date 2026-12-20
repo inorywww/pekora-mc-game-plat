@@ -3,6 +3,7 @@ package dev.gameplat.common.game.colorcards.sync;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
+import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
@@ -247,11 +248,9 @@ public class ColorCardsNetworkTest {
         }
 
         // 全部管理请求类型编解码往返（恢复、让座、清空、替补）。
-        for (var req : List.of(
-                ColorCardsManageRequest.resume(TABLE_ID, session.roundId()),
-                ColorCardsManageRequest.yieldSeat(TABLE_ID, session.roundId()),
-                ColorCardsManageRequest.clearMatch(TABLE_ID, session.roundId()),
-                ColorCardsManageRequest.takeOver(TABLE_ID, session.roundId(), 1))) {
+        var view = ColorCardsSync.project(DIM, POS, session, HOST);
+        for (var kind : ColorCardsManageRequest.Kind.values()) {
+            var req = ColorCardsManageRequest.from(view, kind, kind == ColorCardsManageRequest.Kind.TAKE_OVER ? 1 : -1);
             var manageBuf = new FriendlyByteBuf(Unpooled.buffer());
             try {
                 req.encode(manageBuf);
@@ -261,6 +260,42 @@ public class ColorCardsNetworkTest {
                 manageBuf.release();
             }
         }
+    }
+
+    @Test
+    public void leavingSpectatorIgnoresInFlightSettlementButAllowsExplicitReentryAndSwitch() {
+        var first = ColorCardsSync.project(DIM, POS, startScripted(), WATCHER);
+        var settlement = new ColorCardsSnapshot(DIM, POS, first.tableId(), first.roundId(), first.seats(),
+                Optional.empty(), Optional.empty(),
+                Optional.of(new dev.gameplat.engine.games.colorcards.view.Settlement(first.roundId(), List.of())),
+                0, Optional.empty());
+        receive(1, first, Panel.OPEN);
+        ClientColorCards.exitSpectating();
+        receive(2, first, Panel.KEEP);
+        receive(4, settlement, Panel.KEEP);
+        receive(3, first, Panel.OPEN);
+        assertTrue(ClientColorCards.current().isEmpty());
+        assertFalse(ClientColorCards.expanded());
+        receive(5, first, Panel.OPEN);
+        assertTrue(ClientColorCards.expanded());
+        var second = new ColorCardsSnapshot(DIM, POS.east(5), new UUID(20, 2), first.roundId(), first.seats(),
+                first.table(), Optional.empty(), Optional.empty(), 0, Optional.empty());
+        receive(7, second, Panel.OPEN);
+        receive(6, settlement, Panel.KEEP);
+        assertEquals(Optional.of(second), ClientColorCards.current());
+        ClientColorCards.unload(DIM);
+        assertTrue(ClientColorCards.current().isEmpty());
+        assertFalse(ClientColorCards.expanded());
+        ClientColorCards.disconnect();
+        receive(1, first, Panel.OPEN);
+        assertTrue(ClientColorCards.expanded());
+        receive(2, null, Panel.CLOSE);
+        assertTrue(ClientColorCards.current().isEmpty());
+    }
+
+    private static void receive(long sequence, ColorCardsSnapshot view, Panel panel) {
+        ClientColorCards.receive(new CardDelivery(sequence, 0, CardDelivery.Result.UPDATE,
+                new ColorCardsUpdate(Optional.ofNullable(view), panel)), sequence);
     }
 
     @Test

@@ -35,7 +35,7 @@ public final class ColorCardsSync {
         if (sessionOpt.isEmpty()) return Optional.empty();
         var server = player.getServer();
         return Optional.of(project(player.level().dimension().location(), table.getBlockPos(),
-                sessionOpt.get(), player.getUUID(), player.hasPermissions(2),
+                sessionOpt.get(), player.getUUID(), player.isPassenger(), player.hasPermissions(2),
                 (a, b) -> TeamAccess.areTeammates(server, a, b)));
     }
 
@@ -49,16 +49,23 @@ public final class ColorCardsSync {
     public static ColorCardsSnapshot project(ResourceLocation dimension, BlockPos center,
                                              ColorCardsSession session, UUID viewer,
                                              boolean isOperator, BiPredicate<UUID, UUID> areTeammates) {
-        ColorCardsView view = session.view(viewer);
+        return project(dimension, center, session, viewer, true, isOperator, areTeammates);
+    }
+
+    static ColorCardsSnapshot project(ResourceLocation dimension, BlockPos center, ColorCardsSession session,
+                                      UUID viewer, boolean mounted, boolean isOperator,
+                                      BiPredicate<UUID, UUID> areTeammates) {
+        // subscribedTable 已验证乘坐实体和桌子。步行旁观时即使席位状态尚未刷新，也只能投影公共牌局。
+        ColorCardsView view = session.view(mounted ? viewer : null);
         var seats = view.seats().stream()
                 .map(s -> new SeatEntry(s.seat(), Optional.ofNullable(s.player()),
                         session.playerName(s.player()), s.remaining(), seatStatus(session, s.seat(), s.player())))
                 .toList();
         var manage = new ManageCaps(
-                MatchPermissions.canResume(session, viewer),
-                MatchPermissions.canYield(session, viewer),
+                mounted && MatchPermissions.canResume(session, viewer),
+                mounted && MatchPermissions.canYield(session, viewer),
                 MatchPermissions.canClear(session, viewer, isOperator, areTeammates),
-                MatchPermissions.takeoverableSeats(session, viewer, areTeammates));
+                MatchPermissions.takeoverableSeats(session, viewer, areTeammates), session.manageRevision());
         return new ColorCardsSnapshot(dimension, center, session.tableId(), view.roundId(),
                 seats, view.table(), view.personal(), view.settlement(),
                 session.announceSeq(), session.announcedPlayer(), manage);
@@ -96,6 +103,11 @@ public final class ColorCardsSync {
         };
     }
 
+    static boolean currentManagement(ColorCardsSession session, ColorCardsManageRequest request) {
+        return session.isActive() && session.tableId().equals(request.tableId())
+                && session.roundId().equals(request.roundId()) && session.manageRevision() == request.revision();
+    }
+
     /** 处理桌局管理请求（手动恢复、主动让座、清空对局、席位接替），全部由服务端重新校验权限。 */
     public static void handleManage(ServerPlayer player, ColorCardsManageRequest request) {
         if (player.isSpectator() || !player.isAlive()) return;
@@ -107,7 +119,7 @@ public final class ColorCardsSync {
                 var table = seatedTable(player, request.tableId());
                 if (table == null) return;
                 table.activeSession()
-                        .filter(s -> s.roundId().equals(request.roundId()))
+                        .filter(s -> currentManagement(s, request))
                         .ifPresent(s -> s.resume(player.getUUID()));
             }
             case YIELD -> {
@@ -116,7 +128,7 @@ public final class ColorCardsSync {
                 var table = seat.table();
                 if (table == null || table.isRemoved() || table.getLevel() != player.level()
                         || !table.tableId().equals(request.tableId())) return;
-                var sessionOpt = table.activeSession().filter(s -> s.roundId().equals(request.roundId()));
+                var sessionOpt = table.activeSession().filter(s -> currentManagement(s, request));
                 if (sessionOpt.isEmpty()) return;
                 if (sessionOpt.get().yieldSeat(player.getUUID())) {
                     // 让座成功后立即下座，释放物理椅子并清除旧操作者视图。
@@ -128,7 +140,7 @@ public final class ColorCardsSync {
                         .filter(t -> t.tableId().equals(request.tableId()));
                 if (tableOpt.isEmpty()) return;
                 var table = tableOpt.get();
-                var sessionOpt = table.activeSession().filter(s -> s.roundId().equals(request.roundId()));
+                var sessionOpt = table.activeSession().filter(s -> currentManagement(s, request));
                 if (sessionOpt.isEmpty()) return;
                 if (MatchPermissions.canClear(sessionOpt.get(), player.getUUID(), player.hasPermissions(2), teamCheck)) {
                     table.clearMatch();
@@ -139,7 +151,7 @@ public final class ColorCardsSync {
                         .filter(t -> t.tableId().equals(request.tableId()));
                 if (tableOpt.isEmpty()) return;
                 var table = tableOpt.get();
-                var sessionOpt = table.activeSession().filter(s -> s.roundId().equals(request.roundId()));
+                var sessionOpt = table.activeSession().filter(s -> currentManagement(s, request));
                 if (sessionOpt.isEmpty()) return;
                 var session = sessionOpt.get();
                 int targetSeat = request.targetSeat();

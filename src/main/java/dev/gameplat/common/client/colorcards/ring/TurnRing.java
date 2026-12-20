@@ -20,7 +20,8 @@ public final class TurnRing {
         long now = Util.getMillis();
         var frame = motion.sample(snapshot.roundId(), index.getAsInt(), layout.slots().size(),
                 table.clockwise(), table.paused(), now);
-        RingTrack.draw(g, layout, frame, table.clockwise(), table.paused());
+        RingTrack.draw(g, layout, frame, table.clockwise());
+        if (table.paused()) RingTrack.pause(g, font, layout.center(), seats.attendance());
         if (table.timer().hasDecision()) RingTrack.highlight(g, layout, frame);
         // 预告框在余牌数下方，避免边框穿过两位数和三位数。
         RingPreview.from(snapshot, seats, play).ifPresent(effect -> effect.draw(g, font, layout));

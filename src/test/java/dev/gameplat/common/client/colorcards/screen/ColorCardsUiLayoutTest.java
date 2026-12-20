@@ -116,10 +116,14 @@ public class ColorCardsUiLayoutTest {
         assertTrue(ColorCardsUiLayout.pausedActionButton(480, 200, normal).isEmpty());
         var pausedTable = new Table(card("red/3/1"), new TableColors(RED, RED), 90, 0, true, 0, 0, false, 20_000L, true,
                 new PublicTimer(1, 30_000L));
-        var pausedParticipant = new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
+        var unauthorized = new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
                 List.of(new SeatEntry(0, PLAYER, "Alice", hand.size())),
                 Optional.of(pausedTable), Optional.of(new Personal(0, hand, Optional.empty())),
                 Optional.empty(), 0L, Optional.empty());
+        assertTrue(ColorCardsUiLayout.pausedActionButton(480, 200, unauthorized).isEmpty());
+        var pausedParticipant = new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
+                unauthorized.seats(), unauthorized.table(), unauthorized.personal(),
+                Optional.empty(), 0L, Optional.empty(), new ManageCaps(true, true, true, List.of(), 8));
         var resumeBtn = ColorCardsUiLayout.pausedActionButton(480, 200, pausedParticipant).orElseThrow();
         assertEquals(ButtonKind.RESUME_MATCH, resumeBtn.kind());
         assertTrue(resumeBtn.contains(resumeBtn.x() + 1, resumeBtn.y() + 1));
@@ -132,7 +136,7 @@ public class ColorCardsUiLayoutTest {
         var managed = new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
                 List.of(new SeatEntry(0, PLAYER, "Alice", hand.size())),
                 Optional.of(pausedTable), Optional.empty(), Optional.empty(), 0L, Optional.empty(),
-                new ManageCaps(false, true, true, List.of(1)));
+                new ManageCaps(false, true, true, List.of(1), 7));
         var manageBtns = ColorCardsUiLayout.manageButtons(480, managed);
         assertEquals(List.of(ButtonKind.YIELD_SEAT, ButtonKind.TAKE_OVER_SEAT, ButtonKind.CLEAR_MATCH),
                 manageBtns.stream().map(b -> b.kind()).toList());

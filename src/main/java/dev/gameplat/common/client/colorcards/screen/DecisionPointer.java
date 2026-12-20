@@ -64,7 +64,7 @@ final class DecisionPointer {
         } else if (confirming) {
             y = Math.min(y, ColorCardsUiLayout.confirmBox(width, height).top() - 8);
         }
-        return Math.min(y, height - 1);
+        return Math.max(0, Math.min(y, height - 1));
     }
 
     // 某些平台定位后不会立即回调 mouseMoved，旧的悬停和点击坐标此时仍不可信。

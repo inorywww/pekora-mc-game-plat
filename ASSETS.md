@@ -124,6 +124,18 @@
 
 [ActionFeedback](src/main/java/dev/gameplat/common/client/colorcards/screen/ActionFeedback.java) 和 HandPanel 绘制短提示、误点红框与等待图标。红框沿实际悬停牌边缘向内 2 GUI 单位，持续 150 毫秒。八点等待图标占 20×18，按 100 毫秒轮换亮度。CardInspection 复用悬停说明框展示不可用原因，提示文字来自中英文语言文件。均为原创程序绘制，使用游戏字体。替换时保留时间、区域和不同亮度，缺图回退到当前绘制，无外部素材。
 
+[CollapsedHint](src/main/java/dev/gameplat/common/client/colorcards/screen/CollapsedHint.java) 在快捷栏上方居中绘制收起后的行动提醒。底边距屏幕底部 74 GUI 单位，进度条高 2，沿用项目配色和原版字体。程序自绘，文字由语言键 `gui.pekora_game_plat.color_cards.collapsed_turn` 替换，缺少自定义主题时保留纯色底和进度条。
+
+[SettlementPanel](src/main/java/dev/gameplat/common/client/colorcards/screen/SettlementPanel.java) 使用半透明底板、青色本人行和 10×8 GUI 单位的自绘皇冠。头像由 PlayerPortrait 按终局操作者绘制，12～16 GUI 单位，缺皮肤回退原版默认头像，空席画横线。文本取自两种语言的 settlement_title、outcome_*、remaining_cards 和按钮键。后续可在 crown 入口替换主题贴图，保留矩形回退和 SettlementBox 的布局、命中区域。无新增外部素材。
+
+[ColorCardsScreen](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 的主动旁观视图复用公共圆环，环顾时不画常驻提示。查看时退出按钮使用 ColorCardsUiLayout 的底部居中区域、原版字体及 `btn_exit_spectating` 文案，主题替换沿用通用按钮的纯色回退。
+
+[ManagePanel](src/main/java/dev/gameplat/common/client/colorcards/screen/ManagePanel.java) 在右上角距边缘 8 GUI 单位处自绘 20×20 齿轮，按 ColorCardsUiLayout 的位置向下展开。主题替换保留齿轮命中区域、危险操作区分和确认文本换行。缺省使用项目自绘图元与原版字体，不依赖外部图标。
+
+[RingTrack.pause](src/main/java/dev/gameplat/common/client/colorcards/ring/RingTrack.java) 在暂停时绘制居中双竖线和归位人数，使用 22×24 GUI 单位底衬。项目自绘，替换图标时保留下半部人数空间，无主题时沿用纯色图元和原版字体。
+
+[HandTransform](src/main/java/dev/gameplat/common/client/colorcards/hand/HandTransform.java) 在 HandPanel 内对手牌、底衬、翻页控件和离手残影统一缩放。等待时以屏幕底边中点为锚缩至 80%，查看或决策时用 200 毫秒展开。替换牌面保留原布局和输入逆变换，圆环及出牌按钮独立绘制。项目自绘，无外部资源，缺少主题时沿用程序牌面。
+
 尺寸以 GUI 单位计算。替换按钮背景时保留 ColorCardsUiLayout 的点击矩形。[手牌布局](src/main/java/dev/gameplat/common/client/colorcards/hand)由 HandArea 和 CardHandLayout 提供边界。单牌 36×52，横向步进至少 18，双排间距按行首相隔 76 计算。页点中心距底部 11，计时条距底部 5。替换外观时保留实体 ID 与点击矩形，放大牌绘制在上层。当前原型直接由代码绘制，后续贴图缺失时应回退到这些绘制方法。牌面资源沿用下节约定。
 
 ## 四色牌牌面与换肤约定

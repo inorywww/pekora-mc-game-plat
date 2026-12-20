@@ -11,7 +11,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 import java.util.Optional;
-import java.util.UUID;
 
 final class ScreenStyle {
     private ScreenStyle() {}
@@ -63,7 +62,7 @@ final class ScreenStyle {
             case ACCEPT_LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_lightning");
             case ACCEPT_PENALTY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_penalty");
             case CLEAR_SELECTION -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear");
-            case CLOSE_SETTLEMENT -> Component.translatable("gui.pekora_game_plat.color_cards.close_settlement");
+            case CLOSE_SETTLEMENT -> Component.translatable(SettlementExit.ROOM.label);
             case EXIT_SPECTATING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_exit_spectating");
             case RESUME_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.btn_resume");
             case YIELD_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.btn_yield");
@@ -80,19 +79,10 @@ final class ScreenStyle {
             if (entry.seat() == seat) {
                 return entry.status() == SeatStatus.VACANT
                         ? Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString()
+                        + " " + (snapshot.seats().indexOf(entry) + 1)
                         : entry.name();
             }
         }
         return "#" + seat;
-    }
-
-    static String playerName(ColorCardsSnapshot snapshot, UUID playerId) {
-        if (playerId == null) {
-            return Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString();
-        }
-        for (SeatEntry entry : snapshot.seats()) {
-            if (entry.playerId().filter(playerId::equals).isPresent()) return entry.name();
-        }
-        return playerId.toString().substring(0, 8);
     }
 }

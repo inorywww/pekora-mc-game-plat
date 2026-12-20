@@ -78,7 +78,8 @@ public final class ColorCardsUiLayout {
 
     /** 暂停态下在座参与者手牌上方的手动恢复按钮。 */
     public static Optional<Button> pausedActionButton(int screenWidth, int handBaseY, ColorCardsSnapshot snapshot) {
-        if (snapshot.personal().isEmpty() || snapshot.table().isEmpty() || !snapshot.table().get().paused()) {
+        if (!snapshot.manage().canResume() || snapshot.personal().isEmpty()
+                || snapshot.table().isEmpty() || !snapshot.table().get().paused()) {
             return Optional.empty();
         }
         int barY = actionBarY(handBaseY);
@@ -87,28 +88,33 @@ public final class ColorCardsUiLayout {
                 (screenWidth - buttonWidth) / 2, barY, buttonWidth, BUTTON_HEIGHT, true));
     }
 
-    /** 右侧桌局管理按钮列（让出座位、清空对局、接替空席/离线席位）。 */
-    public static List<Button> manageButtons(int screenWidth, ColorCardsSnapshot snapshot) {
-        if (snapshot.table().isEmpty() || snapshot.settlement().isPresent()) return List.of();
-        var manage = snapshot.manage();
-        int buttonWidth = Math.min(104, Math.max(76, screenWidth / 4));
-        int x = Math.max(8, screenWidth - buttonWidth - 8);
-        // 沿用当前操作区坐标，管理入口在 5.5 统一收纳。
-        int y = 62;
-        int step = BUTTON_HEIGHT + 4;
+    record Gear(int x, int y, int size) {
+        boolean contains(double mx, double my) {
+            return mx >= x && mx < x + size && my >= y && my < y + size;
+        }
+    }
 
+    static Optional<Gear> gear(int width, ColorCardsSnapshot snapshot) {
+        var caps = snapshot.manage();
+        if (snapshot.table().isEmpty() || snapshot.settlement().isPresent()
+                || !(caps.canYield() || caps.canClear() || !caps.takeoverSeats().isEmpty())) return Optional.empty();
+        return Optional.of(new Gear(width - 28, 8, 20));
+    }
+
+    public static List<Button> manageButtons(int width, ColorCardsSnapshot snapshot) {
+        var gear = gear(width, snapshot);
+        if (gear.isEmpty()) return List.of();
+        var caps = snapshot.manage();
+        int w = Math.min(142, width / 2 - 16);
+        int x = width - w - 8;
+        int y = gear.get().y() + gear.get().size() + 4;
         var buttons = new ArrayList<Button>();
-        if (manage.canYield()) {
-            buttons.add(new Button(ButtonKind.YIELD_SEAT, x, y, buttonWidth, BUTTON_HEIGHT, true));
-            y += step;
+        if (caps.canYield()) buttons.add(new Button(ButtonKind.YIELD_SEAT, x, y, w, BUTTON_HEIGHT, true));
+        for (int seat : caps.takeoverSeats()) {
+            buttons.add(new Button(ButtonKind.TAKE_OVER_SEAT, x, y + 22 * buttons.size(), w, BUTTON_HEIGHT, true, seat));
         }
-        for (int seatId : manage.takeoverSeats()) {
-            buttons.add(new Button(ButtonKind.TAKE_OVER_SEAT, x, y, buttonWidth, BUTTON_HEIGHT,
-                    true, seatId));
-            y += step;
-        }
-        if (manage.canClear()) {
-            buttons.add(new Button(ButtonKind.CLEAR_MATCH, x, y, buttonWidth, BUTTON_HEIGHT, true));
+        if (caps.canClear()) {
+            buttons.add(new Button(ButtonKind.CLEAR_MATCH, x, y + 22 * buttons.size(), w, BUTTON_HEIGHT, true));
         }
         return List.copyOf(buttons);
     }
@@ -144,12 +150,12 @@ public final class ColorCardsUiLayout {
 
     /** 独立结算面板的边界与底部关闭按钮。 */
     public static SettlementBox settlementBox(int screenWidth, int screenHeight, int seatCount) {
-        int width = Math.min(260, Math.max(196, screenWidth - 24));
+        int width = Math.min(264, screenWidth - 16);
         int rows = Math.max(2, seatCount);
-        int rowHeight = 22;
-        int height = 42 + rows * rowHeight + BUTTON_HEIGHT + 22;
+        int rowHeight = Math.min(28, Math.max(16, (screenHeight - 76) / rows));
+        int height = 64 + rows * rowHeight;
         int left = (screenWidth - width) / 2;
-        int top = Math.max(24, (screenHeight - height) / 2);
+        int top = (screenHeight - height) / 2;
         int buttonWidth = Math.min(148, width - 24);
         Button close = new Button(ButtonKind.CLOSE_SETTLEMENT,
                 left + (width - buttonWidth) / 2, top + height - BUTTON_HEIGHT - 10,
@@ -160,7 +166,15 @@ public final class ColorCardsUiLayout {
     public record SettlementBox(int left, int top, int width, int height, int rowHeight, Button closeButton) {
         public int right() { return left + width; }
         public int bottom() { return top + height; }
-        public int rowTop(int index) { return top + 36 + index * rowHeight; }
+        public int rowTop(int index) { return top + 28 + index * rowHeight; }
+        int portraitSize() { return Math.min(16, rowHeight - 4); }
+        int portraitX() { return left + 25; }
+        int nameX() { return portraitX() + portraitSize() + 5; }
+        int remainingRight() { return right() - 12; }
+        int outcomeRight(int remainingWidth) { return remainingRight() - remainingWidth - 10; }
+        int nameWidth(int remainingWidth, int outcomeWidth) {
+            return Math.max(0, outcomeRight(remainingWidth) - outcomeWidth - 6 - nameX());
+        }
     }
 
     public static Optional<Button> hitButton(List<Button> buttons, double mouseX, double mouseY) {

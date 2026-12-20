@@ -48,7 +48,7 @@ final class CardControls {
     // 网络更新可能落在两次 tick 之间，绘制和鼠标事件也要按最新快照判断。
     boolean syncInput() {
         var snapshot = ClientColorCards.current().orElse(null);
-        if (snapshot != null) manage.syncPendingConfirm(snapshot);
+        if (snapshot != null && manage.sync(snapshot)) presses.selectionCleared(false);
         boolean foreground = minecraft.screen == screen && minecraft.isWindowActive()
                 && minecraft.getOverlay() == null && ClientColorCards.expanded()
                 && snapshot != null && minecraft.level != null && minecraft.player != null
@@ -56,7 +56,7 @@ final class CardControls {
                 && (snapshot.personal().isEmpty() || minecraft.player.getVehicle() instanceof SeatEntity);
         var previous = mode;
         mode = minecraft.player == null ? CardInputMode.VANILLA
-                : CardInputMode.resolve(snapshot, minecraft.player.getUUID(), foreground, manage.confirming(), inspectKey != null);
+                : CardInputMode.resolve(snapshot, minecraft.player.getUUID(), foreground, manage.open(), inspectKey != null);
         boolean place = pointer.update(mode);
         if (mode == CardInputMode.VANILLA) {
             interrupted |= previous != CardInputMode.VANILLA || !minecraft.isWindowActive();
@@ -156,6 +156,7 @@ final class CardControls {
     }
 
     void release() {
+        manage.close();
         mode = CardInputMode.VANILLA;
         pointer.update(mode);
         inspectKey = null;

@@ -29,9 +29,9 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
-    // v11 给提交加请求编号，并按连接排序个人快照与回执。
+    // v12 管理请求回传席位状态编号，拒绝同局上一次暂停或换人前的请求。
     static final class Protocol {
-        static final String VERSION = "11";
+        static final String VERSION = "12";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);

@@ -4,6 +4,7 @@ import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
+import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +33,37 @@ public class RingSeatsTest {
         assertEquals(List.of(seats), ring.clockwise().stream().map(SeatEntry::seat).toList());
         for (int i = 0; i < seats.length; i++) assertEquals(i, ring.indexOfSeat(seats[i]).orElseThrow());
         assertTrue(ring.indexOfSeat(99).isEmpty());
+    }
+
+    @Test
+    public void attendanceCountsOnlyPresentPlayersAcrossSparseSeats() {
+        var here = new SeatEntry(8, A, "A", 3);
+        var away = new SeatEntry(3, java.util.Optional.of(B), "B", 4, SeatStatus.AWAY);
+        var offline = new SeatEntry(6, java.util.Optional.of(C), "C", 5, SeatStatus.OFFLINE);
+        var vacant = new SeatEntry(2, null, "", 2);
+        assertEquals("1/2", new RingSeats(List.of(here, away), true).attendance());
+        assertEquals("0/3", new RingSeats(List.of(away, offline, vacant), false).attendance());
+        assertEquals("1/4", new RingSeats(List.of(here, away, offline, vacant), true).attendance());
+        assertEquals("2/2", new RingSeats(List.of(here, new SeatEntry(3, D, "D", 4)), false).attendance());
+    }
+
+    @Test
+    public void spectatorStaysAnchoredToTableAcrossRotationsAndPause() {
+        // 三人固定坐在相同世界方向。桌子每转 90 度，各椅子的桌内编号随之变化。
+        var expected = List.of(List.of(8, 3, 6), List.of(3, 6, 8), List.of(6, 8, 3), List.of(6, 8, 3));
+        for (int facing = 0; facing < 4; facing++) {
+            var session = start(new Member(C, (7 - facing) % 4, 6),
+                    new Member(A, (4 - facing) % 4, 8), new Member(B, (5 - facing) % 4, 3));
+            var ring = view(session, D);
+            assertFalse(ring.hasLocalSeat());
+            order(ring, expected.get(facing).toArray(Integer[]::new));
+            for (var player : List.of(A, B, C)) session.updatePresence(player, Presence.AWAY);
+            assertTrue(session.view(D).table().orElseThrow().paused());
+            var paused = view(session, D);
+            assertEquals("0/3", paused.attendance());
+            order(paused, expected.get(facing).toArray(Integer[]::new));
+            assertTrue(RingLayout.arrange(paused, 320, 240).slots().stream().noneMatch(RingLayout.Slot::local));
+        }
     }
 
     @Test

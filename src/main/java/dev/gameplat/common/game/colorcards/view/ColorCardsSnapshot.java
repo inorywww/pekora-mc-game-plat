@@ -26,8 +26,8 @@ public record ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UU
         }
     }
 
-    public record ManageCaps(boolean canResume, boolean canYield, boolean canClear, List<Integer> takeoverSeats) {
-        public static final ManageCaps NONE = new ManageCaps(false, false, false, List.of());
+    public record ManageCaps(boolean canResume, boolean canYield, boolean canClear, List<Integer> takeoverSeats, long revision) {
+        public static final ManageCaps NONE = new ManageCaps(false, false, false, List.of(), 0);
 
         public ManageCaps {
             takeoverSeats = List.copyOf(takeoverSeats);

@@ -1,7 +1,6 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
-import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.input.EscapeAction;
@@ -10,7 +9,6 @@ import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
-import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
@@ -20,7 +18,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -79,7 +76,8 @@ public final class ColorCardsScreen extends Screen {
 
         if (snapshot.settlement().isPresent()) {
             hand.reset();
-            new SettlementPanel(font, width, height).renderSettlement(g, snapshot, snapshot.settlement().get(), mouseX, mouseY);
+            new SettlementPanel(font, width, height).renderSettlement(g, snapshot, minecraft.player.getUUID(),
+                    settlementExit(snapshot), mouseX, mouseY);
             return;
         }
         if (snapshot.table().isEmpty()) {
@@ -87,38 +85,37 @@ public final class ColorCardsScreen extends Screen {
             return;
         }
         renderMatch(g, snapshot, snapshot.table().get(), mouseX, mouseY);
+        if (controls.mode() != CardInputMode.FREE_LOOK) {
+            manage.renderManageBar(font, width, controls.looking(), g, snapshot, mouseX, mouseY);
+        }
     }
 
     private void renderMatch(GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
         var panel = new MatchPanel(font, width, controls.looking());
         var preview = selection.evaluate(snapshot);
         ring.draw(g, font, snapshot, preview);
-        manage.renderManageBar(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
 
         var personalOpt = snapshot.personal();
         if (personalOpt.isEmpty()) {
             hand.reset();
-            // 旁观视图：底部提供提示与明确的退出旁观按钮。
-            Button exitBtn = ColorCardsUiLayout.exitSpectatingButton(width, height);
-            Component msg = Component.translatable("gui.pekora_game_plat.color_cards.spectating_hint");
-            int w = font.width(msg) + 16;
-            int x = (width - w) / 2;
-            int y = exitBtn.y() - 24;
-            g.fill(x, y, x + w, y + 18, BG_DARK);
-            g.drawCenteredString(font, msg, width / 2, y + 5, TEXT_MUTED);
-            drawButton(font, g, exitBtn, buttonLabel(exitBtn, snapshot),
-                    !manage.confirming() && !controls.looking() && exitBtn.contains(mouseX, mouseY));
+            // 旁观时只在查看模式显示退出入口。自由环顾不显示无效按钮。
+            if (controls.mode() == CardInputMode.INSPECT && !controls.looking()) {
+                Button exit = ColorCardsUiLayout.exitSpectatingButton(width, height);
+                drawButton(font, g, exit, buttonLabel(exit, snapshot), exit.contains(mouseX, mouseY));
+            }
             if (manage.confirming()) manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
             return;
         }
 
-        boolean blocked = controls.looking() || manage.confirming() || controls.mode() == CardInputMode.FREE_LOOK;
-        var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, blocked);
-        if (!manage.confirming()) {
+        boolean blocked = controls.looking() || manage.open() || controls.mode() == CardInputMode.FREE_LOOK;
+        boolean waiting = !table.paused() && personalOpt.get().decision().isEmpty();
+        var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, blocked,
+                waiting && controls.mode() == CardInputMode.FREE_LOOK);
+        if (!waiting && !manage.open()) {
             panel.renderActions(g, snapshot, table, sample, mouseX, mouseY);
         }
         hand.draw(g, font, height, sample);
-        if (!manage.confirming()) hand.drawNotice(g, font, sample);
+        if (!waiting && !manage.open()) hand.drawNotice(g, font, sample);
         if (manage.confirming()) {
             manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
         }
@@ -139,27 +136,39 @@ public final class ColorCardsScreen extends Screen {
             return true;
         }
         if (snapshot.table().isEmpty()) return true;
-        if (manage.click(snapshot, width, height, mouseX, mouseY)) return true;
+        if (manage.click(snapshot, width, height, mouseX, mouseY)) {
+            // 退层后的同一位置可能恰好是下一层按钮，必须等新画面出现。
+            controls.selectionCleared(true);
+            controls.syncInput();
+            return true;
+        }
 
         if (snapshot.personal().isEmpty()) {
-            if (ColorCardsUiLayout.exitSpectatingButton(width, height).contains(mouseX, mouseY)) {
+            if (controls.mode() == CardInputMode.INSPECT
+                    && ColorCardsUiLayout.exitSpectatingButton(width, height).contains(mouseX, mouseY)) {
                 exitSpectating();
             }
             return true;
         }
 
         var preview = selection.evaluate(snapshot);
-        var handFrame = hand.sample(snapshot, preview, width, height, mouseX, mouseY, false).frame();
+        var presented = hand.presented();
+        if (presented == null) return true;
+        var handFrame = presented.frame();
         var handLayout = handFrame.layout();
-        if (hand.page(handLayout, mouseX, mouseY) || controls.mode() != CardInputMode.POINTER) return true;
+        // 手牌和翻页控件共用局部坐标。按钮与选色盘始终使用屏幕坐标。
+        double localX = presented.transform().localX(mouseX);
+        double localY = presented.transform().localY(mouseY);
+        if (hand.page(handLayout, localX, localY) || controls.mode() != CardInputMode.POINTER) return true;
 
         var pausedBtn = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
         if (pausedBtn.isPresent() && pausedBtn.get().contains(mouseX, mouseY)) {
-            sendManage.accept(ColorCardsManageRequest.resume(snapshot.tableId(), snapshot.roundId()));
+            sendManage.accept(ColorCardsManageRequest.from(snapshot, ColorCardsManageRequest.Kind.RESUME, -1));
             return true;
         }
 
-        if (ClientColorCards.alreadySubmitted(snapshot)) return true;
+        if (!controls.mode().allowsCardAction(snapshot, minecraft.player.getUUID())
+                || ClientColorCards.alreadySubmitted(snapshot)) return true;
         var choice = ColorWheel.decision(snapshot);
         if (choice.isPresent()) {
             var decision = choice.get();
@@ -174,7 +183,7 @@ public final class ColorCardsScreen extends Screen {
             return true;
         }
 
-        handFrame.clickTarget(mouseX, mouseY).ifPresent(slot -> {
+        handFrame.clickTarget(localX, localY).ifPresent(slot -> {
             if (!selection.toggle(snapshot, slot.card())) hand.invalid(slot.card().id());
         });
         return true;
@@ -236,9 +245,13 @@ public final class ColorCardsScreen extends Screen {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             var snapshot = ClientColorCards.current();
             selection.sync(snapshot.orElse(null));
-            switch (EscapeAction.resolve(manage.confirming(), snapshot.flatMap(ColorCardsSnapshot::settlement).isPresent(),
+            switch (EscapeAction.resolve(manage.open(), snapshot.flatMap(ColorCardsSnapshot::settlement).isPresent(),
                     snapshot.filter(s -> s.personal().isEmpty()).isPresent(), selection.hasSelection())) {
-                case CANCEL_MANAGE -> manage.cancel();
+                case CANCEL_MANAGE -> {
+                    manage.cancel();
+                    controls.selectionCleared(false);
+                    controls.syncInput();
+                }
                 case CLOSE_SETTLEMENT -> closeSettlement();
                 case EXIT_SPECTATING -> exitSpectating();
                 case CLEAR_SELECTION -> {
@@ -271,24 +284,20 @@ public final class ColorCardsScreen extends Screen {
         controls.release();
     }
 
-    private boolean isSeatedLocally() {
-        return minecraft != null && minecraft.player != null && minecraft.player.getVehicle() instanceof SeatEntity;
+    private SettlementExit settlementExit(ColorCardsSnapshot snapshot) {
+        return SettlementExit.resolve(snapshot, minecraft.player.getUUID(),
+                minecraft.player.getVehicle() instanceof SeatEntity);
     }
 
     private void exitSpectating() {
         stopWatching.run();
-        ClientColorCards.replace(Optional.empty(), ColorCardsUpdate.Panel.CLOSE);
+        ClientColorCards.exitSpectating();
         minecraft.setScreen(null);
     }
 
     private void closeSettlement() {
-        ClientColorCards.dismissSettlement();
-        if (isSeatedLocally()) {
-            ClientColorCards.current().ifPresent(snapshot -> ClientRoom.returnToTable(snapshot.tableId()));
-        } else {
-            stopWatching.run();
-            ClientColorCards.replace(Optional.empty(), ColorCardsUpdate.Panel.CLOSE);
-        }
+        var snapshot = ClientColorCards.current().orElseThrow();
+        settlementExit(snapshot).close(snapshot, stopWatching);
         minecraft.setScreen(null);
     }
 }

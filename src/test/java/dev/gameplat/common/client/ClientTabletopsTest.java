@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -41,6 +42,40 @@ public class ClientTabletopsTest {
     public void reset() {
         ClientTabletops.disconnect();
         ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+    }
+
+    @Test
+    public void passerbySceneFollowsDistanceAndLoadedTablesWithoutOpeningPanel() {
+        var tracker = new TabletopTracker();
+        var inside = Vec3.atCenterOf(POS).add(7.999, 0, 0);
+        assertTrue(TabletopTracker.nearby(WORLD, inside, WORLD, POS));
+        assertTrue(TabletopTracker.nearby(WORLD, inside, WORLD, NEXT));
+        tracker.observe(WORLD, POS, first);
+        tracker.observe(WORLD, NEXT, second);
+        flush(tracker);
+        var scene = ClientTabletops.sceneAt(WORLD, POS, 100).orElseThrow();
+        assertEquals(first.piles(), scene.piles());
+        assertEquals(first.hands(), scene.hands());
+        assertTrue(scene.flights().isEmpty());
+        assertTrue(ClientColorCards.current().isEmpty());
+        assertFalse(ClientColorCards.expanded());
+
+        var edge = Vec3.atCenterOf(POS).add(8, 0, 0);
+        assertFalse(TabletopTracker.nearby(WORLD, edge, WORLD, POS));
+        assertTrue(TabletopTracker.nearby(WORLD, edge, WORLD, NEXT));
+        tracker.observe(WORLD, NEXT, second);
+        flush(tracker);
+        assertTrue(ClientTabletops.sceneAt(WORLD, POS, 101).isEmpty());
+        assertTrue(ClientTabletops.sceneAt(WORLD, NEXT, 101).isPresent());
+
+        // 区块卸载或拆桌后，停止 observe，最后一张桌的视图和动画也应被撤走。
+        flush(tracker);
+        assertTrue(ClientTabletops.sceneAt(WORLD, NEXT, 102).isEmpty());
+        assertTrue(ClientTabletops.playbackAt(WORLD, NEXT, 102).isEmpty());
+        tracker.observe(WORLD, NEXT, second);
+        flush(tracker);
+        assertTrue(ClientTabletops.sceneAt(WORLD, NEXT, 103).orElseThrow().flights().isEmpty());
+        assertFalse(ClientColorCards.expanded());
     }
 
     @Test

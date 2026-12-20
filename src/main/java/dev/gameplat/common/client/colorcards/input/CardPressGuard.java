@@ -31,12 +31,12 @@ public final class CardPressGuard {
 
     // 倒计时刷新不改变点击目标。弹窗、暂停和结算可能没有决策令牌。
     public record Context(UUID table, UUID round, Token token, CardInputMode mode,
-                           boolean confirming, boolean paused, boolean settled) {
+                           boolean confirming, boolean paused, boolean settled, ColorCardsSnapshot.ManageCaps caps) {
         public static Context of(ColorCardsSnapshot snapshot, CardInputMode mode, boolean confirming) {
             return new Context(snapshot.tableId(), snapshot.roundId(),
                     snapshot.personal().flatMap(p -> p.decision()).map(d -> d.token()).orElse(null),
                     mode, confirming, snapshot.table().filter(t -> t.paused()).isPresent(),
-                    snapshot.settlement().isPresent());
+                    snapshot.settlement().isPresent(), snapshot.manage());
         }
     }
 

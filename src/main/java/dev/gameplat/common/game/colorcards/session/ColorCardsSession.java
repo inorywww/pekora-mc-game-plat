@@ -40,6 +40,8 @@ public final class ColorCardsSession {
     private final PendingTabletopActions pending = new PendingTabletopActions();
     private boolean openingPending;
     private boolean settled;
+    // 只在座位关系或暂停状态变化时更新；读档时重新起号，不写入存档。
+    private long manageRevision = java.util.concurrent.ThreadLocalRandom.current().nextLong();
     private long announceSeq;
     @Nullable private UUID announcedPlayer;
 
@@ -98,6 +100,10 @@ public final class ColorCardsSession {
             map.put(member.seatId(), member.chairIndex());
         }
         return map;
+    }
+
+    public long manageRevision() {
+        return manageRevision;
     }
 
     public UUID tableId() {
@@ -251,9 +257,7 @@ public final class ColorCardsSession {
 
     public boolean yieldSeat(UUID actor) {
         if (settled) return false;
-        boolean changed = game.yieldSeat(actor);
-        if (changed) onDirty.run();
-        return changed;
+        return finishPresenceChange(game.yieldSeat(actor));
     }
 
     public boolean canTakeOver(int seat, UUID candidate, boolean allowOfflineReplacement) {
@@ -269,6 +273,7 @@ public final class ColorCardsSession {
 
     private boolean finishPresenceChange(boolean changed) {
         if (!changed) return false;
+        manageRevision++;
         // 恢复旧无解惩罚可能连续自动摸牌直至僵局。用恢复后的快照同步，不重播旧动作。
         checkSettled();
         onDirty.run();

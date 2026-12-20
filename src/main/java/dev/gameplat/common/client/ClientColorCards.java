@@ -25,6 +25,7 @@ public final class ClientColorCards {
     private static boolean expanded;
     private static SubmissionTracker submissions = new SubmissionTracker();
     private static long lastSequence;
+    private static UUID leavingTable;
     // 离座只撤销订阅。同一连接内按桌记住已关闭的局，跨桌再返回也不重弹。
     private static final Map<UUID, UUID> DISMISSED = new HashMap<>();
     private static long announcementUntil;
@@ -103,12 +104,22 @@ public final class ClientColorCards {
         return submissions.rejected(snapshot, now);
     }
 
+    public static void exitSpectating() {
+        leavingTable = current.map(ColorCardsSnapshot::tableId).orElse(null);
+        replace(Optional.empty(), Panel.CLOSE);
+    }
+
     public static void receive(CardDelivery delivery, long now) {
         boolean reply = delivery.attempt() != 0;
         if (reply && !submissions.awaiting(delivery.attempt())) return;
         if (delivery.sequence() > lastSequence) {
             lastSequence = delivery.sequence();
-            replace(delivery.update().snapshot(), delivery.update().panel(), now);
+            var update = delivery.update();
+            // 退订往返期间仍可能收到最后一帧或结算。保留序号水位，重新右键或接替成功立即放行。
+            if (leavingTable != null && update.panel() == Panel.KEEP && update.snapshot()
+                    .filter(s -> leavingTable.equals(s.tableId()) && s.personal().isEmpty()).isPresent()) return;
+            leavingTable = null;
+            replace(update.snapshot(), update.panel(), now);
         }
         // 计时推送可能比拒绝回执更早到达。只处理仍在等的尝试，不回滚画面。
         if (reply && submissions.awaiting(delivery.attempt())) submissions.resolve(delivery.result(), now);
@@ -124,6 +135,7 @@ public final class ClientColorCards {
     public static void disconnect() {
         submissions = new SubmissionTracker();
         lastSequence = 0;
+        leavingTable = null;
         DISMISSED.clear();
         replace(Optional.empty(), Panel.CLOSE);
     }

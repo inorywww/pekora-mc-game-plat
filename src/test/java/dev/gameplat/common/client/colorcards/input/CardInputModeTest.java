@@ -66,6 +66,13 @@ public class CardInputModeTest {
         assertTrue(CardInputMode.showCollapsedHint(snapshot(penalty), A));
         var choose = new Decision(TOKEN, Set.of(CHOOSE_COLOR), List.of(), false, List.of(RED));
         assertTrue(CardInputMode.showCollapsedHint(snapshot(choose), A));
+        for (var action : List.of(PASS_BONUS, ACCEPT_LIGHTNING)) {
+            var response = new Decision(TOKEN, Set.of(PLAY, action), List.of(SHIELD), false, List.of());
+            assertTrue(CardInputMode.showCollapsedHint(snapshot(response), A));
+        }
+        remaining = 0;
+        assertFalse(CardInputMode.showCollapsedHint(snapshot(NORMAL), A));
+        remaining = 7500;
         paused = true;
         assertFalse(CardInputMode.showCollapsedHint(snapshot(choose), A));
         paused = false;
@@ -147,12 +154,55 @@ public class CardInputModeTest {
     @Test
     public void resumeRequiresPermissionAndManagementOverridesWaiting() {
         paused = true;
-        caps = new ManageCaps(false, true, true, List.of());
+        caps = new ManageCaps(false, true, true, List.of(), 7);
         waiting(snapshot(NORMAL), A);
         assertEquals(POINTER, resolve(snapshot(null), A, true, true, false));
-        caps = new ManageCaps(true, false, false, List.of());
+        caps = new ManageCaps(true, false, false, List.of(), 7);
         assertEquals(POINTER, resolve(snapshot(null), A, true, false, true));
         waiting(snapshot(null), B);
+    }
+
+    @Test
+    public void returningFromAnotherScreenUsesLatestRoundAndSeatNotPreviousPointer() {
+        var active = snapshot(NORMAL);
+        assertTrue(resolve(active, A, true, false, false).allowsCardAction(active, A));
+        assertFalse(resolve(active, A, false, true, true).allowsCardAction(active, A));
+        var changed = new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, UUID.randomUUID(),
+                active.seats(), active.table(), active.personal(), Optional.empty(), 0, Optional.empty());
+        assertFalse(POINTER.allowsCardAction(changed, A));
+        assertFalse(POINTER.allowsCardAction(active, B));
+        status = SeatStatus.AWAY;
+        assertFalse(POINTER.allowsCardAction(snapshot(NORMAL), A));
+        status = SeatStatus.SEATED;
+        assertFalse(resolve(snapshot(null), A, true, true, false).allowsCardAction(snapshot(null), A));
+        paused = true;
+        caps = new ManageCaps(true, false, false, List.of(), 7);
+        var resume = snapshot(NORMAL);
+        assertEquals(POINTER, resolve(resume, A, true, false, false));
+        assertFalse(POINTER.allowsCardAction(resume, A));
+    }
+
+    @Test
+    public void pausedSpectatorCanInspectButHasNoSeatOrCardActions() {
+        paused = true;
+        var v = snapshot(null);
+        var guest = new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND, v.seats(),
+                v.table(), Optional.empty(), Optional.empty(), 0, Optional.empty(),
+                new ManageCaps(false, false, true, List.of(8), 42));
+        waiting(guest, B);
+        assertEquals(POINTER, resolve(guest, B, true, true, false));
+        assertFalse(POINTER.allowsCardAction(guest, B));
+        assertFalse(CardInputMode.showCollapsedHint(guest, B));
+    }
+
+    @Test
+    public void managementKeepsPointerAfterInspectReleaseUntilClosed() {
+        var idle = snapshot(null);
+        assertEquals(INSPECT, resolve(idle, A, true, false, true));
+        assertEquals(POINTER, resolve(idle, A, true, true, false));
+        assertEquals(POINTER, resolve(snapshot(NORMAL), A, true, false, false));
+        assertEquals(FREE_LOOK, resolve(idle, A, true, false, false));
+        assertEquals(VANILLA, resolve(idle, A, false, true, false));
     }
 
     @Test

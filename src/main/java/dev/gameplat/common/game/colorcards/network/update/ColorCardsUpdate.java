@@ -114,6 +114,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         view.announcedPlayer().ifPresent(out::writeUUID);
 
         ManageCaps caps = view.manage();
+        out.writeLong(caps.revision());
         out.writeBoolean(caps.canResume());
         out.writeBoolean(caps.canYield());
         out.writeBoolean(caps.canClear());
@@ -200,6 +201,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         long announceSeq = in.readVarLong();
         Optional<UUID> announcedPlayer = in.readBoolean() ? Optional.of(in.readUUID()) : Optional.empty();
 
+        long revision = in.readLong();
         boolean canResume = in.readBoolean();
         boolean canYield = in.readBoolean();
         boolean canClear = in.readBoolean();
@@ -208,7 +210,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         for (int i = 0; i < takeoverCount; i++) {
             takeoverSeats.add(in.readVarInt());
         }
-        var manage = new ManageCaps(canResume, canYield, canClear, takeoverSeats);
+        var manage = new ManageCaps(canResume, canYield, canClear, takeoverSeats, revision);
 
         return new ColorCardsUpdate(Optional.of(new ColorCardsSnapshot(dimension, center, tableId, roundId,
                 seats, table, personal, settlement, announceSeq, announcedPlayer, manage)), panel);
