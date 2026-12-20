@@ -40,6 +40,10 @@ public final class ColorCardsUiLayout {
 
     private ColorCardsUiLayout() {}
 
+    static int actionBarY(int handBaseY) {
+        return Math.max(76, handBaseY - CardHandLayout.SELECTED_LIFT - BUTTON_HEIGHT - 16);
+    }
+
     /** 生成当前决策窗口下的底部操作栏按钮，居中排布在手牌栏上方。 */
     public static List<Button> actionButtons(int screenWidth, int handBaseY, ColorCardsSnapshot snapshot,
                                              HandSelection.Preview preview) {
@@ -48,7 +52,7 @@ public final class ColorCardsUiLayout {
         if (decisionOpt.isEmpty()) return List.of();
         Decision decision = decisionOpt.get();
         Set<Action> actions = decision.actions();
-        int barY = Math.max(76, handBaseY - CardHandLayout.SELECTED_LIFT - BUTTON_HEIGHT - 16);
+        int barY = actionBarY(handBaseY);
 
         var specs = new ArrayList<ButtonSpec>();
         if (actions.contains(Action.CHOOSE_COLOR)) {
@@ -88,7 +92,7 @@ public final class ColorCardsUiLayout {
         if (snapshot.personal().isEmpty() || snapshot.table().isEmpty() || !snapshot.table().get().paused()) {
             return Optional.empty();
         }
-        int barY = Math.max(76, handBaseY - CardHandLayout.SELECTED_LIFT - BUTTON_HEIGHT - 16);
+        int barY = actionBarY(handBaseY);
         int buttonWidth = Math.min(116, Math.max(88, screenWidth - 24));
         return Optional.of(new Button(ButtonKind.RESUME_MATCH,
                 (screenWidth - buttonWidth) / 2, barY, buttonWidth, BUTTON_HEIGHT, true, Optional.empty()));

@@ -2,8 +2,8 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientRoom;
-import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.input.EscapeAction;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
@@ -14,7 +14,6 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -28,7 +27,7 @@ import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
 
 /**
  * 四色牌简易对局与独立结算界面。
- * 保留世界视角不暂停游戏；支持右键按住环顾、滚轮横向滚动手牌、Esc 逐层清空选牌再收起、
+ * 保留世界视角不暂停游戏；等待时自由环顾，操作时按住右键环顾、Esc 逐层清空选牌再收起、
  * 背包/聊天优先让位，所有动作均通过服务端确认后再更新手牌。
  */
 public final class ColorCardsScreen extends Screen {
@@ -38,7 +37,7 @@ public final class ColorCardsScreen extends Screen {
     private final HandSelection selection = new HandSelection();
     private final HandPanel hand = new HandPanel();
     private final ManagePanel manage;
-    private final TableInput input = new TableInput();
+    private final CardControls controls;
 
     public ColorCardsScreen(Consumer<ColorCardsActionRequest> sendAction,
                             Consumer<ColorCardsManageRequest> sendManage,
@@ -47,12 +46,13 @@ public final class ColorCardsScreen extends Screen {
         this.sendAction = sendAction;
         this.sendManage = sendManage;
         this.manage = new ManagePanel(sendManage);
+        this.controls = new CardControls(this, manage);
         this.stopWatching = stopWatching;
     }
 
     @Override
     protected void init() {
-        input.init(minecraft);
+        controls.init(minecraft);
         hand.reset();
     }
 
@@ -61,22 +61,11 @@ public final class ColorCardsScreen extends Screen {
         return false;
     }
 
-    /** 在座参与者手动收起对局界面后，在左上角绘制简易对局状态条，避免错过轮次。 */
-    public static void drawCollapsedHint(GuiGraphics g, ColorCardsSnapshot snapshot) {
-        var font = Minecraft.getInstance().font;
-        if (snapshot.table().isEmpty() || snapshot.personal().isEmpty()) return;
-        boolean myTurn = snapshot.personal().flatMap(p -> p.decision()).isPresent();
-        Component text = Component.translatable(
-                myTurn ? "gui.pekora_game_plat.color_cards.collapsed_turn"
-                        : "gui.pekora_game_plat.color_cards.collapsed_wait");
-        int w = font.width(text) + 12;
-        g.fill(8, 8, 8 + w, 8 + font.lineHeight + 10, BG_DARK);
-        g.fill(8, 8, 8 + w, 10, myTurn ? TEXT_GOLD : BORDER_GOLD);
-        g.drawString(font, text, 14, 13, myTurn ? TEXT_GOLD : TEXT_MAIN);
-    }
-
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (!controls.syncInput()) return;
+        // 本帧传入的仍可能是环顾期间的虚拟坐标。
+        if (controls.awaitingMove()) mouseX = mouseY = -1;
         var snapshotOpt = ClientColorCards.current();
         if (snapshotOpt.isEmpty()) {
             hand.reset();
@@ -84,6 +73,7 @@ public final class ColorCardsScreen extends Screen {
         }
         var snapshot = snapshotOpt.get();
         selection.sync(snapshot);
+        controls.presented(snapshot);
 
         if (snapshot.settlement().isPresent()) {
             hand.reset();
@@ -98,10 +88,9 @@ public final class ColorCardsScreen extends Screen {
     }
 
     private void renderMatch(GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
-        manage.syncPendingConfirm(snapshot);
-        var panel = new MatchPanel(font, width, height, input.looking());
+        var panel = new MatchPanel(font, width, height, controls.looking());
         panel.renderTopBars(g, snapshot, table);
-        manage.renderManageBar(font, width, height, input.looking(), g, snapshot, table, mouseX, mouseY);
+        manage.renderManageBar(font, width, height, controls.looking(), g, snapshot, table, mouseX, mouseY);
 
         var preview = selection.evaluate(snapshot);
         var personalOpt = snapshot.personal();
@@ -116,28 +105,25 @@ public final class ColorCardsScreen extends Screen {
             g.fill(x, y, x + w, y + 18, BG_DARK);
             g.drawCenteredString(font, msg, width / 2, y + 5, TEXT_MUTED);
             drawButton(font, g, exitBtn, buttonLabel(exitBtn, snapshot, table),
-                    !manage.confirming() && !input.looking() && exitBtn.contains(mouseX, mouseY));
-            if (manage.confirming()) manage.renderConfirmModal(font, width, height, input.looking(), g, snapshot, table, mouseX, mouseY);
+                    !manage.confirming() && !controls.looking() && exitBtn.contains(mouseX, mouseY));
+            if (manage.confirming()) manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, table, mouseX, mouseY);
             return;
         }
 
-        var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, input.looking() || manage.confirming());
+        var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, controls.looking() || manage.confirming());
         if (!manage.confirming()) {
             panel.renderActions(g, snapshot, table, preview, sample.frame().layout(), mouseX, mouseY);
         }
-        hand.draw(g, font, width, height, sample);
+        hand.draw(g, font, width, height, sample, controls.mode() == CardInputMode.INSPECT && !controls.looking());
         if (manage.confirming()) {
-            manage.renderConfirmModal(font, width, height, input.looking(), g, snapshot, table, mouseX, mouseY);
+            manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, table, mouseX, mouseY);
         }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (input.consume(minecraft, mouseX, mouseY, button)) return true;
-
-        var snapshotOpt = ClientColorCards.current();
-        if (snapshotOpt.isEmpty()) return true;
-        var snapshot = snapshotOpt.get();
+        if (!controls.allowMouse(mouseX, mouseY, button)) return true;
+        var snapshot = ClientColorCards.current().orElseThrow();
         selection.sync(snapshot);
 
         if (snapshot.settlement().isPresent()) {
@@ -160,6 +146,7 @@ public final class ColorCardsScreen extends Screen {
         var preview = selection.evaluate(snapshot);
         var handFrame = hand.sample(snapshot, preview, width, height, mouseX, mouseY, false).frame();
         var handLayout = handFrame.layout();
+        if (hand.page(handLayout, mouseX, mouseY) || controls.mode() != CardInputMode.POINTER) return true;
 
         var pausedBtn = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
         if (pausedBtn.isPresent() && pausedBtn.get().contains(mouseX, mouseY)) {
@@ -192,43 +179,50 @@ public final class ColorCardsScreen extends Screen {
         switch (button.kind()) {
             case CONFIRM_PLAY -> {
                 if (preview.canSubmit()) {
-                    sendAction.accept(ColorCardsActionRequest.play(tableId, token, selection.selectedIds()));
+                    submit(ColorCardsActionRequest.play(tableId, token, selection.selectedIds()));
                 }
             }
-            case DRAW -> sendAction.accept(ColorCardsActionRequest.simple(tableId, token, Action.DRAW));
-            case PASS_BONUS -> sendAction.accept(ColorCardsActionRequest.simple(tableId, token, Action.PASS_BONUS));
-            case ACCEPT_LIGHTNING -> sendAction.accept(
+            case DRAW -> submit(ColorCardsActionRequest.simple(tableId, token, Action.DRAW));
+            case PASS_BONUS -> submit(ColorCardsActionRequest.simple(tableId, token, Action.PASS_BONUS));
+            case ACCEPT_LIGHTNING -> submit(
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_LIGHTNING));
-            case ACCEPT_PENALTY -> sendAction.accept(
+            case ACCEPT_PENALTY -> submit(
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_PENALTY));
             case CHOOSE_COLOR -> button.color().ifPresent(color ->
-                    sendAction.accept(ColorCardsActionRequest.chooseColor(tableId, token, color)));
+                    submit(ColorCardsActionRequest.chooseColor(tableId, token, color)));
             case CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
                     YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE -> { }
         }
     }
 
+    private void submit(ColorCardsActionRequest request) {
+        if (ClientColorCards.beginSubmission(request.tableId(), request.token())) sendAction.accept(request);
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!input.looking()) hand.scroll(width, height, delta);
+        // 展开时吞掉滚轮，收起后由原版自行处理。
         return true;
     }
 
     @Override
     public void mouseMoved(double x, double y) {
-        input.move(minecraft, width, height, x, y);
+        controls.mouseMoved(x, y);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        input.release(minecraft, button);
+        controls.mouseReleased(mouseX, mouseY, button);
+        selection.sync(ClientColorCards.current().orElse(null));
         return true;
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
+        if (!controls.allowKey(key)) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             var snapshot = ClientColorCards.current();
+            selection.sync(snapshot.orElse(null));
             switch (EscapeAction.resolve(manage.confirming(), snapshot.flatMap(ColorCardsSnapshot::settlement).isPresent(),
                     snapshot.filter(s -> s.personal().isEmpty()).isPresent(), selection.hasSelection())) {
                 case CANCEL_MANAGE -> manage.cancel();
@@ -242,17 +236,23 @@ public final class ColorCardsScreen extends Screen {
             }
             return true;
         }
-        return input.openVanillaScreen(minecraft, key, scan) || super.keyPressed(key, scan, modifiers);
+        return controls.keyPressed(key, scan) || super.keyPressed(key, scan, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scan, int modifiers) {
+        controls.keyReleased(key);
+        return super.keyReleased(key, scan, modifiers);
     }
 
     @Override
     public void tick() {
-        input.tick(minecraft);
+        controls.tick();
     }
 
     @Override
     public void removed() {
-        input.releaseCursor(minecraft);
+        controls.release();
     }
 
     private boolean isSeatedLocally() {

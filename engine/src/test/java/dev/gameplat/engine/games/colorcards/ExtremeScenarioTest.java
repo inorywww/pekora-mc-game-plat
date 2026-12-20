@@ -49,10 +49,9 @@ public class ExtremeScenarioTest {
         // A 先打出红清空牌，把手中全部红数字牌送入弃牌区，再由双方交替摸光牌堆并触发多轮回收。
         assertEquals(PLAYED, play(round, A, "red/clear_color/1"));
         guard.step("A clear red");
-        assertEquals(EFFECT_PENDING, play(round, B, "none/lightning/1"));
-        guard.step("B place lightning (hits A)");
-        assertEquals(ACCEPTED, round.acceptLightning(A.playerId(), round.current().orElseThrow()));
-        guard.step("A accept lightning (bolt recycled to discards)");
+        assertEquals(PLAYED, play(round, B, "none/lightning/1"));
+        guard.step("B strikes A, bolt recycled after automatic draw");
+        assertEquals(105, round.stockSize());
 
         // 摸光初始 105 张剩余牌堆，触发第一次回收（包含清空弃牌与已消失的闪电），继续摸空直到彻底无牌可摸。
         int drawRounds = 0;
@@ -162,19 +161,9 @@ public class ExtremeScenarioTest {
         assertEquals(REJECTED, play(round, A, "green/draw_two/1"));
         guard.verifyState();
 
-        // 2. 连续 4 步同色反制长链：
-        // A 绿反转（逆时针）-> C? 不，顺时针是 A->B->D->C，所以 A 反转后传回 C！
-        // 为让 C 也能继续或由 B/D 接力：让 A 反转给 C，C 手中无绿反制？上面给 B 和 D 配了绿跳过和绿反转。
-        // 顺时针 A->B->D->C，A 打绿反转 -> 逆时针 -> 下家是 C；若让 C 改持 green/skip/2，则 C 顺逆向传给 D，D 持 green/reverse/2 反弹回 C? 不，C/D/B/A 全接力！
-        // 验证：A 绿反转(逆) -> C(无绿反制，但有 wild_draw_four/3 已封顶不可叠！) -> 检验封顶拒绝摸四 -> C 接受 +12！
-        assertEquals(EFFECT_PENDING, play(round, A, "green/reverse/1"));
-        guard.step("A reverse +12 -> C");
-        assertFalse(round.clockwise());
-        assertEquals(C.seatId(), round.current().orElseThrow().seat());
-        assertEquals(REJECTED, play(round, C, "none/wild_draw_four/3"));
-        assertTrue(round.responseCards(C.seatId()).isEmpty());
-        assertEquals(ACCEPTED, round.acceptPenalty(C.playerId(), round.current().orElseThrow()));
-        guard.step("C accepts +12");
+        // +12 已封顶，C 手中的摸四不能再叠加，反转后直接罚摸。
+        assertEquals(PLAYED, play(round, A, "green/reverse/1"));
+        guard.step("A reverse -> C auto accepts +12");
         assertEquals(18, round.handSize(C.seatId()));
         assertEquals(0, round.penaltyAmount());
         assertEquals(D.seatId(), round.current().orElseThrow().seat());
@@ -199,19 +188,17 @@ public class ExtremeScenarioTest {
         chain.chooseColor(C.playerId(), chain.current().orElseThrow(), GREEN);
         chainGuard.step("C +12 green");
 
-        // +12 封顶 4 连反制：A 绿反转(逆)->C -> C 绿跳过(逆)->D -> D 绿反转(顺)->C(无解接受? 不，D 顺时针下家是 C，C 接受；或让 D 持跳过、B 持反转)
+        // +12 封顶后，A 反转、C 跳过、D 反转，回到已无防御的 C。
         assertEquals(EFFECT_PENDING, play(chain, A, "green/reverse/1"));
         chainGuard.step("A green reverse -> C");
         assertEquals(C.seatId(), chain.current().orElseThrow().seat());
         assertEquals(EFFECT_PENDING, play(chain, C, "green/skip/2"));
         chainGuard.step("C green skip -> D");
         assertEquals(D.seatId(), chain.current().orElseThrow().seat());
-        assertEquals(EFFECT_PENDING, play(chain, D, "green/reverse/2"));
-        chainGuard.step("D green reverse -> C");
+        assertEquals(PLAYED, play(chain, D, "green/reverse/2"));
+        chainGuard.step("D green reverse -> C auto accepts +12");
         assertTrue(chain.clockwise());
-        assertEquals(C.seatId(), chain.current().orElseThrow().seat());
-        assertEquals(ACCEPTED, chain.acceptPenalty(C.playerId(), chain.current().orElseThrow()));
-        chainGuard.step("C accepts +12 after 4-step chain");
+        assertEquals(0, chain.penaltyAmount());
         assertEquals(17, chain.handSize(C.seatId()));
         assertEquals(A.seatId(), chain.current().orElseThrow().seat());
     }
@@ -251,33 +238,21 @@ public class ExtremeScenarioTest {
         overlap.chooseColor(A.playerId(), overlap.current().orElseThrow(), RED);
         og.step("A +8 red");
         play(overlap, B, "none/wild_draw_four/2");
-        overlap.chooseColor(B.playerId(), overlap.current().orElseThrow(), GREEN);
-        og.step("B +12 green -> C hit +8 & +12");
-
-        // 验证极限交叠状态：C 同时面临 +8 闪电命中与 +12 普通惩罚，优先处理闪电。
-        assertEquals(C.seatId(), overlap.current().orElseThrow().seat());
-        assertEquals(8, overlap.lightningPower());
-        assertEquals(12, overlap.penaltyAmount());
-        assertEquals(PenaltyResponse.LIGHTNING, overlap.response());
-        assertTrue(overlap.responseCards(C.seatId()).isEmpty());
-
-        // C 接受 +8 闪电罚摸，立刻抽到 green/reverse/1，并在普通惩罚阶段立即反弹 +12 回给 B！
         int cBefore = overlap.handSize(C.seatId());
-        assertEquals(ACCEPTED, overlap.acceptLightning(C.playerId(), overlap.current().orElseThrow()));
-        og.step("C accepts +8 lightning");
+        overlap.chooseColor(B.playerId(), overlap.current().orElseThrow(), GREEN);
+        og.step("B +12 green -> C draws 8 before countering");
+        assertEquals(C.seatId(), overlap.current().orElseThrow().seat());
+        assertEquals(12, overlap.penaltyAmount());
         assertEquals(cBefore + 8, overlap.handSize(C.seatId()));
         assertEquals(0, overlap.lightningPower());
         assertEquals(PenaltyResponse.ORDINARY, overlap.response());
         assertEquals(List.of("green/reverse/1"), overlap.responseCards(C.seatId()).stream().map(Card::id).toList());
 
-        assertEquals(EFFECT_PENDING, play(overlap, C, "green/reverse/1"));
-        og.step("C counters +12 with newly drawn green/reverse/1");
-        assertFalse(overlap.clockwise());
-        assertEquals(B.seatId(), overlap.current().orElseThrow().seat());
-        assertEquals(12, overlap.penaltyAmount());
         int bBefore = overlap.handSize(B.seatId());
-        assertEquals(ACCEPTED, overlap.acceptPenalty(B.playerId(), overlap.current().orElseThrow()));
-        og.step("B accepts reflected +12");
+        assertEquals(PLAYED, play(overlap, C, "green/reverse/1"));
+        og.step("C reflects +12 to undefended B");
+        assertFalse(overlap.clockwise());
+        assertEquals(0, overlap.penaltyAmount());
         assertEquals(bBefore + 12, overlap.handSize(B.seatId()));
         assertEquals(A.seatId(), overlap.current().orElseThrow().seat());
 
@@ -391,24 +366,15 @@ public class ExtremeScenarioTest {
 
         // C 摸走弃牌堆里唯一的 red/9/1 并保留，此时 stock=0、discards=0、A 和 B 均无合法出牌。
         assertEquals(C.seatId(), round.current().orElseThrow().seat());
-        Result cDraw = round.draw(C.playerId(), round.current().orElseThrow());
-        assertEquals(KEPT, cDraw);
-        guard.step("C exhausts last discard -> A auto-skipped, B struck by lightning");
-
-        // A 自动跳过（闪电未中升至 5），B 被闪电命中停住，未误判僵局。
-        assertFalse(round.stalemate());
-        assertEquals(B.seatId(), round.current().orElseThrow().seat());
-        assertTrue(round.awaitingLightning());
-        assertEquals(5, round.lightningPower());
-
-        // 闪电罚摸时已无牌。闪电结算回收后，B 无合法牌，正常阶段自动摸回闪电。
+        // A 无牌自动跳过。B 命中时牌堆为空，闪电罚摸结束后才回收闪电供正常自动摸牌。
         int bBefore = round.handSize(B.seatId());
         var events = new ArrayList<PublicAction.Event>();
-        assertEquals(ACCEPTED, round.collect(events, () ->
-                round.acceptLightning(B.playerId(), round.current().orElseThrow())));
+        assertEquals(KEPT, round.collect(events, () -> round.draw(C.playerId(), round.current().orElseThrow())));
+        guard.step("C exhausts last discard -> B recycles expired bolt");
+        assertFalse(round.stalemate());
         assertEquals(List.of(new LightningEffect.Accepted(B.seatId(), 5),
-                new PublicAction.Recycled(1), new PublicAction.Drew(B.seatId(), 1)), events);
-        guard.step("B accepts empty-stock lightning and automatically draws the recycled bolt");
+                new PublicAction.Recycled(1), new PublicAction.Drew(B.seatId(), 1)),
+                events.subList(events.size() - 3, events.size()));
         assertEquals(bBefore + 1, round.handSize(B.seatId()));
         assertEquals(0, round.lightningPower());
         assertFalse(round.canDraw());

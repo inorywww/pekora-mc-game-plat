@@ -49,6 +49,10 @@ public record CardHandLayout(int viewportLeft, int viewportRight, int baseY, int
         return hand.stream().sorted(HAND_ORDER).toList();
     }
 
+    public static int baseY(int screenHeight) {
+        return Math.max(SELECTED_LIFT + 8, screenHeight - CARD_HEIGHT - BOTTOM_MARGIN);
+    }
+
     public static CardHandLayout compute(int screenWidth, int screenHeight, List<Card> rawHand,
                                          Map<String, Integer> selectionOrder, Set<String> interactiveIds,
                                          int requestedScroll) {
@@ -56,7 +60,7 @@ public record CardHandLayout(int viewportLeft, int viewportRight, int baseY, int
         int viewportLeft = SIDE_MARGIN;
         int viewportRight = Math.max(viewportLeft + CARD_WIDTH, screenWidth - SIDE_MARGIN);
         int viewportWidth = viewportRight - viewportLeft;
-        int baseY = Math.max(SELECTED_LIFT + 8, screenHeight - CARD_HEIGHT - BOTTOM_MARGIN);
+        int baseY = baseY(screenHeight);
         if (sorted.isEmpty()) {
             return new CardHandLayout(viewportLeft, viewportRight, baseY, 0, 0, List.of());
         }
@@ -100,6 +104,15 @@ public record CardHandLayout(int viewportLeft, int viewportRight, int baseY, int
             if (slot.contains(mouseX, mouseY)) return Optional.of(slot);
         }
         return Optional.empty();
+    }
+
+    /** 临时单排布局保留一张重叠，避免小窗口翻过未完整展示的牌。 */
+    public int pageAt(double x, double y) {
+        if (!canScroll() || y < baseY || y >= baseY + CARD_HEIGHT) return scrollOffset;
+        int step = Math.max(MIN_STEP, viewportRight - viewportLeft - CARD_WIDTH);
+        if (x >= 0 && x < viewportLeft) return Math.max(0, scrollOffset - step);
+        if (x >= viewportRight && x < viewportRight + SIDE_MARGIN) return Math.min(maxScroll, scrollOffset + step);
+        return scrollOffset;
     }
 
     public boolean canScroll() {

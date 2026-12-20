@@ -54,6 +54,8 @@
 
 [DrawAnimation](src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/DrawAnimation.java) 复用双面牌背与扇面槽位。每张飞行 250 毫秒，同段牌依次起飞。`NoticeRenderer.drawNotice` 在席位锚点向内 0.12 格、向上 0.55 格处绘制朝向观察者的金色 `+N`，使用游戏字体与阴影，缩放 0.022 格/像素。提示由项目代码绘制，无外部素材。牌背沿用下方资源与回退方式。调整数字位置、颜色或节奏需重新编译，运行 `DrawAnimationTest` 并实机检查四向遮挡。
 
+[PlaybackTiming](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/PlaybackTiming.java) 统一计算动画分组和原始时长。含接受惩罚的批次在 3 秒队列剩余时间内最多加速至两倍，仍超限时直接显示最终桌面。替换动画时按原始时长采样，避免重复加速。沿用项目自绘效果，无新增外部素材。
+
 组合出牌在 [TabletopPlayback](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/TabletopPlayback.java) 按每张 80 毫秒错峰起落（五张 620 毫秒完成），并由 `NoticeRenderer.drawComboNotice` 在中央弃牌堆上方 0.52 格处绘制朝向观察者的金色组合提示（缩放 0.020 格/像素，持续 1500 毫秒、尾段 300 毫秒淡出，下一独立动作开始立即打断），文本走 `gui.pekora_game_plat.color_cards.combo_{same_number,straight}`，无新增外部素材。调整位置或时长需重新编译，运行 `ComboAnimationTest` 并在 5.2.21 实机复查遮挡。
 
 同色清空由 [ClearAnimation](src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/ClearAnimation.java) 与 `CardMotion.clearBack` 驱动附带数字牌全程以双面牌背收拢，清空牌最后翻面盖顶。[桌面特效](src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects)（DirectionEffects、ColorEffects、PenaltyEffects、LightningEffects、ShieldEffects、RoundEffects）通过 [EffectGeometry](src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/EffectGeometry.java) 复用原版白底 `minecraft:textures/block/white_concrete.png` 与 `entityTranslucent` 统一绘制简单 3D 桌面效果（同色清空光带、常驻/500 毫秒翻转方向箭头环、防御反弹与顺向绕行弧线、600 毫秒禁止符号 `⊘`、[PenaltyStyle](src/main/java/dev/gameplat/common/client/colorcards/tabletop/style/PenaltyStyle.java) 驱动的 +10/+12 旋转能量环、万能待选四色缓转环与 400 毫秒顶牌内框扩色、600 毫秒护盾主动清色银白波纹与席位前方蓝白防御弧面、[LightningStyle](src/main/java/dev/gameplat/common/client/colorcards/tabletop/style/LightningStyle.java) 驱动的紫色雷球 2～8 级电弧、8 封顶双层环、顺/逆时针偏弧传递尾迹、500 毫秒双色判定环与击盾/手牌前方落雷锯齿电弧、以及最后一张手牌泛金外框与常驻金色标识、1000 毫秒赢家席位双层胜利金环/中央星芒/升散光点与平局中央银金收束环，均在 1.75 格渲染上界内且不改光照、不生成真实落雷，无新增外部素材）；[NoticeRenderer](src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java) 负责中央总减牌数（`clear_color_notice`）、席位上方双人反转奖励（`reverse_bonus_notice`，1500 毫秒）、报单提示（`announce_one_world`，1500 毫秒）。[PenaltyRenderer](src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/PenaltyRenderer.java) 负责 2～12 危险分级普通惩罚（含 `penalty_capped` 封顶文案、合并放大传递、接受向摸牌堆收拢及雷击并存期 40% 调暗恢复）与雷球威力（`lightning_power` / `lightning_capped`）文字绘制。修改几何或节奏需重新编译并运行 `ClearAnimationTest` / `ReverseSkipAnimationTest` / `PenaltyAnimationTest` / `WildColorAnimationTest` / `ShieldAnimationTest` / `LightningHoldPassTest` / `LightningStrikeAnimationTest` / `AnnounceAndEndAnimationTest`。
@@ -112,7 +114,7 @@
 
 ## 四色牌对局界面原型
 
-[screen 目录](src/main/java/dev/gameplat/common/client/colorcards/screen)中，MatchPanel 绘制对局信息与操作条，HandPanel 绘制个人手牌，ManagePanel 绘制管理按钮与确认框，SettlementPanel 绘制结算。ScreenStyle 集中处理按钮样式、颜色与文本，收起提示仍在 ColorCardsScreen。沿用项目自绘矩形、原版字体和语言文件，无新增外部素材。
+[screen 目录](src/main/java/dev/gameplat/common/client/colorcards/screen)中，MatchPanel 绘制对局信息与操作条，HandPanel 绘制个人手牌，CardInspection 沿用 CardFaceRenderer 放大约 15%，悬停功能牌 800 毫秒后用原版提示框显示语言文件的 `inspect_*` 文案，ManagePanel 绘制管理按钮与确认框，SettlementPanel 绘制结算。ScreenStyle 集中处理按钮样式、颜色与文本，CollapsedHint 用 2 GUI 单位高的进度条提示本人行动，HandPanel 在单排超宽时提供两侧 12 GUI 单位宽的翻页热区和原版字体箭头。沿用项目自绘矩形、原版字体和语言文件，无新增外部素材。
 
 尺寸以 GUI 单位计算。替换按钮背景时保留 ColorCardsUiLayout 的点击矩形，手牌沿用 CardHandLayout 的视口和裁剪边界。当前原型直接由代码绘制，后续贴图缺失时应回退到这些绘制方法。牌面资源沿用下节约定。
 

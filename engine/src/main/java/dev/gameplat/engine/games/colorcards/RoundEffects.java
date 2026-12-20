@@ -104,7 +104,7 @@ final class RoundEffects {
         // 选色前仍是出牌者的决策，选定后才向下家交付整笔攻击。
         if (kind == CardKind.WILD_DRAW_FOUR) {
             startAttack(kind);
-            return Result.EFFECT_PENDING;
+            return state.response() == PenaltyResponse.NONE ? Result.PLAYED : Result.EFFECT_PENDING;
         }
         flow.advance(false);
         return Result.PLAYED;

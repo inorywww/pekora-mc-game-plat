@@ -3,7 +3,9 @@ package dev.gameplat.common.client;
 import dev.gameplat.common.client.colorcards.hand.HandArrival;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
 import net.minecraft.Util;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,6 +17,8 @@ public final class ClientColorCards {
     private static final HandArrival HAND_ARRIVAL = new HandArrival();
     private static Optional<ColorCardsSnapshot> current = Optional.empty();
     private static boolean expanded;
+    private static UUID submittedTable;
+    private static Token submitted;
     // 离座只撤销订阅。同一连接内按桌记住已关闭的局，跨桌再返回也不重弹。
     private static final Map<UUID, UUID> DISMISSED = new HashMap<>();
     private static long announcementUntil;
@@ -50,7 +54,32 @@ public final class ClientColorCards {
                 .isPresent();
     }
 
+    // 收起界面、切去背包和倒计时刷新都不是新决策。只保留最近一次提交，不缓存手牌。
+    public static boolean beginSubmission(UUID tableId, Token token) {
+        var snapshot = current.orElse(null);
+        if (!expanded || snapshot == null || !snapshot.tableId().equals(tableId)
+                || !snapshot.roundId().equals(token.roundId())
+                || snapshot.table().filter(t -> !t.paused() && t.remainingMillis() > 0
+                        && t.actingSeat() == token.seat()).isEmpty()
+                || snapshot.personal().filter(p -> p.seat() == token.seat())
+                .flatMap(p -> p.decision()).filter(d -> d.token().equals(token)).isEmpty()) return false;
+        if (submitted != null && tableId.equals(submittedTable) && submitted.roundId().equals(token.roundId())
+                && token.number() <= submitted.number()) return false;
+        submittedTable = tableId;
+        submitted = token;
+        return true;
+    }
+
+    public static void unload(ResourceLocation dimension) {
+        // 换维度保留同连接的结算去重和请求水位，但立即释放私牌与动画。
+        if (current.filter(s -> s.dimension().equals(dimension)).isPresent()) {
+            replace(Optional.empty(), Panel.CLOSE);
+        }
+    }
+
     public static void disconnect() {
+        submittedTable = null;
+        submitted = null;
         DISMISSED.clear();
         replace(Optional.empty(), Panel.CLOSE);
     }

@@ -79,9 +79,10 @@ final class RoundDecisions {
         if (open.durationMillis() != timeoutKind.millis) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Decision duration does not match timeout kind");
         }
-        // 准备期短于离线宽限，正常暂停只改变已耗时间，不可能缩短准备上限。
-        if (timeoutKind == DecisionTimeout.PREPARING && open.limitMillis() != open.durationMillis()) {
-            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid preparation time limit");
+        // 准备期和旧无解窗口均短于离线宽限，暂停只改变已耗时间，不会缩短上限。
+        if ((timeoutKind == DecisionTimeout.PREPARING || timeoutKind.legacyPenalty())
+                && open.limitMillis() != open.durationMillis()) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid time limit for " + timeoutKind.key);
         }
         var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
                 open.elapsedMillis(), open.limitMillis(), open.durationMillis());
@@ -156,6 +157,12 @@ final class RoundDecisions {
 
     boolean resumeBy(int seat) {
         return current != null && clock.resumeBy(seat);
+    }
+
+    boolean takeResumedPenalty() {
+        if (paused() || current == null || !timeout.legacyPenalty()) return false;
+        clearForMigration();
+        return true;
     }
 
     // 先消费过期窗口，再执行动作。新窗口独立计时，不补执行错过的回合。

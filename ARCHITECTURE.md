@@ -46,7 +46,7 @@
 
 #### R7～R9 界面与 MC 公共层
 
-- [ColorCardsScreen](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 管理界面生命周期和事件转发。房间和牌局共用 [TableInput](src/main/java/dev/gameplat/common/client/TableInput.java) 处理右键环顾、背包和聊天。[四色牌输入](src/main/java/dev/gameplat/common/client/colorcards/input)负责 Esc 顺序。管理确认先于结算、旁观、清空选择和收起。HandPanel.sample 同时服务于绘制和点击，按当前动画时间定位手牌。
+- [ColorCardsScreen](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 管理界面生命周期和事件转发。房间和牌局共用 [TableInput](src/main/java/dev/gameplat/common/client/TableInput.java) 处理右键环顾、背包和聊天。仅牌局界面根据最新快照驱动自动环顾，TableLook 区分等待与右键环顾。捕获期间保留 Screen，沿用原版灵敏度和纵轴反转，松开右键不会终止等待环顾。[四色牌输入](src/main/java/dev/gameplat/common/client/colorcards/input)负责 Esc 顺序和输入模式判断。CardInputMode 只读取当前快照、查看者身份和界面状态，不操作鼠标。操作指针也用于弹窗，不能作为出牌凭证。DecisionPointer 只在等待环顾切到操作时定位一次，复用手牌和操作栏布局，按窗口尺寸转换 GUI 坐标。收到新移动事件前忽略旧悬停与左键坐标。HeldInputs 在界面接管时采集已按下的键与鼠标按钮，CardPressGuard 记录松开状态和最近绘制的决策。ClientColorCards 跨界面重建保留最近提交的桌 ID 和令牌，断开连接后清理。服务端仍负责最终校验。管理确认先于结算、旁观、清空选择和收起。HandPanel.sample 同时服务于绘制和点击，按当前动画时间定位手牌。
 - [会话和权限](src/main/java/dev/gameplat/common/game/colorcards/session)维护对局与待分发动作。每桌每刻通过 drainFrame 一次取走公开动作与开局标志。公开桌面和按接收者裁剪的快照放在 [view](src/main/java/dev/gameplat/common/game/colorcards/view)。编解码器只依赖视图和规则数据。跨包测试使用测试目录下的 SessionFixture 和 AccountingFixture。
 - [桌子](src/main/java/dev/gameplat/common/world/table)通过 TableSeats.Chair 查询朝向，通过 TableMount 跟踪乘客和清理实体。[座椅](src/main/java/dev/gameplat/common/world/seat)处理挂载与换座，成功后回调[房间](src/main/java/dev/gameplat/common/world/room)。RoomViews 管理订阅，MatchPanels 保存按连接、按桌生效的待处理面板请求。FurnitureRegistry 传入座椅实体类型、入座和查桌入口，RoomViews 不依赖 Forge 注册类。
 
@@ -54,7 +54,7 @@
 
 - [ColorCardsGame](engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsGame.java) 保留对外入口。游戏定义在 rules.ColorCards。LightningPower 统一闪电威力边界，供事件、桌面视图和恢复校验使用。密封事件及其直接实现放在同一 event 包。RoundViews 读取回合并组装公开桌面与个人视图，视图数据不引用内部回合类。
 - [ColorCardsRound](engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsRound.java) 校验操作和分派超时。RoundState 持有本局唯一一套牌区、时钟与决策、随机流、进行中效果、胜负和事件收集器。RoundEffects 处理已通过校验的出牌与选色，TurnProgression 处理罚摸、传雷、跳过和自动摸牌。它们与决策窗口和牌区共用包级访问，保留在同一包。
-- [RoundPersistence](engine/src/main/java/dev/gameplat/engine/games/colorcards/RoundPersistence.java) 负责稳定牌 ID 与运行状态的转换。先检查存档和窗口是否一致，再复用 TurnProgression 迁移旧决策。跨层传递的快照和异常放在 save 包。
+- [RoundPersistence](engine/src/main/java/dev/gameplat/engine/games/colorcards/RoundPersistence.java) 负责稳定牌 ID 与运行状态的转换。先检查存档和窗口是否一致，再复用 TurnProgression 迁移旧决策。旧版无解普通惩罚和无盾闪电在暂停时保留原窗口。全员归位、提前恢复或替补补齐时由 ColorCardsRound 消费一次旧窗口，从当前席继续，不重复判雷。跨层传递的快照和异常放在 save 包。
 - [策略对照脚本](scripts/colorcards/compare) 对当前和历史版本使用同一份策略。历史版本只调整临时驱动中的视图导入，历史引擎仍从固定提交读取。
 
 #### R1 依赖核对与迁移顺序
@@ -63,7 +63,7 @@
 
 1. **R2 手牌与贴图**。将 CardTextures、CardFaceRenderer 移至 card，CardHandLayout、HandSelection、HandArrival、HandDeparture、HandReorder 移至 hand，ColorCardsScreen、ColorCardsUiLayout 移至 screen。CardHandLayoutTest 中的贴图探测断言依赖包内 CardTextures.resolve，ColorCardsUiLayoutTest 的角标断言依赖包内 CardFaceRenderer.cornerLabel。分别抽到 card 的测试，其余断言留在对应功能包。同步修改 ClientColorCards、TabletopRenderer、ClientResourceRegistration、RoomClientEvents 及 ASSETS.md。
 2. **R3～R6 桌面**。TabletopEffects 依赖布局、牌堆厚度及场景数据。先在同包按特效拆类，只在共享数据可读时移入 effects。TabletopPlayback、TabletopScene 与 DrawAnimation、ClearAnimation 互相引用。先提取独立的帧输入、通知与轨迹参数，使投影不再接收整个播放队列，再分包。切勿为移动包直接公开投影内部状态。核对 TableRendererRegistration 和 17 个桌面测试源文件。
-3. **R7 输入**。ColorCardsScreen 保留 Minecraft 生命周期和事件转发，分离绘制与按键处理。同一份手牌布局用于显示和命中判定，保留选牌顺序、确认及关闭记录的生命周期。5.3 再改变输入行为。
+3. **R7 输入**。ColorCardsScreen 保留 Minecraft 生命周期和事件转发，分离绘制与按键处理。同一份手牌布局用于显示和命中判定，保留选牌顺序、确认及关闭记录的生命周期。5.3 由 CardControls 在当前界面内管理焦点、输入和回正。CardInputMode 判定是否可操作，CardPressGuard 按最新呈现的桌、局和完整决策令牌拦截旧点击。Forge 客户端的 CardKeyRegistration 安装可改键映射，物品栏和其他界面不消费桌游快捷键。
 4. **R8～R9 服务端**。ColorCardsStatsNbt 随战绩读写迁移。ColorCardsSession 的测试时钟入口及桌面投影存在包级访问，先明确同步需要的只读数据。TabletopUpdate 与 PublicActionCodec、PublicEventCodec 联动。RoomViews 和 ChairInteraction 双向引用，TableSeats 同时识别桌椅方块，先明确座位变更通知和空间查询入口再拆包。保留损坏存档保护及同队校验。
 5. **R10～R11 引擎**。PublicAction.Event 是密封接口，当前无命名 Java 模块，直接实现 CardEffect、LightningEffect 必须和接口同包迁移。R1 时 LightningEffect 读取 Lightning 的包内常量，PublicTurn、PublicPiles 和 RoundViews 读取回合内部状态。迁移时先分离视图数据与组装逻辑。保留单一回合状态，避免复制可变牌堆。脚本 `scripts/colorcards/compare` 同时编译历史和当前引擎，StrategyComparison 与 current/DrawTracker 依赖包内 ColorCardsRound、RoundDecisions、RoundOpening 等。保留同包适配或按版本分开适配，不能改历史基线来消除差异。用 `bash scripts/colorcards/compare` 复查。
 6. **跨层检查**。R12 将 [GameDefinition](engine/src/main/java/dev/gameplat/engine/GameDefinition.java) 放在 GameId 同层，规则和注册表都依赖定义。房间通过回调请求榜单。Forge 路由只依赖消息和接收接口，[ClientNetworkRegistration](src/main/java/dev/gameplat/forge/client/ClientNetworkRegistration.java) 在客户端初始化时安装接收逻辑。[PackageBoundaryTest](src/test/java/dev/gameplat/PackageBoundaryTest.java) 检查引擎和非客户端字节码，两个网络入口均纳入检查。R13 已验证干净构建后的开发独立服和简中双端。
@@ -118,7 +118,7 @@ v9 仅在准备期快照的 `preparing` 后写入一个字节的 `opening` 标�
 
 每局的 `PendingTabletopActions` 仅暂存本刻已确认的非空动作，包括自动推进，既不存档也不跨刻积压。超限时丢弃整批动画，保留最终快照。每刻末 `TabletopSync` 为每桌创建一次 `TabletopDispatch`，即使无人接收也取走动作，有接收者才生成共享快照。`TabletopTracker` 仅对上一刻也看到同维度、桌心、桌实例和局号的连接附加动作。有动作时即使快照相同也下发。路过者、主动旁观者和参与者共用公共数据，个人面板独立按当前操作者投影。
 
-客户端 `ClientTabletops.at` 始终返回最新快照，`sceneAt` 提供开局或常规动作的当前绘制数据，`playbackAt` 按单调时钟采样该桌 `TabletopPlayback`。同一包保留前后快照与请求分组，同一请求内连续出牌按 80 毫秒间隔重叠。重复采样不会推进状态，跳帧直接跳过已结束的动作。待播时长暂限 3 秒，超限或收到纯快照时清空队列。时间从客户端主线程接收时计算。下行序号由整条连接共享，跳号时无法定位缺包所属桌，所有队列中断，各桌下一份快照仅用于重新对齐。暂停、换局和换桌不沿用旧队列，匹配的移除包、世界卸载或断线随快照清理队列。
+客户端 `ClientTabletops.at` 始终返回最新快照，`sceneAt` 提供开局或常规动作的当前绘制数据，`playbackAt` 按单调时钟采样该桌 `TabletopPlayback`。同一包保留前后快照与请求分组，同一请求内连续出牌按 80 毫秒间隔重叠。重复采样不会推进状态，跳帧直接跳过已结束的动作。待播时长暂限 3 秒。包含闪电或普通惩罚接受事件的批次若超出剩余时间，按比例加速至多两倍，保留原动画内部时序。仍超限、其他批次超限或收到纯快照时清空队列，直接展示最新快照。时间从客户端主线程接收时计算。下行序号由整条连接共享，跳号时无法定位缺包所属桌，所有队列中断，各桌下一份快照仅用于重新对齐。暂停、换局和换桌不沿用旧队列，匹配的移除包、世界卸载或断线随快照清理队列。
 
 后续操作请求与正式对局按以下流程设计。
 

@@ -1,0 +1,165 @@
+package dev.gameplat.common.client.colorcards.input;
+
+import dev.gameplat.common.game.colorcards.session.SessionFixture;
+import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.ManageCaps;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
+import dev.gameplat.engine.games.colorcards.RoundRandom;
+import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.TableColors;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.*;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
+import dev.gameplat.engine.room.GameRoom.Member;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static dev.gameplat.common.client.colorcards.input.CardInputMode.*;
+import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
+import static org.junit.Assert.*;
+
+public class CardInputModeTest {
+    private static final ResourceLocation WORLD = ResourceLocation.tryParse("minecraft:overworld");
+    private static final UUID A = new UUID(538, 1), B = new UUID(538, 2);
+    private static final UUID TABLE = new UUID(538, 3), ROUND = new UUID(538, 4);
+    private static final Token TOKEN = new Token(ROUND, 2, 8);
+    private static final Card RED_FIVE = new Card(RED, CardKind.NUMBER, 5, 1);
+    private static final Card SHIELD = new Card(NONE, CardKind.SHIELD, Card.NO_NUMBER, 1);
+    private static final List<Card> HAND = List.of(RED_FIVE, SHIELD);
+    private static final Decision NORMAL = new Decision(TOKEN, Set.of(PLAY, DRAW), HAND, true, List.of());
+
+    private int acting = 8;
+    private long remaining = 30_000;
+    private boolean paused;
+    private SeatStatus status = SeatStatus.SEATED;
+    private ManageCaps caps = ManageCaps.NONE;
+
+    private ColorCardsSnapshot snapshot(Decision decision) {
+        var table = new Table(new Card(RED, CardKind.NUMBER, 1, 1), new TableColors(RED, RED),
+                80, acting, true, 0, 0, false, remaining, paused);
+        return new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND,
+                List.of(new SeatEntry(8, Optional.of(A), "A", HAND.size(), status)),
+                Optional.of(table), Optional.of(new Personal(8, HAND, Optional.ofNullable(decision))),
+                Optional.empty(), 0, Optional.empty(), caps);
+    }
+
+    @Test
+    public void collapsedProgressRequiresLiveSeatedDecisionAndUsesItsOwnDuration() {
+        remaining = 7500;
+        assertEquals(.25f, CardInputMode.collapsedProgress(snapshot(NORMAL), A), .001);
+        assertEquals(0, CardInputMode.collapsedProgress(snapshot(NORMAL), B), 0);
+        assertEquals(0, CardInputMode.collapsedProgress(snapshot(null), A), 0);
+        var penalty = new Decision(TOKEN, Set.of(PLAY, ACCEPT_PENALTY), HAND, false, List.of());
+        assertEquals(.5f, CardInputMode.collapsedProgress(snapshot(penalty), A), .001);
+        var choose = new Decision(TOKEN, Set.of(CHOOSE_COLOR), List.of(), false, List.of(RED));
+        assertEquals(.75f, CardInputMode.collapsedProgress(snapshot(choose), A), .001);
+        paused = true;
+        assertEquals(0, CardInputMode.collapsedProgress(snapshot(choose), A), 0);
+        paused = false;
+        status = SeatStatus.AWAY;
+        assertEquals(0, CardInputMode.collapsedProgress(snapshot(choose), A), 0);
+    }
+
+    private static void waiting(ColorCardsSnapshot view, UUID viewer) {
+        assertEquals(FREE_LOOK, resolve(view, viewer, true, false, false));
+        assertEquals(INSPECT, resolve(view, viewer, true, false, true));
+    }
+
+    @Test
+    public void actualDealKeepsFirstPlayerLookingUntilServerOpensDecision() {
+        long[] now = {0};
+        var random = RoundRandom.scripted(538, List.of(8, 3),
+                StandardDeck.cards().stream().map(Card::id).toList(), 8, List.of());
+        var session = SessionFixture.start(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
+                Map.of(), random, () -> now[0], () -> {});
+        waiting(ColorCardsSync.project(WORLD, BlockPos.ZERO, session, A), A);
+        now[0] = 2000;
+        assertTrue(session.tick());
+        assertEquals(POINTER, resolve(ColorCardsSync.project(WORLD, BlockPos.ZERO, session, A), A, true, false, true));
+        waiting(ColorCardsSync.project(WORLD, BlockPos.ZERO, session, B), B);
+        var watcher = new UUID(538, 5);
+        var publicView = ColorCardsSync.project(WORLD, BlockPos.ZERO, session, watcher);
+        waiting(publicView, watcher);
+        assertEquals(POINTER, resolve(publicView, watcher, true, true, false));
+    }
+
+    @Test
+    public void inspectingFollowsLatestDecisionAndDialogWithoutLatching() {
+        var idle = snapshot(null);
+        assertEquals(INSPECT, resolve(idle, A, true, false, true));
+        assertEquals(POINTER, resolve(snapshot(NORMAL), A, true, false, true));
+        assertEquals(INSPECT, resolve(idle, A, true, false, true));
+        assertEquals(POINTER, resolve(idle, A, true, true, false));
+        assertEquals(FREE_LOOK, resolve(idle, A, true, false, false));
+    }
+
+    @Test
+    public void actualChoicesKeepPointerEvenWhenInspectIsHeld() {
+        for (var decision : List.of(NORMAL,
+                new Decision(TOKEN, Set.of(PLAY), HAND, true, List.of()),
+                new Decision(TOKEN, Set.of(CHOOSE_COLOR), List.of(), false, List.of(RED, BLUE, GREEN, YELLOW)),
+                new Decision(TOKEN, Set.of(PLAY, PASS_BONUS), HAND, false, List.of()),
+                new Decision(TOKEN, Set.of(PLAY, ACCEPT_PENALTY), List.of(SHIELD), false, List.of()),
+                new Decision(TOKEN, Set.of(PLAY, ACCEPT_LIGHTNING), List.of(SHIELD), false, List.of()))) {
+            var view = snapshot(decision);
+            assertEquals(POINTER, resolve(view, A, true, false, false));
+            assertEquals(POINTER, resolve(view, A, true, false, true));
+        }
+    }
+
+    @Test
+    public void automaticAndLegacyWindowsDoNotWakePointer() {
+        waiting(snapshot(null), A);
+        for (Action action : List.of(DRAW, PLAY, CHOOSE_COLOR, ACCEPT_LIGHTNING, ACCEPT_PENALTY, PASS_BONUS)) {
+            waiting(snapshot(new Decision(TOKEN, Set.of(action), List.of(), false, List.of())), A);
+        }
+    }
+
+    @Test
+    public void staleCredentialsAndSeatChangesCannotWakePointer() {
+        for (var token : List.of(new Token(TABLE, 2, 8), new Token(ROUND, 2, 3), new Token(ROUND, 0, 8))) {
+            waiting(snapshot(new Decision(token, Set.of(PLAY), HAND, false, List.of())), A);
+        }
+        waiting(snapshot(NORMAL), B);
+        status = SeatStatus.AWAY;
+        waiting(snapshot(NORMAL), A);
+        status = SeatStatus.SEATED;
+        acting = 3;
+        waiting(snapshot(NORMAL), A);
+        acting = 8;
+        remaining = 0;
+        waiting(snapshot(NORMAL), A);
+    }
+
+    @Test
+    public void resumeRequiresPermissionAndManagementOverridesWaiting() {
+        paused = true;
+        caps = new ManageCaps(false, true, true, List.of());
+        waiting(snapshot(NORMAL), A);
+        assertEquals(POINTER, resolve(snapshot(null), A, true, true, false));
+        caps = new ManageCaps(true, false, false, List.of());
+        assertEquals(POINTER, resolve(snapshot(null), A, true, false, true));
+        waiting(snapshot(null), B);
+    }
+
+    @Test
+    public void foregroundTakesPriorityOverDialogsSettlementAndDecision() {
+        var result = new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND, List.of(), Optional.empty(),
+                Optional.empty(), Optional.of(new Settlement(ROUND, List.of())), 0, Optional.empty());
+        assertEquals(POINTER, resolve(result, A, true, false, false));
+        assertEquals(VANILLA, resolve(result, A, false, true, true));
+        assertEquals(VANILLA, resolve(snapshot(NORMAL), A, false, false, true));
+        assertEquals(VANILLA, resolve(null, A, true, true, true));
+    }
+}

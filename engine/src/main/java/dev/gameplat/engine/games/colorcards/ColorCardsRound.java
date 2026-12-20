@@ -69,14 +69,24 @@ final class ColorCardsRound {
 
     void onSeatTakenOver(int seat) {
         state.decisions.onSeatTakenOver(seat);
+        resolveLegacyPenalty();
     }
 
     boolean updatePresence(int seat, Presence presence) {
-        return state.decisions.updatePresence(seat, presence);
+        if (!state.decisions.updatePresence(seat, presence)) return false;
+        resolveLegacyPenalty();
+        return true;
     }
 
     boolean resumeBy(int seat) {
-        return state.decisions.resumeBy(seat);
+        if (!state.decisions.resumeBy(seat)) return false;
+        resolveLegacyPenalty();
+        return true;
+    }
+
+    private void resolveLegacyPenalty() {
+        // 旧窗口在暂停期间仍可原样保存。恢复只续接当前席，不能重新判雷或先发放旧令牌。
+        if (state.decisions.takeResumedPenalty()) flow.resumeTurn();
     }
 
     boolean preparing() {
@@ -182,7 +192,7 @@ final class ColorCardsRound {
     }
 
     List<Card> responseCards(int seat) {
-        return state.responseCards(seat);
+        return seat == state.turns.current().seat() ? state.responseOptions().cards() : List.of();
     }
 
     Result acceptPenalty(UUID actor, Window request) {

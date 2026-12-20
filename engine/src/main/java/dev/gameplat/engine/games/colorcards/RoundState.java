@@ -171,14 +171,11 @@ final class RoundState {
         return PenaltyResponse.next(lightning.hit(), penalty);
     }
 
-    DecisionTimeout responseTimeout() {
-        return DecisionTimeout.forResponse(response(), !responseCards(turns.current().seat()).isEmpty());
-    }
-
-    List<Card> responseCards(int seat) {
-        if (seat != turns.current().seat() || response() == PenaltyResponse.NONE) return List.of();
-        // 不缓存候选牌，闪电罚摸或消耗护盾后以最新手牌重新判断。
-        return response().candidates(hand(seat), penalty, colors);
+    PenaltyResponse.Options responseOptions() {
+        var source = response();
+        if (source == PenaltyResponse.NONE) return PenaltyResponse.Options.NONE;
+        // 不跨操作缓存。闪电罚摸或消耗护盾后，普通反制必须按更新后的手牌判断。
+        return source.options(hand(turns.current().seat()), penalty, colors);
     }
 
     boolean hasPlay(int seat) {

@@ -133,6 +133,44 @@ public class CardHandLayoutTest {
         assertTrue(selection.evaluate(singleOnly).canSubmit());
     }
 
+    @Test
+    public void duplicateFacesRetainClickOrderOnlyInSameSeatAndWindow() {
+        var selection = new HandSelection();
+        var hand = List.of(card("red/5/1"), card("red/5/2"));
+        var snap = normalSnapshot(3, card("red/2/1"), hand, hand, true);
+        assertTrue(selection.toggle(snap, hand.get(1)));
+        assertTrue(selection.toggle(snap, hand.get(0)));
+        selection.sync(snap);
+        assertEquals(List.of("red/5/2", "red/5/1"), selection.selectedIds());
+        var next = new Decision(new Token(ROUND_ID, 3, 1), Set.of(Action.PLAY), hand, true, List.of());
+        selection.sync(new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
+                List.of(new SeatEntry(1, PLAYER, "Alice", 2)), snap.table(),
+                Optional.of(new Personal(1, hand, Optional.of(next))), Optional.empty(), 0L, Optional.empty()));
+        assertFalse(selection.hasSelection());
+        assertTrue(selection.toggle(snap, hand.get(0)));
+        selection.sync(new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, UUID.randomUUID(),
+                snap.seats(), snap.table(), snap.personal(), Optional.empty(), 0L, Optional.empty()));
+        assertFalse(selection.hasSelection());
+    }
+
+    @Test
+    public void everyCardIsReachableWithoutWheelInSmallWindow() {
+        var hand = StandardDeck.cards();
+        var seen = new java.util.HashSet<String>();
+        int offset = 0;
+        for (int page = 0; page < hand.size(); page++) {
+            var layout = CardHandLayout.compute(320, 240, hand, Map.of(), Set.of(), offset);
+            for (int x = 12; x < 308; x++) {
+                layout.hitTest(x, layout.baseY() + 8).ifPresent(slot -> seen.add(slot.card().id()));
+            }
+            assertEquals(offset, layout.pageAt(315, 10));
+            if (offset > 0) assertTrue(layout.pageAt(4, layout.baseY()) < offset);
+            if (offset == layout.maxScroll()) break;
+            offset = layout.pageAt(315, layout.baseY());
+        }
+        assertEquals(hand.size(), seen.size());
+    }
+
     private static Card card(String id) {
         return StandardDeck.cards().stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
     }

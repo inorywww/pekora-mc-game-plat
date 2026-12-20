@@ -568,22 +568,27 @@ public class PersistenceAndSeatControlTest {
 
     @Test
     public void penaltyWindowMustMatchActualDefense() throws Exception {
-        for (boolean defended : List.of(false, true)) {
-            String card = defended ? "none/shield/1" : "blue/9/1";
-            var game = startTwoPlayer(List.of(
-                    "red/draw_two/1", card, "blue/1/1", "blue/2/1", "blue/3/1", "blue/4/1",
-                    "blue/5/1", "blue/6/1", "yellow/1/1", "yellow/2/1", "yellow/3/1", "yellow/4/1",
-                    "green/1/1", "green/2/1", "red/0/1"), List.of());
-            var token = game.view(P1).personal().orElseThrow().decision().orElseThrow().token();
-            assertTrue(game.play(P1, token, List.of("red/draw_two/1")).accepted());
-            var valid = game.exportSnapshot();
-            assertEquals(defended ? "ordinary" : "undefended_ordinary",
-                    valid.openDecision().orElseThrow().timeoutKind());
-            ColorCardsGame.restore(valid);
-            var invalid = swapHandCardWithStock(valid, 1, card, defended ? "blue/9/1" : "none/shield/1");
-            assertEquals(SnapshotException.Reason.CORRUPTED,
-                    assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(invalid)).reason());
-        }
+        var game = startTwoPlayer(List.of(
+                "red/draw_two/1", "none/shield/1", "blue/1/1", "blue/2/1", "blue/3/1", "blue/4/1",
+                "blue/5/1", "blue/6/1", "yellow/1/1", "yellow/2/1", "yellow/3/1", "yellow/4/1",
+                "green/1/1", "green/2/1", "red/0/1"), List.of());
+        var token = game.view(P1).personal().orElseThrow().decision().orElseThrow().token();
+        assertTrue(game.play(P1, token, List.of("red/draw_two/1")).accepted());
+        var valid = game.exportSnapshot();
+        var open = valid.openDecision().orElseThrow();
+        assertEquals("ordinary", open.timeoutKind());
+        ColorCardsGame.restore(valid);
+        var invalid = swapHandCardWithStock(valid, 1, "none/shield/1", "blue/9/1");
+        assertEquals(SnapshotException.Reason.CORRUPTED,
+                assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(invalid)).reason());
+
+        // 新对局不再生成无反制窗口，用旧时限和无盾手牌构造历史存档。
+        var legacy = new ColorCardsSave.OpenDecision(open.number(), open.seat(), "undefended_ordinary", 0, 2000, 2000);
+        var old = swapHandCardWithStock(valid, 1, "none/shield/1", "blue/9/1", Optional.of(legacy));
+        ColorCardsGame.restore(old);
+        var oldWithShield = swapHandCardWithStock(old, 1, "blue/9/1", "none/shield/1");
+        assertEquals(SnapshotException.Reason.CORRUPTED,
+                assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(oldWithShield)).reason());
     }
 
     private static ColorCardsSave withLegacyKeep(ColorCardsSave base, int seat, String drawnCardId, long elapsedMs) {
@@ -612,6 +617,12 @@ public class PersistenceAndSeatControlTest {
 
     private static ColorCardsSave swapHandCardWithStock(ColorCardsSave base, int seat,
                                                         String handCardId, String stockCardId) {
+        return swapHandCardWithStock(base, seat, handCardId, stockCardId, base.openDecision());
+    }
+
+    private static ColorCardsSave swapHandCardWithStock(ColorCardsSave base, int seat,
+                                                        String handCardId, String stockCardId,
+                                                        Optional<ColorCardsSave.OpenDecision> decision) {
         List<String> stock = new ArrayList<>(base.stock());
         int stockIdx = stock.indexOf(stockCardId);
         assertTrue("Expected card in stock: " + stockCardId, stockIdx >= 0);
@@ -634,7 +645,7 @@ public class PersistenceAndSeatControlTest {
                 base.currentColor(), base.lightningColor(), base.turnNumber(), base.actingSeat(),
                 base.turnSkipped(), base.clockwise(), base.bonus(), base.penaltyAmount(),
                 base.lightningPower(), base.lightningHit(), base.pendingWild(), base.drawnChoice(),
-                base.decisionSequence(), base.openDecision(), base.shuffleSeed(), base.lightningSeed(),
+                base.decisionSequence(), decision, base.shuffleSeed(), base.lightningSeed(),
                 base.colorChoiceSeed(), base.stalemate(), base.winner());
     }
 

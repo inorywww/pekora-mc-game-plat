@@ -8,13 +8,14 @@ import org.lwjgl.glfw.GLFW;
 /** 打开界面时先等原来的右键释放，切换界面或失焦时归还指针。 */
 public final class TableInput {
     private String pendingChat;
-    private boolean looking;
+    private TableLook look = TableLook.OFF;
+    private boolean needOrigin;
     private boolean waitingForRelease;
     private double lastX;
     private double lastY;
 
     public boolean looking() {
-        return looking;
+        return look != TableLook.OFF;
     }
 
     public void init(Minecraft minecraft) {
@@ -23,34 +24,52 @@ public final class TableInput {
                 GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
     }
 
-    public boolean consume(Minecraft minecraft, double mouseX, double mouseY, int button) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && !waitingForRelease && !looking) {
-            looking = true;
-            lastX = mouseX;
-            lastY = mouseY;
-            GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_DISABLED);
-            return true;
-        }
-        return button != GLFW.GLFW_MOUSE_BUTTON_LEFT || looking || waitingForRelease;
+    public void setWaitingLook(Minecraft minecraft, boolean waiting) {
+        setLook(minecraft, look.waiting(waiting));
     }
 
-    public void move(Minecraft minecraft, int width, int height, double x, double y) {
-        if (!looking || minecraft.player == null) return;
+    private void setLook(Minecraft minecraft, TableLook next) {
+        boolean wasLooking = looking();
+        look = next;
+        if (wasLooking == looking()) return;
+        // 自动捕获时没有按下坐标。首个移动事件只建立基准，避免用旧指针位置转动镜头。
+        needOrigin = next == TableLook.WAITING;
+        GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR,
+                looking() ? GLFW.GLFW_CURSOR_DISABLED : GLFW.GLFW_CURSOR_NORMAL);
+    }
+
+    public boolean consume(Minecraft minecraft, double mouseX, double mouseY, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && !waitingForRelease && !looking()) {
+            lastX = mouseX;
+            lastY = mouseY;
+            setLook(minecraft, TableLook.RIGHT_BUTTON);
+            return true;
+        }
+        return button != GLFW.GLFW_MOUSE_BUTTON_LEFT || looking() || waitingForRelease;
+    }
+
+    public boolean move(Minecraft minecraft, int width, int height, double x, double y) {
+        if (!looking() || minecraft.player == null || width <= 0 || height <= 0) return false;
+        if (needOrigin) {
+            needOrigin = false;
+            lastX = x;
+            lastY = y;
+            return false;
+        }
         var window = minecraft.getWindow();
-        double sensitivity = minecraft.options.sensitivity().get() * 0.6 + 0.2;
-        double gain = 8 * sensitivity * sensitivity * sensitivity;
-        // Screen 坐标已按 GUI 缩放，环顾使用实际窗口位移。
-        double dx = (x - lastX) * window.getScreenWidth() / width;
-        double dy = (y - lastY) * window.getScreenHeight() / height;
+        double sensitivity = minecraft.options.sensitivity().get();
+        double dx = TableLook.turnDelta(x - lastX, window.getScreenWidth(), width, sensitivity);
+        double dy = TableLook.turnDelta(y - lastY, window.getScreenHeight(), height, sensitivity);
         lastX = x;
         lastY = y;
-        minecraft.player.turn(dx * gain, dy * gain * (minecraft.options.invertYMouse().get() ? -1 : 1));
+        minecraft.player.turn(dx, dy * (minecraft.options.invertYMouse().get() ? -1 : 1));
+        return dx != 0 || dy != 0;
     }
 
     public void release(Minecraft minecraft, int button) {
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             waitingForRelease = false;
-            releaseCursor(minecraft);
+            setLook(minecraft, look.releaseRight());
         }
     }
 
@@ -81,8 +100,6 @@ public final class TableInput {
     }
 
     public void releaseCursor(Minecraft minecraft) {
-        if (!looking) return;
-        looking = false;
-        GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+        setLook(minecraft, TableLook.OFF);
     }
 }

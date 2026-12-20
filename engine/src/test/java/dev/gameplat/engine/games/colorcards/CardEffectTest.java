@@ -51,7 +51,7 @@ public class CardEffectTest {
         var defense = start(List.of(A, B), List.of("red/draw_two/1", "red/reverse/1"));
         play(defense, A, "red/draw_two/1");
         expect(defense, B, "red/reverse/1", new Reversed(B.seatId(), A.seatId(), false, true),
-                new PenaltySent(B.seatId(), A.seatId(), REVERSE, 2));
+                new PenaltySent(B.seatId(), A.seatId(), REVERSE, 2), new PenaltyAccepted(A.seatId(), 2));
     }
 
     @Test

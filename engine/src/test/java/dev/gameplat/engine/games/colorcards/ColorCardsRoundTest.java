@@ -111,14 +111,16 @@ public class ColorCardsRoundTest {
     public void openingDrawTwoTargetsFirstSeatWhilePlayedDrawTwoTargetsNext() {
         Card drawTwo = new Card(RED, DRAW_TWO, NO_NUMBER, 1);
         var opening = start(red(4), red(5), BLUE_FIVE, drawTwo);
-        assertEquals(2, opening.penaltyAmount());
-        assertEquals(2, opening.current().orElseThrow().seat());
+        assertEquals(0, opening.penaltyAmount());
+        assertEquals(9, opening.handSize(2));
+        assertEquals(0, opening.current().orElseThrow().seat());
         assertEquals(REJECTED, play(opening, A, red(0)));
         var round = start(red(4), red(5), drawTwo, OPENING);
         Window request = round.current().orElseThrow();
-        assertEquals(EFFECT_PENDING, play(round, A, drawTwo));
-        assertEquals(2, round.penaltyAmount());
-        assertEquals(0, round.current().orElseThrow().seat());
+        assertEquals(PLAYED, play(round, A, drawTwo));
+        assertEquals(0, round.penaltyAmount());
+        assertEquals(9, round.handSize(0));
+        assertEquals(2, round.current().orElseThrow().seat());
         assertEquals(REJECTED, round.play(A, request, List.of(red(0).id())));
         round.verifyOwnership();
     }

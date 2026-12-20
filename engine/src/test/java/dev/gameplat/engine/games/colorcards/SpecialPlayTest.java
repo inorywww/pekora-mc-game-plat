@@ -47,7 +47,7 @@ public class SpecialPlayTest {
 
     @Test
     public void drawFourKeepsAttackPendingAfterColorChoice() {
-        var round = start(List.of(A, B), List.of(FOUR));
+        var round = start(List.of(A, B), List.of(FOUR, "none/shield/1"));
         assertEquals(EFFECT_PENDING, play(round, A, FOUR));
         var choice = round.current().orElseThrow();
         assertEquals(EFFECT_PENDING, round.chooseColor(A.playerId(), choice, GREEN));

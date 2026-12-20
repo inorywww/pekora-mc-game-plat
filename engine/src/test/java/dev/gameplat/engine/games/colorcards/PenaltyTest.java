@@ -1,10 +1,15 @@
 package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static dev.gameplat.engine.games.colorcards.ColorCardsRound.Result.*;
@@ -44,7 +49,7 @@ public class PenaltyTest {
     @Test
     public void mixedChainChecksLimitBeforeTakingCardOrOpeningColorChoice() {
         var round = start(List.of(A, B), List.of(RED_TWO, FOUR, SECOND_FOUR, THIRD_FOUR,
-                "green/draw_two/1", BLUE_TWO, "red/1/1", "red/2/1"));
+                "green/draw_two/1", BLUE_TWO, "none/shield/1", "red/2/1", "blue/1/1"));
         play(round, A, RED_TWO);
         assertEquals(REJECTED, play(round, B, "red/2/1"));
         assertEquals(REJECTED, play(round, B, FOUR, BLUE_TWO));
@@ -135,6 +140,57 @@ public class PenaltyTest {
             assertEquals(hand, round.hand(B.seatId()));
             round.verifyOwnership();
         }
+    }
+
+    @Test
+    public void automaticPenaltyUsesOnlyAvailableCardsAndNeverReopens() {
+        // 先手 A 的 61 张牌全是数字牌，B 保留摸四。摸空后只有旧顶牌能回收。
+        var numbers = StandardDeck.cards().stream()
+                .filter(c -> c.kind() == CardKind.NUMBER && !c.id().equals("red/9/1"))
+                .limit(61).map(Card::id).toList();
+        var others = StandardDeck.cards().stream().map(Card::id)
+                .filter(id -> !numbers.contains(id) && !id.equals("red/9/1")).toList();
+        var order = new ArrayList<String>();
+        for (int i = 0; i < others.size(); i++) {
+            order.add(numbers.get(i));
+            order.add(others.get(i));
+        }
+        order.add(numbers.get(numbers.size() - 1));
+        var round = start(List.of(A, B), order.subList(0, 14), order.subList(14, order.size()).toArray(String[]::new));
+        drawAndKeep(round, 107);
+        assertEquals(EFFECT_PENDING, play(round, B, FOUR));
+        var choice = round.current().orElseThrow();
+        var events = new ArrayList<PublicAction.Event>();
+        assertEquals(PLAYED, round.collect(events, () -> round.chooseColor(B.playerId(), choice, RED)));
+        assertEquals(List.of(new CardEffect.ColorChosen(B.seatId(), RED),
+                new CardEffect.PenaltySent(B.seatId(), A.seatId(), CardKind.WILD_DRAW_FOUR, 4),
+                new CardEffect.PenaltyAccepted(A.seatId(), 4), new PublicAction.Recycled(1),
+                new PublicAction.Drew(A.seatId(), 1)), events);
+        assertEquals(0, round.penaltyAmount());
+        assertEquals(B.seatId(), round.current().orElseThrow().seat());
+        assertEquals(REJECTED, round.chooseColor(B.playerId(), choice, RED));
+        assertEquals(62, round.handSize(A.seatId()));
+        round.verifyOwnership();
+    }
+
+    @Test
+    public void automaticPenaltyContinuesThroughNextBlockedSeat() {
+        var order = new ArrayList<String>();
+        for (int n = 0; n < 7; n++) {
+            order.add(n == 0 ? RED_TWO : "red/" + n + "/1");
+            order.add("green/" + n + "/1");
+            order.add("blue/" + n + "/1");
+        }
+        var round = start(List.of(A, B, C), order, "none/shield/1", "red/7/1", "red/8/1");
+        var first = round.current().orElseThrow();
+        assertEquals(PLAYED, play(round, A, RED_TWO));
+        assertEquals(9, round.handSize(B.seatId()));
+        assertEquals(8, round.handSize(C.seatId()));
+        assertEquals(A.seatId(), round.current().orElseThrow().seat());
+        assertEquals(first.number() + 1, round.current().orElseThrow().number());
+        assertEquals(REJECTED, round.acceptPenalty(B.playerId(), first));
+        assertFalse(round.tick());
+        round.verifyOwnership();
     }
 
     // 通过合法操作耗尽牌堆，不直接修改引擎内部状态。

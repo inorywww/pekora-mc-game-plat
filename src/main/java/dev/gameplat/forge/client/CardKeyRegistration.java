@@ -1,0 +1,51 @@
+package dev.gameplat.forge.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.input.CardShortcut;
+import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
+import dev.gameplat.forge.GamePlat;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.IKeyConflictContext;
+import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
+
+@Mod.EventBusSubscriber(modid = GamePlat.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class CardKeyRegistration {
+    private CardKeyRegistration() {}
+
+    private static final IKeyConflictContext MATCH = new IKeyConflictContext() {
+        @Override
+        public boolean isActive() {
+            var mc = Minecraft.getInstance();
+            return mc.screen instanceof ColorCardsScreen && mc.isWindowActive() && mc.getOverlay() == null
+                    && ClientColorCards.expanded() && ClientColorCards.hasActiveMatch();
+        }
+
+        @Override
+        public boolean conflicts(IKeyConflictContext other) {
+            return other == this || other == KeyConflictContext.GUI || other == KeyConflictContext.UNIVERSAL;
+        }
+    };
+
+    @SubscribeEvent
+    public static void register(RegisterKeyMappingsEvent event) {
+        var inspect = bind(event, "inspect", GLFW.GLFW_KEY_LEFT_ALT);
+        var recenter = bind(event, "recenter", GLFW.GLFW_KEY_R);
+        CardShortcut.install(key -> CardShortcut.resolve(
+                !inspect.isUnbound() && inspect.isActiveAndMatches(key),
+                !recenter.isUnbound() && recenter.isActiveAndMatches(key)));
+    }
+
+    private static KeyMapping bind(RegisterKeyMappingsEvent event, String action, int code) {
+        var key = new KeyMapping("key." + GamePlat.MOD_ID + "." + action, MATCH,
+                InputConstants.Type.KEYSYM, code, "key.categories." + GamePlat.MOD_ID);
+        event.register(key);
+        return key;
+    }
+}

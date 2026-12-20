@@ -5,6 +5,7 @@ import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
+import dev.gameplat.common.client.colorcards.screen.CollapsedHint;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.common.network.RoomUpdate;
@@ -38,7 +39,12 @@ public final class RoomClientEvents {
     public static void onWorldUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) ClientLeaderboard.clear();
         if (event.getLevel() instanceof ClientLevel level) {
-            ClientTabletops.unload(level.dimension().location());
+            var dimension = level.dimension().location();
+            ClientTabletops.unload(dimension);
+            ClientColorCards.unload(dimension);
+            if (ClientRoom.current().filter(room -> room.dimension().equals(dimension)).isPresent()) {
+                ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
+            }
         }
     }
 
@@ -100,7 +106,7 @@ public final class RoomClientEvents {
             ClientColorCards.current()
                     .filter(s -> s.dimension().equals(mc.level.dimension().location()))
                     .filter(s -> s.personal().isPresent())
-                    .ifPresent(s -> ColorCardsScreen.drawCollapsedHint(event.getGuiGraphics(), s));
+                    .ifPresent(s -> CollapsedHint.draw(event.getGuiGraphics(), s));
             return;
         }
         if (ClientRoom.expanded()) return;

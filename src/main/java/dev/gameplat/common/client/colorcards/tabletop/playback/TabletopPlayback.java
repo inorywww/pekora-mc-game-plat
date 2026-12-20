@@ -1,14 +1,10 @@
 package dev.gameplat.common.client.colorcards.tabletop.playback;
 
-import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
-import dev.gameplat.common.client.colorcards.tabletop.animation.DrawAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.scene.SceneSampler;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
-import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 
 import java.util.ArrayDeque;
@@ -22,9 +18,10 @@ public final class TabletopPlayback {
     public static final int COMBO_FADE_MS = 300;
     private static final int MAX_DELAY_MS = 3000;
 
-    private record Cue(PlaybackFrame.Batch batch, int action, int event, int count, long start, int duration) {
-        long end() {
-            return start + duration;
+    private record Cue(PlaybackFrame.Batch batch, int action, int event, int count, long start, long end, int duration) {
+        // 以原动画时钟采样，避免压缩播放时截断最后一张牌的飞行。
+        int elapsed(long now) {
+            return (int) ((now - start) * duration / (end - start));
         }
     }
 
@@ -123,33 +120,27 @@ public final class TabletopPlayback {
         expire(now);
         var batch = new PlaybackFrame.Batch(before, view, actions);
         long start = queue.isEmpty() ? now : queue.getLast().end();
+        int natural = PlaybackTiming.duration(actions);
+        long available = MAX_DELAY_MS - (start - now);
+        // 只有包含罚摸的批次允许加速。两倍速仍无法播完时，直接对齐最终快照。
+        if (natural > available && (natural > available * 2 || !PlaybackTiming.hasPenalty(actions))) {
+            queue.clear();
+            banner = null;
+            announce = null;
+            return;
+        }
+        long budget = Math.min(available, natural);
+        long origin = start;
+        int offset = 0;
         for (int i = 0; i < actions.size(); i++) {
             var events = actions.get(i).events();
             for (int j = 0; j < events.size();) {
-                var event = events.get(j);
-                int count = 1;
-                // 同色清空合并清空牌与清除事件，先收拢牌背再盖顶；组合牌相继起飞，不能合并不同请求。
-                if (event instanceof PublicAction.Played played) {
-                    if (j + 1 < events.size() && events.get(j + 1) instanceof PublicAction.Cleared cleared
-                            && cleared.seat() == played.seat()) {
-                        count = 2;
-                    } else {
-                        while (j + count < events.size() && events.get(j + count) instanceof PublicAction.Played) {
-                            count++;
-                        }
-                    }
-                }
-                int duration = cueDuration(events, j, count);
-                var cue = new Cue(batch, i, j, count, start, duration);
-                if (cue.end() - now > MAX_DELAY_MS) {
-                    // 大量自动推进或连续收包时，跳过整段积压，直接展示权威快照。
-                    queue.clear();
-                    banner = null;
-                    announce = null;
-                    return;
-                }
-                queue.addLast(cue);
-                start = cue.end();
+                int count = PlaybackTiming.groupSize(events, j);
+                int duration = PlaybackTiming.cueDuration(events, j, count);
+                offset += duration;
+                long end = origin + offset * budget / natural;
+                queue.addLast(new Cue(batch, i, j, count, start, end, duration));
+                start = end;
                 j += count;
             }
         }
@@ -202,7 +193,7 @@ public final class TabletopPlayback {
         if (cue == null || now < cue.start()) return Optional.empty();
         advanceBanner(cue);
         return Optional.of(new PlaybackFrame(cue.batch(), cue.action(), cue.event(), cue.count(),
-                (int) (now - cue.start()), cue.duration()));
+                cue.elapsed(now), cue.duration()));
     }
 
     private void expire(long now) {
@@ -303,25 +294,5 @@ public final class TabletopPlayback {
                 : TabletopScene.ComboKind.STRAIGHT;
         return Optional.of(new TabletopScene.ComboNotice(
                 kind, first.number(), last.number(), events.size(), last.color(), 1.0f));
-    }
-
-    private static int cueDuration(List<PublicAction.Event> events, int index, int count) {
-        var first = events.get(index);
-        if (count == 2 && first instanceof PublicAction.Played
-                && events.get(index + 1) instanceof PublicAction.Cleared cleared) {
-            return ClearAnimation.duration(cleared.totalRemoved());
-        }
-        return durationMillis(first) + (count - 1) * PlaybackFrame.PLAY_INTERVAL_MS;
-    }
-
-    private static int durationMillis(PublicAction.Event event) {
-        if (event instanceof PublicAction.Drew draw) return DrawAnimation.duration(draw.count());
-        if (event instanceof PublicAction.Played) return 300;
-        if (event instanceof PublicAction.RoundEnded) return 1000;
-        if (event instanceof CardEffect.Reversed || event instanceof LightningEffect.Checked) return 500;
-        if (event instanceof CardEffect.Skipped || event instanceof CardEffect.Shielded
-                || (event instanceof CardEffect.PenaltySent sent && sent.via() == CardKind.SKIP)) return 600;
-        // 提示的余辉可独立延续，不把整个提示时长计入后续动作的等待时间。
-        return 400;
     }
 }

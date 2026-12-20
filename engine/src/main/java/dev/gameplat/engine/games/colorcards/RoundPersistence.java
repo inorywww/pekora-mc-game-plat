@@ -149,9 +149,10 @@ final class RoundPersistence {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                     "Inconsistent drawnChoice with timeout kind: " + openKind.key);
         }
-        PenaltyResponse expectedResponse = state.response();
+        var options = state.responseOptions();
+        PenaltyResponse expectedResponse = options.source();
         // 恢复和正常开窗共用反制候选规则，避免有牌可防时误用无反制短时限。
-        if (expectedResponse != PenaltyResponse.NONE && openKind != state.responseTimeout()) {
+        if (expectedResponse != PenaltyResponse.NONE && openKind != DecisionTimeout.forResponse(options)) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                     "Penalty window conflicts with available defenses");
         }
@@ -200,7 +201,9 @@ final class RoundPersistence {
                     flow.advance(false);
                 }
             }
-            case PREPARING, COLOR, ORDINARY, UNDEFENDED_ORDINARY, LIGHTNING, UNDEFENDED_LIGHTNING -> {}
+            // 旧无解窗口在实际恢复时处理，勿在载入暂停桌时提前罚摸。
+            case UNDEFENDED_ORDINARY, UNDEFENDED_LIGHTNING -> {}
+            case PREPARING, COLOR, ORDINARY, LIGHTNING -> {}
         }
     }
 

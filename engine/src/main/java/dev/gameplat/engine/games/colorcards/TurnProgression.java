@@ -13,19 +13,27 @@ final class TurnProgression {
     }
 
     void applyPenalty(int seat) {
+        drawPenalty(seat);
+        advance(false);
+    }
+
+    private void drawPenalty(int seat) {
         // 一次完成跨牌堆补摸，余牌不足也免除剩余惩罚，不开启摸后选择。
         state.emit(new CardEffect.PenaltyAccepted(seat, state.penalty().amount()));
         state.drawCards(seat, state.penalty().amount(), DrawObserver.Cause.ORDINARY);
         state.clearPenalty();
-        advance(false);
     }
 
     void applyLightning(int seat) {
+        drawLightning(seat);
+        resumeTurn();
+    }
+
+    private void drawLightning(int seat) {
         // 罚摸完成后才让闪电进入可回收区，随后本席仍可能触发正常自动摸牌。
         state.emit(new LightningEffect.Accepted(seat, state.lightning.power()));
         state.drawCards(seat, state.lightning.power(), DrawObserver.Cause.LIGHTNING);
         state.lightning.expire();
-        resumeTurn();
     }
 
     void advance(boolean skipNext) {
@@ -44,22 +52,34 @@ final class TurnProgression {
         state.emit(new LightningEffect.Checked(seat, target, rolled, state.lightning.power()));
     }
 
-    // 当前席位已判定过闪电，仅为自动推进到的新席位判定。
-    void resumeTurn() {
+    private boolean seekDecision() {
         // 被跳过的席位仍要先处理闪电。跨请求或读档后，从当前方向还原出牌席。
         if (state.turns.current().skipped() && state.response() == PenaltyResponse.NONE) {
             state.emit(new CardEffect.Skipped(state.turns.previousSeat(), state.turns.current().seat()));
         }
-        // 自动摸牌算一次有效行动，重新计算僵局；连续多席用循环推进，避免递归。
-        while (state.turns.seekDecision(() -> state.response() != PenaltyResponse.NONE,
-                seat -> state.zones.canDraw() || state.hasPlay(seat), this::checkLightning)) {
+        return state.turns.seekDecision(() -> state.response() != PenaltyResponse.NONE,
+                seat -> state.zones.canDraw() || state.hasPlay(seat), this::checkLightning);
+    }
+
+    // 当前席位已判定过闪电，仅为自动推进到的新席位判定。
+    void resumeTurn() {
+        while (seekDecision()) {
             int seat = state.turns.current().seat();
-            PenaltyResponse source = state.response();
-            if (source != PenaltyResponse.NONE || state.hasPlay(seat)) {
-                state.decisions.open(seat, state.responseTimeout());
-                return;
+            var options = state.responseOptions();
+            if (options.source() == PenaltyResponse.LIGHTNING && !options.hasDefense()) {
+                // 闪电不消耗回合。留在本席，按罚摸后的手牌重新判断反制或执行跳过。
+                drawLightning(seat);
+                continue;
             }
-            state.drawCards(seat, 1, DrawObserver.Cause.FORCED);
+            // 普通罚摸和自动摸牌均消耗本席回合，不创建中间令牌。
+            if (options.source() == PenaltyResponse.ORDINARY && !options.hasDefense()) {
+                drawPenalty(seat);
+            } else if (options.source() != PenaltyResponse.NONE || state.hasPlay(seat)) {
+                state.decisions.open(seat, DecisionTimeout.forResponse(options));
+                return;
+            } else {
+                state.drawCards(seat, 1, DrawObserver.Cause.FORCED);
+            }
             state.turns.advance(false);
             checkLightning();
         }

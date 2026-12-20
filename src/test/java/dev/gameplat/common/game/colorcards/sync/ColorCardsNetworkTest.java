@@ -13,6 +13,8 @@ import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
@@ -156,10 +158,12 @@ public class ColorCardsNetworkTest {
         assertTrue(session.chooseColor(HOST,
                 colorSnap.personal().orElseThrow().decision().orElseThrow().token(), CardColor.RED).accepted());
 
-        // GUEST 接受 +4，HOST 连出 5 张顺子剩 1 张触发报单，核对报单序号与玩家编码。
-        assertTrue(session.act(GUEST,
-                session.view(GUEST).personal().orElseThrow().decision().orElseThrow().token(),
-                Action.ACCEPT_PENALTY).accepted());
+        // GUEST 无反制，选色后直接收到罚摸结果，不应拿到接受按钮。
+        var guest = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, GUEST)), Panel.KEEP))
+                .update().snapshot().orElseThrow().personal().orElseThrow();
+        assertEquals(11, guest.hand().size());
+        assertTrue(guest.decision().isEmpty());
         assertTrue(session.play(HOST,
                 session.view(HOST).personal().orElseThrow().decision().orElseThrow().token(),
                 List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")).announceOne());
@@ -183,8 +187,13 @@ public class ColorCardsNetworkTest {
         assertTrue(settledSnap.personal().isEmpty());
         assertTrue(settledSnap.settlement().isPresent());
         var actions = session.drainFrame().actions();
-        assertEquals(6, actions.size());
-        var last = actions.get(5).events();
+        assertEquals(5, actions.size());
+        // 选色与无解罚摸属于同一次操作，动画仍按事件顺序播放。
+        assertEquals(List.of(new CardEffect.ColorChosen(tok.seat(), CardColor.RED),
+                new CardEffect.PenaltySent(tok.seat(), guest.seat(), CardKind.WILD_DRAW_FOUR, 4),
+                new CardEffect.PenaltyAccepted(guest.seat(), 4),
+                new PublicAction.Drew(guest.seat(), 4)), actions.get(1).events());
+        var last = actions.get(actions.size() - 1).events();
         assertTrue(last.get(last.size() - 1) instanceof PublicAction.RoundEnded);
 
         // 空更新清除包往返。

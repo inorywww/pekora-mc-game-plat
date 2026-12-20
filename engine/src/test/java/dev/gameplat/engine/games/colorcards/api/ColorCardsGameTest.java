@@ -295,9 +295,9 @@ public class ColorCardsGameTest {
 
     @Test
     public void departurePauseAndTimeoutInvalidatePrivateOptions() {
-        var game = start("none/lightning/1", "red/7/1");
+        var game = start("none/lightning/1", "none/shield/1");
         game.play(A, decision(game, A).token(), List.of("none/lightning/1"));
-        assertEquals(Set.of(ACCEPT_LIGHTNING), decision(game, B).actions());
+        assertEquals(Set.of(PLAY, ACCEPT_LIGHTNING), decision(game, B).actions());
         game.updatePresence(B, Presence.OFFLINE);
         assertTrue(game.view(B).personal().isEmpty());
         game.updatePresence(A, Presence.AWAY);
@@ -308,7 +308,7 @@ public class ColorCardsGameTest {
         assertTrue(game.view(B).personal().orElseThrow().decision().isEmpty());
         assertFalse(game.resume(WATCHER));
         assertTrue(game.resume(B));
-        now += 2000;
+        now += 10_000;
         assertTrue(game.view(B).personal().orElseThrow().decision().isEmpty());
         var strike = game.tickWithEvents();
         assertTrue(strike.advanced());

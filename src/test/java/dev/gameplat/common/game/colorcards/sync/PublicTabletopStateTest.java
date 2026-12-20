@@ -107,7 +107,8 @@ public class PublicTabletopStateTest {
         assertEquals(3, target.chairIndex());
         assertEquals(Optional.of(B), target.operator());
         play(session, B, "none/shield/1");
-        assertEquals(new PublicTurn(10, false, false, 2, Optional.empty()), join(session).turn().orElseThrow());
+        // 唯一的护盾已抵消闪电，普通 +2 当场结算并转回 A。
+        assertEquals(new PublicTurn(20, false, false, 0, Optional.empty()), join(session).turn().orElseThrow());
     }
 
     @Test

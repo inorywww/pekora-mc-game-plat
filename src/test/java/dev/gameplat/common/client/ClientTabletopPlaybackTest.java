@@ -5,6 +5,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
@@ -167,6 +168,26 @@ public class ClientTabletopPlaybackTest {
         assertTrue(ClientTabletops.at(WORLD, A).isPresent());
         send(8, A, view(1, 0, Phase.SETTLED));
         assertTrue(ClientTabletops.sceneAt(WORLD, A, 1100).isEmpty());
+    }
+
+    @Test
+    public void penaltyCompressionStopsAtDoubleSpeedAndPreservesAnimationTime() {
+        var before = view(1, 7, Phase.PLAYING);
+        var latest = view(1, 8, Phase.PLAYING);
+        var penalty = new PublicAction(List.of(new CardEffect.PenaltyAccepted(10, 2), new Drew(10, 2)));
+        send(1, A, before);
+        // 8 段共 6400 ms，超出两倍速上限。丢弃动画后下一批可以正常播放。
+        send(2, A, latest, penalty, penalty, penalty, penalty, penalty, penalty, penalty, penalty);
+        assertTrue(ClientTabletops.playbackAt(WORLD, A, 0).isEmpty());
+        assertSame(latest, ClientTabletops.at(WORLD, A).orElseThrow());
+        // 7 段罚摸和一次 400 ms 摸牌合计 6000 ms，恰好压到 3000 ms。
+        var drawTwo = new PublicAction(List.of(new Drew(10, 2)));
+        send(3, A, latest, penalty, penalty, penalty, penalty, penalty, penalty, penalty, drawTwo);
+        var last = ClientTabletops.playbackAt(WORLD, A, 2999).orElseThrow();
+        assertEquals(7, last.actionIndex());
+        assertEquals(398, last.elapsedMillis());
+        assertEquals(400, last.durationMillis());
+        assertTrue(ClientTabletops.playbackAt(WORLD, A, 3000).isEmpty());
     }
 
     @Test

@@ -6,6 +6,8 @@ import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
 
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,7 +36,7 @@ public final class HandSelection {
 
     @Nullable private UUID tableId;
     @Nullable private UUID roundId;
-    private long decisionNumber = -1L;
+    @Nullable private Token token;
     private final List<String> selectedIds = new ArrayList<>();
 
     public boolean hasSelection() {
@@ -52,18 +54,14 @@ public final class HandSelection {
     /** 每次收到新快照或渲染前同步，换桌、换局、决策窗口变动或手牌移除时自动清理失效选择。 */
     public void sync(@Nullable ColorCardsSnapshot snapshot) {
         if (snapshot == null || snapshot.personal().isEmpty() || snapshot.table().isEmpty()) {
-            resetContext(null, null, -1L);
+            resetContext(null, null, null);
             return;
         }
         var personal = snapshot.personal().get();
-        long nextNumber = personal.decision().map(d -> d.token().number()).orElse(-1L);
+        Token next = personal.decision().map(Decision::token).orElse(null);
         if (!snapshot.tableId().equals(tableId) || !snapshot.roundId().equals(roundId)
-                || nextNumber != decisionNumber) {
-            resetContext(snapshot.tableId(), snapshot.roundId(), nextNumber);
-            return;
-        }
-        if (nextNumber < 0) {
-            selectedIds.clear();
+                || next == null || next.seat() != personal.seat() || !next.equals(token)) {
+            resetContext(snapshot.tableId(), snapshot.roundId(), next);
             return;
         }
         Set<String> inHand = new HashSet<>();
@@ -71,10 +69,10 @@ public final class HandSelection {
         selectedIds.removeIf(id -> !inHand.contains(id));
     }
 
-    private void resetContext(@Nullable UUID tableId, @Nullable UUID roundId, long decisionNumber) {
+    private void resetContext(@Nullable UUID tableId, @Nullable UUID roundId, @Nullable Token token) {
         this.tableId = tableId;
         this.roundId = roundId;
-        this.decisionNumber = decisionNumber;
+        this.token = token;
         selectedIds.clear();
     }
 

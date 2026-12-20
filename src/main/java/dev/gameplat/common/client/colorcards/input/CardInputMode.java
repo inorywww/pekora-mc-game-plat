@@ -1,0 +1,67 @@
+package dev.gameplat.common.client.colorcards.input;
+
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
+import dev.gameplat.engine.games.colorcards.DecisionTimeout;
+
+import javax.annotation.Nullable;
+import java.util.UUID;
+
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.CHOOSE_COLOR;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.PLAY;
+
+/** 只判断当前界面需要的输入模式，不读取按键、不移动鼠标，也不根据动画推算回合。 */
+public enum CardInputMode {
+    VANILLA, FREE_LOOK, INSPECT, POINTER;
+
+    /**
+     * foreground 表示牌局界面已展开、在前台且窗口有焦点。
+     * INSPECT 只允许查看和公共操作。POINTER 也可能用于弹窗，不能据此授权出牌。
+     */
+    public static CardInputMode resolve(@Nullable ColorCardsSnapshot snapshot, UUID viewer,
+                                        boolean foreground, boolean managementOpen, boolean inspectHeld) {
+        if (!foreground || snapshot == null) return VANILLA;
+        if (snapshot.settlement().isPresent()) return POINTER;
+        if (snapshot.table().isEmpty()) return VANILLA;
+        if (managementOpen || needsPlayerInput(snapshot, viewer)) return POINTER;
+        return inspectHeld ? INSPECT : FREE_LOOK;
+    }
+
+    /** 收起后只提示本人能操作的限时决策，暂停恢复和结算没有倒计时。 */
+    public static float collapsedProgress(ColorCardsSnapshot snapshot, UUID viewer) {
+        var table = snapshot.table().orElse(null);
+        if (table == null || table.paused() || !needsPlayerInput(snapshot, viewer)) return 0;
+        var decision = snapshot.personal().orElseThrow().decision().orElseThrow();
+        return Math.min(1f, (float) table.remainingMillis() / DecisionTimeout.durationMillis(decision.actions()));
+    }
+
+    private static boolean needsPlayerInput(ColorCardsSnapshot snapshot, UUID viewer) {
+        var personal = snapshot.personal().orElse(null);
+        if (personal == null || !isSeated(snapshot, viewer, personal.seat())) return false;
+        var table = snapshot.table().orElseThrow();
+        if (table.paused()) return snapshot.manage().canResume();
+
+        // 发牌和自动推进期间也可能轮到本席，只有本局本席的可操作窗口才唤出指针。
+        var decision = personal.decision().orElse(null);
+        if (decision == null || table.actingSeat() != personal.seat() || table.remainingMillis() <= 0) return false;
+        var token = decision.token();
+        return token.roundId().equals(snapshot.roundId()) && token.seat() == personal.seat()
+                && token.number() > 0 && hasChoice(decision);
+    }
+
+    private static boolean isSeated(ColorCardsSnapshot snapshot, UUID viewer, int seatId) {
+        for (var seat : snapshot.seats()) {
+            if (seat.seat() == seatId) {
+                return seat.status() == SeatStatus.SEATED && viewer.equals(seat.playerId().orElse(null));
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasChoice(Decision decision) {
+        // 普通出牌、反制和反转奖励都提供 PLAY。旧版仅接受惩罚的窗口无需点击。
+        if (decision.actions().contains(CHOOSE_COLOR)) return !decision.colorChoices().isEmpty();
+        return decision.actions().contains(PLAY) && !decision.playable().isEmpty();
+    }
+}

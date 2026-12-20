@@ -84,17 +84,22 @@ public class DecisionTimeoutTest {
     }
 
     @Test
-    public void consecutiveSourcesRecheckNewCardsAndEachGetTheirOwnTimer() {
+    public void onlyNewlyDrawnDefenseOpensTheOrdinaryTimer() {
         for (boolean newDefense : List.of(false, true)) {
             var round = timed(() -> now, List.of(A, B, C), List.of(BOLT, TWO, "green/0/1"),
                     TOP, List.of(BLUE, RED), newDefense ? SHIELD : "blue/5/1", "green/5/1", "yellow/5/1");
             play(round, A, BOLT);
             play(round, B, TWO);
-            assertTrue(round.awaitingLightning());
-            expire(round, 2000);
-            assertEquals(PenaltyResponse.ORDINARY, round.response());
-            assertEquals(10, round.hand(C.seatId()).size());
-            expire(round, newDefense ? 15000 : 2000);
+            assertFalse(round.awaitingLightning());
+            assertEquals(0, round.lightningPower());
+            if (newDefense) {
+                assertEquals(PenaltyResponse.ORDINARY, round.response());
+                assertEquals(10, round.hand(C.seatId()).size());
+                expire(round, 15000);
+            } else {
+                assertEquals(PenaltyResponse.NONE, round.response());
+                assertFalse(round.tick());
+            }
             assertEquals(12, round.hand(C.seatId()).size());
             assertEquals(A.seatId(), round.turn().seat());
             round.verifyOwnership();

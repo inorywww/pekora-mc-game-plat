@@ -241,16 +241,12 @@ public final class ColorCardsSession {
 
     public boolean updatePresence(UUID playerId, Presence state) {
         if (settled) return false;
-        boolean changed = game.updatePresence(playerId, state);
-        if (changed) onDirty.run();
-        return changed;
+        return finishPresenceChange(game.updatePresence(playerId, state));
     }
 
     public boolean resume(UUID playerId) {
         if (settled) return false;
-        boolean changed = game.resume(playerId);
-        if (changed) onDirty.run();
-        return changed;
+        return finishPresenceChange(game.resume(playerId));
     }
 
     public boolean yieldSeat(UUID actor) {
@@ -267,11 +263,16 @@ public final class ColorCardsSession {
     public boolean takeOverSeat(int seat, UUID newOperator, String name, boolean allowOfflineReplacement) {
         if (settled) return false;
         boolean changed = game.takeOverSeat(seat, newOperator, allowOfflineReplacement);
-        if (changed) {
-            if (name != null && !name.isBlank()) playerNames.put(newOperator, name);
-            onDirty.run();
-        }
-        return changed;
+        if (changed && name != null && !name.isBlank()) playerNames.put(newOperator, name);
+        return finishPresenceChange(changed);
+    }
+
+    private boolean finishPresenceChange(boolean changed) {
+        if (!changed) return false;
+        // 恢复旧无解惩罚可能连续自动摸牌直至僵局。用恢复后的快照同步，不重播旧动作。
+        checkSettled();
+        onDirty.run();
+        return true;
     }
 
     private void checkSettled() {

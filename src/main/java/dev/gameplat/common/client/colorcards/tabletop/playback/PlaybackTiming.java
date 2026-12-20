@@ -1,0 +1,75 @@
+package dev.gameplat.common.client.colorcards.tabletop.playback;
+
+import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
+import dev.gameplat.common.client.colorcards.tabletop.animation.DrawAnimation;
+import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.LightningEffect;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+
+import java.util.List;
+
+/** 估算整批时长与实际排队使用相同的分组和节奏。 */
+final class PlaybackTiming {
+    private PlaybackTiming() {}
+
+    static boolean hasPenalty(List<PublicAction> actions) {
+        for (var action : actions) {
+            for (var event : action.events()) {
+                if (event instanceof LightningEffect.Accepted || event instanceof CardEffect.PenaltyAccepted) return true;
+            }
+        }
+        return false;
+    }
+
+    static int duration(List<PublicAction> actions) {
+        int total = 0;
+        for (var action : actions) {
+            var events = action.events();
+            for (int i = 0; i < events.size();) {
+                int count = groupSize(events, i);
+                total += cueDuration(events, i, count);
+                i += count;
+            }
+        }
+        return total;
+    }
+
+    static int groupSize(List<PublicAction.Event> events, int index) {
+        var event = events.get(index);
+        int count = 1;
+        // 同色清空合并清空牌与清除事件，先收拢牌背再盖顶；组合牌相继起飞，不能合并不同请求。
+        if (event instanceof PublicAction.Played played) {
+            if (index + 1 < events.size() && events.get(index + 1) instanceof PublicAction.Cleared cleared
+                    && cleared.seat() == played.seat()) {
+                count = 2;
+            } else {
+                while (index + count < events.size() && events.get(index + count) instanceof PublicAction.Played) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    static int cueDuration(List<PublicAction.Event> events, int index, int count) {
+        var first = events.get(index);
+        if (count == 2 && first instanceof PublicAction.Played
+                && events.get(index + 1) instanceof PublicAction.Cleared cleared) {
+            return ClearAnimation.duration(cleared.totalRemoved());
+        }
+        return durationMillis(first) + (count - 1) * PlaybackFrame.PLAY_INTERVAL_MS;
+    }
+
+    private static int durationMillis(PublicAction.Event event) {
+        if (event instanceof PublicAction.Drew draw) return DrawAnimation.duration(draw.count());
+        if (event instanceof PublicAction.Played) return 300;
+        if (event instanceof PublicAction.RoundEnded) return 1000;
+        if (event instanceof CardEffect.Reversed || event instanceof LightningEffect.Checked) return 500;
+        if (event instanceof CardEffect.Skipped || event instanceof CardEffect.Shielded
+                || (event instanceof CardEffect.PenaltySent sent && sent.via() == CardKind.SKIP)) return 600;
+        // 提示的余辉可独立延续，不把整个提示时长计入后续动作的等待时间。
+        return 400;
+    }
+}

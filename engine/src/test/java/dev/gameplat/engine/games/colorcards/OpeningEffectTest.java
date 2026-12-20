@@ -39,7 +39,7 @@ public class OpeningEffectTest {
         assertEquals(ACCEPTED, round.acceptPenalty(A.playerId(), round.current().orElseThrow()));
         assertEquals(9, round.hand(A.seatId()).size());
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
-        var reflect = withOpening(members, List.of("red/reverse/1"), "red/draw_two/1");
+        var reflect = withOpening(members, List.of("red/reverse/1", "blue/1/1", "none/shield/1"), "red/draw_two/1");
         assertEquals(EFFECT_PENDING, play(reflect, A, "red/reverse/1"));
         assertEquals(C.seatId(), reflect.current().orElseThrow().seat());
         assertEquals(2, reflect.penaltyAmount());

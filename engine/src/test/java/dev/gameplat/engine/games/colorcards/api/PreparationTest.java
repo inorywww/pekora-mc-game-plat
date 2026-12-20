@@ -3,6 +3,7 @@ package dev.gameplat.engine.games.colorcards.api;
 import dev.gameplat.engine.games.colorcards.ColorCardsGame;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.PenaltyAccepted;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
 import dev.gameplat.engine.room.GameRoom.Member;
@@ -62,13 +63,22 @@ public class PreparationTest {
             var game = start(defended ? "none/shield/1" : "blue/0/1", "red/draw_two/1");
             assertEquals(0, game.view(null).table().orElseThrow().penalty());
             now = 60000;
-            assertTrue(game.tickWithEvents().action().events().isEmpty());
+            var events = game.tickWithEvents().action().events();
             assertFalse(game.preparing());
+            if (!defended) {
+                assertEquals(List.of(new PenaltyAccepted(8, 2), new Drew(8, 2)), events);
+                assertEquals(9, game.view(A).personal().orElseThrow().hand().size());
+                assertTrue(game.view(A).personal().orElseThrow().decision().isEmpty());
+                assertEquals(30_000L, game.view(B).table().orElseThrow().remainingMillis());
+                assertFalse(game.tick());
+                continue;
+            }
+            assertTrue(events.isEmpty());
             var view = game.view(A);
             var decision = view.personal().orElseThrow().decision().orElseThrow();
             assertTrue(decision.actions().contains(ACCEPT_PENALTY));
             assertEquals(2, view.table().orElseThrow().penalty());
-            long duration = defended ? 15000 : 2000;
+            long duration = 15000;
             assertEquals(duration, view.table().orElseThrow().remainingMillis());
             now += duration - 1;
             assertFalse(game.tick());

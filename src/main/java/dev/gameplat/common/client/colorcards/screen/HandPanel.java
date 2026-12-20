@@ -14,17 +14,15 @@ import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 import java.util.Optional;
-import java.util.Set;
 
 import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
 
 final class HandPanel {
     private final HandReorder handReorder = new HandReorder();
     private final HandDeparture handDeparture = new HandDeparture();
+    private final CardInspection inspection = new CardInspection();
     private int scrollOffset;
 
     record Sample(HandArrival.Frame frame, HandReorder.Context context, String hoveredCardId, long now) {}
@@ -45,7 +43,7 @@ final class HandPanel {
         return new Sample(handFrame, handContext, hoveredCardId, now);
     }
 
-    void draw(GuiGraphics g, Font font, int width, int height, Sample sample) {
+    void draw(GuiGraphics g, Font font, int width, int height, Sample sample, boolean inspecting) {
         var handFrame = sample.frame();
         var handLayout = handFrame.layout();
         var hoveredCardId = sample.hoveredCardId();
@@ -63,7 +61,7 @@ final class HandPanel {
             if (visual.alpha() <= 0.01f) continue;
             boolean hovered = slot.card().id().equals(hoveredCardId);
             CardFaceRenderer.drawCard(g, font, slot.card(), slot.x(), slot.y(), slot.width(), slot.height(),
-                    slot.interactive(), slot.selected(), slot.orderNumber(), hovered,
+                    inspecting || slot.interactive(), slot.selected(), slot.orderNumber(), hovered,
                     visual.alpha(), visual.highlight());
         }
         for (var ghost : departingGhosts) {
@@ -71,29 +69,30 @@ final class HandPanel {
                     ghost.width(), ghost.height(), true, false, 0, false, ghost.alpha(), 0.0f);
         }
         g.disableScissor();
+        if (inspecting) inspection.draw(g, font, sample);
+        else inspection.reset();
 
         if (handLayout.canScroll()) {
-            Component scrollHint = Component.translatable("gui.pekora_game_plat.color_cards.scroll_hint");
-            g.drawCenteredString(font, scrollHint, width / 2, height - 10, TEXT_MUTED);
+            int y = handLayout.baseY() + CardHandLayout.CARD_HEIGHT / 2 - 4;
+            if (handLayout.scrollOffset() > 0) g.drawCenteredString(font, "<", 6, y, TEXT_GOLD);
+            if (handLayout.scrollOffset() < handLayout.maxScroll()) g.drawCenteredString(font, ">", width - 6, y, TEXT_GOLD);
         }
     }
 
-    void scroll(int width, int height, double delta) {
-        var snapshotOpt = ClientColorCards.current();
-        if (snapshotOpt.isEmpty() || snapshotOpt.get().personal().isEmpty()) return;
-        var hand = snapshotOpt.get().personal().get().hand();
-        var layout = CardHandLayout.compute(width, height, hand, java.util.Map.of(), Set.of(), scrollOffset);
-        if (layout.canScroll()) {
-            int previous = layout.scrollOffset();
-            int next = Mth.clamp(previous - (int) Math.signum(delta) * 24, 0, layout.maxScroll());
-            scrollOffset = next;
-            int dx = previous - next;
-            handReorder.shiftHorizontal(dx);
-            handDeparture.shiftHorizontal(dx);
-        }
+    boolean page(CardHandLayout layout, double x, double y) {
+        int next = layout.pageAt(x, y);
+        if (next == scrollOffset) return false;
+        int dx = scrollOffset - next;
+        scrollOffset = next;
+        handReorder.shiftHorizontal(dx);
+        handDeparture.shiftHorizontal(dx);
+        inspection.reset();
+        return true;
     }
 
     void reset() {
+        inspection.reset();
+        scrollOffset = 0;
         handReorder.reset();
         handDeparture.reset();
     }
