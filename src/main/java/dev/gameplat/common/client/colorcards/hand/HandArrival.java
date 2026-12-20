@@ -134,7 +134,7 @@ public final class HandArrival {
         if (elapsed >= HIGHLIGHT_MS) return 0.0f;
         if (elapsed <= HOLD_MS) return 1.0f;
         double fadeT = (double) (elapsed - HOLD_MS) / (HIGHLIGHT_MS - HOLD_MS);
-        return (float) (1.0 - smoothstep(fadeT));
+        return (float) (1.0 - HandTiming.smoothstep(fadeT));
     }
 
     public boolean hasActiveHighlights(long nowMillis) {
@@ -154,9 +154,5 @@ public final class HandArrival {
 
     private static float clamp01(float value) {
         return Math.max(0.0f, Math.min(1.0f, value));
-    }
-
-    private static double smoothstep(double t) {
-        return t * t * (3.0 - 2.0 * t);
     }
 }

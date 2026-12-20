@@ -2,15 +2,13 @@ package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.forge.network.ColorCardsNetwork;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -22,23 +20,19 @@ public final class RoomPanelScreen extends Screen {
     private final Consumer<RoomView> sendAction;
     private final Runnable stopWatching;
     private boolean leaderboard;
-    private boolean looking;
-    private boolean waitingForRelease;
-    private double lastX, lastY;
-    private String pendingChat;
+    private final TableInput input = new TableInput();
+    private final Runnable requestLeaderboard;
 
-    public RoomPanelScreen(Consumer<RoomView> sendAction, Runnable stopWatching) {
+    public RoomPanelScreen(Consumer<RoomView> sendAction, Runnable stopWatching, Runnable requestLeaderboard) {
         super(Component.translatable("game.pekora_game_plat.color_cards"));
         this.sendAction = sendAction;
         this.stopWatching = stopWatching;
+        this.requestLeaderboard = requestLeaderboard;
     }
 
     @Override
     protected void init() {
-        releaseCursor();
-        // 服务器回包时，打开面板的右键可能仍未松开。只接受下一次独立按下。
-        waitingForRelease = GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),
-                GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+        input.init(minecraft);
     }
 
     @Override
@@ -72,16 +66,7 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        var options = minecraft.options;
-        if (options.keyInventory.matches(key, scan)) {
-            minecraft.setScreen(new InventoryScreen(minecraft.player));
-        } else if (options.keyChat.matches(key, scan) || options.keyCommand.matches(key, scan)) {
-            // 等打开键的字符事件处理完再显示聊天，避免把 T 或第二个 / 输入聊天框。
-            pendingChat = options.keyCommand.matches(key, scan) ? "/" : "";
-        } else {
-            return super.keyPressed(key, scan, modifiers);
-        }
-        return true;
+        return input.openVanillaScreen(minecraft, key, scan) || super.keyPressed(key, scan, modifiers);
     }
 
     @Override
@@ -92,72 +77,40 @@ public final class RoomPanelScreen extends Screen {
             }
             return true;
         }
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !looking && !waitingForRelease) {
+        if (!input.consume(minecraft, x, y, button)) {
             // 本地不提前收起面板；以服务端确认后的 RoomUpdate 为准。
             ClientRoom.current().ifPresent(room -> {
                 var box = RoomPanelLayout.fit(width, height, room.capacity());
                 if (room.game().equals(ColorCards.GAME.id()) && box.onLeaderboard(x, y)) {
                     leaderboard = true;
-                    ColorCardsNetwork.requestLeaderboard();
+                    requestLeaderboard.run();
                 } else if (box.onButton(x, y)) {
                     sendAction.accept(room);
                 }
             });
-        }
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && !waitingForRelease && !looking) {
-            looking = true;
-            lastX = x;
-            lastY = y;
-            // 保持 Screen 在前台，避免右键穿透为放方块、换座或再次打开桌子。
-            GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_DISABLED);
         }
         return true;
     }
 
     @Override
     public void mouseMoved(double x, double y) {
-        if (!looking || minecraft.player == null) return;
-        var window = minecraft.getWindow();
-        double sensitivity = minecraft.options.sensitivity().get() * 0.6 + 0.2;
-        double gain = 8 * sensitivity * sensitivity * sensitivity;
-        // Screen 坐标已按原版 GUI 缩放；环顾用窗口位移，不使用面板自身的绘制倍率。
-        double dx = (x - lastX) * window.getScreenWidth() / width;
-        double dy = (y - lastY) * window.getScreenHeight() / height;
-        lastX = x;
-        lastY = y;
-        minecraft.player.turn(dx * gain, dy * gain * (minecraft.options.invertYMouse().get() ? -1 : 1));
+        input.move(minecraft, width, height, x, y);
     }
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-            waitingForRelease = false;
-            releaseCursor();
-        }
+        input.release(minecraft, button);
         return true;
     }
 
     @Override
     public void tick() {
-        if (!minecraft.isWindowActive()) releaseCursor();
-        if (waitingForRelease && GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),
-                GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_RELEASE) waitingForRelease = false;
-        if (pendingChat != null) {
-            var chat = new ChatScreen(pendingChat);
-            pendingChat = null;
-            minecraft.setScreen(chat);
-        }
+        input.tick(minecraft);
     }
 
     @Override
     public void removed() {
         if (leaderboard) ClientLeaderboard.clear();
-        releaseCursor();
-    }
-
-    private void releaseCursor() {
-        if (!looking) return;
-        looking = false;
-        GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+        input.releaseCursor(minecraft);
     }
 }

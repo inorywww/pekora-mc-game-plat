@@ -53,12 +53,7 @@ public final class ColorEffects {
             for (int i = 0; i < segments; i++) {
                 double a0 = start + span * i / segments;
                 double a1 = start + span * (i + 1) / segments;
-                flatQuad(frame, out, light, overlay,
-                        center.x + Math.cos(a0) * innerR, center.y, center.z + Math.sin(a0) * innerR,
-                        center.x + Math.cos(a0) * outerR, center.y, center.z + Math.sin(a0) * outerR,
-                        center.x + Math.cos(a1) * outerR, center.y, center.z + Math.sin(a1) * outerR,
-                        center.x + Math.cos(a1) * innerR, center.y, center.z + Math.sin(a1) * innerR,
-                        color, color);
+                horizontalSector(frame, out, light, overlay, center, innerR, outerR, a0, a1, color);
             }
         }
     }

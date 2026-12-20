@@ -46,7 +46,7 @@
 
 #### R7～R9 界面与 MC 公共层
 
-- [ColorCardsScreen](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 管理界面生命周期和事件转发。[输入](src/main/java/dev/gameplat/common/client/colorcards/input)负责右键环顾和 Esc 处理顺序。管理确认先于结算、旁观、清空选择和收起。HandPanel.sample 同时服务于绘制和点击，按当前动画时间定位手牌。
+- [ColorCardsScreen](src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 管理界面生命周期和事件转发。房间和牌局共用 [TableInput](src/main/java/dev/gameplat/common/client/TableInput.java) 处理右键环顾、背包和聊天。[四色牌输入](src/main/java/dev/gameplat/common/client/colorcards/input)负责 Esc 顺序。管理确认先于结算、旁观、清空选择和收起。HandPanel.sample 同时服务于绘制和点击，按当前动画时间定位手牌。
 - [会话和权限](src/main/java/dev/gameplat/common/game/colorcards/session)维护对局与待分发动作。每桌每刻通过 drainFrame 一次取走公开动作与开局标志。公开桌面和按接收者裁剪的快照放在 [view](src/main/java/dev/gameplat/common/game/colorcards/view)。编解码器只依赖视图和规则数据。跨包测试使用测试目录下的 SessionFixture 和 AccountingFixture。
 - [桌子](src/main/java/dev/gameplat/common/world/table)通过 TableSeats.Chair 查询朝向，通过 TableMount 跟踪乘客和清理实体。[座椅](src/main/java/dev/gameplat/common/world/seat)处理挂载与换座，成功后回调[房间](src/main/java/dev/gameplat/common/world/room)。RoomViews 管理订阅，MatchPanels 保存按连接、按桌生效的待处理面板请求。FurnitureRegistry 传入座椅实体类型、入座和查桌入口，RoomViews 不依赖 Forge 注册类。
 
@@ -66,7 +66,8 @@
 3. **R7 输入**。ColorCardsScreen 保留 Minecraft 生命周期和事件转发，分离绘制与按键处理。同一份手牌布局用于显示和命中判定，保留选牌顺序、确认及关闭记录的生命周期。5.3 再改变输入行为。
 4. **R8～R9 服务端**。ColorCardsStatsNbt 随战绩读写迁移。ColorCardsSession 的测试时钟入口及桌面投影存在包级访问，先明确同步需要的只读数据。TabletopUpdate 与 PublicActionCodec、PublicEventCodec 联动。RoomViews 和 ChairInteraction 双向引用，TableSeats 同时识别桌椅方块，先明确座位变更通知和空间查询入口再拆包。保留损坏存档保护及同队校验。
 5. **R10～R11 引擎**。PublicAction.Event 是密封接口，当前无命名 Java 模块，直接实现 CardEffect、LightningEffect 必须和接口同包迁移。R1 时 LightningEffect 读取 Lightning 的包内常量，PublicTurn、PublicPiles 和 RoundViews 读取回合内部状态。迁移时先分离视图数据与组装逻辑。保留单一回合状态，避免复制可变牌堆。脚本 `scripts/colorcards/compare` 同时编译历史和当前引擎，StrategyComparison 与 current/DrawTracker 依赖包内 ColorCardsRound、RoundDecisions、RoundOpening 等。保留同包适配或按版本分开适配，不能改历史基线来消除差异。用 `bash scripts/colorcards/compare` 复查。
-6. **跨层检查**。R1 基线中 engine 未发现引用 MC、Forge 或 common。common 中 CardTextures、ColorCardsStatsData 引用 GamePlat，RoomPanelScreen 调用 ColorCardsNetwork，RoomViews 引用 SeatRegistry（R9 已移除这项依赖）。迁移时检查这些反向依赖，优先通过现有平台入口传入必要能力。Forge 的 RoomNetwork 和 ColorCardsNetwork 有客户端处理入口，现有 AnimationDeterminismAndIsolationTest 明确排除这两个类。不得扩大排除范围来绕过测试，R13 另验独立服启动。
+6. **跨层检查**。R12 将 [GameDefinition](engine/src/main/java/dev/gameplat/engine/GameDefinition.java) 放在 GameId 同层，规则和注册表都依赖定义。房间通过回调请求榜单。Forge 路由只依赖消息和接收接口，[ClientNetworkRegistration](src/main/java/dev/gameplat/forge/client/ClientNetworkRegistration.java) 在客户端初始化时安装接收逻辑。[PackageBoundaryTest](src/test/java/dev/gameplat/PackageBoundaryTest.java) 检查引擎和非客户端字节码，两个网络入口均纳入检查。R13 已验证干净构建后的开发独立服和简中双端。
+   - 注册、网络、CardTextures 和 ColorCardsStatsData 保留对 GamePlat.MOD_ID 的常量引用。检查包循环时需区分 javac 保留的常量池引用与实际方法调用，避免为消除静态引用而复制模组 ID。
 
 ## 2. 注册与新增游戏
 

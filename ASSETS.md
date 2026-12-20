@@ -50,6 +50,8 @@
 
 [CardMotion](src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/CardMotion.java) 按桌心局部坐标沿抛物弧线（弧高 0.23 格）驱动发牌、单张摸牌、出牌翻面、清空牌背收拢与 400 毫秒洗牌成叠 180° 翻回角落，均复现 `ThinCardModel` 牌背与牌面几何，所有顶点保持在 `TableBlockEntity.tabletopBounds`（1.75 格上界）内，无新增外部素材。修改弧高或翻面曲线需重新编译并运行 `CardMotionTest` / `RecycleAnimationTest`。
 
+替换桌面提示文字时，普通提示和惩罚提示共用 [NoticeRenderer.drawLabel](src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java)。护盾与换色圆环共用 [EffectGeometry](src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/EffectGeometry.java) 的扇区绘制。手牌动画的公共时间计算在 [HandTiming](src/main/java/dev/gameplat/common/client/colorcards/hand/HandTiming.java)。这些入口沿用程序绘制和原有资源，无新增素材。
+
 [DrawAnimation](src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/DrawAnimation.java) 复用双面牌背与扇面槽位。每张飞行 250 毫秒，同段牌依次起飞。`NoticeRenderer.drawNotice` 在席位锚点向内 0.12 格、向上 0.55 格处绘制朝向观察者的金色 `+N`，使用游戏字体与阴影，缩放 0.022 格/像素。提示由项目代码绘制，无外部素材。牌背沿用下方资源与回退方式。调整数字位置、颜色或节奏需重新编译，运行 `DrawAnimationTest` 并实机检查四向遮挡。
 
 组合出牌在 [TabletopPlayback](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/TabletopPlayback.java) 按每张 80 毫秒错峰起落（五张 620 毫秒完成），并由 `NoticeRenderer.drawComboNotice` 在中央弃牌堆上方 0.52 格处绘制朝向观察者的金色组合提示（缩放 0.020 格/像素，持续 1500 毫秒、尾段 300 毫秒淡出，下一独立动作开始立即打断），文本走 `gui.pekora_game_plat.color_cards.combo_{same_number,straight}`，无新增外部素材。调整位置或时长需重新编译，运行 `ComboAnimationTest` 并在 5.2.21 实机复查遮挡。

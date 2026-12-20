@@ -1,10 +1,13 @@
-package dev.gameplat.common.client.colorcards.input;
+package dev.gameplat.common.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import org.lwjgl.glfw.GLFW;
 
 /** 打开界面时先等原来的右键释放，切换界面或失焦时归还指针。 */
-public final class LookInput {
+public final class TableInput {
+    private String pendingChat;
     private boolean looking;
     private boolean waitingForRelease;
     private double lastX;
@@ -36,6 +39,7 @@ public final class LookInput {
         var window = minecraft.getWindow();
         double sensitivity = minecraft.options.sensitivity().get() * 0.6 + 0.2;
         double gain = 8 * sensitivity * sensitivity * sensitivity;
+        // Screen 坐标已按 GUI 缩放，环顾使用实际窗口位移。
         double dx = (x - lastX) * window.getScreenWidth() / width;
         double dy = (y - lastY) * window.getScreenHeight() / height;
         lastX = x;
@@ -50,11 +54,29 @@ public final class LookInput {
         }
     }
 
+    public boolean openVanillaScreen(Minecraft minecraft, int key, int scan) {
+        var options = minecraft.options;
+        if (options.keyInventory.matches(key, scan)) {
+            minecraft.setScreen(new InventoryScreen(minecraft.player));
+        } else if (options.keyChat.matches(key, scan) || options.keyCommand.matches(key, scan)) {
+            // 等打开键的字符事件处理完再显示聊天，避免把 T 或第二个 / 输入聊天框。
+            pendingChat = options.keyCommand.matches(key, scan) ? "/" : "";
+        } else {
+            return false;
+        }
+        return true;
+    }
+
     public void tick(Minecraft minecraft) {
         if (!minecraft.isWindowActive()) releaseCursor(minecraft);
         if (waitingForRelease && GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),
                 GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_RELEASE) {
             waitingForRelease = false;
+        }
+        if (pendingChat != null) {
+            var chat = new ChatScreen(pendingChat);
+            pendingChat = null;
+            minecraft.setScreen(chat);
         }
     }
 

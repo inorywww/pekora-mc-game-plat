@@ -1,6 +1,5 @@
-package dev.gameplat.engine.registry;
+package dev.gameplat.engine;
 
-import dev.gameplat.engine.GameId;
 import java.util.Objects;
 
 /** 人数范围由玩法定义。房间只统计实际参与者，空椅子不计入人数。 */

@@ -7,18 +7,16 @@ import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.colorcards.tabletop.style.LightningStyle;
 import dev.gameplat.common.client.colorcards.tabletop.style.PenaltyStyle;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
 /** 普通惩罚与雷球的数值、传递和叠加反馈。 */
 final class PenaltyRenderer {
-    private final Font font;
+    private final NoticeRenderer notices;
 
-    PenaltyRenderer(Font font) {
-        this.font = font;
+    PenaltyRenderer(NoticeRenderer notices) {
+        this.notices = notices;
     }
 
     static Component penaltyLabel(PenaltyStyle style) {
@@ -42,16 +40,7 @@ final class PenaltyRenderer {
         Component label = lightningLabel(style);
         int color = 0xFF000000 | (style.capped() ? 0xF5D9FF : 0xE6C6FF);
         float scale = 0.018f * (style.capped() ? 1.08f : 1.0f);
-        pose.pushPose();
-        try {
-            pose.translate(point.x, point.y, point.z);
-            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-            pose.scale(-scale, -scale, scale);
-            font.drawInBatch(label, -font.width(label) / 2f, -font.lineHeight / 2f, color, true,
-                    pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
-        } finally {
-            pose.popPose();
-        }
+        notices.drawLabel(point, label, color, scale, pose, buffers, light);
     }
 
     /** 双重惩罚并存时，雷击判定命中、等待响应、击盾或落雷期间普通惩罚先调暗，轮到普通惩罚处理时恢复满亮。 */
@@ -122,16 +111,6 @@ final class PenaltyRenderer {
         if (alpha <= 4) return;
         Component label = penaltyLabel(style);
         int color = (alpha << 24) | (style.rgb() & 0x00FFFFFF);
-        pose.pushPose();
-        try {
-            pose.translate(point.x, point.y, point.z);
-            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-            float s = 0.022f * scale;
-            pose.scale(-s, -s, s);
-            font.drawInBatch(label, -font.width(label) / 2f, -font.lineHeight / 2f, color, true,
-                    pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
-        } finally {
-            pose.popPose();
-        }
+        notices.drawLabel(point, label, color, 0.022f * scale, pose, buffers, light);
     }
 }

@@ -27,7 +27,7 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         var font = context.getFont();
         cards = new PileRenderer(font);
         notices = new NoticeRenderer(font);
-        penalties = new PenaltyRenderer(font);
+        penalties = new PenaltyRenderer(notices);
     }
 
     @Override

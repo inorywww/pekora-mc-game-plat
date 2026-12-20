@@ -1,6 +1,5 @@
 package dev.gameplat.forge.network;
 
-import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.network.ReadyRequest;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
@@ -25,7 +24,7 @@ import java.util.WeakHashMap;
 public final class RoomNetwork {
     private static final String VERSION = "6";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(GamePlat.MOD_ID, "room"), () -> VERSION, VERSION::equals, VERSION::equals);
+            ResourceLocation.tryBuild(GamePlat.MOD_ID, "room"), () -> VERSION, VERSION::equals, VERSION::equals);
     private static final Map<ServerPlayer, RoomView> LAST = new WeakHashMap<>();
 
     private RoomNetwork() {}
@@ -34,7 +33,7 @@ public final class RoomNetwork {
         CHANNEL.messageBuilder(RoomUpdate.class, 0, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(RoomUpdate::encode)
                 .decoder(RoomUpdate::decode)
-                .consumerMainThread((message, context) -> ClientRoom.replace(message.view(), message.panel()))
+                .consumerMainThread((message, context) -> ClientboundHandlers.current().room().accept(message))
                 .add();
         CHANNEL.messageBuilder(ReadyRequest.class, 1, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ReadyRequest::encode)

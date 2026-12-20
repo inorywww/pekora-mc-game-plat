@@ -2,9 +2,9 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.input.EscapeAction;
-import dev.gameplat.common.client.colorcards.input.LookInput;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
@@ -16,9 +16,7 @@ import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -38,10 +36,9 @@ public final class ColorCardsScreen extends Screen {
     private final Consumer<ColorCardsManageRequest> sendManage;
     private final Runnable stopWatching;
     private final HandSelection selection = new HandSelection();
-    private String pendingChat;
     private final HandPanel hand = new HandPanel();
     private final ManagePanel manage;
-    private final LookInput look = new LookInput();
+    private final TableInput input = new TableInput();
 
     public ColorCardsScreen(Consumer<ColorCardsActionRequest> sendAction,
                             Consumer<ColorCardsManageRequest> sendManage,
@@ -55,7 +52,7 @@ public final class ColorCardsScreen extends Screen {
 
     @Override
     protected void init() {
-        look.init(minecraft);
+        input.init(minecraft);
         hand.reset();
     }
 
@@ -102,9 +99,9 @@ public final class ColorCardsScreen extends Screen {
 
     private void renderMatch(GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
         manage.syncPendingConfirm(snapshot);
-        var panel = new MatchPanel(font, width, height, look.looking());
+        var panel = new MatchPanel(font, width, height, input.looking());
         panel.renderTopBars(g, snapshot, table);
-        manage.renderManageBar(font, width, height, look.looking(), g, snapshot, table, mouseX, mouseY);
+        manage.renderManageBar(font, width, height, input.looking(), g, snapshot, table, mouseX, mouseY);
 
         var preview = selection.evaluate(snapshot);
         var personalOpt = snapshot.personal();
@@ -119,24 +116,24 @@ public final class ColorCardsScreen extends Screen {
             g.fill(x, y, x + w, y + 18, BG_DARK);
             g.drawCenteredString(font, msg, width / 2, y + 5, TEXT_MUTED);
             drawButton(font, g, exitBtn, buttonLabel(exitBtn, snapshot, table),
-                    !manage.confirming() && !look.looking() && exitBtn.contains(mouseX, mouseY));
-            if (manage.confirming()) manage.renderConfirmModal(font, width, height, look.looking(), g, snapshot, table, mouseX, mouseY);
+                    !manage.confirming() && !input.looking() && exitBtn.contains(mouseX, mouseY));
+            if (manage.confirming()) manage.renderConfirmModal(font, width, height, input.looking(), g, snapshot, table, mouseX, mouseY);
             return;
         }
 
-        var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, look.looking() || manage.confirming());
+        var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, input.looking() || manage.confirming());
         if (!manage.confirming()) {
             panel.renderActions(g, snapshot, table, preview, sample.frame().layout(), mouseX, mouseY);
         }
         hand.draw(g, font, width, height, sample);
         if (manage.confirming()) {
-            manage.renderConfirmModal(font, width, height, look.looking(), g, snapshot, table, mouseX, mouseY);
+            manage.renderConfirmModal(font, width, height, input.looking(), g, snapshot, table, mouseX, mouseY);
         }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (look.consume(minecraft, mouseX, mouseY, button)) return true;
+        if (input.consume(minecraft, mouseX, mouseY, button)) return true;
 
         var snapshotOpt = ClientColorCards.current();
         if (snapshotOpt.isEmpty()) return true;
@@ -213,18 +210,18 @@ public final class ColorCardsScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!look.looking()) hand.scroll(width, height, delta);
+        if (!input.looking()) hand.scroll(width, height, delta);
         return true;
     }
 
     @Override
     public void mouseMoved(double x, double y) {
-        look.move(minecraft, width, height, x, y);
+        input.move(minecraft, width, height, x, y);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        look.release(minecraft, button);
+        input.release(minecraft, button);
         return true;
     }
 
@@ -245,31 +242,17 @@ public final class ColorCardsScreen extends Screen {
             }
             return true;
         }
-        var options = minecraft.options;
-        if (options.keyInventory.matches(key, scan)) {
-            minecraft.setScreen(new InventoryScreen(minecraft.player));
-            return true;
-        }
-        if (options.keyChat.matches(key, scan) || options.keyCommand.matches(key, scan)) {
-            pendingChat = options.keyCommand.matches(key, scan) ? "/" : "";
-            return true;
-        }
-        return super.keyPressed(key, scan, modifiers);
+        return input.openVanillaScreen(minecraft, key, scan) || super.keyPressed(key, scan, modifiers);
     }
 
     @Override
     public void tick() {
-        look.tick(minecraft);
-        if (pendingChat != null) {
-            var chat = new ChatScreen(pendingChat);
-            pendingChat = null;
-            minecraft.setScreen(chat);
-        }
+        input.tick(minecraft);
     }
 
     @Override
     public void removed() {
-        look.releaseCursor(minecraft);
+        input.releaseCursor(minecraft);
     }
 
     private boolean isSeatedLocally() {

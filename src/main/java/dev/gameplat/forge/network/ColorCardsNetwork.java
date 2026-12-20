@@ -1,7 +1,5 @@
 package dev.gameplat.forge.network;
 
-import dev.gameplat.common.client.ClientColorCards;
-import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.network.request.LeaderboardRequest;
@@ -13,7 +11,6 @@ import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.room.MatchPanels;
 import dev.gameplat.forge.GamePlat;
-import dev.gameplat.forge.client.RoomClientEvents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
@@ -49,7 +46,7 @@ public final class ColorCardsNetwork {
         CHANNEL.messageBuilder(ColorCardsUpdate.class, 0, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ColorCardsUpdate::encode)
                 .decoder(ColorCardsUpdate::decode)
-                .consumerMainThread((msg, ctx) -> ClientColorCards.replace(msg.snapshot(), msg.panel()))
+                .consumerMainThread((msg, ctx) -> ClientboundHandlers.current().cards().accept(msg))
                 .add();
         CHANNEL.messageBuilder(ColorCardsActionRequest.class, 1, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ColorCardsActionRequest::encode)
@@ -75,18 +72,18 @@ public final class ColorCardsNetwork {
         CHANNEL.messageBuilder(LeaderboardUpdate.class, 4, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(LeaderboardUpdate::encode)
                 .decoder(LeaderboardUpdate::decode)
-                .consumerMainThread((update, ctx) -> ClientLeaderboard.receive(update))
+                .consumerMainThread((update, ctx) -> ClientboundHandlers.current().leaderboard().accept(update))
                 .add();
         CHANNEL.messageBuilder(TabletopUpdate.class, 5, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(TabletopUpdate::encode)
                 .decoder(TabletopUpdate::decode)
                 .consumerMainThread((update, ctx) ->
-                        RoomClientEvents.receiveTabletop(ctx.get().getNetworkManager(), update))
+                        ClientboundHandlers.current().tabletop().accept(ctx.get().getNetworkManager(), update))
                 .add();
     }
 
-    public static void requestLeaderboard() {
-        CHANNEL.sendToServer(ClientLeaderboard.begin());
+    public static void requestLeaderboard(LeaderboardRequest request) {
+        CHANNEL.sendToServer(request);
     }
 
     private static void sendLeaderboard(ServerPlayer player, LeaderboardRequest request) {

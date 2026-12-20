@@ -7,7 +7,7 @@ import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
-import dev.gameplat.engine.registry.GameDefinition;
+import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;

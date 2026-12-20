@@ -1,6 +1,6 @@
 package dev.gameplat.engine.room;
 
-import dev.gameplat.engine.registry.GameDefinition;
+import dev.gameplat.engine.GameDefinition;
 
 import java.util.ArrayList;
 import java.util.BitSet;

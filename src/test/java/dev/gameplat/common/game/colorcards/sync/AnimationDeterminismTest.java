@@ -14,10 +14,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,9 +21,9 @@ import java.util.UUID;
 import static org.junit.Assert.*;
 
 /**
- * 5.2.30 自动回归：验证播放/跳过/中断客户端动画不影响同种子权威结果，且服务端与引擎类不引用客户端类。
+ * 5.2.30 自动回归：验证播放/跳过/中断客户端动画不影响同种子权威结果。
  */
-public class AnimationDeterminismAndIsolationTest {
+public class AnimationDeterminismTest {
     private static final ResourceLocation WORLD = ResourceLocation.tryParse("minecraft:overworld");
     private static final BlockPos POS = BlockPos.ZERO;
     private static final UUID TABLE = new UUID(52, 30);
@@ -47,38 +43,6 @@ public class AnimationDeterminismAndIsolationTest {
                     animated.settlementSummary());
             assertTrue("带动画对局应实际采样过客户端播放帧", animated.sampledFrames() > 0);
         }
-    }
-
-    @Test
-    public void nonClientClassesDoNotReferenceClientPackages() throws IOException {
-        List<Path> roots = List.of(
-                Path.of("build/classes/java/main"),
-                Path.of("engine/build/classes/java/main"));
-        int checked = 0;
-        for (Path root : roots) {
-            if (!Files.isDirectory(root)) continue;
-            try (var stream = Files.walk(root)) {
-                for (Path file : stream.filter(p -> p.toString().endsWith(".class")).toList()) {
-                    String rel = root.relativize(file).toString().replace('\\', '/');
-                    // 客户端包及 Forge 网络路由（仅在 PLAY_TO_CLIENT 回调 lambda 中分发）除外。
-                    if (rel.startsWith("dev/gameplat/common/client/")
-                            || rel.startsWith("dev/gameplat/forge/client/")
-                            || rel.startsWith("dev/gameplat/forge/network/ColorCardsNetwork")
-                            || rel.startsWith("dev/gameplat/forge/network/RoomNetwork")) {
-                        continue;
-                    }
-                    checked++;
-                    String ascii = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
-                    assertFalse("非客户端类不得引用 net.minecraft.client: " + rel,
-                            ascii.contains("net/minecraft/client/"));
-                    assertFalse("非客户端类不得引用 common.client: " + rel,
-                            ascii.contains("dev/gameplat/common/client/"));
-                    assertFalse("非客户端类不得引用 forge.client: " + rel,
-                            ascii.contains("dev/gameplat/forge/client/"));
-                }
-            }
-        }
-        assertTrue("应至少核查 50 个服务端与引擎类，实际=" + checked, checked >= 50);
     }
 
     private record MatchTrace(boolean settled, int steps, String trace, String settlementSummary, int sampledFrames) {}

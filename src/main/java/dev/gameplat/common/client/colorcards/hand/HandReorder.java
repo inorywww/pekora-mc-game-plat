@@ -42,25 +42,18 @@ public final class HandReorder {
 
         double xAt(long nowMillis) {
             if (fromX == toX) return toX;
-            double t = smoothstep(progress(nowMillis));
+            double t = HandTiming.smoothstep(HandTiming.progress(nowMillis, startMillis, DURATION_MS));
             return fromX + (toX - fromX) * t;
         }
 
         double yAt(long nowMillis) {
             if (fromY == toY) return toY;
-            double t = smoothstep(progress(nowMillis));
+            double t = HandTiming.smoothstep(HandTiming.progress(nowMillis, startMillis, DURATION_MS));
             return fromY + (toY - fromY) * t;
         }
 
         Track shiftedX(int dx) {
             return new Track(fromX + dx, fromY, toX + dx, toY, startMillis);
-        }
-
-        private double progress(long nowMillis) {
-            if (nowMillis <= startMillis) return 0.0;
-            long elapsed = nowMillis - startMillis;
-            if (elapsed >= DURATION_MS) return 1.0;
-            return (double) elapsed / DURATION_MS;
         }
     }
 
@@ -187,9 +180,5 @@ public final class HandReorder {
             if (track.moving(nowMillis)) return true;
         }
         return false;
-    }
-
-    private static double smoothstep(double t) {
-        return t * t * (3.0 - 2.0 * t);
     }
 }

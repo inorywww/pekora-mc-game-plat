@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 
 /** 绘制公开动作的短时文字提示。 */
 final class NoticeRenderer {
@@ -28,17 +29,8 @@ final class NoticeRenderer {
     private void drawNotice(TabletopLayout layout, TabletopScene.DrawNotice notice, PoseStack pose,
                             MultiBufferSource buffers, int light) {
         var point = layout.hand(notice.chair()).offset(0, 0.12, 0.55);
-        String label = "+" + notice.count();
-        pose.pushPose();
-        try {
-            pose.translate(point.x, point.y, point.z);
-            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-            pose.scale(-0.022f, -0.022f, 0.022f);
-            font.drawInBatch(label, -font.width(label) / 2f, -font.lineHeight / 2f, 0xFFFFDB8D, true,
-                    pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
-        } finally {
-            pose.popPose();
-        }
+        Component label = Component.literal("+" + notice.count());
+        drawLabel(point, label, 0xFFFFDB8D, 0.022f, pose, buffers, light);
     }
 
     private void drawComboNotice(TabletopLayout layout, TabletopScene.ComboNotice notice, PoseStack pose,
@@ -49,16 +41,7 @@ final class NoticeRenderer {
         var point = layout.discard().anchor().offset(0, 0, 0.52);
         Component label = comboLabel(notice);
         int color = (alpha << 24) | 0xFFE69A;
-        pose.pushPose();
-        try {
-            pose.translate(point.x, point.y, point.z);
-            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-            pose.scale(-0.020f, -0.020f, 0.020f);
-            font.drawInBatch(label, -font.width(label) / 2f, -font.lineHeight / 2f, color, true,
-                    pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
-        } finally {
-            pose.popPose();
-        }
+        drawLabel(point, label, color, 0.020f, pose, buffers, light);
     }
 
     static Component comboLabel(TabletopScene.ComboNotice notice) {
@@ -77,16 +60,7 @@ final class NoticeRenderer {
         var point = layout.discard().anchor().offset(0, 0, 0.52);
         Component label = clearLabel(notice);
         int color = (alpha << 24) | (ColorEffects.clearTintRgb(notice.color()) & 0x00FFFFFF);
-        pose.pushPose();
-        try {
-            pose.translate(point.x, point.y, point.z);
-            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-            pose.scale(-0.020f, -0.020f, 0.020f);
-            font.drawInBatch(label, -font.width(label) / 2f, -font.lineHeight / 2f, color, true,
-                    pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
-        } finally {
-            pose.popPose();
-        }
+        drawLabel(point, label, color, 0.020f, pose, buffers, light);
     }
 
     private void drawBonusNotice(TabletopLayout layout, TabletopScene.BonusNotice notice, PoseStack pose,
@@ -96,16 +70,7 @@ final class NoticeRenderer {
         var point = layout.hand(notice.chair()).offset(0, 0.12, 0.56);
         Component label = bonusLabel();
         int color = (alpha << 24) | 0xFFE69A;
-        pose.pushPose();
-        try {
-            pose.translate(point.x, point.y, point.z);
-            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-            pose.scale(-0.020f, -0.020f, 0.020f);
-            font.drawInBatch(label, -font.width(label) / 2f, -font.lineHeight / 2f, color, true,
-                    pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
-        } finally {
-            pose.popPose();
-        }
+        drawLabel(point, label, color, 0.020f, pose, buffers, light);
     }
 
     private void drawAnnounceNotice(TabletopLayout layout, TabletopScene.AnnounceNotice notice, PoseStack pose,
@@ -115,11 +80,16 @@ final class NoticeRenderer {
         var point = layout.hand(notice.chair()).offset(0, 0.14, 0.62);
         Component label = announceWorldLabel();
         int color = (alpha << 24) | 0xFFE174;
+        drawLabel(point, label, color, 0.022f, pose, buffers, light);
+    }
+
+    void drawLabel(Vec3 point, Component label, int color, float scale, PoseStack pose,
+                           MultiBufferSource buffers, int light) {
         pose.pushPose();
         try {
             pose.translate(point.x, point.y, point.z);
             pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-            pose.scale(-0.022f, -0.022f, 0.022f);
+            pose.scale(-scale, -scale, scale);
             font.drawInBatch(label, -font.width(label) / 2f, -font.lineHeight / 2f, color, true,
                     pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
         } finally {

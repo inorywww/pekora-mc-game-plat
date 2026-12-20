@@ -34,18 +34,11 @@ public final class HandDeparture {
         }
 
         Ghost sample(long nowMillis) {
-            double t = progress(nowMillis);
-            double eased = smoothstep(t);
+            double t = HandTiming.progress(nowMillis, startMillis, DURATION_MS);
+            double eased = HandTiming.smoothstep(t);
             int y = originY - (int) Math.round(LIFT_DISTANCE * eased);
             float alpha = (float) (1.0 - eased);
             return new Ghost(card, originX, y, width, height, alpha);
-        }
-
-        private double progress(long nowMillis) {
-            if (nowMillis <= startMillis) return 0.0;
-            long elapsed = nowMillis - startMillis;
-            if (elapsed >= DURATION_MS) return 1.0;
-            return (double) elapsed / DURATION_MS;
         }
     }
 
@@ -130,9 +123,5 @@ public final class HandDeparture {
                 lastVisibleSlots.put(slot.card().id(), slot);
             }
         }
-    }
-
-    private static double smoothstep(double t) {
-        return t * t * (3.0 - 2.0 * t);
     }
 }

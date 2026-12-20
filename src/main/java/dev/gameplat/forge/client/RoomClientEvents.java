@@ -7,7 +7,6 @@ import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
-import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.GameChairBlock;
@@ -16,7 +15,6 @@ import dev.gameplat.forge.network.ColorCardsNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.network.Connection;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
@@ -34,11 +32,6 @@ public final class RoomClientEvents {
     @SubscribeEvent
     public static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
         ClientTabletops.connect(event.getConnection());
-    }
-
-    public static void receiveTabletop(Connection source, TabletopUpdate update) {
-        var level = Minecraft.getInstance().level;
-        if (level != null) ClientTabletops.receive(source, level.dimension().location(), update);
     }
 
     @SubscribeEvent
@@ -93,7 +86,8 @@ public final class RoomClientEvents {
                 && ClientRoom.current().filter(v -> v.dimension().equals(mc.level.dimension().location())).isPresent();
         if (!roomVisible && mc.screen instanceof RoomPanelScreen) mc.setScreen(null);
         if (roomVisible && mc.screen == null && mc.getOverlay() == null) {
-            mc.setScreen(new RoomPanelScreen(RoomNetwork::sendAction, RoomNetwork::sendStopWatching));
+            mc.setScreen(new RoomPanelScreen(RoomNetwork::sendAction, RoomNetwork::sendStopWatching,
+                    () -> ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin())));
         }
     }
 

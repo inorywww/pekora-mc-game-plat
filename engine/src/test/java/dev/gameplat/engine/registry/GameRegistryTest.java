@@ -1,5 +1,6 @@
 package dev.gameplat.engine.registry;
 
+import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.GameId;
 import org.junit.Test;
 

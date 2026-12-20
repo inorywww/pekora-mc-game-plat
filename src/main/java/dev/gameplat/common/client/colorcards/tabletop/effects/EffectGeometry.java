@@ -47,12 +47,7 @@ final class EffectGeometry {
         for (int i = 0; i < segments; i++) {
             double a0 = (Math.PI * 2.0 * i) / segments;
             double a1 = (Math.PI * 2.0 * (i + 1)) / segments;
-            flatQuad(frame, out, light, overlay,
-                    center.x + Math.cos(a0) * innerR, center.y, center.z + Math.sin(a0) * innerR,
-                    center.x + Math.cos(a0) * outerR, center.y, center.z + Math.sin(a0) * outerR,
-                    center.x + Math.cos(a1) * outerR, center.y, center.z + Math.sin(a1) * outerR,
-                    center.x + Math.cos(a1) * innerR, center.y, center.z + Math.sin(a1) * innerR,
-                    color, color);
+            horizontalSector(frame, out, light, overlay, center, innerR, outerR, a0, a1, color);
         }
     }
 
@@ -61,13 +56,30 @@ final class EffectGeometry {
         for (int i = 0; i < segments; i++) {
             double a0 = (Math.PI * 2.0 * i) / segments;
             double a1 = (Math.PI * 2.0 * (i + 1)) / segments;
-            billboardQuad(frame, out, light, overlay,
-                    (float) (Math.cos(a0) * innerR), (float) (Math.sin(a0) * innerR),
-                    (float) (Math.cos(a0) * outerR), (float) (Math.sin(a0) * outerR),
-                    (float) (Math.cos(a1) * outerR), (float) (Math.sin(a1) * outerR),
-                    (float) (Math.cos(a1) * innerR), (float) (Math.sin(a1) * innerR),
-                    color);
+            billboardSector(frame, out, light, overlay, innerR, outerR, a0, a1, color);
         }
+    }
+
+    static void horizontalSector(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
+                                 Vec3 center, double innerR, double outerR,
+                                 double a0, double a1, int color) {
+        flatQuad(frame, out, light, overlay,
+                center.x + Math.cos(a0) * innerR, center.y, center.z + Math.sin(a0) * innerR,
+                center.x + Math.cos(a0) * outerR, center.y, center.z + Math.sin(a0) * outerR,
+                center.x + Math.cos(a1) * outerR, center.y, center.z + Math.sin(a1) * outerR,
+                center.x + Math.cos(a1) * innerR, center.y, center.z + Math.sin(a1) * innerR,
+                color, color);
+    }
+
+    private static void billboardSector(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
+                                 float innerR, float outerR,
+                                 double a0, double a1, int color) {
+        billboardQuad(frame, out, light, overlay,
+                (float) (Math.cos(a0) * innerR), (float) (Math.sin(a0) * innerR),
+                (float) (Math.cos(a0) * outerR), (float) (Math.sin(a0) * outerR),
+                (float) (Math.cos(a1) * outerR), (float) (Math.sin(a1) * outerR),
+                (float) (Math.cos(a1) * innerR), (float) (Math.sin(a1) * innerR),
+                color);
     }
 
     static void quad3d(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
@@ -100,12 +112,7 @@ final class EffectGeometry {
             for (int i = 0; i < sub; i++) {
                 double a0 = start + arcSpan * i / sub;
                 double a1 = start + arcSpan * (i + 1) / sub;
-                billboardQuad(frame, out, light, overlay,
-                        (float) (Math.cos(a0) * innerR), (float) (Math.sin(a0) * innerR),
-                        (float) (Math.cos(a0) * outerR), (float) (Math.sin(a0) * outerR),
-                        (float) (Math.cos(a1) * outerR), (float) (Math.sin(a1) * outerR),
-                        (float) (Math.cos(a1) * innerR), (float) (Math.sin(a1) * innerR),
-                        color);
+                billboardSector(frame, out, light, overlay, innerR, outerR, a0, a1, color);
             }
         }
     }

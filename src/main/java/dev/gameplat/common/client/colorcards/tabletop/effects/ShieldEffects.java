@@ -40,17 +40,7 @@ public final class ShieldEffects {
 
         VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(WHITE));
         PoseStack.Pose frame = pose.last();
-        int segments = 24;
-        for (int i = 0; i < segments; i++) {
-            double a0 = (Math.PI * 2.0 * i) / segments;
-            double a1 = (Math.PI * 2.0 * (i + 1)) / segments;
-            flatQuad(frame, out, light, overlay,
-                    center.x + Math.cos(a0) * innerR, center.y, center.z + Math.sin(a0) * innerR,
-                    center.x + Math.cos(a0) * outerR, center.y, center.z + Math.sin(a0) * outerR,
-                    center.x + Math.cos(a1) * outerR, center.y, center.z + Math.sin(a1) * outerR,
-                    center.x + Math.cos(a1) * innerR, center.y, center.z + Math.sin(a1) * innerR,
-                    color, color);
-        }
+        drawHorizontalRing(frame, out, light, overlay, center, innerR, outerR, 24, color);
     }
 
     /** 在防御席前方朝桌心绘制约 0.6 秒蓝白防御弧面，最高点严格低于 1.75 格渲染上界。 */
