@@ -21,3 +21,5 @@ saves/
 /world/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
+# 仅本机使用的跨设备提示，包含账户和内网地址
+/scripts/lan/test.txt

@@ -26,7 +26,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 
 [立体桌面与动画](PROGRESS.md#阶段-52-记录)已通过双端试玩。对手手牌只显示牌背。补牌后撤销报单，终局动画结束后清空桌面。关闭结算后，在同一连接内离座再查看原桌或重新入座不会重弹同一局结果。
 
-[四色牌对局界面与手牌交互](PROGRESS.md#阶段-54-记录)已通过自动验收和用户双端试玩。[5.5 界面状态与管理](DEVELOPMENT_PLAN.md#55-界面状态与管理任务拆分)已完成五组共 25 项，自动验证和最终双端试玩均通过，进度见[当前看板](TASKS.md)。
+[四色牌对局界面与手牌交互](PROGRESS.md#阶段-54-记录)已通过自动验收和用户双端试玩。[5.5 界面状态与管理](DEVELOPMENT_PLAN.md#55-界面状态与管理任务拆分)已完成五组共 25 项，自动验证和最终双端试玩均通过，详见[阶段 5.5 记录](PROGRESS.md#阶段-55-记录)。
 
 ## 首局试玩目标
 
@@ -37,7 +37,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 3. 玩家轮流出牌或摸牌，由服务端判断操作是否合法。
 4. 对局结束后显示结果，清理上一局的状态，再次准备。
 
-先用简单界面验证玩法，再加入立体牌堆、出牌动画和适合《剑与王国》的中世纪主题。计划通过资源包更换外观，后续游戏可以复用房间与座位逻辑。对局支持断线恢复和真人替补的设计已确定。
+先用简单界面验证玩法，再加入立体牌堆、出牌动画和四色牌的田园像素风主题。计划通过资源包更换外观，后续游戏可以复用房间与座位逻辑。对局支持断线恢复和真人替补的设计已确定。
 
 计划按游戏划分内部模块，为棋盘、骰子等玩法保留扩展空间。同一 Minecraft 版本和加载器下，所有内置游戏随一个 JAR 发布。
 
@@ -50,7 +50,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 | 游戏 | Minecraft Java 版 1.20.1 |
 | 开发基线 | [Forge 47.4.28](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.20.1.html) |
 | 工具 | JDK 17、Cursor、Forge MDK 自带的 Gradle Wrapper |
-| 测试计划 | 先在 Mac 上运行独立服务端和两个客户端，再到 Windows 的目标整合包中验证 |
+| 测试计划 | Mac 日常回归，阶段 6 优先在 Windows 独立试玩，阶段 7 再验证实际整合包 |
 
 计划尽量兼容 Forge 47.2.x～47.4.x。开发和测试使用 47.4.28，其他小版本和最低兼容版本待验证。《剑与王国》是首个适配目标，基础玩法计划可独立运行。
 
@@ -91,6 +91,35 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是一个计划在 Minecraft J
 客户端和独立服务端分别在两个终端启动，工作目录为 `run/client` 和 `run/server`。首次运行需联网，首次启动服务端前需自行阅读并接受 [Minecraft EULA](https://www.minecraft.net/eula)。本机离线联调时，在 `run/server/server.properties` 同时设置 `server-ip=127.0.0.1` 和 `online-mode=false`，重启生效。配置文件不入库，新环境需单独设置。离线模式不验证账号，请勿对外开放或转发端口。在服务端控制台输入 `stop` 正常停服。
 
 Windows 在 JDK 17 环境用 `gradlew.bat` 替代脚本。发布时只取根目录 `build/libs` 下的模组 JAR，engine 子工程无需额外安装。
+
+### 阶段 6 的 Windows 试玩
+
+采用 SMB 方案 B。Mac 维护源码、素材、测试、文档和 Git。Windows 在本机副本编译运行并记录试玩问题。两台电脑可使用不同的 Codex 会话。日常试玩无需提交或推送。阶段 6 第一次看样稿，第二次验证整局和原桌重开，阶段 7 再接入实际整合包。
+
+**Mac 发布**
+
+1. 仅在可信局域网使用。Mac 上的 `.local/PekoraPlay/` 是专用文件共享目录，SMB 名称为 `PekoraPlay`，只读、禁访客、要求加密。用 `/usr/sbin/sharing -l` 核对路径和权限。在「系统设置 → 通用 → 共享 → 文件共享」查看地址及「选项」里的 Windows 文件共享账户。账户密码只在系统界面输入。关闭或迁移时只移除本项目共享，勿影响其他共享。
+2. 核对要分享的工作区改动，运行相关测试。工程根目录执行 `./scripts/lan/publish`，记下输出的 12 位版本号。同步由 Mac 主动发布触发，后续本地编辑不会自动改变已发布版本。共享内只有 `Sync.cmd`、`Sync.java`、`snapshot.zip` 和 `latest.txt`。
+3. 快照收录当前源码、运行资源、文档、构建文件和必要脚本，含符合路径与类型清单的未提交文件。新资源扩展名要核对 `scripts/lan/publish`。不传 Git 历史、本机配置、构建缓存、运行目录、测试世界、凭据和试听目录。首次发布及脚本修改后可在 JDK 17 环境用 `python3 scripts/lan/test_sync.py` 做隔离检查。
+
+**Windows 首次使用**
+
+1. 使用 JDK 17，在准备运行脚本的环境核对 `java -version` 和 `javac -version`。如果有多个版本，可在单独的命令提示符窗口用 `set "JAVA_HOME=实际的 JDK 17 安装目录"` 并从同一窗口启动脚本。两份脚本均优先使用该变量。首次下载 Forge 和 Gradle 依赖需要联网。
+2. Mac 在线时在资源管理器地址栏输入 `\\Mac的局域网IP\PekoraPlay`。用被允许访问该目录的 Mac 账户登录。只从自己的可信共享运行 `Sync.cmd`。脚本校验 SHA-256，显示 `Ready` 和版本号后打开本地 `%LOCALAPPDATA%\PekoraPlay\game_plat`。无需克隆仓库。不要把此路径指向已有的开发项目。
+3. 运行本地 `Play.cmd`。选 1 启动普通客户端，选 2 构建并启动独立服与双客户端。首次运行若缺少本机 EULA 文件，阅读 [Minecraft EULA](https://www.minecraft.net/eula) 后自行选择。服端出现 `Done` 后在启动窗口按键打开 TableA，进入世界再按键打开 TableB。新建客户端选项默认为简体中文，已有选项按[语言说明](#开发客户端语言)核对。
+4. 结束时退出客户端，在测试服控制台输入 `stop`，等保存结束。发送版本号、复现步骤和截图给 Mac 端。可用 `type .pekora-version` 查看版本，首行前 12 位应与发布时一致。不同操作系统无需共享聊天记录。
+
+**之后更新**　退出本地游戏、服务端及构建后再运行共享中的 `Sync.cmd`。相同版本可直接重开本地 `Play.cmd`。存档、语言设置、EULA、日志和 Gradle 缓存均留在本机。检测到源码改动、非托管目录或损坏的快照会停止，请保留现场并检查提示。此脚本不提供运行中的资源热更新。
+
+**手动排查**　在本地副本的三个 PowerShell 终端使用 JDK 17，按[本机双人联机测试](#本机双人联机测试)的顺序执行下列命令。
+
+```powershell
+.\gradlew.bat -Ppair=server runServer
+.\gradlew.bat -Ppair=a runClient
+.\gradlew.bat -Ppair=b runClient
+```
+
+测试服固定在 Windows 本机的 `127.0.0.1:25566`。局域网仅供文件传输，不开放离线服端口。试玩副本不额外安装模组 JAR。
 
 ### 开发客户端语言
 

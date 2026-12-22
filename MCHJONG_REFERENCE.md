@@ -109,7 +109,7 @@ MChjong 没有四色牌，这里可借鉴的是对局框架。
 | 快捷键 | `client/TableKeyMappings.java` | 只借鉴注册方式，不要 V 键切换视角 |
 | 倒计时显示 | `client/TableTurnClock.java`、`client/TableHud.java` | — |
 
-### 阶段 6 · 中世纪主题
+### 阶段 6 · 田园像素风美术
 
 - 资源覆盖思路同 4B，另有 `client/TileBackPresets.java`、`client/ClothTexture.java`（桌布）。先看 `TileFacePresets.reload()` 的重载入口，服务端分发预设与本地资源包替换分开看。
 - 家具外观随木材和染色变化：`world/FurnitureBlockEntity.java`、`item/FurnitureWood.java`。

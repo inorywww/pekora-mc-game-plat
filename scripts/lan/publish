@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""把工作区中可试玩的部分原子发布到专用 SMB 目录。"""
+import hashlib
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+ROOT = Path(__file__).resolve().parents[2]
+SHARE = ROOT / ".local/PekoraPlay"
+REQUIRED = {
+    "build.gradle", "settings.gradle", "gradle.properties", "gradlew.bat",
+    "gradlew", "engine/build.gradle", "gradle/wrapper/gradle-wrapper.jar",
+    "gradle/wrapper/gradle-wrapper.properties", "gradle/dev-client.gradle",
+    "gradle/dev-pair.gradle", "scripts/lan/Play.cmd", "AGENTS.md",
+    "README.md", "TASKS.md", "PROGRESS.md", "src/main/resources/pack.mcmeta",
+}
+RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)", re.I)
+
+
+def wanted(path):
+    if any(part.startswith(".") for part in path.parts):
+        return False
+    if str(path) in REQUIRED:
+        return True
+    if len(path.parts) == 1:
+        return path.suffix == ".md"
+    if path.parts[0] == "docs":
+        return path.suffix in {".md", ".svg", ".png"}
+    if path.parts[0] == "gradle":
+        return path.suffix == ".gradle"
+    if str(path).startswith(("src/", "engine/src/")):
+        return path.suffix in {".java", ".json", ".mcmeta", ".toml", ".png", ".ogg", ".glsl", ".vsh", ".fsh"}
+    return str(path).startswith("scripts/colorcards/") and (path.suffix == ".java" or path.name == "compare")
+
+
+def inputs():
+    # 包含尚未提交的新源码及素材，忽略存档、缓存和本地试听目录。
+    raw = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT)
+    names = {}
+    for name in os.fsdecode(raw).split("\0"):
+        if not name or not wanted(Path(name)):
+            continue
+        source = ROOT / name
+        if source.resolve() != source:
+            raise ValueError(f"不发布符号链接: {name}")
+        if not source.is_file():
+            continue
+        if any(RESERVED.match(p) or p.endswith((" ", ".")) or
+               re.search(r'[<>:"\\|?*\x00-\x1f]', p) for p in Path(name).parts):
+            raise ValueError(f"Windows 不支持的路径: {name}")
+        if name.casefold() in names:
+            raise ValueError(f"文件名冲突: {name}")
+        names[name.casefold()] = name
+    missing = REQUIRED - set(names.values())
+    if missing:
+        raise ValueError(f"缺少必要文件: {sorted(missing)}")
+    return sorted(names.values())
+
+
+def collect():
+    data = {name: (ROOT / name).read_bytes() for name in inputs()}
+    # 本项目配置只需要公开的版本和构建参数，不随快照发送本机凭据。
+    allowed = {"org.gradle.jvmargs", "org.gradle.workers.max", "minecraft_version",
+               "forge_version", "mod_id", "mod_name", "mod_version"}
+    for line in data["gradle.properties"].decode().splitlines():
+        if line.strip() and not line.lstrip().startswith("#") and line.partition("=")[0].strip() not in allowed:
+            raise ValueError("请先核对 gradle.properties 新增项是否可以共享")
+    data["Play.cmd"] = data.pop("scripts/lan/Play.cmd").replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    return data
+
+
+def publish():
+    if SHARE.resolve() != SHARE:
+        raise ValueError("共享路径不能是符号链接")
+    SHARE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(SHARE, 0o700)
+    data = collect()
+    with tempfile.TemporaryDirectory(dir=SHARE.parent) as tmp:
+        stage = Path(tmp)
+        archive = stage / "snapshot.zip"
+        with ZipFile(archive, "w", ZIP_DEFLATED) as z:
+            for name, content in data.items():
+                z.writestr(ZipInfo(name), content, compress_type=ZIP_DEFLATED)
+        with ZipFile(archive) as z:
+            if z.testzip() is not None or set(z.namelist()) != set(data):
+                raise ValueError("ZIP 验证未通过")
+        if data != collect():
+            raise ValueError("生成期间工作区发生变化，请重新发布")
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        (stage / "latest.txt").write_text(digest + "\n", encoding="ascii")
+        for name in ["Sync.java", "Sync.cmd"]:
+            content = (ROOT / "scripts/lan" / name).read_bytes()
+            if name.endswith(".cmd"):
+                content = content.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            (stage / name).write_bytes(content)
+        # 单文件替换，最后更新校验值。接收端若跨越发布时刻将拒绝不一致的版本。
+        for name in ["Sync.java", "Sync.cmd", "snapshot.zip", "latest.txt"]:
+            os.chmod(stage / name, 0o600)
+            os.replace(stage / name, SHARE / name)
+    print(f"PekoraPlay {digest[:12]}  {len(data)} files  {(SHARE / 'snapshot.zip').stat().st_size} bytes")
+
+
+if __name__ == "__main__":
+    publish()
