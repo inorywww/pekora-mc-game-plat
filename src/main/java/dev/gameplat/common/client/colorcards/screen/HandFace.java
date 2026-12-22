@@ -33,6 +33,23 @@ record HandFace(int x, int y, int width, int height, boolean bright, int badge) 
         boolean automatic = preview.outcome().automatic().contains(slot.card().id());
         CardFaceRenderer.drawCard(g, font, slot.card(), x, y, width, height, bright || automatic,
                 slot.selected(), badge, hover, visual.alpha(), visual.highlight(), compact);
+        if (visual.highlight() > 0 && !slot.selected()) {
+            // 两道高光从顶边中央沿牌缘向下滑，避开角标与选牌金边。
+            int distance = height + width / 2;
+            int head = Math.round(visual.sweep() * distance);
+            int tail = Math.max(0, head - distance / 4);
+            int color = (Math.round(235 * visual.highlight() * visual.alpha()) << 24) | 0xFFFF91;
+            int a = Math.min(width / 2, tail), b = Math.min(width / 2, head);
+            if (a < b) {
+                g.fill(x + width / 2 - b, y - 2, x + width / 2 - a, y, color);
+                g.fill(x + width / 2 + a, y - 2, x + width / 2 + b, y, color);
+            }
+            if (head > width / 2) {
+                int top = y + Math.max(0, tail - width / 2), bottom = y + head - width / 2;
+                g.fill(x - 2, top, x, bottom, color);
+                g.fill(x + width, top, x + width + 2, bottom, color);
+            }
+        }
         if (automatic) {
             g.fill(x, y, x + width, y + height, 0x40FFF1A6);
             g.renderOutline(x, y, width, height, 0xFFFFDB79);

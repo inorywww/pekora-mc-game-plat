@@ -4,22 +4,16 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /** 本人看底边，对手和旁观者看头像外沿。只读取公开进度，不影响输入。 */
 final class RingTimer {
-    private static final int TRACK = 0xCC19202C;
+    private static final int TRACK = 0xEB492D23;
 
     private RingTimer() {}
-
-    static int tint(long remainingMillis) {
-        if (remainingMillis <= 5000) return 0xFFFF6961;
-        if (remainingMillis <= 10000) return 0xFFFFBC52;
-        return 0xFF86E9DC;
-    }
 
     static int filled(int length, float fraction) {
         return fraction <= 0 ? 0 : Math.max(1, Math.round(length * fraction));
     }
 
     static void draw(GuiGraphics g, RingLayout layout, RingLayout.Slot slot, TurnProgress progress) {
-        int color = tint(progress.remainingMillis());
+        int color = progress.tint();
         if (slot.local()) {
             int width = Math.min(240, g.guiWidth() / 2);
             int x = (g.guiWidth() - width) / 2, y = g.guiHeight() - 5;

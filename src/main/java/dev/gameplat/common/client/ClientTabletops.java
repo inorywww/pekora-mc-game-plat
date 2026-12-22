@@ -9,11 +9,13 @@ import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 /** 仅客户端主线程访问。世界渲染按桌心查询，不依赖个人面板的开合或当前观看的桌子。 */
 public final class ClientTabletops {
@@ -29,6 +31,23 @@ public final class ClientTabletops {
         return Optional.ofNullable(TABLES.get(new Location(dimension, center))).map(TabletopPlayback::latest);
     }
 
+    /** 只为近处两张正在播放的桌子补充装饰。等距时按方块位置决定，避免遍历顺序导致闪烁。 */
+    public static boolean showDecorations(ResourceLocation dimension, BlockPos center, Vec3 camera, long now) {
+        double distance = center.distToCenterSqr(camera);
+        if (distance >= 6 * 6) return false;
+        if (TABLES.size() <= 2) return true;
+        int closer = 0;
+        for (var entry : TABLES.entrySet()) {
+            var other = entry.getKey();
+            if (!other.dimension.equals(dimension) || !entry.getValue().hasMotion(now)) continue;
+            double d = other.center.distToCenterSqr(camera);
+            if (d < distance || (d == distance && other.center.compareTo(center) < 0)) {
+                if (++closer == 2) return false;
+            }
+        }
+        return true;
+    }
+
     public static Optional<TabletopScene> sceneAt(ResourceLocation dimension, BlockPos center) {
         return sceneAt(dimension, center, Util.getMillis());
     }
@@ -40,6 +59,17 @@ public final class ClientTabletops {
         if (playback.latest().phase() == ColorCardsTabletop.Phase.SETTLED
                 && playback.sample(now).isEmpty()) return Optional.empty();
         return Optional.of(playback.scene(now));
+    }
+
+    /** 音效按客户端刻采样，在镜头外也能听见。跳过已结束的帧，不能补播积压的声音。 */
+    public static void visitFrames(ResourceLocation dimension, long now,
+                                   BiConsumer<TabletopUpdate.Key, PlaybackFrame> visitor) {
+        TABLES.forEach((location, playback) -> {
+            if (!location.dimension.equals(dimension) || !playback.hasMotion(now)) return;
+            var table = playback.latest();
+            playback.sample(now).ifPresent(frame -> visitor.accept(new TabletopUpdate.Key(
+                    dimension, location.center, table.tableId(), table.roundId()), frame));
+        });
     }
 
     public static Optional<PlaybackFrame> playbackAt(ResourceLocation dimension, BlockPos center) {

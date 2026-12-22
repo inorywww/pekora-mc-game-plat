@@ -31,8 +31,8 @@ public final class HandArrival {
     public static final long HOLD_MS = 350L;
     public static final int NEW_CARD_LIFT = 8;
 
-    public record Visual(float alpha, float highlight, int liftY) {
-        public static final Visual STEADY = new Visual(1.0f, 0.0f, 0);
+    public record Visual(float alpha, float highlight, int liftY, float sweep) {
+        public static final Visual STEADY = new Visual(1.0f, 0.0f, 0, 0);
     }
 
     public record Frame(CardHandLayout layout, List<Visual> visuals) {
@@ -127,7 +127,8 @@ public final class HandArrival {
                     slot.x(), slot.y() - liftY, slot.width(), slot.height(),
                     slot.selected(), slot.orderNumber(), slot.interactive());
             adjustedSlots.add(adjusted);
-            visuals.add(new Visual(alpha, highlight, liftY));
+            float sweep = highlight > 0 ? clamp01((nowMillis - highlightStarts.get(slot.card().id())) / (float) HIGHLIGHT_MS) : 0;
+            visuals.add(new Visual(alpha, highlight, liftY, sweep));
         }
 
         var combined = new CardHandLayout(layout.pages(), adjustedSlots);

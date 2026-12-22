@@ -13,6 +13,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -40,10 +41,14 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
 
         var layout = TabletopLayout.forFacing(table.getBlockState().getValue(TableBlock.FACING));
         var scene = cached.get();
+        long nowMillis = Util.getMillis();
+        boolean hasDecor = scene.reverseEffect().isPresent() || scene.clearRibbon().isPresent()
+                || scene.lightningStrike().isPresent() || scene.roundEndEffect().isPresent();
+        boolean decorate = hasDecor && ClientTabletops.showDecorations(level.dimension().location(), table.getBlockPos(),
+                Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), nowMillis);
         var latestOpt = ClientTabletops.at(level.dimension().location(), table.getBlockPos());
         // 保持透明绘制顺序：静态牌堆、手牌背、特效、短提示，最后覆盖飞牌。
         cards.drawPiles(layout, scene, pose, buffers, light, overlay);
-        long nowMillis = Util.getMillis();
         boolean paused = latestOpt.map(v -> v.phase() == ColorCardsTabletop.Phase.PAUSED).orElse(false);
         HandBackRenderer.drawHands(layout, latestOpt.orElse(null), scene, paused, nowMillis, pose, buffers, light, overlay);
         if (scene.openingProgress().isEmpty() && latestOpt.isPresent()) {
@@ -51,7 +56,7 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
             if (latest.phase() != ColorCardsTabletop.Phase.SETTLED && latest.turn().isPresent()) {
                 var turn = scene.indicators();
                 DirectionEffects.drawDirectionRing(layout, turn.clockwise(), paused, scene.reverseEffect(),
-                        nowMillis, pose, buffers, light, overlay);
+                        nowMillis, decorate, pose, buffers, light, overlay);
                 if (showsWildColorRing(latest, scene)) {
                     ColorEffects.drawWildColorRing(layout, paused, nowMillis, pose, buffers, light, overlay);
                 }
@@ -66,20 +71,18 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
                 }
             }
         }
-        scene.lightning().ifPresent(state -> penalties.drawLightningState(layout, state, paused, nowMillis,
+        scene.lightning().ifPresent(state -> penalties.drawLightningState(layout, state, scene.lightningCheck(), paused, nowMillis,
                 pose, buffers, light, overlay));
-        scene.lightningCheck().ifPresent(check -> LightningEffects.drawLightningCheck(
-                layout, check, pose, buffers, light, overlay));
         scene.lightningStrike().ifPresent(strike -> LightningEffects.drawLightningStrike(
-                layout, strike, pose, buffers, light, overlay));
+                layout, strike, decorate, pose, buffers, light, overlay));
         scene.colorSpread().ifPresent(spread -> ColorEffects.drawColorSpread(
                 layout, scene.piles().discardSize(), spread, pose, buffers, light, overlay));
         scene.shieldEffect().ifPresent(shield -> ShieldEffects.drawShieldEffect(layout, shield, pose, buffers, light, overlay));
-        scene.clearRibbon().ifPresent(ribbon -> ColorEffects.drawClearRibbon(layout, ribbon, pose, buffers, light, overlay));
+        scene.clearRibbon().ifPresent(ribbon -> ColorEffects.drawClearRibbon(layout, ribbon, decorate, pose, buffers, light, overlay));
         scene.skipEffect().ifPresent(skip -> DirectionEffects.drawSkipEffect(layout, skip, pose, buffers, light, overlay));
-        scene.penaltyEffect().ifPresent(effect -> penalties.drawPenaltyEffect(layout, effect, nowMillis, pose, buffers, light, overlay));
+        scene.penaltyEffect().ifPresent(effect -> penalties.drawPenaltyEffect(layout, effect, pose, buffers, light, overlay));
         notices.draw(layout, scene, pose, buffers, light);
-        scene.roundEndEffect().ifPresent(end -> RoundEffects.drawRoundEnd(layout, end, pose, buffers, light, overlay));
+        scene.roundEndEffect().ifPresent(end -> RoundEffects.drawRoundEnd(layout, end, decorate, pose, buffers, light, overlay));
         cards.drawFlights(layout, scene, pose, buffers, light, overlay);
     }
 

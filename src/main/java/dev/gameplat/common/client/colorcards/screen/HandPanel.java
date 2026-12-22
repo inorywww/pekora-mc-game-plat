@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.screen;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
+import dev.gameplat.common.client.colorcards.card.HandTray;
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
 import dev.gameplat.common.client.colorcards.hand.HandArrival;
 import dev.gameplat.common.client.colorcards.hand.HandDeparture;
@@ -69,28 +70,27 @@ final class HandPanel {
                 personal.decision().isPresent(), preview, DefensePreview.from(snapshot, preview));
     }
 
-    void draw(GuiGraphics g, Font font, int height, Sample sample) {
+    void draw(GuiGraphics g, Font font, Sample sample) {
         var transform = sample.transform();
         presented = new Presented(sample.frame(), transform);
         g.pose().pushPose();
         try {
             g.pose().translate(transform.offsetX(), transform.offsetY(), 0);
             g.pose().scale(transform.scale(), transform.scale(), 1);
-            drawCards(g, font, height, sample);
+            drawCards(g, font, sample);
         } finally {
             g.pose().popPose();
         }
     }
 
-    private void drawCards(GuiGraphics g, Font font, int height, Sample sample) {
+    private void drawCards(GuiGraphics g, Font font, Sample sample) {
         var handFrame = sample.frame();
         var handLayout = handFrame.layout();
         var hoveredCardId = sample.hoveredCardId();
         var departingGhosts = handDeparture.sample(sample.context(), handFrame, sample.now());
 
         // 放大牌最后绘制，不能由右侧邻牌或离手残影遮挡。
-        int stripTop = handLayout.baseY() - CardHandLayout.SELECTED_LIFT - 4;
-        g.fill(handLayout.viewportLeft() - 2, stripTop, handLayout.viewportRight() + 2, height - 7, 0x6412100C);
+        HandTray.draw(g, handLayout);
         int top = -1;
         var slots = handLayout.slots();
         var visuals = handFrame.visuals();
@@ -110,7 +110,7 @@ final class HandPanel {
             CardFaceRenderer.drawCard(g, font, ghost.card(), ghost.x(), ghost.y(),
                     ghost.width(), ghost.height(), true, false, 0, false, ghost.alpha(), 0.0f, false);
         }
-        HandPageControls.draw(g, font, handLayout);
+        HandPageControls.draw(g, handLayout);
         if (top >= 0) {
             var slot = slots.get(top);
             var face = HandFace.of(slot, sample.choosing(), sample.multiple(), true);

@@ -61,7 +61,7 @@ public final class ShieldEffects {
         double yBottom = 0.06;
         double yTop = 0.06 + 0.36 * open;
 
-        // 持盾中段闪过柔和蓝白抵挡高光，挡雷时额外增强电白冲击脊线。
+        // 持盾中段闪过柔和蓝白抵挡高光，挡汽水时加强喷发落点的高光。
         float flash = (float) Math.sin(Math.PI * clamp01((progress - 0.12f) / 0.48f));
         int baseRgb = lightning ? 0x7ED8FF : 0x62C4FF;
         int edgeRgb = 0xEAF9FF;
@@ -91,7 +91,7 @@ public final class ShieldEffects {
             Vec3 t1 = anchor.offset(r1, in1, yTop);
             quad3d(frame, out, light, overlay, b0, b1, t1, t0, c0, c1);
 
-            // 弧面上下亮白护边与挡雷顶部电弧冲击亮带。
+            // 弧面上下亮白护边与挡汽水时顶部的冲击亮带。
             double rimThick = lightning ? 0.032 : 0.022;
             int topColor0 = (Math.max(8, Math.round(rimAlpha * (float) (0.40 + 0.60 * bell0))) << 24)
                     | (lightning ? 0xFFFFFF : edgeRgb);

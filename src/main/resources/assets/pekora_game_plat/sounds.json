@@ -1,0 +1,76 @@
+{
+  "color_cards.draw": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/draw",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.place": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/place",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.soda": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/soda",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.shield": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/shield",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.turn": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/turn"
+      }
+    ]
+  },
+  "color_cards.respond": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/respond"
+      }
+    ]
+  },
+  "color_cards.warning": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/warning"
+      }
+    ]
+  },
+  "color_cards.announce": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/announce"
+      }
+    ]
+  },
+  "color_cards.win": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/win"
+      }
+    ]
+  },
+  "color_cards.end": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/end"
+      }
+    ]
+  }
+}

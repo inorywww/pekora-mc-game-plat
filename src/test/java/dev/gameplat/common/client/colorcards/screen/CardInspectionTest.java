@@ -1,11 +1,35 @@
 package dev.gameplat.common.client.colorcards.screen;
 
+import com.google.gson.JsonParser;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
+
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 
 import static dev.gameplat.engine.games.colorcards.card.CardKind.*;
 import static org.junit.Assert.*;
 
 public class CardInspectionTest {
+    @Test
+    public void inspectionTitlesCoverAllFacesInBothLanguages() throws IOException {
+        for (String lang : new String[]{"zh_cn", "en_us"}) {
+            try (var stream = getClass().getResourceAsStream("/assets/pekora_game_plat/lang/" + lang + ".json")) {
+                var labels = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+                for (var card : StandardDeck.cards()) {
+                    var title = CardInspection.title(card);
+                    if (card.kind() == NUMBER) assertEquals(String.valueOf(card.number()), title.getString());
+                    else {
+                        var key = ((TranslatableContents) title.getContents()).getKey();
+                        assertFalse(labels.get(key).getAsString().isBlank());
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     public void dwellFollowsPhysicalCardAndResetsOnExit() {
         var tooltip = new CardInspection();

@@ -18,27 +18,13 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
 
 public final class GameChairBlock extends HorizontalDirectionalBlock implements TableSeats.Chair {
-    private static final VoxelShape BASE = Shapes.or(
-            box(1, 8, 1, 15, 10, 15),
-            box(2, 0, 2, 4, 8, 4), box(12, 0, 2, 14, 8, 4),
-            box(2, 0, 12, 4, 8, 14), box(12, 0, 12, 14, 8, 14));
-
-    // FACING 表示坐下后看的方向，靠背始终在反面。
-    private static final Map<Direction, VoxelShape> SHAPES = Map.of(
-            Direction.NORTH, Shapes.or(BASE, box(1, 10, 13, 15, 16, 15)),
-            Direction.EAST,  Shapes.or(BASE, box(1, 10, 1, 3, 16, 15)),
-            Direction.SOUTH, Shapes.or(BASE, box(1, 10, 1, 15, 16, 3)),
-            Direction.WEST,  Shapes.or(BASE, box(13, 10, 1, 15, 16, 15)));
-
     private final Supplier<EntityType<SeatEntity>> seatType;
     private final BiConsumer<ServerPlayer, BlockPos> onSit;
 
@@ -99,6 +85,6 @@ public final class GameChairBlock extends HorizontalDirectionalBlock implements 
     @Override
     @SuppressWarnings("deprecation")
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES.get(state.getValue(FACING));
+        return ChairShape.facing(state.getValue(FACING));
     }
 }

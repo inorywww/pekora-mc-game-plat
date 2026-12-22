@@ -167,6 +167,9 @@ public class HandArrivalTest {
                 atStart.clickTarget(liftedSlot.x() + 6, liftedSlot.y() + 2).orElseThrow().card().id());
 
         // 前 350ms 保持满亮，后 250ms 平滑淡出至 600ms 结束。
+        var middle = arrival.apply(target, Optional.empty(), 2_300L);
+        assertEquals(0f, middle.visuals().get(0).sweep(), 0);
+        assertEquals(.5f, middle.visuals().get(1).sweep(), 0);
         assertEquals(1.0f, arrival.highlightOf("red/5/2", 2_350L), 1e-4f);
         assertEquals(0.5f, arrival.highlightOf("red/5/2", 2_475L), 1e-4f);
         var atEnd = arrival.apply(target, Optional.empty(), 2_600L);

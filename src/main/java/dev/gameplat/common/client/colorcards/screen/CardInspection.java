@@ -2,6 +2,9 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
 import dev.gameplat.common.client.colorcards.hand.HandArea;
+import dev.gameplat.common.client.ui.UiFrame;
+import dev.gameplat.common.client.ui.UiText;
+import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -44,18 +47,26 @@ final class CardInspection {
             var text = reason != null ? Component.translatable("gui.pekora_game_plat.color_cards." + reason)
                     : Component.translatable("gui.pekora_game_plat.color_cards.inspect_"
                             + card.kind().name().toLowerCase(Locale.ROOT));
+            var title = title(card);
             var lines = font.split(text, wrapWidth(g.guiWidth()));
-            int width = lines.stream().mapToInt(font::width).max().orElse(0) + 10;
-            int height = lines.size() * font.lineHeight + 8;
+            int width = Math.max(font.width(title), lines.stream().mapToInt(font::width).max().orElse(0)) + 12;
+            int height = (lines.size() + 1) * font.lineHeight + 13;
             var box = place(face, baseY, width, height, g.guiWidth(), g.guiHeight());
-            g.fill(box.x(), box.y(), box.x() + width, box.y() + height, 0xF21B1821);
-            g.renderOutline(box.x(), box.y(), width, height, 0xFFBCA878);
-            int y = box.y() + 4;
+            UiFrame.COCOA.draw(g, box.x(), box.y(), width, height);
+            int y = box.y() + 6;
+            g.drawString(font, title, box.x() + 6, y, UiText.HONEY, false);
+            y += font.lineHeight + 2;
             for (var line : lines) {
-                g.drawString(font, line, box.x() + 5, y, 0xFFFFF3DA, false);
+                g.drawString(font, line, box.x() + 6, y, UiText.CREAM, false);
                 y += font.lineHeight;
             }
         }
+    }
+
+    static Component title(Card card) {
+        if (card.kind() == CardKind.NUMBER) return Component.literal(Integer.toString(card.number()));
+        return Component.translatable("gui.pekora_game_plat.color_cards.title_"
+                + card.kind().name().toLowerCase(Locale.ROOT));
     }
 
     static int wrapWidth(int screenWidth) {

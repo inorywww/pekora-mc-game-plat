@@ -17,12 +17,21 @@ public final class ColorEffects {
     private ColorEffects() {}
 
     /** 沿席位到中央弃牌堆的收拢弧线绘制双面同色半透明光带。 */
-    public static void drawClearRibbon(TabletopLayout layout, TabletopScene.ClearRibbon ribbon, PoseStack pose,
+    public static void drawClearRibbon(TabletopLayout layout, TabletopScene.ClearRibbon ribbon, boolean decorate, PoseStack pose,
                                        MultiBufferSource buffers, int light, int overlay) {
         var from = layout.hand(ribbon.chair()).offset(0, 0.06, 0.20);
         var to = layout.discard().anchor().offset(0, 0, 0.14);
-        drawSweepingArc(from, to, 0.24, 0.07, clearTintRgb(ribbon.color()), ribbon.progress(),
+        drawSweepingArc(from, to, 0.24, 0.032, clearTintRgb(ribbon.color()), ribbon.progress(),
                 pose, buffers, light, overlay);
+        if (!decorate) return;
+        var out = buffers.getBuffer(RenderType.entityTranslucent(WHITE));
+        for (int i = 0; i < 4; i++) {
+            float u = clamp01(ribbon.progress() * 1.45f - .15f * i);
+            if (u <= 0 || u >= 1) continue;
+            double angle = 5 * u + i * 1.57;
+            var point = ringPoint(arcPoint(from, to, .24, u), .115 * Math.sin(Math.PI * u), angle);
+            OrchardDecor.leaf(pose.last(), out, light, overlay, point, angle, .063, clearTintRgb(ribbon.color()));
+        }
     }
 
     public static int clearTintRgb(CardColor color) {
@@ -68,7 +77,7 @@ public final class ColorEffects {
         float maxH = (float) TabletopLayout.CARD_HEIGHT / 2f - 0.012f;
         float hw = maxW * t;
         float hh = maxH * t;
-        int fillAlpha = Math.round((0.65f + 0.35f * t) * 235);
+        int fillAlpha = Math.round(85 * (float) Math.sin(Math.PI * t));
         int fillColor = (fillAlpha << 24) | (CardFaceRenderer.fillColor(spread.color()) & 0x00FFFFFF);
 
         pose.pushPose();

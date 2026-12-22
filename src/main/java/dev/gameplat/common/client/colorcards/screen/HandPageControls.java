@@ -1,34 +1,40 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
-import net.minecraft.client.gui.Font;
+import dev.gameplat.common.client.ui.UiFrame;
+import dev.gameplat.common.client.ui.UiText;
 import net.minecraft.client.gui.GuiGraphics;
-
-import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
 
 final class HandPageControls {
     private HandPageControls() {}
 
-    static void draw(GuiGraphics g, Font font, CardHandLayout layout) {
+    static void draw(GuiGraphics g, CardHandLayout layout) {
         var pages = layout.pages();
         if (pages.count() == 1) return;
         var area = pages.area();
         int end = area.height() - CardHandLayout.BOTTOM_MARGIN;
-        int middle = (layout.baseY() + end - font.lineHeight) / 2;
+        int middle = (layout.baseY() + end) / 2;
         if (pages.page() > 0) {
-            g.fill(0, layout.baseY(), layout.viewportLeft(), end, BG_DARK);
-            g.drawCenteredString(font, "<", layout.viewportLeft() / 2, middle, TEXT_GOLD);
+            UiFrame.WOOD.draw(g, 0, layout.baseY(), layout.viewportLeft(), end - layout.baseY());
+            arrow(g, layout.viewportLeft() / 2, middle, -1);
         }
         if (pages.page() + 1 < pages.count()) {
-            g.fill(layout.viewportRight(), layout.baseY(), area.width(), end, BG_DARK);
-            g.drawCenteredString(font, ">", (layout.viewportRight() + area.width()) / 2, middle, TEXT_GOLD);
+            UiFrame.WOOD.draw(g, layout.viewportRight(), layout.baseY(), area.width() - layout.viewportRight(), end - layout.baseY());
+            arrow(g, (layout.viewportRight() + area.width()) / 2, middle, 1);
         }
         int y = area.dotsY();
         for (int i = 0; i < pages.count(); i++) {
             int x = area.width() / 2 + (2 * i - pages.count() + 1) * 5;
-            int border = pages.selectedPages().contains(i) ? TEXT_GOLD : 0xCC30291F;
+            int border = pages.selectedPages().contains(i) ? UiText.HONEY : 0xFF4A291B;
             dot(g, x, y, 3, border);
-            dot(g, x, y, 2, pages.page() == i ? 0xFFFAF6E8 : 0xFF77736D);
+            dot(g, x, y, 2, pages.page() == i ? UiText.CREAM : 0xFFA47A58);
+        }
+    }
+
+    private static void arrow(GuiGraphics g, int x, int y, int direction) {
+        for (int row = -3; row <= 3; row++) {
+            int left = x + direction * (2 - Math.abs(row)) - 1;
+            g.fill(left, y + row, left + 2, y + row + 1, UiText.HONEY);
         }
     }
 

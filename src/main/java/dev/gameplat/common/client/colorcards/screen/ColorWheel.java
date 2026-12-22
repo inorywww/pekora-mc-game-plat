@@ -2,8 +2,9 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.hand.HandArea.Wheel;
-import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
 import net.minecraft.client.gui.GuiGraphics;
@@ -48,23 +49,42 @@ final class ColorWheel {
         return Optional.of(y < 0 ? (x < 0 ? RED : YELLOW) : (x < 0 ? BLUE : GREEN));
     }
 
-    static void draw(GuiGraphics g, Wheel wheel, List<CardColor> choices, int mouseX, int mouseY, boolean enabled) {
+    static void draw(GuiGraphics g, Wheel wheel, List<CardColor> choices, int mouseX, int mouseY, boolean enabled,
+                     float t, @javax.annotation.Nullable CardColor picked) {
         var hovered = enabled ? hit(wheel, mouseX, mouseY).orElse(NONE) : NONE;
-        g.drawManaged(() -> {
-            for (var color : COLORS) {
-                boolean active = enabled && choices.contains(color);
-                boolean hot = active && color == hovered;
-                int dx = color == RED || color == BLUE ? -1 : 1;
-                int dy = color == RED || color == YELLOW ? -1 : 1;
-                int radius = outer(wheel, hot);
-                int hole = inner(wheel);
-                wedge(g, wheel, dx, dy, radius, hole, hot ? 0xFFFFEDAE : 0xFF2E261F);
-                wedge(g, wheel, dx, dy, radius - 1, hole + 1, CardFaceRenderer.fillColor(color));
-                if (!active || hot) wedge(g, wheel, dx, dy, radius - 1, hole + 1, hot ? 0x42FFFFFF : 0x90000000);
+        for (var color : COLORS) {
+            boolean active = picked != null || enabled && choices.contains(color);
+            boolean hot = active && color == hovered;
+            int dx = color == RED || color == BLUE ? -1 : 1;
+            int dy = color == RED || color == YELLOW ? -1 : 1;
+            float alpha = picked == null ? 1 : 1 - (color == picked ? t * t * t : Math.min(1, t * 2));
+            if (alpha <= .01f) continue;
+            int radius = Math.round(outer(wheel, hot) * (picked != null && color != picked
+                    ? 1 - .20f * t : CloverMotion.scale(t, picked != null)));
+            if (alpha < 1) g.setColor(1, 1, 1, alpha);
+            int hole = inner(wheel);
+            // 底盘保留完整的原扇区，叶片只作装饰。悬停扩大外缘，不扩大点击范围。
+            g.drawManaged(() -> wedge(g, wheel, dx, dy, radius, hole, hot ? 0xFFFFCE52 : 0xEA492715));
+            boolean painted = leaf(color).draw(g, dx < 0 ? wheel.x() - radius : wheel.x(),
+                    dy < 0 ? wheel.y() - radius : wheel.y(), radius);
+            g.drawManaged(() -> {
+                if (!painted) wedge(g, wheel, dx, dy, radius - 1, hole + 1, CardFaceRenderer.fillColor(color));
+                if (!active || hot) wedge(g, wheel, dx, dy, radius - 1, hole + 1, hot ? 0x36FFFFFF : 0x90000000);
                 int d = (radius + hole) / 3;
-                symbol(g, color, wheel.x() + dx * d, wheel.y() + dy * d, Math.min(5, radius / 7));
-            }
-        });
+                symbol(g, color, wheel.x() + dx * d, wheel.y() + dy * d, Math.min(4, radius / 8));
+            });
+            if (alpha < 1) g.setColor(1, 1, 1, 1);
+        }
+    }
+
+    static UiIcon leaf(CardColor color) {
+        return switch (color) {
+            case RED -> UiIcon.LEAF_RED;
+            case YELLOW -> UiIcon.LEAF_YELLOW;
+            case BLUE -> UiIcon.LEAF_BLUE;
+            case GREEN -> UiIcon.LEAF_GREEN;
+            case NONE -> throw new IllegalArgumentException("无色牌不占选色扇区");
+        };
     }
 
     // 以像素中心逐行填充四分之一圆环，避免依赖贴图或系统字体中的图形符号。

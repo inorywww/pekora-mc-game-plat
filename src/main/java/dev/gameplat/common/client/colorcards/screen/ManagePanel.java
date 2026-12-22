@@ -2,12 +2,19 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
+import dev.gameplat.common.client.ui.UiButton;
+import dev.gameplat.common.client.ui.UiFrame;
+import dev.gameplat.common.client.ui.UiIcon;
+import dev.gameplat.common.client.ui.UiMotion;
+import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -26,6 +33,7 @@ final class ManagePanel {
     private final Consumer<ColorCardsManageRequest> sendManage;
     private Button pendingConfirm;
     private Menu menu;
+    private long openedAt;
 
     ManagePanel(Consumer<ColorCardsManageRequest> sendManage) {
         this.sendManage = sendManage;
@@ -63,6 +71,7 @@ final class ManagePanel {
 
         var gear = ColorCardsUiLayout.gear(width, snapshot);
         if (gear.isPresent() && gear.get().contains(mouseX, mouseY)) {
+            openedAt = Util.getMillis();
             menu = open() ? null : new Menu(snapshot.tableId(), snapshot.roundId(), snapshot.manage());
             return true;
         }
@@ -84,18 +93,46 @@ final class ManagePanel {
         ColorCardsUiLayout.gear(width, snapshot).ifPresent(gear -> {
             int x = gear.x(), y = gear.y(), edge = gear.size();
             boolean active = open() || gear.contains(mouseX, mouseY);
-            g.fill(x, y, x + edge, y + edge, BG_DARK);
-            g.renderOutline(x, y, edge, edge, active ? TEXT_GOLD : BORDER_GOLD);
-            drawGear(g, x + edge / 2, y + edge / 2, active ? TEXT_GOLD : TEXT_MAIN);
+            (active ? UiFrame.WOOD : UiFrame.COCOA).draw(g, x, y, edge, edge);
+            if (!UiIcon.GEAR.draw(g, x + 4, y + 4, 12)) {
+                drawGear(g, x + edge / 2, y + edge / 2, active ? TEXT_GOLD : TEXT_MAIN);
+            }
         });
         if (!open()) return;
-        for (Button button : ColorCardsUiLayout.manageButtons(width, snapshot)) {
-            Component label = buttonLabel(button, snapshot);
-            if (font.width(label) > button.width() - 8) {
-                label = Component.literal(font.plainSubstrByWidth(label.getString(), button.width() - 8 - font.width("…")) + "…");
-            }
-            drawButton(font, g, button, label, button.contains(mouseX, mouseY));
+        var rows = ColorCardsUiLayout.manageButtons(width, snapshot);
+        if (rows.isEmpty()) return;
+        var first = rows.get(0);
+        var last = rows.get(rows.size() - 1);
+        float t = UiMotion.progress(openedAt, Util.getMillis());
+        g.enableScissor(first.x() - 4, first.y() - 4, first.x() + first.width() + 4,
+                first.y() - 4 + Math.round((last.y() + last.height() - first.y() + 8) * (.25f + .75f * t)));
+        try {
+            drawMenu(font, g, snapshot, mouseX, mouseY, rows);
+        } finally {
+            g.disableScissor();
         }
+    }
+
+    private static void drawMenu(Font font, GuiGraphics g, ColorCardsSnapshot snapshot, int mouseX,
+                                 int mouseY, List<Button> rows) {
+        var first = rows.get(0);
+        var last = rows.get(rows.size() - 1);
+        UiFrame.LINEN.draw(g, first.x() - 4, first.y() - 4, first.width() + 8,
+                last.y() + last.height() - first.y() + 8);
+        for (Button row : rows) {
+            int x = row.x(), y = row.y();
+            if (row.contains(mouseX, mouseY)) {
+                g.fill(x, y, x + row.width(), y + row.height(), danger(row) ? 0x33DF3A32 : 0x36C2782D);
+            }
+            int ink = danger(row) ? UiText.RED : UiText.INK;
+            String text = UiText.fit(font, buttonLabel(row, snapshot).getString(), row.width() - 12);
+            g.drawString(font, text, x + 6, y + 6, ink, false);
+            if (row != last) g.fill(x + 4, y + row.height(), x + row.width() - 4, y + row.height() + 1, 0x38683D22);
+        }
+    }
+
+    static boolean danger(Button button) {
+        return button.kind() == ButtonKind.CLEAR_MATCH || button.kind() == ButtonKind.YIELD_SEAT;
     }
 
     private static void drawGear(GuiGraphics g, int x, int y, int color) {
@@ -115,10 +152,9 @@ final class ManagePanel {
                          GuiGraphics g, ColorCardsSnapshot snapshot, int mouseX, int mouseY) {
         var box = ColorCardsUiLayout.confirmBox(width, height);
         g.fill(0, 0, width, height, 0xB0000000);
-        g.fill(box.left() - 1, box.top() - 1, box.right() + 1, box.bottom() + 1, 0xFF0E0C09);
-        g.fill(box.left(), box.top(), box.right(), box.bottom(), 0xFA1E1B16);
-        boolean danger = pendingConfirm.kind() == ButtonKind.CLEAR_MATCH || pendingConfirm.kind() == ButtonKind.YIELD_SEAT;
-        g.fill(box.left(), box.top(), box.right(), box.top() + 2, danger ? TEXT_DANGER : BORDER_GOLD);
+        UiFrame.LINEN.draw(g, box.left(), box.top(), box.width(), box.height());
+        UiFrame.stitches(g, box.left(), box.top() + 6, box.width());
+        boolean danger = danger(pendingConfirm);
         Component prompt = switch (pendingConfirm.kind()) {
             case YIELD_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_yield");
             case CLEAR_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_clear");
@@ -127,13 +163,16 @@ final class ManagePanel {
             default -> Component.empty();
         };
         var lines = font.split(prompt, box.width() - 16);
-        int lineY = box.top() + 22 - lines.size() * font.lineHeight / 2;
+        int lineY = box.top() + 25 - lines.size() * font.lineHeight / 2;
         for (var line : lines) {
-            g.drawCenteredString(font, line, box.left() + box.width() / 2, lineY, TEXT_MAIN);
+            g.drawString(font, line, box.left() + (box.width() - font.width(line)) / 2, lineY,
+                    danger ? UiText.RED : UiText.INK, false);
             lineY += font.lineHeight;
         }
-        drawButton(font, g, box.confirmButton(), buttonLabel(box.confirmButton(), snapshot),
-                !looking && box.confirmButton().contains(mouseX, mouseY));
+        var confirm = box.confirmButton();
+        (danger ? UiButton.DANGER : UiButton.PRIMARY).draw(g, font, buttonLabel(confirm, snapshot),
+                confirm.x(), confirm.y(), confirm.width(), confirm.height(), true,
+                !looking && confirm.contains(mouseX, mouseY));
         drawButton(font, g, box.cancelButton(), buttonLabel(box.cancelButton(), snapshot),
                 !looking && box.cancelButton().contains(mouseX, mouseY));
     }

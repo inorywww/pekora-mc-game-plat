@@ -1,10 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.style;
 
-/**
- * 普通摸牌惩罚（+2～+12）的危险分级样式。
- * 危险色从暖白逐步加深至深红，与桌面匹配牌色独立；+6 起脉动，+10 起加能量环，+12 标明封顶。
- */
-public record PenaltyStyle(int amount, int rgb, boolean pulsing, boolean energyRing, boolean capped) {
+/** 危险色与出牌色无关。+6、+8 加汗滴，+10、+12 改用感叹号。 */
+public record PenaltyStyle(int amount, int rgb, int drops, int exclamations, boolean capped) {
     public static final int CAP = 12;
 
     public static PenaltyStyle of(int amount) {
@@ -18,16 +15,20 @@ public record PenaltyStyle(int amount, int rgb, boolean pulsing, boolean energyR
             case 10 -> 0xFF4D3D;
             default -> 0xFF2B2B;
         };
-        return new PenaltyStyle(amount, rgb, amount >= 6, amount >= 10, amount >= CAP);
+        int drops = clamped == 6 ? 1 : clamped == 8 ? 2 : 0;
+        int marks = clamped == 10 ? 1 : clamped == CAP ? 2 : 0;
+        return new PenaltyStyle(amount, rgb, drops, marks, amount >= CAP);
     }
 
-    /** +6 起随单调时间周期脉动；暂停或未达 +6 时保持 1.0。 */
-    public float pulseScale(long nowMillis, boolean paused) {
-        if (!pulsing || paused) return 1.0f;
-        double period = capped ? 480.0 : (energyRing ? 620.0 : 800.0);
-        double phase = Math.floorMod(nowMillis, (long) period) / period;
-        double wave = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2.0);
-        float amp = capped ? 0.16f : (energyRing ? 0.12f : 0.08f);
-        return 1.0f + (float) (amp * wave);
+    public float bounce(long ms, boolean paused) {
+        if (paused || amount != 4) return 0;
+        float t = Math.min(1, Math.floorMod(ms, 1200L) / 340f);
+        return .042f * 4 * t * (1 - t);
+    }
+
+    public float shake(long ms, boolean paused) {
+        if (paused || exclamations == 0) return 0;
+        double t = Math.min(1, Math.floorMod(ms, 980L) / 300.0);
+        return (float) (.018 * Math.sin(4 * Math.PI * t) * (1 - t));
     }
 }

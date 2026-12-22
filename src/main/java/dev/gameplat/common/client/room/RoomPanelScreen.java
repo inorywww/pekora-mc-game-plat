@@ -3,10 +3,12 @@ package dev.gameplat.common.client.room;
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.TableInput;
+import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -20,6 +22,7 @@ public final class RoomPanelScreen extends Screen {
     private final Consumer<RoomView> sendAction;
     private final Runnable stopWatching;
     private boolean leaderboard;
+    private long openedAt = Util.getMillis();
     private final TableInput input = new TableInput();
     private final Runnable requestLeaderboard;
 
@@ -42,21 +45,24 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (leaderboard) LeaderboardPanel.draw(graphics, mouseX, mouseY);
-        else ClientRoom.current().ifPresent(view -> RoomPanel.draw(graphics, view));
+        float progress = UiMotion.progress(openedAt, Util.getMillis());
+        if (leaderboard) UiMotion.fade(graphics, progress, 0, () -> LeaderboardPanel.draw(graphics, mouseX, mouseY));
+        else ClientRoom.current().ifPresent(view -> RoomPanel.draw(graphics, view,
+                input.looking() ? -1 : mouseX, input.looking() ? -1 : mouseY, progress));
     }
 
     @Override
     public void onClose() {
         if (leaderboard) {
             leaderboard = false;
+            openedAt = Util.getMillis();
             ClientLeaderboard.clear();
             return;
         }
         boolean seated = minecraft != null && minecraft.player != null
                 && minecraft.player.getVehicle() instanceof SeatEntity;
         if (seated) {
-            ClientRoom.collapse();
+            ClientRoom.collapse(Util.getMillis());
         } else {
             stopWatching.run();
             ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
@@ -83,8 +89,9 @@ public final class RoomPanelScreen extends Screen {
                 var box = RoomPanelLayout.fit(width, height, room.capacity());
                 if (room.game().equals(ColorCards.GAME.id()) && box.onLeaderboard(x, y)) {
                     leaderboard = true;
+                    openedAt = Util.getMillis();
                     requestLeaderboard.run();
-                } else if (box.onButton(x, y)) {
+                } else if (box.onButton(x, y) && RoomPanel.actionable(room.action())) {
                     sendAction.accept(room);
                 }
             });

@@ -57,6 +57,6 @@ public final class SceneSampler {
         if (chair < 0) return Optional.empty();
         var bolt = turn.bolt().get();
         return Optional.of(new LightningState(LightningPhase.HELD, chair, -1,
-                turn.clockwise(), bolt.power(), bolt.hit(), 0f));
+                turn.clockwise(), bolt.power(), bolt.hit(), 0f, bolt.targetColor()));
     }
 }

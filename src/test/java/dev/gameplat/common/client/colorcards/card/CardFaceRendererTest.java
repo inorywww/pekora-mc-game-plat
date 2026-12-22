@@ -47,11 +47,33 @@ public class CardFaceRendererTest {
         assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/wild/1")), "变色");
         assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/shield/1")), "盾");
         assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/shield/1")), "护盾");
-        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/lightning/1")), "雷");
-        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/lightning/1")), "闪电");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/lightning/1")), "汽");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/lightning/1")), "汽水");
         assertEquals("5", CardFaceRenderer.cornerLabel(card("red/5/1")).getString());
         assertEquals("+2", CardFaceRenderer.centerLabel(card("red/draw_two/1")).getString());
         assertEquals("+4", CardFaceRenderer.centerLabel(card("none/wild_draw_four/1")).getString());
+    }
+
+    @Test
+    public void sodaKeepsLegacyKeysAndFormatArguments() throws Exception {
+        var zh = readJson("/assets/pekora_game_plat/lang/zh_cn.json");
+        var en = readJson("/assets/pekora_game_plat/lang/en_us.json");
+        var soda = card("none/lightning/1");
+        assertCardLabel(en, CardFaceRenderer.cornerLabel(soda), "S");
+        assertCardLabel(en, CardFaceRenderer.centerLabel(soda), "Soda");
+        String prefix = "gui.pekora_game_plat.color_cards.";
+        for (String key : Set.of("inspect_lightning", "lightning_hit", "lightning_active", "lightning_none",
+                "shield_only", "bolt_active", "lightning_power", "lightning_capped")) {
+            String cn = zh.get(prefix + key).getAsString();
+            String us = en.get(prefix + key).getAsString();
+            assertTrue(key, cn.contains("汽水") && us.contains("Soda"));
+            for (String text : Set.of(cn, us)) {
+                String formatted = text.formatted(7, "blue");
+                assertEquals(key, key.equals("lightning_hit") || key.equals("lightning_active"), formatted.contains("blue"));
+                assertEquals(key, Set.of("lightning_hit", "lightning_active", "lightning_power", "lightning_capped")
+                        .contains(key), formatted.contains("+7"));
+            }
+        }
     }
 
     private static void assertCardLabel(JsonObject zh, Component component, String expectedZh) {

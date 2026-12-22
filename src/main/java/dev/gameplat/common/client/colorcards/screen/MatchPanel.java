@@ -1,8 +1,9 @@
 package dev.gameplat.common.client.colorcards.screen;
 
-import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
+import dev.gameplat.common.client.ui.UiFrame;
+import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
@@ -20,11 +21,8 @@ record MatchPanel(Font font, int width, boolean looking) {
         var handLayout = sample.frame().layout();
         var choice = ColorWheel.decision(snapshot);
         if (choice.isPresent()) {
-            var wheel = handLayout.pages().area().wheel();
             defense.filter(d -> d.before().active())
                     .ifPresent(d -> DecisionOverlay.penalty(g, font, d, 8));
-            ColorWheel.draw(g, wheel, choice.get().colorChoices(),
-                    mouseX, mouseY, !looking && !ClientColorCards.alreadySubmitted(snapshot));
             return;
         }
         var buttons = ColorCardsUiLayout.actionButtons(width, handLayout.baseY(), snapshot, preview);
@@ -44,16 +42,22 @@ record MatchPanel(Font font, int width, boolean looking) {
             var hint = decisionHint(preview, hoveringPlay);
             if (hint.isPresent()) {
                 int hw = font.width(hint.get()) + 12;
-                g.fill((width - hw) / 2, statusY - 2, (width + hw) / 2, statusY + font.lineHeight + 2, 0xA8181612);
+                UiFrame.COCOA.draw(g, (width - hw) / 2, statusY - 5, hw, font.lineHeight + 9);
                 g.drawCenteredString(font, hint.get(), width / 2, statusY, TEXT_MAIN);
             }
             for (Button button : buttons) {
                 var label = buttonLabel(button, snapshot);
+                UiIcon icon = null;
                 if (button.kind() == ButtonKind.CONFIRM_PLAY && !preview.outcome().winning()) {
-                    if (lightning) label = Component.translatable(preview.canSubmit()
-                            ? "gui.pekora_game_plat.color_cards.counter_cancel"
-                            : "gui.pekora_game_plat.color_cards.counter_select");
-                    else if (defense.isPresent()) label = DecisionOverlay.counterLabel(defense.get());
+                    if (lightning) {
+                        label = Component.translatable(preview.canSubmit()
+                                ? "gui.pekora_game_plat.color_cards.counter_cancel"
+                                : "gui.pekora_game_plat.color_cards.counter_select");
+                        if (preview.canSubmit()) icon = UiIcon.SHIELD;
+                    } else if (defense.isPresent()) {
+                        label = DecisionOverlay.counterLabel(defense.get());
+                        icon = DecisionOverlay.counterIcon(defense.get().effect());
+                    }
                 }
                 if (button.kind() == ButtonKind.CONFIRM_PLAY && button.enabled()) {
                     if (preview.outcome().winning()) {
@@ -65,7 +69,8 @@ record MatchPanel(Font font, int width, boolean looking) {
                         label = label.copy().append("  -" + preview.outcome().clearCount());
                     }
                 }
-                drawButton(font, g, button, label, !looking && button.contains(mouseX, mouseY));
+                style(button.kind()).draw(g, font, label, button.x(), button.y(), button.width(), button.height(),
+                        button.enabled(), !looking && button.contains(mouseX, mouseY), icon);
             }
         } else if (table.paused()) {
             var resumeBtnOpt = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);

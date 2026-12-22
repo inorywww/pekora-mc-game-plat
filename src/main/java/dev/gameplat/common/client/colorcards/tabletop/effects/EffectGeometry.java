@@ -26,37 +26,12 @@ final class EffectGeometry {
         }
     }
 
-    static void drawBillboardSegment(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
-                                     float x0, float y0, float x1, float y1, float halfThick, int color) {
-        float dx = x1 - x0;
-        float dy = y1 - y0;
-        float len = (float) Math.hypot(dx, dy);
-        if (len < 1e-5f) return;
-        float nx = -dy / len * halfThick;
-        float ny = dx / len * halfThick;
-        billboardQuad(frame, out, light, overlay,
-                x0 - nx, y0 - ny,
-                x0 + nx, y0 + ny,
-                x1 + nx, y1 + ny,
-                x1 - nx, y1 - ny,
-                color);
-    }
-
     static void drawHorizontalRing(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
                                    Vec3 center, double innerR, double outerR, int segments, int color) {
         for (int i = 0; i < segments; i++) {
             double a0 = (Math.PI * 2.0 * i) / segments;
             double a1 = (Math.PI * 2.0 * (i + 1)) / segments;
             horizontalSector(frame, out, light, overlay, center, innerR, outerR, a0, a1, color);
-        }
-    }
-
-    static void drawSolidRing(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
-                              float innerR, float outerR, int segments, int color) {
-        for (int i = 0; i < segments; i++) {
-            double a0 = (Math.PI * 2.0 * i) / segments;
-            double a1 = (Math.PI * 2.0 * (i + 1)) / segments;
-            billboardSector(frame, out, light, overlay, innerR, outerR, a0, a1, color);
         }
     }
 
@@ -69,17 +44,6 @@ final class EffectGeometry {
                 center.x + Math.cos(a1) * outerR, center.y, center.z + Math.sin(a1) * outerR,
                 center.x + Math.cos(a1) * innerR, center.y, center.z + Math.sin(a1) * innerR,
                 color, color);
-    }
-
-    private static void billboardSector(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
-                                 float innerR, float outerR,
-                                 double a0, double a1, int color) {
-        billboardQuad(frame, out, light, overlay,
-                (float) (Math.cos(a0) * innerR), (float) (Math.sin(a0) * innerR),
-                (float) (Math.cos(a0) * outerR), (float) (Math.sin(a0) * outerR),
-                (float) (Math.cos(a1) * outerR), (float) (Math.sin(a1) * outerR),
-                (float) (Math.cos(a1) * innerR), (float) (Math.sin(a1) * innerR),
-                color);
     }
 
     static void quad3d(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
@@ -101,20 +65,6 @@ final class EffectGeometry {
                 .uv(1, 0).overlayCoords(overlay).uv2(light).normal(frame.normal(), 0, -1, 0).endVertex();
         out.vertex(frame.pose(), (float) p0.x, (float) p0.y, (float) p0.z).color(c0)
                 .uv(0, 0).overlayCoords(overlay).uv2(light).normal(frame.normal(), 0, -1, 0).endVertex();
-    }
-
-    static void drawSegmentedRing(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
-                                  float innerR, float outerR, double angleOffset, int arcs, int color) {
-        double arcSpan = (Math.PI * 2.0 / arcs) * 0.65;
-        int sub = 5;
-        for (int a = 0; a < arcs; a++) {
-            double start = angleOffset + (Math.PI * 2.0 * a) / arcs;
-            for (int i = 0; i < sub; i++) {
-                double a0 = start + arcSpan * i / sub;
-                double a1 = start + arcSpan * (i + 1) / sub;
-                billboardSector(frame, out, light, overlay, innerR, outerR, a0, a1, color);
-            }
-        }
     }
 
     static void drawSweepingArc(Vec3 from, Vec3 to, double arcHeight, double maxHalfWidth, int rgb,

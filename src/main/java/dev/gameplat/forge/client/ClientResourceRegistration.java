@@ -1,6 +1,6 @@
 package dev.gameplat.forge.client;
 
-import dev.gameplat.common.client.colorcards.card.CardTextures;
+import dev.gameplat.common.client.ui.UiTexture;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.api.distmarker.Dist;
@@ -15,6 +15,6 @@ public final class ClientResourceRegistration {
 
     @SubscribeEvent
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) manager -> CardTextures.clearCache());
+        event.registerReloadListener((ResourceManagerReloadListener) manager -> UiTexture.clearCache());
     }
 }

@@ -50,13 +50,13 @@
 
 [HandSelection](src/main/java/dev/gameplat/common/client/colorcards/hand/HandSelection.java) 依据服务端提供的可单出牌与共享规则 PlaySelection 计算追加、替换、取消。PlayOutcome 只计算本人手牌里的自动附带牌和收尾标志，RingPreview 从当前快照和选择推导方向及目标。预告不进入网络、桌面同步或存档。出牌仅发送手动点选的实体 ID，按原序提交。CardPressGuard 在重选后等待新帧，防止同一按钮变为摸牌时连点穿透。ClientColorCards 复用提交记录锁定当前决策。
 
-特殊决策共用私人决策令牌和点击保护。[DefensePreview](src/main/java/dev/gameplat/common/client/colorcards/hand/DefensePreview.java) 根据服务端可出牌、当前桌面和本人选择，用引擎的 DrawPenalty 计算反制前后张数。反弹按反方向找下家，转移沿当前方向。摸四待选色时从公开顶牌和未累加的惩罚推导预告，选色确认后才采用新快照。雷击与普通惩罚分窗，各自使用公开时限与私人令牌。
+特殊决策共用私人决策令牌和点击保护。[DefensePreview](src/main/java/dev/gameplat/common/client/colorcards/hand/DefensePreview.java) 根据服务端可出牌、当前桌面和本人选择，用引擎的 DrawPenalty 计算反制前后张数。反弹按反方向找下家，转移沿当前方向。摸四待选色时从公开顶牌和未累加的惩罚推导预告，选色确认后才采用新快照。汽水喷发与普通惩罚分窗，各自使用公开时限与私人令牌。
 - [会话和权限](src/main/java/dev/gameplat/common/game/colorcards/session)维护对局与待分发动作。每桌每刻通过 drainFrame 一次取走公开动作与开局标志。公开桌面和按接收者裁剪的快照放在 [view](src/main/java/dev/gameplat/common/game/colorcards/view)。编解码器只依赖视图和规则数据。跨包测试使用测试目录下的 SessionFixture 和 AccountingFixture。
 - [桌子](src/main/java/dev/gameplat/common/world/table)通过 TableSeats.Chair 查询朝向，通过 TableMount 跟踪乘客和清理实体。[座椅](src/main/java/dev/gameplat/common/world/seat)处理挂载与换座，成功后回调[房间](src/main/java/dev/gameplat/common/world/room)。RoomViews 管理订阅，MatchPanels 保存按连接、按桌生效的待处理面板请求。FurnitureRegistry 传入座椅实体类型、入座和查桌入口，RoomViews 不依赖 Forge 注册类。
 
 #### R10～R11 四色牌引擎
 
-- [ColorCardsGame](engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsGame.java) 保留对外入口。游戏定义在 rules.ColorCards。LightningPower 统一闪电威力边界，供事件、桌面视图和恢复校验使用。密封事件及其直接实现放在同一 event 包。RoundViews 读取回合并组装公开桌面与个人视图，视图数据不引用内部回合类。
+- [ColorCardsGame](engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsGame.java) 保留对外入口。游戏定义在 rules.ColorCards。LightningPower 统一汽水威力边界，供事件、桌面视图和恢复校验使用。密封事件及其直接实现放在同一 event 包。RoundViews 读取回合并组装公开桌面与个人视图，视图数据不引用内部回合类。
 - [ColorCardsRound](engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsRound.java) 校验操作和分派超时。RoundState 持有本局唯一一套牌区、时钟与决策、随机流、进行中效果、胜负和事件收集器。RoundEffects 处理已通过校验的出牌与选色，TurnProgression 处理罚摸、传雷、跳过和自动摸牌。它们与决策窗口和牌区共用包级访问，保留在同一包。
 - [RoundPersistence](engine/src/main/java/dev/gameplat/engine/games/colorcards/RoundPersistence.java) 负责稳定牌 ID 与运行状态的转换。先检查存档和窗口是否一致，再复用 TurnProgression 迁移旧决策。旧版无解普通惩罚和无盾闪电在暂停时保留原窗口。全员归位、提前恢复或替补补齐时由 ColorCardsRound 消费一次旧窗口，从当前席继续，不重复判雷。跨层传递的快照和异常放在 save 包。
 - [策略对照脚本](scripts/colorcards/compare) 对当前和历史版本使用同一份策略。历史版本只调整临时驱动中的视图导入，历史引擎仍从固定提交读取。
@@ -122,7 +122,7 @@
 
 四色牌协议 v10 在 `ColorCardsUpdate` 的桌面暂停标志后增加两个 VarLong，分别表示公开计时窗口标识和原始总毫秒数。准备期为 0 和 2000，无决策为 0 和 0。决策窗口只提供会话内顺序递增的公开编号及 10、15 或 30 秒的时长。窗口内按剩余时间向上取整到秒去重，换窗立即刷新。归位和接替可以换操作令牌，计时标识保持不变。读档时从头编号，不写入存档。仅当前在座操作者接收私人决策。这些计时字段沿用到 v11。
 
-世界桌面独立于个人面板。v12 沿用 v11 的公共桌面格式，`TabletopUpdate` 承载公共牌面、牌堆大小、阶段以及逻辑席位与椅位、操作者和余牌数的对应关系。报单标记由余牌数推导。未结算时附带 `PublicTurn`，包含当前逻辑席位、准备状态、方向、累计普通惩罚和可选的雷球状态（威力、判定色、是否命中）。雷球与普通惩罚归属当前席，暂停时保留，终局移除回合信息。世界快照不携带私牌、操作令牌、历史事件或不断变化的毫秒倒计时。服务端按区块跟踪和桌心距离（暂用不足 8 格）筛选接收者。每个连接按维度、桌心、桌实例和局号去重，更新与移除共用递增序号。空内容只撤销指定旧局，不关闭私人界面。结算保留内存桌面，仍仅持久化未结束的对局。客户端通过 `ClientTabletops.at(dimension, center)` 查询。连接内按下行序号过滤重复和迟到包，卸载世界只清理对应维度，断线时清空全部桌面和序号。
+世界桌面独立于个人面板。v12 沿用 v11 的公共桌面格式，`TabletopUpdate` 承载公共牌面、牌堆大小、阶段以及逻辑席位与椅位、操作者和余牌数的对应关系。报单标记由余牌数推导。未结算时附带 `PublicTurn`，包含当前逻辑席位、准备状态、方向、累计普通惩罚和可选的汽水状态（沿用 `Bolt` 标识，包含威力、判定色和是否命中）。汽水与普通惩罚归属当前席，暂停时保留，终局移除回合信息。世界快照不携带私牌、操作令牌、历史事件或不断变化的毫秒倒计时。服务端按区块跟踪和桌心距离（暂用不足 8 格）筛选接收者。每个连接按维度、桌心、桌实例和局号去重，更新与移除共用递增序号。空内容只撤销指定旧局，不关闭私人界面。结算保留内存桌面，仍仅持久化未结束的对局。客户端通过 `ClientTabletops.at(dimension, center)` 查询。连接内按下行序号过滤重复和迟到包，卸载世界只清理对应维度，断线时清空全部桌面和序号。
 
 v12 继续沿用 v8 的动作区，在快照后附加本次更新的公开动作，首次同步只发快照，移除包没有动作区。每包最多 32 组请求（1 字节组数），合计最多 512 个事件（每组 2 字节事件数，组内不能为空）。`PublicActionCodec` 按结算顺序保留分组，终局事件只能出现在结算快照的末尾。`PublicEventCodec` 用同包手牌行索引引用逻辑席位，出牌只传公开牌面，摸牌和清空只传席位与数量。拒绝未知事件、越界索引、截断及多余数据。
 
@@ -132,7 +132,9 @@ v12 继续沿用 v8 的动作区，在快照后附加本次更新的公开动作
 
 主动旁观沿用单桌订阅。服务端先核对玩家当前乘坐或查看的桌子，步行旁观按公共身份生成牌局视图，再用真实身份计算接替和清空权限。只有乘坐本桌且拥有对应席位的操作者可以接收私牌。退出旁观立即清掉个人面板，客户端仍记录更新序号，在服务端撤销订阅前忽略同桌迟到的公共刷新和结算。再次主动打开、换桌或收到接替后的私人视图时解除限制。公共桌面单独按距离同步。
 
-客户端 `ClientTabletops.at` 始终返回最新快照，`sceneAt` 提供开局或常规动作的当前绘制数据，`playbackAt` 按单调时钟采样该桌 `TabletopPlayback`。同一包保留前后快照与请求分组，同一请求内连续出牌按 80 毫秒间隔重叠。重复采样不会推进状态，跳帧直接跳过已结束的动作。待播时长暂限 3 秒。包含闪电或普通惩罚接受事件的批次若超出剩余时间，按比例加速至多两倍，保留原动画内部时序。仍超限、其他批次超限或收到纯快照时清空队列，直接展示最新快照。时间从客户端主线程接收时计算。下行序号由整条连接共享，跳号时无法定位缺包所属桌，所有队列中断，各桌下一份快照仅用于重新对齐。暂停、换局和换桌不沿用旧队列，匹配的移除包、世界卸载或断线随快照清理队列。
+[四色牌声音](src/main/java/dev/gameplat/common/client/colorcards/audio)只在客户端刻末更新。TableSounds 按已接收的公开批次与操作序号合并纸牌声，TableMix 按维度、桌心、桌实例和局号管理世界音源。只采样当前帧，不从渲染次数推断事件。MatchSounds 读取接收者视图，依靠公开计时窗、本人决策、报单序号及结算状态判断本地提醒。收起面板保留订阅，切桌、暂停、退出和断线清理相应声音，不缓存手牌。CardAudio 通过 MC SoundManager 播放本地资源，不另发声音包、写入存档或增加服务端注册项。资源键与混音见[田园音效设计](ASSETS.md#田园音效设计)。
+
+客户端 `ClientTabletops.at` 始终返回最新快照，`sceneAt` 提供开局或常规动作的当前绘制数据，`playbackAt` 按单调时钟采样该桌 `TabletopPlayback`。同一包保留前后快照与请求分组，同一请求内连续出牌按 80 毫秒间隔重叠。重复采样不会推进状态，跳帧直接跳过已结束的动作。待播时长暂限 3 秒。包含汽水或普通惩罚接受事件的批次若超出剩余时间，按比例加速至多两倍，保留原动画内部时序。仍超限、其他批次超限或收到纯快照时清空队列，直接展示最新快照。时间从客户端主线程接收时计算。下行序号由整条连接共享，跳号时无法定位缺包所属桌，所有队列中断，各桌下一份快照仅用于重新对齐。暂停、换局和换桌不沿用旧队列，匹配的移除包、世界卸载或断线随快照清理队列。
 
 后续操作请求与正式对局按以下流程设计。
 

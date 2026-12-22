@@ -6,10 +6,14 @@ import static org.junit.Assert.*;
 public class RingTimerTest {
     @Test
     public void colorsUseAbsoluteTimeAcrossWindowLengths() {
-        assertNotEquals(RingTimer.tint(10001), RingTimer.tint(10000));
-        assertEquals(RingTimer.tint(10000), RingTimer.tint(5001));
-        assertNotEquals(RingTimer.tint(5001), RingTimer.tint(5000));
-        assertEquals(RingTimer.tint(0), RingTimer.tint(5000));
+        for (float fraction : new float[]{.1f, .5f, 1f}) {
+            for (int ms : new int[]{30000, 10001, 10000, 5001}) {
+                assertEquals(0xFFFFC337, new TurnProgress(2, ms, fraction).tint());
+            }
+            for (int ms : new int[]{5000, 4999, 0}) {
+                assertEquals(0xFFFF6033, new TurnProgress(2, ms, fraction).tint());
+            }
+        }
     }
 
     @Test

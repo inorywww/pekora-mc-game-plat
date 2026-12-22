@@ -1,18 +1,21 @@
 package dev.gameplat.common.client.colorcards.card;
 
+import dev.gameplat.common.client.ui.UiIcon;
 import net.minecraft.client.gui.GuiGraphics;
 
 /** 圆环和决策栏共用的像素符号，避免依赖字体是否含特殊图标。 */
 public final class EffectIcons {
     private EffectIcons() {}
 
-    public static void drawBolt(GuiGraphics g, int x, int y) {
-        g.fill(x - 1, y - 1, x + 8, y + 10, 0xEF221F36);
-        for (int i = 0; i < 4; i++) {
-            g.fill(x + 3 - i, y + i, x + 7 - i, y + i + 1, 0xFFFFE887);
-            g.fill(x + 3 - i, y + 5 + i, x + 7 - i, y + 6 + i, 0xFFFFD056);
-        }
-        g.fill(x, y + 4, x + 7, y + 5, 0xFFFFE887);
+    /** 与原标记同为 7×9，手牌缺图时也能辨认瓶盖和标签。 */
+    public static void drawSoda(GuiGraphics g, int x, int y) {
+        if (UiIcon.SODA.draw(g, x - 1, y, 9)) return;
+        g.fill(x - 1, y - 1, x + 8, y + 10, 0xEF35211A);
+        g.fill(x + 1, y, x + 6, y + 1, 0xFFEE5342);
+        g.fill(x + 2, y + 1, x + 5, y + 3, 0xFFFFF1D7);
+        g.fill(x + 1, y + 3, x + 6, y + 9, 0xFFF39A23);
+        g.fill(x, y + 4, x + 7, y + 8, 0xFFFFF1D7);
+        g.fill(x + 2, y + 5, x + 5, y + 7, 0xFFC83631);
     }
 
     public static void drawReverse(GuiGraphics g, int cx, int cy, boolean clockwise, int spacing) {

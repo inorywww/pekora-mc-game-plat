@@ -4,6 +4,7 @@ import dev.gameplat.common.client.colorcards.hand.DefensePreview;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.input.CardPressGuard;
 import dev.gameplat.common.client.colorcards.ring.TurnProgress;
+import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import org.junit.Test;
@@ -21,6 +22,20 @@ public class ResponseButtonsTest {
 
     private List<ColorCardsUiLayout.Button> buttons(ColorCardsSnapshot v) {
         return ColorCardsUiLayout.actionButtons(320, 170, v, selection.evaluate(v));
+    }
+
+    @Test
+    public void responseIconsAndAcceptAmountsFollowOnlyTheCurrentPenalty() {
+        assertNull(DecisionOverlay.counterIcon(SELECT));
+        assertEquals(UiIcon.REVERSE, DecisionOverlay.counterIcon(REFLECT));
+        assertEquals(UiIcon.SKIP, DecisionOverlay.counterIcon(TRANSFER));
+        assertEquals(UiIcon.STACK, DecisionOverlay.counterIcon(STACK));
+        assertEquals(UiIcon.SHIELD, DecisionOverlay.counterIcon(CANCEL));
+        var shield = List.of(card("none/shield/1"));
+        var soda = view(Action.ACCEPT_LIGHTNING, 8, 5, true, 2, shield, shield);
+        var ordinary = penalty(8, "none/shield/1");
+        assertTrue(ScreenStyle.buttonLabel(buttons(soda).get(0), soda).getString().endsWith(" +5"));
+        assertTrue(ScreenStyle.buttonLabel(buttons(ordinary).get(0), ordinary).getString().endsWith(" +8"));
     }
 
     @Test

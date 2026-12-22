@@ -89,7 +89,7 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
     @Override
     @SuppressWarnings("deprecation")
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return RoundTableShape.CENTER;
+        return CardTableShape.cell(TableSpaceBlock.RADIUS, TableSpaceBlock.RADIUS);
     }
 
     @Override

@@ -28,6 +28,7 @@ public final class ClientColorCards {
     private static UUID leavingTable;
     // 离座只撤销订阅。同一连接内按桌记住已关闭的局，跨桌再返回也不重弹。
     private static final Map<UUID, UUID> DISMISSED = new HashMap<>();
+    private static final long ANNOUNCEMENT_MS = 1_500;
     private static long announcementUntil;
 
     private ClientColorCards() {}
@@ -150,6 +151,10 @@ public final class ClientColorCards {
         return nowMillis < announcementUntil ? current.flatMap(ColorCardsSnapshot::announcedPlayer) : Optional.empty();
     }
 
+    public static long announcementAge(long nowMillis) {
+        return nowMillis - (announcementUntil - ANNOUNCEMENT_MS);
+    }
+
     public static boolean hasActiveMatch() {
         return current.filter(s -> s.table().isPresent() && s.settlement().isEmpty()).isPresent();
     }
@@ -175,7 +180,7 @@ public final class ClientColorCards {
         if (!sameRound || !hasSingleCard(snapshot)) {
             announcementUntil = 0;
         } else if (snapshot.announceSeq() > current.orElseThrow().announceSeq()) {
-            announcementUntil = nowMillis + 1_500;
+            announcementUntil = nowMillis + ANNOUNCEMENT_MS;
         }
 
         if (snapshot.settlement().isPresent()) {

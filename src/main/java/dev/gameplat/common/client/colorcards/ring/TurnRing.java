@@ -34,7 +34,11 @@ public final class TurnRing {
             if (progress.isPresent() && progress.get().seat() == slot.seat()) {
                 RingTimer.draw(g, layout, slot, progress.get());
             }
-            RingBadge.from(entry, table, announcement).draw(g, font, slot, layout.faceSize());
+            var badge = RingBadge.from(entry, table, announcement);
+            badge.draw(g, font, slot, layout.faceSize());
+            if (badge.fresh() && !table.paused()) {
+                badge.pop(g, slot, layout.faceSize(), ClientColorCards.announcementAge(now));
+            }
         }
     }
 }

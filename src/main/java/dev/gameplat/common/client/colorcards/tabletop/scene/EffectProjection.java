@@ -5,6 +5,7 @@ import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.*;
 import dev.gameplat.common.client.colorcards.tabletop.style.LightningStyle;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
@@ -29,12 +30,15 @@ final class EffectProjection {
     Indicators indicators;
     private int boltSeat = -1;
     private int boltPower;
+    private CardColor targetColor = CardColor.NONE;
     private boolean boltHit;
 
     EffectProjection(ColorCardsTabletop before, IntUnaryOperator chairOf) {
         this.chairOf = chairOf;
         indicators = Indicators.from(before);
+        targetColor = before.piles().faceColor();
         before.turn().ifPresent(turn -> turn.bolt().ifPresent(bolt -> {
+            targetColor = bolt.targetColor();
             boltSeat = turn.seat();
             boltPower = bolt.power();
             boltHit = bolt.hit();
@@ -42,7 +46,11 @@ final class EffectProjection {
     }
 
     void complete(Event event) {
-        if (event instanceof CardEffect.Reversed rev) {
+        if (event instanceof Played played && played.color() != CardColor.NONE) {
+            targetColor = played.color();
+        } else if (event instanceof CardEffect.ColorChosen chosen) {
+            targetColor = chosen.color();
+        } else if (event instanceof CardEffect.Reversed rev) {
             indicators = indicators.reversed(rev.clockwise());
         } else if (event instanceof CardEffect.PenaltySent sent) {
             indicators = new Indicators(indicators.clockwise(), sent.target(), sent.amount());
@@ -59,6 +67,7 @@ final class EffectProjection {
             boltPower = passed.power();
             boltHit = false;
         } else if (event instanceof LightningEffect.Checked checked) {
+            targetColor = checked.targetColor();
             boltSeat = checked.seat();
             boltPower = checked.powerAfter();
             boltHit = checked.hit();
@@ -71,11 +80,11 @@ final class EffectProjection {
     }
 
     void resolveHeldBolt() {
-        if (lightning.isEmpty() && boltSeat >= 0 && boltPower >= LightningStyle.MIN_POWER) {
+        if (lightning.isEmpty() && lightningStrike.isEmpty() && boltSeat >= 0 && boltPower >= LightningStyle.MIN_POWER) {
             int chair = chairOf.applyAsInt(boltSeat);
             if (chair >= 0) {
                 lightning = Optional.of(new LightningState(LightningPhase.HELD, chair, -1,
-                        indicators.clockwise(), boltPower, boltHit, 0f));
+                        indicators.clockwise(), boltPower, boltHit, 0f, targetColor));
             }
         }
     }
@@ -124,14 +133,24 @@ final class EffectProjection {
             if (shielded.use() == CardEffect.ShieldUse.LIGHTNING) {
                 int strikePower = Math.max(LightningStyle.MIN_POWER, boltPower);
                 lightningStrike = Optional.of(new LightningStrike(
-                        chair, StrikeOutcome.SHIELD_BLOCKED, strikePower, 0, frame.progress()));
+                        chair, StrikeOutcome.SHIELD_BLOCKED, strikePower, 0, frame.progress(), targetColor));
             }
         } else if (active instanceof LightningEffect.Passed passed) {
             int src = chairOf.applyAsInt(passed.source());
             int dst = chairOf.applyAsInt(passed.target());
             if (src < 0 || dst < 0) return false;
+            // 主动护盾后的顶牌可能无色。只取同一动作中下一次判定的目标，不提前读取结果。
+            if (targetColor == CardColor.NONE) {
+                var events = batch.actions().get(frame.actionIndex()).events();
+                for (int i = frame.eventIndex() + 1; i < events.size(); i++) {
+                    if (events.get(i) instanceof LightningEffect.Checked next) {
+                        if (next.seat() == passed.target()) targetColor = next.targetColor();
+                        break;
+                    }
+                }
+            }
             lightning = Optional.of(new LightningState(LightningPhase.PASSING, src, dst,
-                    passed.clockwise(), passed.power(), false, frame.progress()));
+                    passed.clockwise(), passed.power(), false, frame.progress(), targetColor));
         } else if (active instanceof LightningEffect.Checked checked) {
             int chair = chairOf.applyAsInt(checked.seat());
             if (chair < 0) return false;
@@ -139,7 +158,7 @@ final class EffectProjection {
             int displayPower = (frame.progress() >= 0.5f || boltPower == 0) ? checked.powerAfter() : boltPower;
             boolean displayHit = checked.hit() && frame.progress() >= 0.5f;
             lightning = Optional.of(new LightningState(LightningPhase.HELD, chair, -1,
-                    indicators.clockwise(), displayPower, displayHit, 0f));
+                    indicators.clockwise(), displayPower, displayHit, 0f, checked.targetColor()));
             lightningCheck = Optional.of(new LightningCheck(chair, checked.targetColor(),
                     checked.rolledColor(), checked.powerAfter(), checked.hit(), frame.progress()));
         } else if (active instanceof LightningEffect.Accepted accepted) {
@@ -148,7 +167,7 @@ final class EffectProjection {
             int actualDraw = DrawAnimation.penaltyCount(batch.actions().get(frame.actionIndex()).events(),
                     frame.eventIndex(), available);
             lightningStrike = Optional.of(new LightningStrike(
-                    chair, StrikeOutcome.HAND_STRIKE, accepted.power(), actualDraw, frame.progress()));
+                    chair, StrikeOutcome.HAND_STRIKE, accepted.power(), actualDraw, frame.progress(), targetColor));
             boltSeat = -1;
             boltPower = 0;
             boltHit = false;

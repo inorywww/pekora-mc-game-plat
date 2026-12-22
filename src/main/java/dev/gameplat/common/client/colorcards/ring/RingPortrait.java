@@ -20,10 +20,13 @@ record RingPortrait(Optional<UUID> player, SeatStatus status) {
 
     void draw(GuiGraphics g, Font font, RingLayout.Slot slot, int size) {
         int x = slot.x() - size / 2, y = slot.y() - size / 2;
-        g.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xEF191C21);
+        // 只占头像外一格，外侧两格留给行动高亮，内侧留给报单。
+        g.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF92532C);
+        g.fill(x - 1, y - 1, x + size + 1, y, 0xFFFFD391);
+        g.fill(x - 1, y, x, y + size, 0xFFE6AA62);
         player.ifPresent(id -> PlayerPortrait.draw(g, id, x, y, size));
         if (status != SeatStatus.SEATED) {
-            g.fill(x, y, x + size, y + size, 0xA011141C);
+            g.fill(x, y, x + size, y + size, 0xD0474544);
             var label = Component.translatable("gui.pekora_game_plat.color_cards." + switch (status) {
                 case AWAY -> "status_away";
                 case OFFLINE -> "status_offline";
@@ -31,7 +34,7 @@ record RingPortrait(Optional<UUID> player, SeatStatus status) {
             });
             float scale = Math.min(1f, (size + 6f) / Math.max(1, font.width(label)));
             g.pose().pushPose();
-            g.pose().translate(slot.x(), slot.y() - 1, 0);
+            g.pose().translate(slot.x(), slot.y() - 2, 0);
             g.pose().scale(scale, scale, 1);
             g.drawCenteredString(font, label, 0, -font.lineHeight / 2, 0xFFF5F2E8);
             g.pose().popPose();

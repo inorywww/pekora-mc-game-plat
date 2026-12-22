@@ -70,8 +70,8 @@ final class SceneProjection {
                 ok = play(play, frame);
             }
         } else {
-            // 最后一组出牌落地后，顶牌以服务端为准。挡雷护盾不盖顶，场上闪电不进弃牌堆。
-            // 罚摸结束后失效的闪电才会归堆，不能用后续回收量反推本次雷击可摸牌数。
+            // 最后一组出牌落地后，顶牌以服务端为准。挡汽水护盾不盖顶，场上汽水不进弃牌堆。
+            // 罚摸结束后失效的汽水才会归堆，不能用后续回收量反推本次喷发可摸牌数。
             if (!(active instanceof LightningEffect.Accepted) && !alignTop(frame)) return false;
             if (active instanceof Drew draw) {
                 ok = draw(draw, frame);
@@ -110,6 +110,8 @@ final class SceneProjection {
 
     private boolean complete(List<Event> events, int index) {
         var event = events.get(index);
+        // 出彩色牌与选色既更新顶牌也更新汽水标签，不能在两个投影间二选一。
+        effects.complete(event);
         if (event instanceof Drew draw) {
             penaltyRemaining = Math.max(0, penaltyRemaining - draw.count());
             stock -= draw.count();
@@ -117,14 +119,14 @@ final class SceneProjection {
         }
         if (event instanceof Recycled recycled) {
             stock += recycled.count();
-            // 回收后只保留顶牌，刚失效的闪电也可能被洗回。
+            // 回收后只保留顶牌，刚失效的汽水也可能被洗回。
             discard = 1;
             return true;
         }
         if (event instanceof Played play) {
             if (!change(play.seat(), -1)) return false;
             if (play.kind() == CardKind.LIGHTNING && lightningPassedAfter(events, index)) {
-                // 非收尾闪电直接放到场上，不进入弃牌堆也不替换顶牌。
+                // 非收尾汽水直接放到场上，不进入弃牌堆也不替换顶牌。
                 return true;
             }
             land(play, shieldUseAfter(events, index));
@@ -134,8 +136,6 @@ final class SceneProjection {
             return change(clear.seat(), 1 - clear.totalRemoved());
         } else if (event instanceof CardEffect.ColorChosen chosen && top.awaitingColor()) {
             top = new PublicPiles(stock, discard, top.kind(), top.number(), chosen.color(), false);
-        } else {
-            effects.complete(event);
         }
         return true;
     }
@@ -170,7 +170,7 @@ final class SceneProjection {
     private void land(Played play, Optional<CardEffect.ShieldUse> shieldUse) {
         discard++;
         if (shieldUse.isPresent()) {
-            // 挡闪电不盖顶，普通防御护盾盖顶但沿用原底色，主动护盾清空当前牌色。
+            // 挡汽水不盖顶，普通防御护盾盖顶但沿用原底色，主动护盾清空当前牌色。
             if (shieldUse.get() == CardEffect.ShieldUse.LIGHTNING) {
                 top = new PublicPiles(stock, discard, top.kind(), top.number(), top.faceColor(), top.awaitingColor());
                 return;

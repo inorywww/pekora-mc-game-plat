@@ -15,10 +15,12 @@
 | 日期 | 环境与范围 | 结果与依据 |
 | --- | --- | --- |
 | 2026-12-16 | Mac、Java 17、Forge 47.4.28 开发环境 | [阶段 3 验证记录](PROGRESS.md#阶段-3-验证记录)覆盖集成服务端的桌椅交互。独立服启动与停服另有记录，不能据此推断多人或整合包兼容性。 |
+| 2026-12-23 | Mac、Java 17、Forge 47.4.28 开发环境 | [阶段 6 回归](PROGRESS.md#阶段-63-记录)覆盖双端换肤、三端接替和恢复、性能及专服加载。 |
+| 2026-12-23 | Windows 开发副本，项目配置为 Forge 47.4.28 | [两次试玩](PROGRESS.md#阶段-6-归档)均获玩家确认。未独立采集系统配置和版本日志，发布 JAR 和整合包仍待验证。 |
 
 ## Windows 试玩与整合包联调
 
-Windows 设备已可用。C4 先按[阶段 6 试玩安排](README.md#阶段-6-的-windows-试玩)验证独立环境，分开记录开发客户端、发布 JAR 和整合包的结果。阶段 7 再验证版本组合并执行 C5 实际模组列表分析。以用户实际使用的《剑与王国》版本为准，核对 ZIP 的 `manifest.json` 中的 `minecraft.modLoaders`，或 MRPACK 的 `modrinth.index.json` 中的 `dependencies.forge`。结合实际模组列表决定检查范围，沿用[阶段 7 联调计划](DEVELOPMENT_PLAN.md#阶段-7--朋友联机与整合包验证)。
+C4 已按[阶段 6 试玩安排](README.md#阶段-6-的-windows-试玩)完成独立开发环境试玩。分开记录开发客户端、发布 JAR 和整合包的结果。阶段 7 再验证版本组合并执行 C5 实际模组列表分析。以用户实际使用的《剑与王国》版本为准，核对 ZIP 的 `manifest.json` 中的 `minecraft.modLoaders`，或 MRPACK 的 `modrinth.index.json` 中的 `dependencies.forge`。结合实际模组列表决定检查范围，沿用[阶段 7 联调计划](DEVELOPMENT_PLAN.md#阶段-7--朋友联机与整合包验证)。
 
 ## 冲突记录与解决办法
 

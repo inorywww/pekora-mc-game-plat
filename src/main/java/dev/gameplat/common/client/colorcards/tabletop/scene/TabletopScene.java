@@ -90,7 +90,7 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
     public record ShieldEffect(int chair, CardEffect.ShieldUse use, float progress) {}
 
     public record LightningState(LightningPhase phase, int chair, int targetChair,
-                                 boolean clockwise, int power, boolean hit, float progress) {
+                                 boolean clockwise, int power, boolean hit, float progress, CardColor targetColor) {
         public LightningStyle style() {
             return LightningStyle.of(power);
         }
@@ -99,7 +99,7 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
     public record LightningCheck(int chair, CardColor targetColor, CardColor rolledColor,
                                  int powerAfter, boolean hit, float progress) {}
 
-    public record LightningStrike(int chair, StrikeOutcome outcome, int power, int actualDraw, float progress) {}
+    public record LightningStrike(int chair, StrikeOutcome outcome, int power, int actualDraw, float progress, CardColor targetColor) {}
 
     public record AnnounceNotice(int chair, float alpha) {
         public AnnounceNotice withAlpha(float nextAlpha) {

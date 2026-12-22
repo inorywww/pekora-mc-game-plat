@@ -7,6 +7,7 @@ import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -115,6 +116,23 @@ final class ThinCardModel {
                     .uv(right ? 1 : 0, top ? 0 : 1).overlayCoords(overlay).uv2(light)
                     .normal(frame.normal(), nx, ny, nz).endVertex();
         }
+    }
+
+    static void reveal(PoseStack pose, VertexConsumer out, int light, int overlay, float t) {
+        float extent = t * t * (3 - 2 * t);
+        var frame = pose.last();
+        for (int i = 0; i < 4; i++) {
+            float x = (i == 1 || i == 2) ? extent : -extent;
+            float y = i >= 2 ? extent : -extent;
+            out.vertex(frame.pose(), W * x, H * y, 0).color(0xFFFFFFFF)
+                    .uv((1 + x) / 2, (1 - y) / 2).overlayCoords(overlay).uv2(light)
+                    .normal(frame.normal(), 0, 0, 1).endVertex();
+        }
+    }
+
+    static void shadow(PoseStack pose, MultiBufferSource buffers, int light, int overlay, int alpha) {
+        var out = buffers.getBuffer(RenderType.entityTranslucent(WHITE));
+        front(pose.last(), out, light, overlay, alpha << 24 | 0x402311, -W, -H, W, H);
     }
 
     static void labels(PoseStack pose, MultiBufferSource buffers, int light, Font font, Component label, int color) {

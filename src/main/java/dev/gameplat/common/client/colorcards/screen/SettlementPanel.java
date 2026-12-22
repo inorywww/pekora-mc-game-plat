@@ -1,9 +1,16 @@
 package dev.gameplat.common.client.colorcards.screen;
 
+import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.SettlementBox;
+import dev.gameplat.common.client.ui.UiFrame;
+import dev.gameplat.common.client.ui.UiIcon;
+import dev.gameplat.common.client.ui.UiMotion;
+import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
+import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -12,16 +19,66 @@ import java.util.UUID;
 
 import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
 
-record SettlementPanel(Font font, int width, int height) {
-    void renderSettlement(GuiGraphics g, ColorCardsSnapshot snapshot, UUID viewer,
+final class SettlementPanel {
+    private UUID table;
+    private UUID round;
+    private long receivedAt;
+    private long openedAt;
+    private Font font;
+
+    static int winnerJump(long elapsed) {
+        float t = Math.max(0, Math.min(1, (elapsed - 80) / 240f));
+        return Math.round(4 * t * (1 - t) * 4);
+    }
+
+    void renderSettlement(Font font, GuiGraphics g, ColorCardsSnapshot snapshot, UUID viewer,
                           SettlementExit exit, int mouseX, int mouseY) {
+        this.font = font;
+        long now = Util.getMillis();
+        if (!snapshot.tableId().equals(table) || !snapshot.roundId().equals(round)) {
+            table = snapshot.tableId();
+            round = snapshot.roundId();
+            receivedAt = now;
+            openedAt = -1;
+        }
+        var box = ColorCardsUiLayout.settlementBox(g.guiWidth(), g.guiHeight(), snapshot.settlement().orElseThrow().entries().size());
+        // 成绩单不挡住桌上的落冠。短暂衔接期间仍显示原位置的退出按钮，绝不推迟输入。
+        if (openedAt < 0 && !celebrating(snapshot, now - receivedAt)) openedAt = now;
+        if (openedAt >= 0) {
+            float t = UiMotion.progress(openedAt, now);
+            float scale = .95f + .05f * t;
+            g.pose().pushPose();
+            try {
+                g.pose().translate(g.guiWidth() * (1 - scale) / 2, g.guiHeight() * (1 - scale) / 2, 0);
+                g.pose().scale(scale, scale, 1);
+                UiMotion.fade(g, t, 0, () -> draw(g, box, snapshot, viewer, now - openedAt));
+            } finally {
+                g.pose().popPose();
+            }
+        }
+        drawButton(font, g, box.closeButton(), Component.translatable(exit.label),
+                box.closeButton().contains(mouseX, mouseY));
+    }
+
+    private boolean celebrating(ColorCardsSnapshot view, long elapsed) {
+        // 两个通道到达有先后。缺帧或动画积压时有上限，成绩单出现后不因迟到动画再次收起。
+        var frameAtTable = ClientTabletops.playbackAt(view.dimension(), view.center())
+                .filter(frame -> frame.batch().after().tableId().equals(table) && frame.batch().after().roundId().equals(round))
+                .map(frame -> frame.events().get(0) instanceof PublicAction.RoundEnded ? frame.progress() : 0f);
+        return waitingForCrown(elapsed, frameAtTable.orElse(-1f));
+    }
+
+    static boolean waitingForCrown(long elapsed, float progress) {
+        if (elapsed >= 1200) return false;
+        return progress < 0 ? elapsed < 80 : progress < .72f;
+    }
+
+    private void draw(GuiGraphics g, SettlementBox box, ColorCardsSnapshot snapshot, UUID viewer, long elapsed) {
         var rows = SettlementRow.from(snapshot, viewer);
-        var box = ColorCardsUiLayout.settlementBox(width, height, rows.size());
-        g.fill(box.left() - 1, box.top() - 1, box.right() + 1, box.bottom() + 1, 0x70000000);
-        g.fill(box.left(), box.top(), box.right(), box.bottom(), BG_DARK);
-        g.fill(box.left(), box.top(), box.right(), box.top() + 2, BORDER_GOLD);
-        g.drawCenteredString(font, Component.translatable("gui.pekora_game_plat.color_cards.settlement_title"),
-                box.left() + box.width() / 2, box.top() + 11, TEXT_GOLD);
+        UiFrame.LINEN.draw(g, box.left(), box.top(), box.width(), box.height());
+        UiFrame.stitches(g, box.left(), box.top() + 6, box.width());
+        UiText.title(g, font, Component.translatable("gui.pekora_game_plat.color_cards.settlement_title"),
+                box.left(), box.top() + 11, box.width());
 
         // 先给本地化后的结果和最大余牌数留出整列，再按实际字体宽度裁剪昵称。
         int remainingWidth = 0;
@@ -31,43 +88,40 @@ record SettlementPanel(Font font, int width, int height) {
             outcomeWidth = Math.max(outcomeWidth, font.width(outcome(row)));
         }
         for (int i = 0; i < rows.size(); i++) {
-            drawRow(g, box, rows.get(i), box.rowTop(i), remainingWidth, outcomeWidth);
+            drawRow(g, box, rows.get(i), box.rowTop(i), remainingWidth, outcomeWidth, elapsed);
         }
-        drawButton(font, g, box.closeButton(), Component.translatable(exit.label),
-                box.closeButton().contains(mouseX, mouseY));
     }
 
     private void drawRow(GuiGraphics g, SettlementBox box, SettlementRow row, int top,
-                         int remainingWidth, int outcomeWidth) {
+                         int remainingWidth, int outcomeWidth, long elapsed) {
         int middle = top + box.rowHeight() / 2;
         int bottom = top + box.rowHeight() - 1;
-        g.fill(box.left() + 7, top, box.right() - 7, bottom, row.local() ? 0x58408C91 : 0x30000000);
-        if (row.local()) g.fill(box.left() + 7, top, box.left() + 9, bottom, 0xFF80DFD6);
-        if (row.result().outcome() == Outcome.WIN) crown(g, box.left() + 12, middle - 4);
+        g.fill(box.left() + 7, top, box.right() - 7, bottom, row.local() ? 0xDAAFF1E9 : 0x226F4021);
+        if (row.local()) g.fill(box.left() + 7, top, box.left() + 9, bottom, 0xFF338D86);
+        boolean winner = row.result().outcome() == Outcome.WIN;
+        if (winner) crown(g, box.left() + 12, middle - 5 - Math.round(10 * (1 - Math.min(1, elapsed / 160f))));
 
         int size = box.portraitSize();
         String name = row.name();
         if (row.result().player() == null) {
-            g.fill(box.portraitX(), middle - 1, box.portraitX() + size, middle + 1, TEXT_MUTED);
+            g.fill(box.portraitX(), middle - 1, box.portraitX() + size, middle + 1, UiText.MUTED);
             name = Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString();
         } else {
-            PlayerPortrait.draw(g, row.result().player(), box.portraitX(), middle - size / 2, size);
+            PlayerPortrait.draw(g, row.result().player(), box.portraitX(), middle - size / 2 - (winner ? winnerJump(elapsed) : 0), size);
         }
         int available = box.nameWidth(remainingWidth, outcomeWidth);
-        if (font.width(name) > available) {
-            name = font.plainSubstrByWidth(name, Math.max(0, available - font.width("..."))) + "...";
-        }
+        name = UiText.fit(font, name, available);
         int y = middle - 4;
-        g.drawString(font, name, box.nameX(), y, TEXT_MAIN);
+        g.drawString(font, name, box.nameX(), y, UiText.INK, false);
         int color = switch (row.result().outcome()) {
-            case WIN -> TEXT_GOLD;
-            case LOSS -> TEXT_MUTED;
-            case DRAW -> TEXT_MAIN;
+            case WIN -> 0xFF8D410F;
+            case LOSS -> UiText.MUTED;
+            case DRAW -> UiText.INK;
         };
         var result = outcome(row);
         var count = remaining(row);
-        g.drawString(font, result, box.outcomeRight(remainingWidth) - font.width(result), y, color);
-        g.drawString(font, count, box.remainingRight() - font.width(count), y, TEXT_MUTED);
+        g.drawString(font, result, box.outcomeRight(remainingWidth) - font.width(result), y, color, false);
+        g.drawString(font, count, box.remainingRight() - font.width(count), y, UiText.MUTED, false);
     }
 
     private static Component outcome(SettlementRow row) {
@@ -83,10 +137,11 @@ record SettlementPanel(Font font, int width, int height) {
     }
 
     private static void crown(GuiGraphics g, int x, int y) {
-        g.fill(x, y + 3, x + 10, y + 6, TEXT_GOLD);
-        g.fill(x, y + 1, x + 2, y + 3, TEXT_GOLD);
-        g.fill(x + 4, y, x + 6, y + 3, TEXT_GOLD);
-        g.fill(x + 8, y + 1, x + 10, y + 3, TEXT_GOLD);
-        g.fill(x + 1, y + 6, x + 9, y + 8, BORDER_GOLD);
+        if (UiIcon.CROWN.draw(g, x, y, 11)) return;
+        g.fill(x, y + 3, x + 10, y + 6, 0xFFB35F14);
+        g.fill(x, y + 1, x + 2, y + 3, 0xFFB35F14);
+        g.fill(x + 4, y, x + 6, y + 3, 0xFFB35F14);
+        g.fill(x + 8, y + 1, x + 10, y + 3, 0xFFB35F14);
+        g.fill(x + 1, y + 6, x + 9, y + 8, 0xFF853E10);
     }
 }

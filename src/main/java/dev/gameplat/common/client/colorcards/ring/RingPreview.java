@@ -61,7 +61,7 @@ record RingPreview(CardKind kind, int targetIndex, boolean clockwise, int amount
         g.renderOutline(slot.x() - size / 2, slot.y() - size / 2, size, size, 0xCAFFBD81);
         int x = (2 * mid + slot.x()) / 3, y = (2 * mid + slot.y()) / 3;
         if (kind == CardKind.LIGHTNING) {
-            EffectIcons.drawBolt(g, x - 3, y - 4);
+            EffectIcons.drawSoda(g, x - 3, y - 4);
         } else if (kind == CardKind.SKIP && amount == 0) {
             for (int i = -4; i <= 4; i++) {
                 g.fill(x + i, y + i, x + i + 2, y + i + 2, 0xDCFF996E);

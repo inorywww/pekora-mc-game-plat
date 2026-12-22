@@ -26,6 +26,21 @@ public class ClientRoomTest {
     private final UUID table = UUID.randomUUID();
 
     @Test
+    public void collapseReleasesInputAtOnceAndCannotFadeOverAnotherTable() {
+        receive(view(table, 3), Panel.OPEN);
+        long now = 100;
+        ClientRoom.collapse(now);
+        assertFalse(ClientRoom.expanded());
+        assertTrue(ClientRoom.closingOpacity(now) > 0);
+        assertEquals(0, ClientRoom.closingOpacity(now + 160), 0);
+        receive(view(UUID.randomUUID(), 3), Panel.KEEP);
+        assertEquals(0, ClientRoom.closingOpacity(now), 0);
+        receive(view(table, 3), Panel.OPEN);
+        ClientRoom.collapse();
+        assertEquals(0, ClientRoom.closingOpacity(now), 0);
+    }
+
+    @Test
     public void closingSettlementReturnsOnlyToMatchingRoomBeforeOrAfterRoomSync() {
         ClientRoom.returnToTable(table);
         receive(view(table, 3), Panel.KEEP);

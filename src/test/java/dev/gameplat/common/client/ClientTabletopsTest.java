@@ -7,6 +7,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import net.minecraft.core.BlockPos;
@@ -76,6 +77,26 @@ public class ClientTabletopsTest {
         flush(tracker);
         assertTrue(ClientTabletops.sceneAt(WORLD, NEXT, 103).orElseThrow().flights().isEmpty());
         assertFalse(ClientColorCards.expanded());
+    }
+
+    @Test
+    public void decorationLimitOnlyDropsExtrasAndReleasesIdleTables() {
+        var camera = Vec3.atCenterOf(POS);
+        var positions = List.of(NEXT, POS, POS.west(5));
+        var play = new PublicAction(List.of(new PublicAction.Played(10, CardColor.RED, CardKind.NUMBER, 7)));
+        int seq = 0;
+        for (var pos : positions) {
+            var table = view(seq + 1, 1);
+            var key = new TabletopUpdate.Key(WORLD, pos, table.tableId(), table.roundId());
+            ClientTabletops.receive(connection, WORLD, new TabletopUpdate(++seq, key, Optional.of(table)), 0);
+            ClientTabletops.receive(connection, WORLD, new TabletopUpdate(++seq, key, Optional.of(table), List.of(play)), 1);
+        }
+        assertTrue(ClientTabletops.showDecorations(WORLD, POS, camera, 10));
+        assertTrue(ClientTabletops.showDecorations(WORLD, POS.west(5), camera, 10));
+        assertFalse(ClientTabletops.showDecorations(WORLD, NEXT, camera, 10));
+        assertTrue(ClientTabletops.playbackAt(WORLD, NEXT, 10).isPresent());
+        assertTrue(ClientTabletops.showDecorations(WORLD, NEXT, camera, 1000));
+        assertFalse(ClientTabletops.showDecorations(WORLD, NEXT, camera.add(-1, 0, 0), 1000));
     }
 
     @Test

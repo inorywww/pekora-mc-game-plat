@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.card;
 
+import dev.gameplat.common.client.ui.UiTexture;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.forge.GamePlat;
@@ -8,9 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /**
@@ -21,7 +20,6 @@ public final class CardTextures {
     private static final String CARD_PREFIX = "textures/gui/color_cards/cards/";
     private static final ResourceLocation BACK = ResourceLocation.tryBuild(
             GamePlat.MOD_ID, "textures/gui/color_cards/card_back.png");
-    private static final Map<ResourceLocation, Boolean> EXISTS_CACHE = new ConcurrentHashMap<>();
 
     private CardTextures() {}
 
@@ -58,11 +56,10 @@ public final class CardTextures {
     }
 
     static Optional<ResourceLocation> resolve(Predicate<ResourceLocation> probe, ResourceLocation location) {
-        boolean exists = EXISTS_CACHE.computeIfAbsent(location, probe::test);
-        return exists ? Optional.of(location) : Optional.empty();
+        return UiTexture.resolve(probe, location);
     }
 
     public static void clearCache() {
-        EXISTS_CACHE.clear();
+        UiTexture.clearCache();
     }
 }

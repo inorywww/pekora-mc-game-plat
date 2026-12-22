@@ -88,6 +88,11 @@ public final class TabletopPlayback {
         return latest;
     }
 
+    /** 仅查看动画时限，不采样或推进另一桌的播放队列。 */
+    public boolean hasMotion(long now) {
+        return !queue.isEmpty() && queue.getLast().end() > now;
+    }
+
     public void interrupt() {
         queue.clear();
         continuous = false;

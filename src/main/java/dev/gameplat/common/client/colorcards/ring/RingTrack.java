@@ -1,6 +1,8 @@
 package dev.gameplat.common.client.colorcards.ring;
 
 import com.mojang.math.Axis;
+import dev.gameplat.common.client.ui.UiFrame;
+import dev.gameplat.common.client.ui.UiIcon;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -9,14 +11,16 @@ final class RingTrack {
     private RingTrack() {}
 
     static void draw(GuiGraphics g, RingLayout layout, RingMotion.Frame frame, boolean clockwise) {
-        // 轨道只有纯色图元，合并提交，避免每个点和箭头笔画都单独刷新。
-        g.drawManaged(() -> drawTrack(g, layout, frame, clockwise));
+        int half = layout.radius() + 4;
+        boolean track = UiIcon.TURN_TRACK.draw(g, layout.center() - half, layout.center() - half, half * 2);
+        // 透明轨道先提交，方向箭头和缺图时的点线再批量绘制。
+        g.drawManaged(() -> drawTrack(g, layout, frame, clockwise, track));
     }
 
     private static void drawTrack(GuiGraphics g, RingLayout layout, RingMotion.Frame frame,
-                                  boolean clockwise) {
+                                  boolean clockwise, boolean track) {
         int mid = layout.center(), radius = layout.radius();
-        for (int i = 0; i < 48; i++) {
+        for (int i = 0; !track && i < 48; i++) {
             double angle = i * Math.PI / 24;
             int x = mid - (int) Math.round(Math.sin(angle) * radius);
             int y = mid + (int) Math.round(Math.cos(angle) * radius);
@@ -30,17 +34,17 @@ final class RingTrack {
             g.pose().mulPose(Axis.ZP.rotation((float) (clockwise ? angle : angle + Math.PI)));
             for (int y = -3; y <= 3; y++) {
                 int x = Math.abs(y) - 2;
-                g.fill(x - 1, y, x + 3, y + 2, 0xC7212428);
-                g.fill(x, y, x + 2, y + 1, 0xFFFFE1A0);
+                g.fill(x - 1, y, x + 3, y + 2, 0xC73D2011);
+                g.fill(x, y, x + 2, y + 1, 0xFFFFF3D7);
             }
             g.pose().popPose();
         }
     }
 
     static void pause(GuiGraphics g, Font font, int mid, String attendance) {
-        g.fill(mid - 11, mid - 12, mid + 11, mid + 12, 0xCC191920);
-        g.fill(mid - 4, mid - 10, mid - 1, mid - 2, 0xFFFFE1A0);
-        g.fill(mid + 1, mid - 10, mid + 4, mid - 2, 0xFFFFE1A0);
+        UiFrame.COCOA.draw(g, mid - 13, mid - 14, 26, 28);
+        g.fill(mid - 4, mid - 10, mid - 1, mid - 2, 0xFFFFF3D7);
+        g.fill(mid + 1, mid - 10, mid + 4, mid - 2, 0xFFFFF3D7);
         g.drawCenteredString(font, attendance, mid, mid + 1, 0xFFF5F2E8);
     }
 

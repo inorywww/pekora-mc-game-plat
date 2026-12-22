@@ -1,5 +1,6 @@
 package dev.gameplat.common.client;
 
+import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.network.RoomUpdate.Panel;
 import dev.gameplat.common.network.RoomView;
 
@@ -11,6 +12,7 @@ public final class ClientRoom {
     private static Optional<RoomView> current = Optional.empty();
     private static boolean expanded;
     private static UUID pendingReturn;
+    private static long collapsedAt = -1;
 
     private ClientRoom() {}
 
@@ -29,7 +31,18 @@ public final class ClientRoom {
     }
 
     public static void collapse() {
+        collapse(-1);
+    }
+
+    // 仅从房间主动收起时淡出。退出旁观及服务端关闭不保留原桌画面。
+    public static void collapse(long now) {
+        collapsedAt = expanded ? now : -1;
         expanded = false;
+    }
+
+    public static float closingOpacity(long now) {
+        if (expanded || collapsedAt < 0 || current.isEmpty()) return 0;
+        return 1 - UiMotion.progress(collapsedAt, now);
     }
 
     public static void replace(Optional<RoomView> view, Panel panel) {
@@ -40,6 +53,8 @@ public final class ClientRoom {
             case KEEP -> view.get().tableId().equals(pendingReturn)
                     || (expanded && current.isPresent() && current.get().tableId().equals(view.get().tableId()));
         };
+        if (expanded || view.isEmpty() || current.isEmpty()
+                || !view.get().tableId().equals(current.get().tableId())) collapsedAt = -1;
         pendingReturn = null;
         current = view;
     }

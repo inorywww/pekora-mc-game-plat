@@ -4,8 +4,9 @@ import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientTabletops;
-import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
+import dev.gameplat.common.client.colorcards.audio.CardAudio;
 import dev.gameplat.common.client.colorcards.screen.CollapsedHint;
+import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.common.network.RoomUpdate;
@@ -14,6 +15,7 @@ import dev.gameplat.common.world.seat.GameChairBlock;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.ColorCardsNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraftforge.api.distmarker.Dist;
@@ -40,6 +42,7 @@ public final class RoomClientEvents {
         if (event.getLevel().isClientSide()) ClientLeaderboard.clear();
         if (event.getLevel() instanceof ClientLevel level) {
             var dimension = level.dimension().location();
+            CardAudio.clear(Minecraft.getInstance().getSoundManager());
             ClientTabletops.unload(dimension);
             ClientColorCards.unload(dimension);
             if (ClientRoom.current().filter(room -> room.dimension().equals(dimension)).isPresent()) {
@@ -50,6 +53,7 @@ public final class RoomClientEvents {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        CardAudio.clear(Minecraft.getInstance().getSoundManager());
         ClientTabletops.disconnect();
         ClientLeaderboard.clear();
         ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
@@ -69,9 +73,10 @@ public final class RoomClientEvents {
     public static void updatePanel(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
+        CardAudio.tick(mc, Util.getMillis());
         // 背包和聊天只接管输入，不中断已有请求的状态核对。
         if (mc.level != null && mc.player != null && mc.getConnection() != null) {
-            ClientColorCards.pollRefresh(net.minecraft.Util.getMillis()).ifPresent(ColorCardsNetwork::refresh);
+            ClientColorCards.pollRefresh(Util.getMillis()).ifPresent(ColorCardsNetwork::refresh);
         }
         if (mc.screen != null && !(mc.screen instanceof RoomPanelScreen) && !(mc.screen instanceof ColorCardsScreen)) {
             return;
@@ -114,6 +119,11 @@ public final class RoomClientEvents {
             return;
         }
         if (ClientRoom.expanded()) return;
+        // Esc 立即释放鼠标。收起动效只借用当前房间快照，不在其他界面上方继续绘制。
+        float opacity = ClientRoom.closingOpacity(Util.getMillis());
+        if (opacity > 0 && ClientColorCards.current().isEmpty()) {
+            ClientRoom.current().ifPresent(room -> RoomPanel.draw(event.getGuiGraphics(), room, -1, -1, opacity));
+        }
         ClientRoom.current()
                 .filter(room -> room.dimension().equals(mc.level.dimension().location()))
                 .filter(room -> room.action() == RoomView.Action.CANCEL_READY)

@@ -1,6 +1,6 @@
 # Pekora Game Plat 开发进度
 
-更新于 2026-12-23 · 核心设计 7/7 已确认，第 1 阶段通过验收，第 2 阶段通过验收（9/9），第 3 阶段通过验收（17/17），阶段 4A（3/3）、4B（6/6）、4C（6/6）、4D（10/10）及阶段 5（5.0～5.5）全部通过
+更新于 2026-12-23 · 核心设计 7/7 已确认，阶段 1～6 均通过验收，阶段 7 尚未开始。
 
 **第一次试玩的目标**是让两个玩家在 Minecraft 里围着同一张桌子，各自看到自己的手牌，轮流摸牌、出牌，分出胜负后能再开一局。先用简单画面把这局游戏跑通，再打磨 3D 桌面和田园像素风美术。
 
@@ -10,11 +10,15 @@
 
 ## 现在到哪了
 
-**阶段 6 设计讨论 8/8。** [6-A 和 6-B](DISCUSSIONS.md#阶段-6--田园像素风美术) 已确定田园像素风、小切角方桌和通用椅，已生成概念三视图，造型比例待查看。[6-C 卡牌设计](ASSETS.md#田园四色牌制作规格)四项已确认，73 张贴图待制作。[6-D 界面设计](ASSETS.md#田园界面规格)四项已确认，五张界面概念图已获玩家认可。图中护盾和闪电遗漏的角标按 6-C 补齐，最终文字使用 MC 字体，尺寸和透明度待实机验证。[6-E 动画与特效](GAME_DESIGN.md#四色牌特殊效果)六项已确认。正式主题将闪电改为汽水，护盾维持原样，当前游戏仍显示闪电。[6-F 音效设计](ASSETS.md#田园音效设计)四项已确认，已在 `.local/6f-preview-v1/` 运行 `python3 orchard.py` 制作 5 组 39 段原创合成样音。核验 45 份 WAV 的格式、非静音、首尾采样与峰值，最高峰值约 −8 dBFS。已核对 ZIP 内 39 个单项及清单，`afinfo` 确认 M4A 合集约 40.8 秒。v1 只作参考，玩家已确认[精简为 10 种提示](ASSETS.md#田园音效设计)，计划在第五组制作，尚未接入游戏或测试联机距离和混音。[6-G 素材制作与管理](ASSETS.md#田园素材制作与管理)四项已确认。[6-H 验收标准](DISCUSSIONS.md#阶段-6--田园像素风美术)四项已确认。[分组开发计划](DEVELOPMENT_PLAN.md#阶段-6--田园像素风美术)共 6 组 32 项，完成 0/32。第一组样稿与第六组整局分别安排一次玩家试玩。
+**阶段 6 已通过验收，6/6 组，32/32 项。** [第一组样稿](#阶段-61-记录)和[第六组整局试玩](#阶段-63-记录)均获 Windows 玩家确认。[第二至五组](#阶段-62-记录)交付桌椅、整副牌、界面、[动画与特效](#第四组--田园动画与特效)及[10 种音效](#第五组--精简音效与混音)。完整记录见[阶段 6 归档](#阶段-6-归档)。
 
-**双设备试玩准备**　已选方案 B。[操作步骤](README.md#阶段-6-的-windows-试玩)已记录。Mac 已配置只读、加密、禁访客的专用 SMB 共享，用 `sharing -l -f json` 核对共享项，本机 445 连接成功。Mac 上使用 `./scripts/lan/publish` 发布，JDK 17 接收到隔离目录，运行 `./scripts/gradle17 --offline -p .local/lan-check/game_plat build`，根工程 327 项、引擎 230 项全通过，发布 JAR 不含接收程序或联机辅助类。用 JDK 17 跑 `python3 scripts/lan/test_sync.py` 验证首次安装、重复同步、更新与移除、数据保留、损坏包、非法路径、本地改动和已有项目保护。Windows 登录、批处理启动与实机联机仍待验证，不计作 6.1.6 试玩。
+**下一步为 [7.1 确认整合包版本](DEVELOPMENT_PLAN.md#阶段-7--朋友联机与整合包验证)。** 等待实际使用的《剑与王国》发布包或清单。Windows 目前通过的是开发副本试玩。干净 Forge 环境安装同一份 JAR、实际整合包和跨 Forge 小版本验证均留在阶段 7。
 
-**阶段 6 准备记录**　2026-12-23 清理废弃样稿、两份源工程、预览、贴图及引用，恢复 `083786f` 的橡木桌椅。Mac 上运行 `./scripts/gradle17 --offline build` 成功，根工程 327 项重跑通过，引擎 230 项沿用通过结果。核对两份模型在源码、构建目录、编辑器输出和 JAR 中均与基线相同，四向旋转、物品继承及原版材质引用正确，JAR 完整且无旧贴图和源工程。当前包体积 763,587 字节。未启动游戏，田园样稿和 Windows 验收均未开始。
+[阶段 6 设计讨论](DISCUSSIONS.md#阶段-6--田园像素风美术)已确认 8/8。素材规格、生成与替换说明见[美术资源指南](ASSETS.md)，六组任务见[详细计划](DEVELOPMENT_PLAN.md#阶段-6--田园像素风美术)。
+
+**双设备试玩准备**　已选方案 B。[操作步骤](README.md#阶段-6-的-windows-试玩)已记录。Mac 已配置只读、加密、禁访客的专用 SMB 共享，用 `sharing -l -f json` 核对共享项，本机 445 连接成功。Mac 上使用 `./scripts/lan/publish` 发布，JDK 17 接收到隔离目录，运行 `./scripts/gradle17 --offline -p .local/lan-check/game_plat build`，根工程 327 项、引擎 230 项全通过，发布 JAR 不含接收程序或联机辅助类。用 JDK 17 跑 `python3 scripts/lan/test_sync.py` 验证首次安装、重复同步、更新与移除、数据保留、损坏包、非法路径、本地改动和已有项目保护。两次 Windows 玩家试玩均通过，玩家未单独回报配置与日志。
+
+**阶段 6 准备记录**　2026-12-23 清理废弃样稿、两份源工程、预览、贴图及引用，恢复 `083786f` 的橡木桌椅。Mac 上运行 `./scripts/gradle17 --offline build` 成功，根工程 327 项重跑通过，引擎 230 项沿用通过结果。核对两份模型在源码、构建目录、编辑器输出和 JAR 中均与基线相同，四向旋转、物品继承及原版材质引用正确，JAR 完整且无旧贴图和源工程。原型包体积 763,587 字节。此轮清理未启动游戏，后续样稿验证见[阶段 6.1 记录](#阶段-61-记录)。
 
 **阶段 5 已通过验收。** [路径 A 和路径 B](#阶段-4d-记录)均完成，4D.8 已通过用户双端试玩。阶段 5 专项设计 5/5 和摸牌新规均已确认。[阶段 5.0（四色牌摸牌新规）](#阶段-50-记录)已全部完成（5/5）并通过 10 万局五组策略对照及独立服双端实机验收。5.0 审查收尾已通过自动回归，5.1 立体桌面已完成（11/11），含用户双端试玩和后续布局优化。[5.2 动画与反馈](#阶段-52-记录)已通过验收（32/32），包括三端异常实测、双端完整对局、原桌重开和用户复验。[专项重构 R](DEVELOPMENT_PLAN.md#专项重构-r) 的 13 项工程任务已完成，R13 自动验收和用户双端试玩均已通过。[5.3 智能输入与反制时机](DEVELOPMENT_PLAN.md#53-智能输入任务拆分)已完成 20/20 项，自动测试和用户双端试玩均已通过。[5.4 对局界面](DEVELOPMENT_PLAN.md#54-对局界面任务拆分)已完成 38/38 项，自动验收和两轮用户双端试玩通过。[5.5 界面状态与管理](#阶段-55-记录)已完成 25/25，五组自动验证和最终双端试玩均通过。详见 [当前步骤与交接](TASKS.md#当前步骤与交接)。
 
@@ -26,7 +30,7 @@
 - [x] 开发客户端能进入单人世界，开发服务端和干净服务端都能启动并正常停服。
 - [x] GitHub 公开仓库 [inorywww/pekora-mc-game-plat](https://github.com/inorywww/pekora-mc-game-plat) 的主分支是 `main`。3.3.3 起的开发分支为 `cursor/room-panel-input-00b2`，基于 `8d7d4d2`。构建产物、运行目录、日志和存档均不入库。
 
-**Windows 电脑已可用。** 阶段 6 优先安排[独立试玩](README.md#阶段-6-的-windows-试玩)，Mac 继续自动回归。阶段 7 再核对《剑与王国》实际版本和联机表现。
+**Windows 已完成两次独立试玩。** Mac 负责自动回归。设备及版本验证边界见[兼容性指南](COMPATIBILITY.md#windows-试玩与整合包联调)。
 
 ## 整体路线 · 框架优先
 
@@ -45,12 +49,12 @@
 | [x] | 3 · 两人入座 | 在同一台 Mac 上开两个游戏窗口，连接同一个独立服务端 | 两人都能看到谁已入座、谁已准备。不能抢占同一座位，开局前离开可释放座位 |
 | [x] | 4 · 玩完第一局 | 用简易界面体验原创四色出牌游戏 | 两人完成发牌、摸牌、出牌、结算和重开。不能偷看对方手牌或抢回合，断线后能按约定恢复或结束对局 |
 | [x] | 5 · 牌桌立体化 | 在世界中看到牌堆、已打出的牌和对手的牌背 | 从不同座位观察，桌面与实际牌局一致。旁观者看不到手牌，重新进入后画面正确 |
-| [ ] | 6 · 田园像素风美术 | 给桌子、卡面和界面换上适合《剑与王国》的原创美术 | 不同界面缩放下数字和符号清晰。切换资源包可以换外观，规则不变 |
+| [x] | 6 · 田园像素风美术 | 给桌子、卡面和界面换上适合《剑与王国》的原创美术 | 不同界面缩放下数字和符号清晰。切换资源包可以换外观，规则不变 |
 | [ ] | 7 · 整合包实测 | 在 Windows 的目标整合包中装入同一个模组 JAR | 记录整合包、Forge 和模组版本，验证启动、联机、完整对局与重开，列出已知问题 |
 
 ## 首次试玩验收清单
 
-阶段 1～4 使用基础模型、原版纹理和程序绘制。阶段 4 只做最小换肤测试，阶段 6 再制作正式美术。
+阶段 1～4 使用基础模型、原版纹理和程序绘制。阶段 4 做最小换肤测试，阶段 6 完成田园主题与局部换肤验证。
 
 阶段 1 的启动里程碑已通过，干净客户端加载发布 JAR 仍待补测。阶段 2 已验证注册、模型、多格放置、四向、碰撞与椅位归属。首次手动体验通过。桌子 ID 已通过区块重载和重启验证，拆除与重放已通过双桌综合验收。阶段 4 先跑通基础对局，再验证中断、权限和结算。没有通过的项目应写明复现条件。
 
@@ -86,6 +90,132 @@
 - 在本机 Mac 使用现有 JDK 17 和 Gradle 离线缓存。由本地已退出的 Check211 测试世界各复制一份至 `run/play/saves/Playground` 与 `run/automation/saves/Automation`。两套运行目录共约 40 MB。原 `run/client` 保留。
 - 试玩与自动测试客户端同时进入各自的中文创造世界。试玩端在启动后通过客户端资源重载读到新增测试资源，测试端单独退出后，试玩端仍运行。随后通过本机 JDI 将临时类方法返回值从 1 改为 2，并在同一进程确认生效。两端均已退出。
 - 使用临时验证脚本测试，未手动点击 Cursor 的附加按钮或按 F3 + T。未测试 Windows、数据包重载和游戏业务类的热替换。普通构建与试玩快照已核对不含验证类。用法见 [固定试玩与热更新](README.md#固定试玩与热更新)。
+
+## 阶段 6.1 记录
+
+- 6.1.1 已核对 6f6cab5 的橡木模型、桌高、椅位和 763,587 字节 JAR。按[对照步骤](docs/assets/color_cards/PLAYTEST.md)，在 Mac 用 `python3 .local/phase61/scene/run.py` 跑本机独立服及两份隔离简中客户端。双端同局、退出和保存通过。临时客户端样牌截图覆盖 8/36 张、1708×960、缩放 3/4、昼夜和 1/7 桌。两段约 3 秒的界面采样为 108.5/112.3 FPS，仅作场景参考，正式性能验证留到 6.3.3。
+
+- 6.1.2 Blockbench 方桌、奶油白桌布和木架已导出，预览修正了贴图取样范围。`./scripts/gradle17 --offline :test --tests "*OrchardTableModelTest" --tests "*TabletopLayoutTest"` 8/8 通过，覆盖四向、UV、物品显示和牌堆布局。碰撞在下一项同步。
+
+- 6.1.3 已导出通用椅并同步桌椅碰撞。`./scripts/gradle17 --offline :test --tests "dev.gameplat.common.world.*" --tests "*TabletopLayoutTest" --tests "*TableAimTest" --tests "*RingSeatsTest"` 21/21 通过，含九格碰撞并集、角落通行和桌布 UV。`python3 .local/phase61/scene/run.py` 用橡木存档副本验证旧桌与旧局 ID、四椅朝向、独立摆椅及入座、四向换座和双人开局，三进程正常退出。原型场景只保存了桌心和椅子，外围格由碰撞测试覆盖。
+
+- 6.1.4 `cd scripts/assets && python3 -B -m cards.sample` 已生成 8 张样牌和苹果格纹牌背。`./scripts/gradle17 --offline :test --tests "*CardTexturesTest" --tests "*CardFaceRendererTest" --tests "*TabletopRendererTest" --tests "*TabletopSceneTest"` 16/16 通过，核对 72×104、双向角标、映射和缺图回退。当时其余牌面仍用程序绘制，名称仍为闪电。此脚本已在第二组扩展为 `cards.deck`。
+
+- 6.1.5 `./scripts/gradle17 --offline :test --tests "dev.gameplat.common.client.colorcards.card.*" --tests "dev.gameplat.common.client.colorcards.hand.*" --tests "dev.gameplat.common.client.colorcards.screen.*"` 83/83 通过。`-Ppair=a compileJava` 通过。`python3 .local/phase61/scene/run.py` 实测 `/pekora_sample` 开关、入座开局，核对 10 张截图，覆盖 GUI 2/3/4、8/36/60 张、选中、悬停、昼夜及多桌。样牌由客户端临时展示，未改发牌。两端退出且服务端保存成功。
+
+- 6.1.6 Windows 试玩通过。`./scripts/gradle17 --offline clean build` 根工程 340 项、引擎 230 项全通过。发布包 807,806 字节，比基线增加 44,219 字节。逐项比对 12 张 PNG 和 8 份模型与状态文件，未混入源工程、预览命令或临时测试类。复核本组代码、测试、生成素材与文档，JDK 17 下 `python3 scripts/lan/test_sync.py` 通过。快照通过 `./scripts/lan/publish` 生成，用本地 `.local/lan-check` 副本复核接收，Windows 以 `.pekora-version` 首行前 12 位核对版本。Mac 单桌和多桌各约 3 秒抽样为 111.1 和 111.4 FPS，仅作对照。
+
+**本地发布核对**　`./scripts/lan/publish` 已发布 `a5f3c8272088`。用 JDK 17 运行共享里的 `Sync.java`，在 Mac 将旧版 `3b644a394b90` 更新到新快照，逐一比对 408 个文件及版本摘要。`./scripts/gradle17 --offline -p .local/lan-check/game_plat build` 通过，根工程 340 项重新执行，引擎 230 项沿用通过结果。已复核副本 JAR 和资源。版本号只在发布后的源仓库记录。
+
+**Windows 反馈**　玩家确认首次试玩没有问题，沿用当前桌椅、样牌、牌背和手牌栏风格。第一组 6/6 完成。第二次整局试玩见 [6.3.5](#阶段-63-记录)。
+
+## 阶段 6.2 记录
+
+### 第二组 · 桌椅定稿与整副牌
+
+- 6.2.1 按通过试玩的比例、光照和碰撞定稿。`cd scripts/assets && python3 -B -m furniture.export --check` 核对 37 个桌部件、10 个椅部件及内嵌 PNG。`./scripts/gradle17 --offline :test --tests "dev.gameplat.common.world.*" --tests "*TabletopLayoutTest" --tests "*HandFanTest"` 17 项通过。`python3 .local/phase62/scene/run.py` 隔离双端检查物品栏、左右手与掉落显示变换，四向模型和破坏粒子材质正确。旧局、四向换座及开局通过，已检查昼夜、牌堆和桌椅画面，三端正常退出。
+
+- 6.2.2 `cd scripts/assets && python3 -B -m cards.deck && python3 -B -m cards.deck --check` 生成并逐字节核对 40 张数字牌。`./scripts/gradle17 --offline :test --tests "*CardTexturesTest" --tests "*CardFaceRendererTest" --tests "*TabletopRendererTest"` 10 项通过。已检查四色同字形、角标、6/9 下划线和黄牌深色投影，原样牌未变。
+
+- 6.2.3 60 张基础正面已逐字节核对。汽水中英名称、说明、缺图显示及共用瓶形标记已接入，护盾和旧 ID 保持不变。`./scripts/gradle17 --offline :test --tests "*CardTexturesTest" --tests "*CardFaceRendererTest" --tests "*Lightning*" --tests "*Ring*" --tests "*Shield*" --tests "*PersistenceTest" --tests "*FourSeatSpecialEffectsTest" --tests "*CardInspectionTest" :engine:test --tests "*Lightning*" --tests "*CardEffectTest" --tests "*ColorCardsGameTest"` 根工程 70 项、引擎 49 项通过。
+
+- 6.2.4 12 张指定色变体和原苹果牌背已接入，原有 9 张卡图与 3 张家具贴图逐字节不变。`./scripts/gradle17 --offline :test --tests "*CardTexturesTest" --tests "*TabletopRendererTest" --tests "*HandBackModelTest" --tests "*PublicTabletopStateTest" --tests "*TabletopSyncTest" --tests "*TabletopDispatchTest" --tests "*ShieldAnimationTest" --tests "*WildColorAnimationTest" :engine:test --tests "*PublicPilesTest" --tests "*PersistenceAndSeatControlTest"` 根工程 35 项、引擎 17 项通过，覆盖显色、自由接色、回收、牌背与隐私。
+
+- 6.2.5 在 `scripts/assets/` 复跑 `python3 -B -m furniture.export --check`、`python3 -B -m cards.deck --check`。73 个路径、模型引用和生成结果通过，临时副本的缺图、错误宽度及多余 PNG 均被拒绝。`./scripts/gradle17 --offline :test --tests "dev.gameplat.common.client.colorcards.card.*" --tests "dev.gameplat.common.world.*" --tests "*TabletopSyncTest" --tests "*PublicTabletopStateTest" --tests "*HandBackModelTest" --tests "*TabletopRendererTest"` 35 项通过，含缺图、错误宽高和手牌隐私。`python3 .local/phase62/scene/run.py` 在隔离双端测试旧存档，TableA 预置红 6 缺图缓存后触发游戏资源重载，成功重新查找和解码全部 73 张。TableB 检查对手牌背、双排 60 种牌面和 GUI 缩放 2/3/4。两端正常退出，测试服保存并停止。
+
+**第二组回归与审查**　`./scripts/gradle17 --offline clean build` 成功，根工程 344 项、引擎 230 项全部通过，无跳过。用 `python3 .local/phase62/check-jar.py` 核对发布包完整性、76 张 PNG、8 份模型和方块状态、两份语言文件。JAR 为 1,019,603 字节，较第一组增加 211,797 字节，不含源工程、脚本、预览命令或临时验证类。已复核代码、测试、文档和新素材，第一组 12 张 PNG 和两份桌椅源工程逐字节未变。实际换肤、性能对照和 Windows 整局试玩仍在第六组。
+
+### 第三组 · 界面与操作反馈
+
+- 6.2.6 加入亚麻、可可两张底板和四种按钮九宫格，统一文字裁剪与重载缓存。`cd scripts/assets && python3 -B -m ui.theme --check`、原卡牌与桌椅校验通过。 `./scripts/gradle17 --offline :test --tests "*UiThemeTest" --tests "*CardTexturesTest" --tests "*ColorCardsUiLayoutTest" --tests "*ResponseButtonsTest" --tests "*ManagePanelTest" --tests "*CardFaceRendererTest"` 28 项通过。
+
+- 6.2.7 手牌与 80% 等待态共用深棕底板，翻页箭头与序号适配密排，悬停说明加入双语标题。122 张全牌跨页、缩放及点选回归通过。 `./scripts/gradle17 --offline :test --tests "*Hand*Test" --tests "*CardInspectionTest" --tests "*CardFaceRendererTest" --tests "*ActionFeedbackTest" --tests "*ResponseButtonsTest" --tests "*ColorCardsUiLayoutTest" --tests "*UiThemeTest"` 69 项通过。
+
+- 6.2.8 半透明轨道、奶油白箭头和木框头像保留原有方向与行动高亮，余牌和报单分层。常规、对手及收起界面均在剩余 5 秒转橙红。 `./scripts/gradle17 --offline :test --tests "*Ring*Test" --tests "*TurnProgressTest" --tests "*CollapsedHintTest" --tests "*UiThemeTest" --tests "*CardFaceRendererTest" --tests "*PlayerPortraitTest"` 31 项通过。
+
+- 6.2.9 反制按当前选择显示反转、跳过、叠牌或护盾，接受按钮仅显示本次张数。四叶草沿用原扇区、空心与方向。验证悬停边界、无效点击、过期令牌和汽水优先。 `./scripts/gradle17 --offline :test --tests "*ResponseButtonsTest" --tests "*ColorWheelTest" --tests "*DecisionPointerTest" --tests "*DefensePreviewTest" --tests "*CardPressGuardTest" --tests "*RingPreviewTest" --tests "*UiThemeTest" --tests "*ActionFeedbackTest" --tests "*ColorCardsUiLayoutTest" --tests "*Timeout*"` 43 项通过。
+
+- 6.2.10 房间按身份提供皇冠、绿勾或灰点。管理菜单危险项红字，清空和让座确认使用苹果红。齿轮仍受指针与权限限制，提前恢复保留单击。 `./scripts/gradle17 --offline :test --tests "*Room*Test" --tests "*Manage*Test" --tests "*CardInputModeTest" --tests "*CardPressGuardTest" --tests "*SettlementExitTest" --tests "*TableLookTest" --tests "*UiThemeTest" --tests "*ColorCardsUiLayoutTest" --tests "*Ready*Test" --tests "*TableControl*Test"` 55 项通过。
+
+- 6.2.11 亚麻成绩单、浅青本人行、胜者皇冠和按服务端名次显示的金银铜奖牌已接入。窄窗口缩放与返回命中一致，长昵称不挤占成绩。 `./scripts/gradle17 --offline :test --tests "*Settlement*Test" --tests "*Leaderboard*Test" --tests "*ClientColorCardsTest" --tests "*ClientRoomTest" --tests "*UiThemeTest" --tests "*RoomPanelTest" --tests "*ColorCardsUiLayoutTest" --tests "*DecisionPointerTest"` 39 项通过。
+
+**第三组回归与审查**　Mac 上使用 Minecraft 1.20.1、Forge 47.4.28、JDK 17。以下为本机临时脚本，复制独立的双人测试目录，简中客户端仅连接 `127.0.0.1:25566`，每轮两端和独立服均正常退出。
+
+- `python3 .local/phase63/check5511/run.py` 通过管理菜单、让座确认、Alt 和 Esc 层级、暂停、提前恢复与到齐自动恢复。
+- `python3 .local/phase63/check5521/run.py` 验证旁观同步、无效点击、拒绝后重试、单次提交、选色、连续反制、汽水和普通惩罚顺序、结算和原桌重开。用 MC 字体检查中英文提示，三席与四席的离线、暂离等状态使用客户端模拟数据。根据截图加宽叶片中部并缩小辅助符号。按钮按下样式改为在窗口有焦点时读取左键，沿用原点击处理。修正后重新运行通过并复看截图。
+- `python3 .local/phase63/check55210/run.py` 在 GUI 缩放 3、4 下从房间打开服务端榜单、返回、完成整局、结算并原桌重开。两端桌子 ID 及前后两局 ID 一致，新旧局 ID 不同。十行榜单的长昵称、前三名和本人高亮使用额外的客户端样例，未写入服务端战绩。
+- 在 `scripts/assets/` 复跑 `python3 -B -m ui.theme --check`、`python3 -B -m cards.deck --check`、`python3 -B -m furniture.export --check` 均通过。`./scripts/gradle17 --offline clean build` 成功，根工程 358 项、引擎 230 项全部通过，无跳过。`python3 .local/phase63/check-jar.py` 核对 99 张 PNG、8 份模型和方块状态及两份语言文件。JAR 为 1,041,855 字节，较第二组增加 22,252 字节，不含自动化测试类、源工程或制作脚本。
+- 对照第二组结束时的工作区复核本组代码、新增资源、测试和文档。未改玩法、权限、协议或存档。缺图回退和缓存失效有自动测试，实际切换资源包、性能及 Windows 玩家整局体验留给第六组。
+
+### 第四组 · 田园动画与特效
+
+- 6.2.12 首牌与普通出牌在原飞行窗口内触桌、轻弹并收起阴影。个人新牌在原 600 毫秒内沿边缘扫光。覆盖四向落点、发牌、洗牌、连续出牌、重排与私牌隐藏。 `./scripts/gradle17 --offline :test --tests "*tabletop.*" --tests "*Hand*" --tests "*Arrival*" --tests "*PlayAnimation*" --tests "*ClientTabletops*" --tests "*CardFaceRenderer*"` 137 项通过。
+
+- 6.2.13 反转按新方向带起两片树叶，跳过印章下落回弹，清空时同色叶片沿牌背轨迹收起。+2、+4 仅预告新增牌背。选色盘弹开、选中花瓣放大，桌面按确认颜色从中心展开对应贴图。验证叠加、转移、点击边界与实际生效色。 `./scripts/gradle17 --offline :test --tests "*tabletop.*" --tests "*ColorWheel*" --tests "*DecisionPointer*" --tests "*ResponseButtons*" --tests "*CardPressGuard*" --tests "*CardTextures*"` 107 项通过。
+
+- 6.2.14 3D 汽水瓶按威力冒泡、增压和起盖，瓶盖按服务端结果停色，喷发点区分护盾与手牌。查到选色完成时只更新顶牌会令传递中的瓶身滞后一色，已同步标签并补测。保留原标识，验证反向传递、暂停、重连与优先级。 `./scripts/gradle17 --offline :test --tests "*tabletop.*" --tests "*Lightning*" --tests "*ClientTabletops*" --tests "*CardTextures*" --tests "*RingBadge*"` 96 项通过。
+
+- 6.2.15 普通惩罚与汽水分侧展示，+4 轻弹、+6/+8 一至两滴汗、+10/+12 轻抖与感叹号。保留原护盾表现，挡汽水时只渲染一只瓶子，普通惩罚随处理顺序调暗和恢复。首次编译发现 4 处旧样式断言，按新样式修订后复测。 `./scripts/gradle17 --offline :test --tests "*tabletop.*" --tests "*ClientTabletops*" --tests "*ClientColorCards*" --tests "*ResponseButtons*" --tests "*DefensePreview*" --tests "*TabletopSync*" --tests "*ManagePanel*"` 108 项通过。
+
+- 6.2.16 报单按原事件弹出一次感叹号，补牌即撤销。胜者增加落冠、头像轻跳、纸屑花叶，平局只留银白收束环。房间、榜单、管理、按钮和成绩单加入局部过渡，选牌和取消复用原 180 毫秒轨迹。覆盖切桌、失效、重开与迟到快照。 `./scripts/gradle17 --offline :test --tests "*tabletop.*" --tests "*Ring*" --tests "*Announcement*" --tests "*PanelMotion*" --tests "*Hand*" --tests "*Room*" --tests "*Manage*" --tests "*Leaderboard*" --tests "*Settlement*" --tests "*ColorCardsNetwork*" --tests "*ClientColorCards*" --tests "*ClientTabletops*" --tests "*CardInput*" --tests "*CardPressGuard*" --tests "*UiTheme*"` 230 项通过。
+
+**第四组回归与审查**　Mac 上使用 Minecraft 1.20.1、Forge 47.4.28、JDK 17。联机脚本保存在本机临时目录，复制隔离的测试存档，两份简中客户端只连接 `127.0.0.1:25566`。
+
+- 两轮 `python3 .local/phase64/check5521/run.py` 固定牌序验证旁观数据、重复提交保护、选色、连续反制、汽水、护盾、终局和原桌重开。首轮抓帧发现叠加数字和预告牌背重叠、成绩单遮挡落冠。调整传递高度与成绩单时机后复验通过，核对了 +8、瓶盖停色、喷发击盾和落冠画面。
+- `python3 .local/phase64/check55210/run.py` 验证 GUI 缩放 3 和 4 的房间、胜场榜和随机整局。TableA 在庆祝期间直接点击返回，TableB 在成绩单展开后按 Esc，均成功重开。两端桌子与新旧局 ID 一致，新局重新发 7 张。十行长昵称榜单另用客户端样例检查。
+- 审查发现 10 格的装饰开关超出 8 格同步半径，已改为 6 格内最近的两张播放中的桌子保留全部装饰。其余桌面保留判定和操作信息。
+  `./scripts/gradle17 --offline :test --tests "*ClientTabletops*" --tests "*ClientRoom*" --tests "*PanelMotion*" --tests "*ColorCardsNetwork*" --tests "*tabletop.*"` 通过 108 项，覆盖多桌等距与过期、迟到帧、跨桌收起和重复报单。
+- `python3 .local/phase64/check5511/run.py` 验证管理菜单展开、Alt 与 Esc 层级、确认取消、菜单内计时、全员离桌暂停、单人提前恢复和到齐自动恢复。三套脚本的客户端与独立服均正常退出，服务端已保存各维度。
+- 在 `scripts/assets/` 复跑 `python3 -B -m ui.theme --check`、`python3 -B -m cards.deck --check`、`python3 -B -m furniture.export --check` 均通过。`./scripts/gradle17 --offline clean build` 通过 599 项（根工程 369，引擎 230，零失败、错误或跳过）。`python3 .local/phase64/check-jar.py` 核对 99 张 PNG、8 份模型与方块状态、两套语言、新增类和临时文件排除。JAR 1,055,394 字节，比第三组增加 13,539 字节。
+- 对照第三组结束时的工作区复核本组源码、测试、新文件和文档。屏幕只负责协调各面板，选色与结算时序各自维护。未改游戏规则、输入权限、协议 v12 或存档。多桌限量和平局使用自动测试验证，性能对比和 Windows 玩家试玩留给第六组。
+
+### 第五组 · 精简音效与混音
+
+前期在 Mac 的 `.local/6f-preview-v1/` 用 `python3 orchard.py` 生成五组 39 段原创参考音。检查过 45 份 WAV 的格式、首尾、非静音和峰值，最高约 −8 dBFS。另核对了试听压缩包和约 40.8 秒的 M4A 合集。正式版按玩家决定仅保留[10 种提示](ASSETS.md#田园音效设计)，无需分发旧样音。
+
+- 6.2.17 从试听 v1 提取并缩短 10 种原创音，生成脚本与声音清单已入工作区。`PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py --check` 逐个重建、解码校验通过，44.1 kHz 单声道 Vorbis，225～998 毫秒，峰值最高 −8.47 dBFS，合计 62,933 字节。`./scripts/gradle17 --offline :test --tests '*CardSoundsTest'` 1 项通过，核对资源键、文件和距离。
+
+- 6.2.18 桌面四种声按公开帧触发，同一操作的组合牌或跨洗牌罚摸合并一次，挡汽水不喷发，开局与迟到快照静默。`./scripts/gradle17 --offline :test --tests '*audio.*' --tests '*tabletop.*' --tests '*ClientTabletops*' --tests '*TabletopSync*'` 96 项通过，覆盖重复采样、相邻桌、八格边界、中断、格挡和终局优先。
+
+- 6.2.19 按桌局、计时窗和报单序号处理私人及订阅提醒，胜者和其他接收者分流。首次测试编译遇到 DRAW 同名，改为 Action.DRAW 后 `./scripts/gradle17 --offline :test --tests '*audio.*' --tests '*ClientColorCards*' --tests '*ColorCardsNetwork*' --tests '*TurnProgress*' --tests '*Announcement*' --tests '*Settlement*' --tests '*Submission*'` 45 项通过，覆盖旁观、收起、重连、重复快照、提交中、结算和五秒预警。
+
+- 6.2.20 加入多桌混音、音量和离场控制。`./scripts/gradle17 --offline :test --tests '*audio.*' --tests '*tabletop.*' --tests '*ClientTabletops*' --tests '*ClientColorCards*' --tests '*ColorCardsNetwork*' --tests '*TurnProgress*' --tests '*TabletopSync*' --tests '*Settlement*'` 127 项通过。三套联机的 Forge 发声请求和音源记录一致，10 种音源均覆盖。已试听普通、低音量与双桌立体声合成参考，实体耳机听感待 6.3.5 Windows 玩家确认。
+
+**第五组回归与审查**
+
+- 在 Mac 上分别运行 `python3 .local/phase65/check5521/run.py`、`python3 .local/phase65/check55210/run.py`、`python3 .local/phase65/check651/run.py`，每套使用两份隔离的简中客户端和本机独立服。用 `python3 .local/phase65/verify.py` 核对 Forge 请求与音源。三套均通过，客户端和独立服已正常关闭。临时脚本、日志和试听文件不随模组发布。
+- 固定对局验证两端可独立覆盖落桌音，挡住汽水时只响护盾，胜者和另一方分别听到胜利和通用结束。随机对局与重开覆盖 12% 主音量、最后 5 秒单次提醒和另一端主音量静音。多桌场景向客户端注入公开快照，三张近桌和一张远桌仅最近两桌发声，移除桌子后无残留摸牌声，另一端关闭方块音量后桌面静音。
+- 对正式 OGG 解码后合成单项连播、低音量、双桌重叠和左右定位参考。两桌喷发叠加反制、报单的样例峰值为 −10.39 dBFS。合成试听用于检查混音，游戏内耳机听感待 Windows 试玩。
+- 在 `scripts/assets` 下用 `python3 -B -m` 分别运行 `ui.theme`、`cards.deck`、`furniture.export` 的 `--check`，连同音效校验均通过。`./scripts/gradle17 --offline clean build` 根工程 382 项、引擎 230 项全通过，无跳过。`python3 .local/phase65/check-jar.py` 核对 JAR 内 118 份素材和声音清单、运行类及临时文件排除情况。JAR 为 1,128,675 字节，较第四组增加 73,281 字节。
+- 对照第四组结束时的工作区审查客户端、音源、生成脚本、测试和文档，协议 v12、注册 ID、规则和存档格式未变。下一项为 6.3.1 局部换肤。
+
+## 阶段 6.3 记录
+
+- 6.3.1 局部换肤通过。`python3 .local/phase66/skin/run.py` 在隔离双端使用不同资源包，A 覆盖桌布和牌背，B 覆盖红反转和齿轮，两端分别替换落桌声。局中重载、移除后核对资源来源、全部 73 张卡图解码、声音文件和 7 张手牌的标识与点击位置。两端均恢复原资源，完成选牌、反制、汽水、护盾、结算和原桌重开（`a391ba22` → `f63d58fa`），三进程正常退出。
+
+- 6.3.2 旧存档与联机通过。`python3 .local/phase66/legacy/run.py` 和 `python3 .local/phase66/verify_legacy.py` 在阶段 5 `.local/check5521` 的副本加载原桌 `1c0dcf37`、两把椅子和旧局 `1cf352cc`。暂停时顶牌蓝 8、双方各 7 张，归位后 B 出蓝 6。客户端临时模拟 60 张手牌核对分页，随后恢复真实手牌。服务端清桌后旧快照移除，原桌可开新局。三端联机核对 C 路过、主动旁观及跨桌，接替前收到 9 次公共视图和 3 次清空，0 次私人视图。B 让座后权限撤销，重连仍未收到私人手牌。全员离开暂停，独立服正常重启后局号、顶牌红 8、双方各 5 张与剩余 26,950 毫秒一致，A、C 归座后 C 成功行动。两轮 8 个进程均正常退出。汽水、反制与结算重开见 6.3.1。
+
+- 6.3.3 同机性能与体积通过。`git archive 6f6cab5` 导出隔离对照工程，依次执行 `python3 .local/phase66/bench/run.py oak`、`python3 .local/phase66/bench/run.py orchard`，用 `python3 .local/phase66/bench/report.py oak orchard` 及 `python3 .local/phase66/bench/results.py` 核对 12 轮数据。田园版单桌与七桌平均帧时间分别为 9.21、9.15 毫秒，较原型分别增加约 0.28、0.26 毫秒。三桌近场同时响两桌，清场后场景、动画和音轨均释放。两版客户端及独立服正常退出。第五组干净构建的 JAR 较原型增加 365,088 字节，详见[帧时间对照](docs/assets/color_cards/PLAYTEST.md#mac-帧时间对照)。
+
+- 6.3.4 自动验收通过。`./scripts/gradle17 --offline clean build --rerun-tasks` 15 项任务全部重跑。核对两套 XML 报告，根工程 382 项、引擎 230 项通过，无失败、错误或跳过，含手牌命中、翻页、选色和管理按钮。按[素材管理说明](ASSETS.md#田园素材制作与管理)复验 73 张卡图、界面、桌椅模型和 10 段音频。`python3 -B scripts/assets/test_verify_jar.py` 5 项通过，`python3 -B scripts/assets/verify_jar.py` 核对 389 个类、124 份资源及 143 对中英文键和参数，JAR 为 1,128,675 字节。`python3 .local/phase66/server_check.py` 用普通 `runServer` 配置和隔离副本在本机启动专服，未带双端辅助类，已正常保存退出。联机验证使用开发环境，尚未在目标整合包运行发布 JAR。
+
+- 6.3.5 已复核第六组变更、同步清单及本机 SMB 只读、加密、禁访客设置。执行 `./scripts/lan/publish` 发布 `10622536a15a`（531 份文件），未提交或推送 Git。Mac 隔离目录用 JDK 17 运行 `Sync.java` 从第一组 `a5f3c8272088` 更新至当前快照，逐份对照文件和版本标记，运行目录保留，两个客户端均为简中。`./scripts/gradle17 --offline -p .local/phase66/receiver/game_plat build` 通过 612 项，生成的 JAR 与原工作区逐字节一致。本机 SMB 端口可连接，未在 Windows 实测本次同步。
+- **6.3.5 Windows 试玩通过。** 玩家反馈本轮试玩没有问题。Mac 核对交接快照 `10622536a15a`，531 份文件中只有看板、进度表在交接后更新，代码和资源一致。未收到 Windows 端的版本回显、设备参数、独立日志或耳机分项反馈。
+
+- **6.3.6 复验与归档通过。** 2026-12-23 收到第二次 Windows 试玩反馈后复跑 `./scripts/gradle17 --offline clean build --rerun-tasks`。根工程 382 项、引擎 230 项全通过，无失败、错误或跳过。按[素材检查步骤](ASSETS.md#田园素材制作与管理)重验两份模型、73 张卡图、界面和 10 段 OGG。发布检查脚本的 5 项测试通过，JAR 中 389 个类、124 份资源、143 对中英文键与参数通过校验。与交接快照在 Mac 端构建出的 JAR 逐字节一致。未收到需要修复或另行复验的试玩问题。
+
+## 阶段 6 归档
+
+| 范围 | 证据与结论 |
+| --- | --- |
+| [第一组](#阶段-61-记录) · 6/6 | Windows 样稿试玩通过，交接快照 `a5f3c8272088` |
+| [第二至五组](#阶段-62-记录) · 20/20 | 桌椅和整副牌、界面与输入、动画和音效通过 Mac 分组验收 |
+| [第六组](#阶段-63-记录) · 6/6 | 局部换肤、旧档、联机与隐私、性能、干净构建及第二次 Windows 试玩通过。交接快照 `10622536a15a` |
+| 构建 | Apple Silicon Mac，Minecraft 1.20.1，Forge 47.4.28，JDK 17。协议 v12、存档格式、注册 ID 和玩法保持不变 |
+| 玩家反馈 | 两次 Windows 试玩均反馈没有问题。未收到待处理的辨识、碰撞、操作或声音问题，未收集 Windows 帧时间及耳机专项结果 |
+| 后续验证 | [同机帧时间](docs/assets/color_cards/PLAYTEST.md#mac-帧时间对照)仅覆盖 Mac。阶段 7 单独验证发布 JAR、目标整合包、光影、按键冲突及 Forge 版本组合 |
+
+阶段 7 对照用候选文件为 `pekora_game_plat-0.1.0-SNAPSHOT.jar`，共 1,128,675 字节，SHA-256 为 `77951f6ff8658c77bdc9b03d1c4c1cdd27d64544c766fc0c4b3330f27c554836`。阶段 6 仅在本地构建，未发布 GitHub Release。
 
 ## 阶段 5.5 记录
 
@@ -584,7 +714,7 @@ DecisionPointer 按窗口比例恢复指针，CardPressGuard 共用当前决策�
 
 ### 第二批 R7～R9 界面与 MC 公共层 · 2026-12-20 · 9/13
 
-- R7 将 ColorCardsScreen 从 781 行缩至 295 行。拆出对局信息、手牌、结算、管理、公共样式、环顾和 Esc 层级。绘制与点击共用 HandPanel.sample，榜单仍与房间共用布局。见[绘制入口](ASSETS.md#四色牌对局界面原型)。
+- R7 将 ColorCardsScreen 从 781 行缩至 295 行。拆出对局信息、手牌、结算、管理、公共样式、环顾和 Esc 层级。绘制与点击共用 HandPanel.sample，榜单仍与房间共用布局。见[绘制入口](ASSETS.md#四色牌对局界面)。
 - R8 分离会话、权限、对局存档、战绩、桌面分发、视图与请求、更新包。测试用的牌序、时钟和账本入口留在测试目录。R9 按 table、seat、room 分工，座椅实体类型由注册入口传入，查桌、入座与归位经回调通知房间。见[实现说明](ARCHITECTURE.md#专项重构包规划)。
 - 每步执行 `./scripts/gradle17 --offline :test`。最终 `./scripts/gradle17 --offline build --rerun-tasks` 通过 400/400（根工程 187、引擎 213，无跳过）。覆盖点击边界、旧档迁移与坏档保护、权限、私牌隔离、战绩去重和协议往返。保留原测试方法，新增两项 Esc 层级测试。RoomNetwork 原有 ResourceLocation 弃用警告仍在。
 - 核查 JAR 包含迁移后的公共类，无联机辅助、测试或验收类。JDK 17 jdeps 未发现 common 内部包循环依赖。注册 ID、协议与存档格式未变。
@@ -629,7 +759,7 @@ DecisionPointer 按窗口比例恢复指针，CardPressGuard 共用当前决策�
   - `s2`：同存档二次重启独立服，验证桌 1 自动 `PAUSED` 且状态签名与停服前一致（`105/none/shield/2/YELLOW/1|0:8|1:4`），A 重连确认零旧动画残留，A/C 归座到齐自动恢复为 `PLAYING` 并继续出牌。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 394/394（根工程 181，规则引擎 213），`git diff --check` 通过。
 
-### 5.2.30 自动回归 · 2026-12-20 · 30/32
+### 5.2.30 自动回归 · 2026-12-20 · 31/32
 
 - 同种子确定性与边界隔离：新增 `AnimationDeterminismAndIsolationTest`，以 3 组固定种子运行三人完整对局，对照「跳过动画」与「线协议分发 + 每步 50ms 逐帧采样 + 周期 `interrupt()`」两组执行路径，每步权威公共状态、总步数与最终结算完全一致；扫描全部非客户端编译 `.class` 文件确认零 `net.minecraft.client`、`dev.gameplat.common.client` 与 `dev.gameplat.forge.client` 引用。
 - 全量测试与发布打包：`./scripts/gradle17 --offline clean build --rerun-tasks` 通过 391/391（根工程 178，规则引擎 213）；核查 `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar`（574,506 字节，325 条目、269 个类含 100 个 `engine` 类），不含测试类或临时验证辅助类。
@@ -686,34 +816,34 @@ DecisionPointer 按窗口比例恢复指针，CardPressGuard 共用当前决策�
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 361/361（根工程 148，规则引擎 213），新增 `ReverseSkipAnimationTest` 4 项测试覆盖上述全部场景。`git diff --check` 通过。
 - 未启动客户端与独立服，实机观感与遮挡留待 5.2.32 综合实机验收。下一项 5.2.23 普通惩罚。
 
-### 5.2.21 基础动作实机验收 · 2026-12-20 · 21/32
+### 5.2.21 基础动作实机验收 · 2026-12-20 · 22/32
 
 - 在隔离目录 `.local/check5221/` 复制 `run/pair/{server,a,b}`（`127.0.0.1:25566`，`online-mode=false`，双端 `lang:zh_cn`），运行独立服 + 简中双端自动实机验收（`python3 .local/check5221/run.py`，49 秒，`CHECK5221 ALL OK`，服务端与双客户端均退出码 0）。
 - **自动实机覆盖**：南向桌通过真实房间面板开局验证 2 秒准备期拒绝提前摸/出牌、世界发牌飞牌与双端临近席位淡入（`openingDealAlphasSeen=true`）及开局零误亮；摸牌 0.6 秒新牌抬高高亮及到期熄灭；Esc 收起界面观察世界桌面后右键重开零误亮；东向桌 3 张顺子（`[green/8/1, green/7/2, green/6/1]`）移动中逐张点选、`HandDeparture` 多张离手淡出、世界 80ms 错峰落牌与中央金色 `顺子 8→6 ×3` 提示及对手摸牌打断；西向桌绿色清空（`totalRemoved=3`）同色半透明光带、附带数字牌全程牌背收拢、清空牌最后盖顶及中央 `绿色清空 -3 张` 提示，且对手侧零数字泄露。已人工核查发牌、摸牌高亮、收起视图、组合与清空各阶段截图。
 - **手动试玩与体验优化**：两轮双端手动试玩通过。针对首轮试玩反馈的「悬停上浮后点击选中先掉回底部再上浮」问题，已将 `HOVER_LIFT` 纳入 `HandReorder` 同一 180ms 插值轨道并新增防底边 5px 抖动的 `hoverHitTest`，使悬停→选中、选中→取消均从当前高度平滑衔接，复测通过并正常停服关窗。
 
-### 5.2.20 同色清空 · 2026-12-20 · 20/32
+### 5.2.20 同色清空 · 2026-12-20 · 22/32
 
 - 牌背收拢与清空牌盖顶：新增 `ClearAnimation` 与 `CardMotion.clearBack`，`TabletopPlayback` 将同动作内相邻的 `Played(CLEAR_COLOR) + Cleared(totalRemoved)` 合并为单条清空播放项（300～560 毫秒）。附带清空的 `totalRemoved - 1` 张数字牌仅以双面牌背先收拢入弃牌堆（不翻转、不更换旧顶牌），清空牌本身延迟起飞并以 300 毫秒翻面最后盖顶；`TabletopScene.Flight` 区分 `DRAW` / `PLAY` / `CLEAR_BACK`，保证满 12 张扇面预留与 21 张极端清空均不越界且全程牌数守恒。
 - 同色光带与总减牌数提示：`TabletopScene` 新增 `ClearRibbon` 与 `ClearNotice`，`TabletopRenderer` 在席位到弃牌堆弧线上绘制同色双面半透明光带（复用白底材质与 `entityTranslucent`，位于 1.75 格渲染上界内，不改光照、无新增贴图），并在中央弃牌堆上方 +0.52 格显示含清空牌在内的总减牌数（1500 毫秒，前 1200ms 满亮、后 300ms 淡出，下一独立动作/暂停/中断立即打断，同动作报单保留）。双语补齐 `clear_color_notice`（114 键一致）。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 356/356（根工程 143，规则引擎 213），新增 `ClearAnimationTest` 3 项并在 `TabletopDispatchTest` 补 1 项端到端协议编解码与旁观快照用例，验证 0 张及 1～15 张清空、数字牌全程背面、清空牌末张盖顶、总牌数守恒、光带与提示打断，以及网络与旁观视角零数字泄露。`git diff --check` 通过。
 - 未启动客户端与独立服，下一项 **5.2.21 基础动作实机验收** 将在独立服简中双端统一验证 5.2.14～20 全部基础动作并邀请试玩。
 
-### 5.2.19 组合出牌 · 2026-12-20 · 19/32
+### 5.2.19 组合出牌 · 2026-12-20 · 22/32
 
 - 节奏与盖顶：复用 `TabletopPlayback` 与 `TabletopScene` 连续 `Played` 批处理，2～4 张同数字与 3～5 张顺子按提交顺序每 80 毫秒起落一张（五张总耗时 620 毫秒，约 0.6 秒），末张最后落地盖顶；本人手牌由 `HandDeparture` 同步抬起淡出全部组合牌。
 - 1.5 秒公共组合提示与打断：`TabletopScene` 新增 `ComboKind` 与 `ComboNotice`，`TabletopPlayback` 在组合起播时激活 1500 毫秒公共提示（前 1200 毫秒满亮、后 300 毫秒淡出），提示余辉不计入后续动作等待；下一条独立动作开始、暂停、中断、缺包或纠偏空包立即打断清除，同一次出牌附带的报单保留提示。`TabletopRenderer` 在中央弃牌堆正上方 +0.52 格绘制朝向观察者的金色阴影文字，双语新增 `combo_same_number` / `combo_straight`（113 键一致）。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 352/352（根工程 139，规则引擎 213），新增 `ComboAnimationTest` 4 项测试，验证 5 张顺子逐张 80ms 落牌与盖顶、同数字/单牌区分、五类打断与保留场景、翻译键与参数及 5 张组合手牌同步淡出。`git diff --check` 通过。
 - 未启动客户端与独立服，实机组合落牌节奏与中央提示遮挡表现留待 5.2.21 双端验收。下一项 5.2.20 同色清空。
 
-### 5.2.18 单牌出牌 · 2026-12-20 · 18/32
+### 5.2.18 单牌出牌 · 2026-12-20 · 22/32
 
 - 本人离手淡出：新增 `HandDeparture` 并接入 `ColorCardsScreen`。仅在同上下文（桌、局、席位、窗口尺寸）下由服务端权威快照确认移出可见手牌时，从上一帧显示坐标向上抬起 26 像素并在 220 毫秒内平滑淡出；区分同牌面副本、滚轮同步平移、切场景/重置立即清理，残影仅绘制不拦截剩余手牌点击，点击出牌按钮时不提前播放。
 - 世界飞出与拒绝隔离：复用 `TabletopPlayback`（单牌 300 毫秒，位于 0.25～0.35 秒）、`TabletopScene`、`CardMotion` 与 `TabletopRenderer`，从席位扇面起飞翻面落至中央弃牌堆，独立于镜头且不驱动人物手臂；服务端拒绝（非行动玩家、非法牌、过期令牌）不发公开事件、不改变手牌，世界与本人界面均零动画。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 348/348（根工程 135，规则引擎 213），新增 `HandDepartureTest` 2 项并在 `TabletopDispatchTest` 补 1 项端到端协议编解码联动用例，验证抬起淡出曲线、同牌面副本、残影不遮挡命中、滚轮/切场景/倒退时钟及三类拒绝零播放。`git diff --check` 通过。
 - 未启动客户端与独立服，实机手牌淡出与世界飞牌衔接留待 5.2.21 双端验收。下一项 5.2.19 组合出牌。
 
-### 5.2.17 本人收牌 · 2026-12-20 · 17/32
+### 5.2.17 本人收牌 · 2026-12-20 · 22/32
 
 - 开局发牌：`OpeningDeal` / `TabletopPlayback` / `ClientTabletops` 按本席每张牌背飞行进度（最后 40%，约 100 毫秒）计算个人手牌平滑淡入透明度；发牌结束、暂停、中断、中途加入或已进入本人决策时直接全不透明展示，保证正常操作不等动画。
 - 新摸牌反馈：新增 `HandArrival` 并由 `ClientColorCards` 持久维护，按 `(tableId, roundId, seat)` 与实体牌唯一标识 `card.id()` 追踪新增手牌。新摸牌按颜色插入并抬高 8 像素、叠加金白高光共 600 毫秒（前 350 毫秒保持、后 250 毫秒平滑回落），同牌面两张副本互不误亮；打出离手立即清除，洗牌再摸回重新高亮；`ColorCardsScreen` 关闭重开（Esc、背包、聊天）保持同一基线不误亮。
@@ -721,38 +851,38 @@ DecisionPointer 按窗口比例恢复指针，CardPressGuard 共用当前决策�
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 345/345（根工程 132，规则引擎 213），新增 `HandArrivalTest` 4 项测试，验证 2～4 人发牌淡入及暂停/中断/迟加入回退、同牌面重复副本与 600ms 曲线、多张罚摸与连续摸牌、出牌清理、洗牌再摸以及 `ClientColorCards` 关闭重开不误亮。`git diff --check` 通过。
 - 未启动客户端与独立服，实机发牌节奏与新牌高光观感留待 5.2.21 双端验收。下一项 5.2.18 单牌出牌。
 
-### 5.2.16 本人手牌重排 · 2026-12-20 · 16/32
+### 5.2.16 本人手牌重排 · 2026-12-20 · 22/32
 
 - 新增 `HandReorder`，按每张实体牌唯一标识（`card.id()`）以 180 毫秒 `smoothstep` 插值重排手牌坐标（满足 0.15～0.2 秒约定），同牌面副本互不串位。移动途中目标再变更时从当前显示坐标连续重定向，新增牌直接落位，移除牌立即清理轨迹；切桌、切局、切席位、改窗口、进入旁观/结算或重开界面时即时对齐目标，滚轮手动滚动同步平移轨迹。
 - `ColorCardsScreen` 的绘制、悬停和点击命中统一复用 `HandReorder` 采样后的当下显示布局，并在 `mouseClicked` 同步执行 `selection.sync(snapshot)`。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 341/341（根工程 128，规则引擎 213），新增 `HandReorderTest` 5 项测试，验证插值进度、同牌面副本、移动中按画面位置命中与点选、选牌顺序保留、移牌/换回合失效清理、异常倒退时钟保护及滚轮平移。`git diff --check` 通过。
 - 未启动客户端与独立服，实机手牌移动点击手感留待 5.2.21 双端验收。下一项 5.2.17 本人收牌。
 
-### 5.2.15 世界摸牌 · 2026-12-20 · 15/32
+### 5.2.15 世界摸牌 · 2026-12-20 · 22/32
 
 - 每张摸牌背面飞行 250 毫秒。单段 2～4、5～8、9～12 张分别在 400、600、800 毫秒内连续入手。跨洗牌分段播放，罚摸提示按同次实际入手总数显示。普通摸牌不显示数字。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 336/336（根工程 123，规则引擎 213）。新增 4 项测试并更新跨回收测试，按毫秒检查 1～12 张起落、扇面上限、本人隐藏和张数守恒，覆盖罚摸不足、回收闪电后的普通摸牌、跳帧和中断。`git diff --check` 通过。
 - 未启动游戏。席位上方数字可读性与飞牌节奏留待 5.2.21 双端试玩。下一项 5.2.16 本人手牌重排。
 
-### 5.2.14 轮流发牌 · 2026-12-20 · 14/32
+### 5.2.14 轮流发牌 · 2026-12-20 · 22/32
 
 - 四色牌频道 v9 增加一次性新局标记。世界桌面从先手起每 50 毫秒顺时针发一张，每张飞行 250 毫秒，各席 7 张落座后用 300 毫秒翻起始牌。双人、三人、四人分别用时 1.2、1.55、1.9 秒。服务端计时不等待动画。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 332/332（根工程 119，规则引擎 213），新增 5 项测试。验证所有 2～4 人椅位组合与先手、四向翻牌、总张数、首次分发、无人接收、续局读档、暂停、重复包、缺包与重连。`git diff --check` 通过。
 - 未启动客户端和独立服。下一项 5.2.15 世界摸牌，本人收牌淡入在 5.2.17，实机体验在 5.2.21。
 
-### 5.2.13 静态与动态衔接 · 2026-12-20 · 13/32
+### 5.2.13 静态与动态衔接 · 2026-12-20 · 22/32
 
 - TabletopScene 按公开快照和当前动作分配静态牌堆、扇面与飞牌。TabletopRenderer 已接入基础飞牌绘制，摸牌只显示牌背，出牌区分正反面。静态手牌按当前操作者隐藏，动画中断后恢复最新快照。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 327/327（根工程 114，规则引擎 213）。新增 7 项场景测试和 1 项飞牌模型测试，覆盖分批落地、跨洗牌摸牌、扇面上限、本人隐藏、换人、暂停、跳帧、跨包校正、挡雷护盾保留顶牌和正反面贴图回退。`git diff --check` 通过。
 - 未启动游戏。多张罚摸当前同批飞行，逐张节奏留到 5.2.15。下一项 5.2.14 轮流发牌，实机效果待 5.2.21 验收。
 
-### 5.2.12 桌面运动 · 2026-12-20 · 12/32
+### 5.2.12 桌面运动 · 2026-12-20 · 22/32
 
 - 新增 CardMotion，复用静态手牌和牌堆坐标，按进度计算摸牌与出牌弧线、翻面和缩放，不创建世界实体。
 - `./scripts/gradle17 --offline :test --tests "*CardMotionTest"` 首次 2/3 通过，发现翻转牌角超过原渲染范围。将桌心方块的渲染上界由 1.5 格扩至 1.75 格，碰撞与占地不变。增加翻面中点测试后 `./scripts/gradle17 --offline test --rerun-tasks` 通过 319/319（根工程 106，规则引擎 213），含 4 项运动测试，覆盖四向四席、牌堆高度、角点、落点与重复采样。
 - 未启动游戏，实际绘制尚未接入。下一项 5.2.13 静态与动态衔接。
 
-### 5.2.11 客户端播放队列 · 2026-12-20 · 11/32
+### 5.2.11 客户端播放队列 · 2026-12-20 · 22/32
 
 - 客户端分桌排队，立即应用最新快照。按实际经过时间跳过已结束的动作，暂定待播时长超过 3 秒时清空积压。跳号后各桌分别重新对齐，暂停、移除、重连和换局不补播。
 - `./scripts/gradle17 --offline test --rerun-tasks` 通过 315/315（根工程 102，规则引擎 213）。新增 5 项虚拟时钟测试，覆盖多桌交错、重复迟到与缺包、连续组合和跨包顺序、生命周期清理、暂停与终局、低帧率和积压回退。`git diff --check` 通过。
@@ -947,7 +1077,7 @@ DecisionPointer 按窗口比例恢复指针，CardPressGuard 共用当前决策�
 | D | 2 | 0.00% → 0.00% | 0 → 0 | 42554 → 49655 | 5500 → 4474 | 29822 → 32224 | 7764 → 8389 | 10.276/22 → 10.479/23 | 51.530% → 49.550% |
 | D | 3 | 0.00% → 0.00% | 0 → 0 | 36440 → 41500 | 5619 → 4830 | 33112 → 34390 | 8672 → 8895 | 10.812/25 → 10.876/24 | 33.993% → 34.653% |
 | D | 4 | 0.00% → 0.00% | 0 → 0 | 34258 → 37965 | 6083 → 5134 | 37640 → 38162 | 10400 → 10679 | 11.425/28 → 11.455/28 | 26.073% → 25.773% |
-| E | 2 | 6.34% → 6.49% | 6497 → 8316 | 44229 → 52804 | 6180 → 5392 | 32688 → 36050 | 8488 → 9393 | 10.816/32 → 11.149/23 | 52.370% → 51.290% |
+| E | 2 | 6.34% → 6.49% | 6497 → 8316 | 44229 → 52804 | 6180 → 5392 | 32688 → 36050 | 8488 → 9393 | 10.822/32 → 11.149/23 | 52.370% → 51.290% |
 | E | 3 | 6.37% → 6.36% | 7175 → 8395 | 37517 → 42956 | 6178 → 5570 | 35428 → 37186 | 9344 → 10051 | 11.290/25 → 11.418/24 | 34.473% → 33.483% |
 | E | 4 | 6.52% → 6.40% | 8165 → 8888 | 35699 → 38649 | 6765 → 5806 | 40460 → 40310 | 11538 → 11324 | 11.974/27 → 12.044/25 | 25.353% → 25.173% |
 
@@ -1243,12 +1373,14 @@ DecisionPointer 按窗口比例恢复指针，CardPressGuard 共用当前决策�
 
 | 测试环境 | 当前结果 |
 | --- | --- |
-| Mac · Forge 47.4.28 | 新 ID 构建及开发独立服启停通过；开发客户端（集成服务端）通过阶段 2 双桌综合验收及阶段 3 至 3.3.5 的入座、换座、房间同步、面板、准备和开局请求检查。两个开发客户端已同时进服，加入本机辅助读取后三轮通过，双人桌边交互两轮通过，阶段 3 综合验收通过。干净服务端仅验证过旧 ID，干净客户端加载发布 JAR 未测 |
+| Mac · Forge 47.4.28 | 开发环境完成阶段 1～6 验收，含单人、独立服双端及三端验证。新 ID 的发布 JAR 在干净客户端和独立服的安装测试留到阶段 7 |
 | Forge 47.2.x、47.3.x 和其他 47.4.x | 待选取具体版本，用同一个 JAR 验证 |
-| Windows · Forge 47.4.28 | 计划在阶段 6 第一组、第六组试玩，尚未实测 |
+| Windows · Forge 47.4.28 开发配置 | 样稿和整局两次试玩均获玩家确认。未单独核对设备、版本回显或声音分项，发布 JAR 另验 |
 | Windows · 《剑与王国》 | 玩家使用的整合包版本和 Forge 小版本均待确认 |
 
 ## 更新记录
+
+- 2026-12-23　[阶段 6](#阶段-6-归档)完成 32/32 项，Windows 两次试玩通过。下一阶段等待实际使用的《剑与王国》清单。
 
 - 2026-12-17　完成 4B.1～4B.6，阶段 4B 两人联机对战、发包隐私隔离与最小资源包换肤自动综合验收全部通过（干净构建 177/177 全绿，待首次手动试玩）。
 - 2026-12-17　完成 4A.3.1～4A.3.3，阶段 4A 纯 Java 规则综合验收全部通过（157/157，含 2～4 人 10,000 局可复现随机对局零异常）。

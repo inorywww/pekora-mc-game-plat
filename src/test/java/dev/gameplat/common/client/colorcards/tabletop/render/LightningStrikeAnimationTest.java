@@ -32,13 +32,13 @@ public class LightningStrikeAnimationTest {
     private static final UUID ROUND_ID = new UUID(52, 270);
 
     @Test
-    public void dualColorCheckRingReproducesServerResultOver500msForMissAndHit() {
+    public void sodaLabelAndCapReproducesServerResultOver500msForMissAndHit() {
         var playback = new TabletopPlayback();
         var sBefore = playing(20, 4, 80, 2, RED, DRAW_TWO, -1, Optional.empty());
         var sMiss = playing(30, 4, 80, 2, RED, DRAW_TWO, -1,
                 Optional.of(new PublicTurn.Bolt(3, RED, false)));
 
-        // 1) 未中：外环 RED、内环服务端随机色 BLUE，精确 500ms，未中不调暗并存普通惩罚。
+        // 1) 未中：标签为 RED，瓶盖停在服务端结果色 BLUE，精确 500ms，未中不调暗并存普通惩罚。
         playback.receive(sBefore, List.of(), 0);
         playback.receive(sMiss, List.of(new PublicAction(List.of(
                 new Passed(20, 30, true, 2),
@@ -56,7 +56,7 @@ public class LightningStrikeAnimationTest {
         assertFalse("未中不应调暗普通惩罚", PenaltyRenderer.isOrdinaryPenaltyDimmed(missMid));
         assertTrue(playback.scene(900).lightningCheck().isEmpty());
 
-        // 2) 命中：外环与内环同为 RED，500ms 判定后半段揭晓命中并调暗并存普通惩罚，结束后保持等待防御暗态。
+        // 2) 命中：标签与瓶盖同为 RED，500ms 判定后半段揭晓命中并调暗并存普通惩罚，结束后保持等待防御暗态。
         var sHit = playing(20, 4, 80, 2, RED, DRAW_TWO, -1,
                 Optional.of(new PublicTurn.Bolt(3, RED, true)));
         playback.receive(sHit, List.of(new PublicAction(List.of(
@@ -80,6 +80,7 @@ public class LightningStrikeAnimationTest {
         var waitingDefense = playback.scene(1_950);
         assertTrue(waitingDefense.lightningCheck().isEmpty());
         assertTrue(waitingDefense.lightning().orElseThrow().hit());
+        assertEquals(RED, waitingDefense.lightning().orElseThrow().targetColor());
         assertTrue("等待防御期间普通惩罚保持调暗",
                 PenaltyRenderer.isOrdinaryPenaltyDimmed(waitingDefense));
     }
@@ -99,9 +100,11 @@ public class LightningStrikeAnimationTest {
                 new Played(30, NONE, SHIELD, -1),
                 new Shielded(30, ShieldUse.LIGHTNING)))), 0);
 
-        // 300..900ms：600ms 蓝白护盾弧面与击盾电弧同步呈现，不盖顶，普通惩罚保持调暗。
+        // 300..900ms：600ms 蓝白护盾弧面与击盾水花同步呈现，不盖顶，普通惩罚保持调暗。
         var blocking = playback.scene(600);
         assertEquals(ShieldUse.LIGHTNING, blocking.shieldEffect().orElseThrow().use());
+        assertTrue("喷发时不能重复绘制持有瓶身", blocking.lightning().isEmpty());
+        assertEquals(4, blocking.indicators().penalty());
         var strike = blocking.lightningStrike().orElseThrow();
         assertEquals(1, strike.chair());
         assertEquals(StrikeOutcome.SHIELD_BLOCKED, strike.outcome());
@@ -113,7 +116,7 @@ public class LightningStrikeAnimationTest {
         assertTrue("击盾演出期间普通惩罚仍保持调暗",
                 PenaltyRenderer.isOrdinaryPenaltyDimmed(blocking));
 
-        // 900ms 后击盾完成，雷球消散，轮到处理普通惩罚 +4 并恢复满亮。
+        // 900ms 后击盾完成，汽水瓶消散，轮到处理普通惩罚 +4 并恢复满亮。
         var afterBlock = playback.scene(900);
         assertTrue(afterBlock.shieldEffect().isEmpty());
         assertTrue(afterBlock.lightningStrike().isEmpty());
@@ -125,7 +128,7 @@ public class LightningStrikeAnimationTest {
 
     @Test
     public void acceptedLightningEmitsHandStrikeBeforeActualPenaltyDrawAndRestoresOrdinaryPenalty() {
-        // 牌堆仅剩 2 张不足额场景：账面雷击威力 4，实际罚摸 2 张，并存普通惩罚 +2 先调暗后恢复满亮。
+        // 牌堆仅剩 2 张不足额场景：账面汽水威力 4，实际罚摸 2 张，并存普通惩罚 +2 先调暗后恢复满亮。
         var playback = new TabletopPlayback();
         var hitBolt = Optional.of(new PublicTurn.Bolt(4, GREEN, true));
         var before = playing(30, 2, 2, 1, GREEN, DRAW_TWO, -1, hitBolt);
@@ -136,7 +139,7 @@ public class LightningStrikeAnimationTest {
                 new Accepted(30, 4),
                 new Drew(30, 2)))), 0);
 
-        // 0..400ms：手牌前方落雷电弧（actualDraw=2），雷球释放消散，普通惩罚保持调暗。
+        // 0..400ms：手牌前方喷发（actualDraw=2），汽水瓶释放消散，普通惩罚保持调暗。
         assertEquals(400, playback.sample(0).orElseThrow().durationMillis());
         var striking = playback.scene(200);
         var strike = striking.lightningStrike().orElseThrow();
@@ -146,7 +149,7 @@ public class LightningStrikeAnimationTest {
         assertEquals(2, strike.actualDraw());
         assertEquals(0.5f, strike.progress(), 1e-4f);
         assertTrue(striking.lightning().isEmpty());
-        assertTrue("落雷期间普通惩罚保持调暗",
+        assertTrue("喷发期间普通惩罚保持调暗",
                 PenaltyRenderer.isOrdinaryPenaltyDimmed(striking));
 
         // 400..800ms：衔接实际罚摸 2 张飞牌与 +2 提示。
@@ -155,12 +158,12 @@ public class LightningStrikeAnimationTest {
         assertFalse(drawing.flights().isEmpty());
         assertEquals(2, drawing.drawNotice().orElseThrow().count());
 
-        // 800ms 后闪电罚摸完毕，轮到处理普通惩罚 +2，恢复满亮。
+        // 800ms 后汽水罚摸完毕，轮到处理普通惩罚 +2，恢复满亮。
         var resolved = playback.scene(850);
         assertTrue(resolved.lightningStrike().isEmpty());
         assertTrue(resolved.flights().isEmpty());
         assertEquals(2, playback.latest().turn().orElseThrow().penalty());
-        assertFalse("闪电罚摸完成后普通惩罚恢复满亮",
+        assertFalse("汽水罚摸完成后普通惩罚恢复满亮",
                 PenaltyRenderer.isOrdinaryPenaltyDimmed(resolved));
     }
 
@@ -170,7 +173,7 @@ public class LightningStrikeAnimationTest {
                 Optional.of(new PublicTurn.Bolt(4, RED, true)));
         var after = playing(30, 2, 76, 2, RED, DRAW_TWO, -1, Optional.empty());
 
-        // 迟加入不重播落雷或判定环。
+        // 迟加入不重播喷发或瓶盖判定动画。
         var lateJoin = new TabletopPlayback();
         lateJoin.receive(after, List.of(), 2_000);
         var lateScene = lateJoin.scene(2_000);
@@ -178,7 +181,7 @@ public class LightningStrikeAnimationTest {
         assertTrue(lateScene.lightningStrike().isEmpty());
         assertFalse(PenaltyRenderer.isOrdinaryPenaltyDimmed(lateScene));
 
-        // 落雷中途暂停：立即清空电弧并恢复权威状态。
+        // 喷发中途暂停：立即清空水花并恢复权威状态。
         var playback = new TabletopPlayback();
         playback.receive(before, List.of(), 0);
         playback.receive(after, List.of(new PublicAction(List.of(
@@ -193,7 +196,7 @@ public class LightningStrikeAnimationTest {
         assertTrue(pausedScene.lightningStrike().isEmpty());
         assertTrue(pausedScene.lightningCheck().isEmpty());
 
-        // 判定中途中断：清空双色判定环。
+        // 判定中途中断：清空瓶盖判定动画。
         var interrupting = new TabletopPlayback();
         interrupting.receive(playing(20, 0, 80, 2, RED, NUMBER, 5, Optional.empty()), List.of(), 0);
         interrupting.receive(before, List.of(new PublicAction(List.of(

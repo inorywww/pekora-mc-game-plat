@@ -77,10 +77,10 @@ final class NoticeRenderer {
                                     MultiBufferSource buffers, int light) {
         int alpha = Math.round(notice.alpha() * 255);
         if (alpha <= 4) return;
-        var point = layout.hand(notice.chair()).offset(0, 0.14, 0.62);
+        var point = layout.hand(notice.chair()).offset(-.12, .12, .675);
         Component label = announceWorldLabel();
         int color = (alpha << 24) | 0xFFE174;
-        drawLabel(point, label, color, 0.022f, pose, buffers, light);
+        drawLabel(point, label, color, 0.013f, pose, buffers, light);
     }
 
     void drawLabel(Vec3 point, Component label, int color, float scale, PoseStack pose,

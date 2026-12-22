@@ -3,9 +3,10 @@ package dev.gameplat.common.client.colorcards.screen;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
-import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -15,34 +16,22 @@ import java.util.Optional;
 final class ScreenStyle {
     private ScreenStyle() {}
 
-    static final int BG_DARK = 0xC81C1A16;
-    static final int BORDER_GOLD = 0xFFBE9859;
     static final int TEXT_MAIN = 0xFFF9F1DD;
-    static final int TEXT_MUTED = 0xFFC5BFB3;
     static final int TEXT_GOLD = 0xFFFFD484;
-    static final int TEXT_GREEN = 0xFFB2EC83;
     static final int TEXT_WARN = 0xFFF5D04C;
     static final int TEXT_DANGER = 0xFFFF6B6B;
 
+    static UiButton style(ButtonKind kind) {
+        return switch (kind) {
+            case CONFIRM_PLAY, RESUME_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE -> UiButton.PRIMARY;
+            case CLEAR_MATCH, YIELD_SEAT -> UiButton.DANGER;
+            default -> UiButton.SECONDARY;
+        };
+    }
+
     static void drawButton(Font font, GuiGraphics g, Button button, Component label, boolean hovered) {
-        int bg;
-        if (!button.enabled()) {
-            bg = 0x503A3A38;
-        } else if (button.kind() == ButtonKind.CONFIRM_PLAY || button.kind() == ButtonKind.CLOSE_SETTLEMENT
-                || button.kind() == ButtonKind.RESUME_MATCH || button.kind() == ButtonKind.TAKE_OVER_SEAT
-                || button.kind() == ButtonKind.CONFIRM_MANAGE) {
-            bg = hovered ? 0xFF5A843E : 0xFF496C32;
-        } else if (button.kind() == ButtonKind.ACCEPT_PENALTY || button.kind() == ButtonKind.ACCEPT_LIGHTNING
-                || button.kind() == ButtonKind.CLEAR_MATCH || button.kind() == ButtonKind.YIELD_SEAT) {
-            bg = hovered ? 0xFF96423A : 0xFF7D342E;
-        } else {
-            bg = hovered ? 0xFF6B583B : 0xFF54452E;
-        }
-        g.fill(button.x(), button.y(), button.x() + button.width(), button.y() + button.height(), bg);
-        g.fill(button.x(), button.y(), button.x() + button.width(), button.y() + 1,
-                hovered && button.enabled() ? 0x80FFFFFF : 0x38FFFFFF);
-        g.drawCenteredString(font, label, button.x() + button.width() / 2, button.y() + 6,
-                button.enabled() ? TEXT_MAIN : TEXT_MUTED);
+        style(button.kind()).draw(g, font, label, button.x(), button.y(), button.width(), button.height(),
+                button.enabled(), hovered);
     }
 
     static Optional<Component> decisionHint(HandSelection.Preview preview, boolean hoveringPlay) {
@@ -59,8 +48,10 @@ final class ScreenStyle {
             case CONFIRM_PLAY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_play");
             case DRAW -> Component.translatable("gui.pekora_game_plat.color_cards.btn_draw");
             case PASS_BONUS -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_bonus");
-            case ACCEPT_LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_lightning");
-            case ACCEPT_PENALTY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_penalty");
+            case ACCEPT_LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_lightning")
+                    .append(" +" + snapshot.table().orElseThrow().lightningPower());
+            case ACCEPT_PENALTY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_penalty")
+                    .append(" +" + snapshot.table().orElseThrow().penalty());
             case CLEAR_SELECTION -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear");
             case CLOSE_SETTLEMENT -> Component.translatable(SettlementExit.ROOM.label);
             case EXIT_SPECTATING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_exit_spectating");

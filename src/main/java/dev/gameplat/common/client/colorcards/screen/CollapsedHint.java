@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
+import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableSeats;
@@ -37,8 +38,8 @@ public final class CollapsedHint {
         var box = bounds(g.guiWidth(), g.guiHeight(), mc.font.width(text), mc.font.lineHeight);
         int left = box.left();
         int bottom = box.bottom();
-        int tint = progress.remainingMillis() <= 5000 ? TEXT_DANGER : TEXT_GOLD;
-        g.fill(left, box.top(), left + box.width(), bottom, BG_DARK);
+        int tint = progress.tint();
+        UiFrame.COCOA.draw(g, left, box.top(), box.width(), bottom - box.top());
         var label = mc.font.substrByWidth(text, box.width() - 12);
         g.drawString(mc.font, label.getString(), left + 6, box.top() + 4, TEXT_MAIN);
         g.fill(left, bottom - 2, left + Math.max(1, Math.round(box.width() * progress.fraction())), bottom, tint);

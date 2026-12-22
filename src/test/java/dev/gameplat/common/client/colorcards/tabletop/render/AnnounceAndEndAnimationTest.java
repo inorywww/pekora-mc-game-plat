@@ -100,7 +100,7 @@ public class AnnounceAndEndAnimationTest {
     }
 
     @Test
-    public void victoryPlays1000msGoldRingForWinnerAndClearsInRoundEffects() {
+    public void victoryPlays1000msCrownForWinnerAndClearsInRoundEffects() {
         var playback = new TabletopPlayback();
         var sOne = playing(ROUND_A, 20, 1, 4, 80, 3, RED, NUMBER, 7,
                 Optional.of(new PublicTurn.Bolt(4, RED, false)));
@@ -115,7 +115,7 @@ public class AnnounceAndEndAnimationTest {
                 new Played(20, RED, NUMBER, 5),
                 new RoundEnded(OptionalInt.of(20))))), 0);
 
-        // 300..1300ms：精确 1000ms 胜利金环指向赢家椅位 0，清除雷球与泛金。
+        // 300..1300ms：精确 1000ms 胜利落冠指向赢家椅位 0，清除汽水瓶与泛金。
         assertEquals(1_000, playback.sample(300).orElseThrow().durationMillis());
         var celebrating = playback.scene(800);
         var end = celebrating.roundEndEffect().orElseThrow();
@@ -174,7 +174,7 @@ public class AnnounceAndEndAnimationTest {
                 new RoundEnded(OptionalInt.of(20))))), 0);
         assertTrue(playback.scene(600).roundEndEffect().isPresent());
 
-        // 同桌原桌重开（roundId 切换至 ROUND_B 且 newDeal=true）：立刻清空上一局胜利金环、报单与旧状态。
+        // 同桌原桌重开（roundId 切换至 ROUND_B 且 newDeal=true）：立刻清空上一局胜利落冠、报单与旧状态。
         var restarted = playing(ROUND_B, 20, 7, 7, 94, 1, YELLOW, NUMBER, 3, Optional.empty());
         playback.receive(restarted, List.of(), 700, true);
         var fresh = playback.scene(700);

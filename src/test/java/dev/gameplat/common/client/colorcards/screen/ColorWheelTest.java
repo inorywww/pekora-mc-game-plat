@@ -1,12 +1,41 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.HandArea;
+import dev.gameplat.common.client.ui.UiIcon;
 import org.junit.Test;
 
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
 import static org.junit.Assert.*;
 
 public class ColorWheelTest {
+    @Test
+    public void petalsBloomAndOnlyTheVisualSelectionExpands() {
+        assertTrue(CloverMotion.scale(0, false) < 1);
+        assertTrue(CloverMotion.scale(.7f, false) > 1);
+        assertEquals(1, CloverMotion.scale(1, false), .001);
+        assertTrue(CloverMotion.scale(1, true) > 1);
+    }
+
+    @Test
+    public void cloverLeavesKeepOriginalRadialBoundariesEvenOnHover() {
+        assertEquals(UiIcon.LEAF_RED, ColorWheel.leaf(RED));
+        assertEquals(UiIcon.LEAF_YELLOW, ColorWheel.leaf(YELLOW));
+        assertEquals(UiIcon.LEAF_BLUE, ColorWheel.leaf(BLUE));
+        assertEquals(UiIcon.LEAF_GREEN, ColorWheel.leaf(GREEN));
+        for (int r : new int[]{21, 27, 36}) {
+            var w = new HandArea.Wheel(100, 80, r);
+            for (int x = -r-3; x <= r+3; x++) {
+                for (int y = -r-3; y <= r+3; y++) {
+                    double radius = Math.hypot(x, y);
+                    boolean allowed = x != 0 && y != 0 && radius >= r / 3 && radius < r;
+                    var actual = ColorWheel.hit(w, 100 + x, 80 + y);
+                    assertEquals(allowed, actual.isPresent());
+                    if (allowed) assertEquals(x < 0 ? (y < 0 ? RED : BLUE) : (y < 0 ? YELLOW : GREEN), actual.get());
+                }
+            }
+        }
+    }
+
     @Test
     public void stableQuadrantsWithDeadCenterAndSeparators() {
         var w = new HandArea.Wheel(100, 80, 36);

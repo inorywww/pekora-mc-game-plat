@@ -25,13 +25,15 @@ public final class CardMotion {
     private final Endpoint from;
     private final Endpoint to;
     private final boolean reveal;
+    private final boolean landing;
     private final float halfDepth;
 
     private CardMotion(Endpoint from, Endpoint to, boolean reveal) {
-        this(from, to, reveal, HALF_DEPTH);
+        this(from, to, reveal, HALF_DEPTH, reveal);
     }
 
-    private CardMotion(Endpoint from, Endpoint to, boolean reveal, float halfDepth) {
+    private CardMotion(Endpoint from, Endpoint to, boolean reveal, float halfDepth, boolean landing) {
+        this.landing = landing;
         this.from = from;
         this.to = to;
         this.reveal = reveal;
@@ -61,7 +63,7 @@ public final class CardMotion {
     public static CardMotion recycle(TabletopLayout layout, int count) {
         if (count < 1) throw new IllegalArgumentException("Expected positive recycle count");
         float stackHalf = PileProfile.of(count).height() / 2;
-        return new CardMotion(stack(layout.discard(), stackHalf), stack(layout.stock(), stackHalf), true, stackHalf);
+        return new CardMotion(stack(layout.discard(), stackHalf), stack(layout.stock(), stackHalf), true, stackHalf, false);
     }
 
     private static Endpoint stack(TabletopLayout.Pile pile, float stackHalf) {
@@ -88,10 +90,12 @@ public final class CardMotion {
     /** 正面沿局部 +Z。摸牌始终使用双面牌背，出牌与洗牌在空中绕长轴翻面。 */
     public void apply(PoseStack pose, float progress) {
         if (!Float.isFinite(progress)) throw new IllegalArgumentException("Invalid flight progress");
-        float t = Math.max(0, Math.min(1, progress));
+        float time = Math.max(0, Math.min(1, progress));
+        // 后半程略加速，在原时长内留出最后约 60 ms 回弹。摸牌和回收不改变轨迹。
+        float t = landing && time > .5f ? Math.min(1, .5f + (time - .5f) / .6f) : time;
         float eased = smooth(t);
         var center = from.center.lerp(to.center, eased, new Vector3f());
-        float lift = 4 * ARC_HEIGHT * t * (1 - t);
+        float lift = 4 * ARC_HEIGHT * t * (1 - t) + (landing ? bounce(time) : 0);
         pose.translate(center.x, center.y + lift, center.z);
         pose.mulPose(from.rotation.slerp(to.rotation, eased, new Quaternionf()));
         if (reveal && t < 0.8f) {
@@ -102,6 +106,12 @@ public final class CardMotion {
         pose.scale(scale, scale, 1);
         // 薄牌或整叠模型以底面为原点，旋转和缩放均围绕几何中心。
         pose.translate(0, 0, -halfDepth);
+    }
+
+    static float bounce(float progress) {
+        if (progress <= .8f || progress >= 1) return 0;
+        float t = (progress - .8f) * 5;
+        return .028f * 4 * t * (1 - t);
     }
 
     private static float smooth(float t) {

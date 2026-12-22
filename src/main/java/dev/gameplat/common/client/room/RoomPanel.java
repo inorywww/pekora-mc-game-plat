@@ -1,6 +1,11 @@
 package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.client.PlayerPortrait;
+import dev.gameplat.common.client.ui.UiButton;
+import dev.gameplat.common.client.ui.UiFrame;
+import dev.gameplat.common.client.ui.UiIcon;
+import dev.gameplat.common.client.ui.UiText;
+import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.network.RoomView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -12,11 +17,7 @@ import static dev.gameplat.common.client.room.RoomPanelLayout.PADDING;
 
 /** 准备房间的显示层。按钮文字只反映服务端提供的操作，不在此处改变准备状态。 */
 public final class RoomPanel {
-    private static final int TEXT = 0xFFF9F1DD;
-    private static final int MUTED = 0xFFC8C3B9;
-    private static final int GOLD = 0xFFFFD484;
-    private static final int GREEN = 0xFFB2EC83;
-    private static final int LINE = 0x585F5545;
+    private static final int LINE = 0x445E321A;
 
     private RoomPanel() {}
 
@@ -26,33 +27,43 @@ public final class RoomPanel {
                 .append(" · ").append(Component.translatable("gui.pekora_game_plat.room.count",
                         room.members().size(), room.capacity()))
                 .append(" · ").append(label("ready"));
-        g.fill(PADDING, PADDING, PADDING + font.width(text) + 12, PADDING + font.lineHeight + 10, 0xC9211F1B);
-        g.drawString(font, text, PADDING + 6, PADDING + 5, GREEN);
+        UiFrame.COCOA.draw(g, PADDING, PADDING, font.width(text) + 12, font.lineHeight + 10);
+        g.drawString(font, text, PADDING + 6, PADDING + 5, UiText.CREAM, false);
     }
 
-    public static void draw(GuiGraphics g, RoomView room) {
+    public static void draw(GuiGraphics g, RoomView room, int mouseX, int mouseY, float opacity) {
+        UiMotion.fade(g, opacity, Math.round(12 * (1 - opacity)), () -> drawPanel(g, room, mouseX, mouseY));
+    }
+
+    private static void drawPanel(GuiGraphics g, RoomView room, int mouseX, int mouseY) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !room.dimension().equals(mc.player.level().dimension().location())) return;
         var box = RoomPanelLayout.fit(g.guiWidth(), g.guiHeight(), room.capacity());
         g.pose().pushPose();
         g.pose().scale(box.scale(), box.scale(), 1);
-        drawContents(mc, g, room, box);
+        drawContents(mc, g, room, box, box.onButton(mouseX, mouseY));
+        // 收起提示不占座位行，也不覆盖原版快捷栏。
+        if (box.bottom() + 16 <= g.guiHeight() / box.scale() - 22) {
+            var hint = label("collapse");
+            g.drawString(mc.font, hint, box.right() - mc.font.width(hint) - 2, box.bottom() + 4, UiText.CREAM);
+        }
         if (room.game().equals(dev.gameplat.engine.games.colorcards.rules.ColorCards.GAME.id())) {
-            LeaderboardPanel.drawOpen(g, mc.font, box);
+            LeaderboardPanel.drawOpen(g, mc.font, box, box.onLeaderboard(mouseX, mouseY));
         }
         g.pose().popPose();
     }
 
-    private static void drawContents(Minecraft mc, GuiGraphics g, RoomView room, RoomPanelLayout box) {
+    private static void drawContents(Minecraft mc, GuiGraphics g, RoomView room, RoomPanelLayout box, boolean hovered) {
         int x = box.left(), y = box.top(), right = box.right();
-        g.fill(x - 1, y - 1, right + 1, box.bottom() + 1, 0x78000000);
-        g.fill(x, y, right, box.bottom(), 0xC9211F1B);
-        g.fill(x, y, right, y + 2, 0xFFBE9859);
-        g.drawCenteredString(mc.font, Component.translatable("game.pekora_game_plat." + room.game().value()),
-                x + box.width() / 2, y + 10, TEXT);
-        g.drawString(mc.font, label("rules"), x + PADDING, y + 26, MUTED);
+        UiFrame.LINEN.draw(g, x, y, box.width(), box.bottom() - y);
+        UiFrame.stitches(g, x, y + 6, box.width());
+        UiText.title(g, mc.font, Component.translatable("game.pekora_game_plat." + room.game().value()),
+                x, y + 11, box.width());
         var count = Component.translatable("gui.pekora_game_plat.room.count", room.members().size(), room.capacity());
-        g.drawString(mc.font, count, right - PADDING - mc.font.width(count), y + 26, GOLD);
+        int countX = right - PADDING - mc.font.width(count);
+        var rules = UiText.fit(mc.font, label("rules").getString(), countX - x - PADDING - 3);
+        g.drawString(mc.font, rules, x + PADDING, y + 26, UiText.MUTED, false);
+        g.drawString(mc.font, count, countX, y + 26, UiText.RED, false);
 
         boolean host = false;
         for (int i = 0; i < box.rows(); i++) {
@@ -65,9 +76,9 @@ public final class RoomPanel {
             int middle = row + box.rowHeight() / 2;
             if (occupant == null) {
                 boolean placed = (room.chairMask() & (1 << i)) != 0;
-                g.fill(x + PADDING, middle - 6, x + PADDING + 12, middle + 6, 0x24FFFFFF);
-                g.drawCenteredString(mc.font, placed ? "+" : "-", x + PADDING + 6, middle - 4, MUTED);
-                g.drawString(mc.font, label(placed ? "empty" : "missing"), x + PADDING + 17, middle - 4, MUTED);
+                g.fill(x + PADDING, middle - 6, x + PADDING + 12, middle + 6, 0x1F794628);
+                g.drawString(mc.font, placed ? "+" : "-", x + PADDING + 3, middle - 4, UiText.MUTED, false);
+                g.drawString(mc.font, label(placed ? "empty" : "missing"), x + PADDING + 17, middle - 4, UiText.MUTED, false);
             } else {
                 boolean self = occupant.playerId().equals(mc.player.getUUID());
                 host |= self && occupant.host();
@@ -75,7 +86,7 @@ public final class RoomPanel {
             }
         }
         g.fill(x + PADDING, box.rowTop(box.rows()), right - PADDING, box.rowTop(box.rows()) + 1, LINE);
-        drawAction(mc.font, g, box, room.action(), host);
+        drawAction(mc.font, g, box, room.action(), host, hovered);
     }
 
     private static void drawMember(Minecraft mc, GuiGraphics g, RoomPanelLayout box, int middle,
@@ -84,18 +95,34 @@ public final class RoomPanel {
         int size = box.rowHeight() >= 28 ? 16 : 12;
         PlayerPortrait.draw(g, member.playerId(), left, middle - size / 2, size);
         var status = label(member.host() ? "host" : member.ready() ? "ready" : "waiting");
-        int statusX = box.right() - PADDING - mc.font.width(status);
+        int edge = box.right() - PADDING;
         int nameX = left + size + 5;
         String name = self ? label("self").getString() : member.name();
-        int available = statusX - nameX - 4;
-        if (mc.font.width(name) > available) {
-            name = mc.font.plainSubstrByWidth(name, available - mc.font.width("...")) + "...";
-        }
-        g.drawString(mc.font, name, nameX, middle - 4, TEXT);
-        g.drawString(mc.font, status, statusX, middle - 4, member.host() ? GOLD : member.ready() ? GREEN : MUTED);
+        UiIcon symbol = statusIcon(member);
+        // 小窗口先保留头像、昵称和状态图标。缺图时始终用状态文字。
+        boolean icon = symbol.available();
+        boolean words = !icon || edge - nameX - mc.font.width(status) >= 39;
+        int statusX = edge - (words ? mc.font.width(status) : 0);
+        int markX = statusX - (icon ? (words ? 14 : 11) : 0);
+        if (icon) symbol.draw(g, markX, middle - 6, 11);
+        if (words) g.drawString(mc.font, status, statusX, middle - 4,
+                member.host() ? 0xFF814012 : member.ready() ? 0xFF34572C : UiText.MUTED, false);
+        g.drawString(mc.font, UiText.fit(mc.font, name, markX - nameX - 3), nameX, middle - 4, UiText.INK, false);
     }
 
-    private static void drawAction(Font font, GuiGraphics g, RoomPanelLayout box, RoomView.Action action, boolean host) {
+    static UiIcon statusIcon(RoomView.Member member) {
+        return member.host() ? UiIcon.CROWN : member.ready() ? UiIcon.READY : UiIcon.WAITING;
+    }
+
+    static boolean actionable(RoomView.Action action) {
+        return switch (action) {
+            case READY, CANCEL_READY, START -> true;
+            case NONE, START_ACCEPTED -> false;
+        };
+    }
+
+    private static void drawAction(Font font, GuiGraphics g, RoomPanelLayout box, RoomView.Action action, boolean host,
+                                   boolean hovered) {
         String key = switch (action) {
             case READY -> "prepare";
             case CANCEL_READY -> "cancel";
@@ -105,15 +132,8 @@ public final class RoomPanel {
         };
         int top = box.buttonTop();
         int left = box.left() + PADDING, right = box.right() - PADDING;
-        int color = switch (action) {
-            case START, READY -> 0xFF496C32;
-            case CANCEL_READY -> 0xFF775535;
-            case NONE, START_ACCEPTED -> 0x403F403D;
-        };
-        g.fill(left, top, right, top + BUTTON_HEIGHT, color);
-        g.fill(left, top, right, top + 1, 0x38FFFFFF);
-        g.drawCenteredString(font, label(key), (left + right) / 2, top + 6,
-                action == RoomView.Action.NONE ? MUTED : action == RoomView.Action.START_ACCEPTED ? GREEN : TEXT);
+        var style = action == RoomView.Action.CANCEL_READY ? UiButton.SECONDARY : UiButton.PRIMARY;
+        style.draw(g, font, label(key), left, top, right - left, BUTTON_HEIGHT, actionable(action), hovered);
     }
 
     private static Component label(String key) {

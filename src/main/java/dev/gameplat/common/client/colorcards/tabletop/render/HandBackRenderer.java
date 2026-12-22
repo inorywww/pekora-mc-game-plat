@@ -53,10 +53,6 @@ final class HandBackRenderer {
                     pose.popPose();
                 }
             }
-            if (lastCardGlow) {
-                RoundEffects.drawLastCardMarker(layout, hand.chairIndex(), paused, nowMillis,
-                        pose, buffers, light, overlay);
-            }
         }
     }
 }

@@ -38,6 +38,7 @@ public final class TableSpaceBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        // 新方桌四向共用碰撞，仍保留原先写入存档的轴向属性。
         builder.add(X, Z, BlockStateProperties.HORIZONTAL_AXIS);
     }
 
@@ -50,8 +51,7 @@ public final class TableSpaceBlock extends Block {
     @Override
     @SuppressWarnings("deprecation")
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return RoundTableShape.edge(state.getValue(X), state.getValue(Z),
-                state.getValue(BlockStateProperties.HORIZONTAL_AXIS));
+        return CardTableShape.cell(state.getValue(X), state.getValue(Z));
     }
 
     static BlockPos center(BlockPos pos, BlockState state) {

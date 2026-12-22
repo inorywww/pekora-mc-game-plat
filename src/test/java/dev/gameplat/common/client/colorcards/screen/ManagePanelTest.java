@@ -26,6 +26,17 @@ public class ManagePanelTest {
     }
 
     @Test
+    public void onlyClearingOrYieldingUsesDestructiveColors() {
+        var view = managed(new ManageCaps(false, true, true, List.of(3), 1));
+        var choices = ColorCardsUiLayout.manageButtons(427, view);
+        assertEquals(3, choices.size());
+        assertTrue(ManagePanel.danger(choices.get(0)));
+        assertFalse(ManagePanel.danger(choices.get(1)));
+        assertTrue(ManagePanel.danger(choices.get(2)));
+        assertFalse(ManagePanel.danger(ColorCardsUiLayout.confirmBox(427, 240).cancelButton()));
+    }
+
+    @Test
     public void gearRequiresManagementBeyondResumeAndFitsSmallScreen() {
         assertTrue(ColorCardsUiLayout.gear(320, managed(ManageCaps.NONE)).isEmpty());
         assertTrue(ColorCardsUiLayout.gear(320, managed(new ManageCaps(true, false, false, List.of(), 3))).isEmpty());

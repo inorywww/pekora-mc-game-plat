@@ -119,6 +119,19 @@ public class CardMotionTest {
         assertThrows(IllegalArgumentException.class, () -> sample(play, Float.NaN));
     }
 
+    @Test
+    public void landingBouncesOnlyAfterTouchingTheDiscardWithinTheSameWindow() {
+        var layout = TabletopLayout.forFacing(Direction.WEST);
+        var hand = new Hand(6, 2, Optional.empty(), 1);
+        for (var motion : List.of(CardMotion.opening(layout, 90), CardMotion.play(layout, hand, 0, 72))) {
+            var landed = sample(motion, 1);
+            assertTrue(landed.equals(sample(motion, .8f), EPS));
+            assertEquals(.028f, center(sample(motion, .9f)).y - center(landed).y, EPS);
+        }
+        var draw = CardMotion.draw(layout, 90, hand, 0);
+        assertFalse(sample(draw, 1).equals(sample(draw, .8f), EPS));
+    }
+
     private static Matrix4f sample(CardMotion motion, float progress) {
         var pose = new PoseStack();
         motion.apply(pose, progress);

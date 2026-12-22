@@ -17,12 +17,22 @@ import static dev.gameplat.common.client.colorcards.tabletop.effects.EffectGeome
 public final class DirectionEffects {
     private DirectionEffects() {}
 
+    static double leafAngle(boolean clockwise, float t) {
+        return (clockwise ? 1 : -1) * smoothstep(t) * Math.PI * 1.5;
+    }
+
+    static double stampLift(float t) {
+        if (t < .28f) return .18 * (1 - Math.pow(t / .28, 2));
+        double u = clamp01((t - .28f) / .27f);
+        return .045 * 4 * u * (1 - u);
+    }
+
     /**
      * 绘制中央常驻/翻转方向箭头环；反转期间在 0.5 秒内翻转箭头并亮起指向目标席的方向弧线，
      * 防御反转以暖橙色表现沿原路反弹，暂停时停止转动。
      */
     public static void drawDirectionRing(TabletopLayout layout, boolean steadyClockwise, boolean paused,
-                                         Optional<TabletopScene.ReverseEffect> reverse, long nowMillis,
+                                         Optional<TabletopScene.ReverseEffect> reverse, long nowMillis, boolean decorate,
                                          PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         var center = layout.discard().anchor().offset(0, 0, 0.02);
         boolean active = reverse.isPresent();
@@ -39,7 +49,7 @@ public final class DirectionEffects {
         double dirSign = visualClockwise ? 1.0 : -1.0;
         double startPhase = dirSign * baseAngle;
 
-        int rgb = !active ? 0xE6C784 : (reverse.get().defense() ? 0xFFA252 : 0x7CE6FF);
+        int rgb = !active ? 0xE6C784 : (reverse.get().defense() ? 0xFFA252 : 0x9FD965);
         int alpha = active ? Math.round(140 + 100 * (float) Math.sin(Math.PI * flip)) : 95;
         int color = (Math.min(255, alpha) << 24) | rgb;
 
@@ -51,6 +61,12 @@ public final class DirectionEffects {
         int segments = 8;
 
         for (int arm = 0; arm < 2; arm++) {
+            if (decorate && active && flip < 1) {
+                double angle = leafAngle(clockwise, flip) + arm * Math.PI;
+                Vec3 at = ringPoint(center, .41, angle).add(0, .065 * Math.sin(flip * Math.PI), 0);
+                OrchardDecor.leaf(frame, out, light, overlay, at, angle + (clockwise ? 1.25 : -1.25),
+                        .085, (Math.round(255 * (float) Math.sin(Math.PI * flip)) << 24) | 0xA9DF59);
+            }
             double armStart = startPhase + arm * Math.PI;
             for (int i = 0; i < segments; i++) {
                 double a0 = armStart + dirSign * (arcSpan * i / segments);
@@ -87,7 +103,7 @@ public final class DirectionEffects {
                 var from = layout.hand(effect.sourceChair()).offset(0, 0.10, 0.24);
                 var to = layout.hand(effect.targetChair()).offset(0, 0.10, 0.24);
                 drawSweepingArc(from, to, effect.defense() ? 0.30 : 0.22, 0.045,
-                        effect.defense() ? 0xFF9C4A : 0x7CE6FF,
+                        effect.defense() ? 0xFF9C4A : 0xA8D765,
                         flip < 0.99f ? flip : 0.55f, pose, buffers, light, overlay);
             }
         }
@@ -103,15 +119,15 @@ public final class DirectionEffects {
 
         int anchorChair = skip.bypass() ? skip.sourceChair() : skip.targetChair();
         if (anchorChair >= 0) {
-            var point = layout.hand(anchorChair).offset(0, 0.14, 0.44);
-            float scale = 0.85f + 0.20f * (float) Math.sin(Math.min(1f, progress / 0.30f) * Math.PI * 0.5);
+            var point = layout.hand(anchorChair).offset(0, 0.14, 0.40 + stampLift(progress));
+            float scale = 1f + .17f * Math.max(0, 1 - Math.abs(progress - .28f) / .10f);
             int rgb = skip.bypass() ? 0xFFA454 : 0xFF5C5C;
             int color = (alpha << 24) | rgb;
             pose.pushPose();
             try {
                 pose.translate(point.x, point.y, point.z);
                 pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-                pose.scale(scale, scale, scale);
+                pose.scale(scale, scale - (scale - 1) * 1.7f, scale);
                 drawForbiddenRing(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(WHITE)),
                         light, overlay, color);
             } finally {

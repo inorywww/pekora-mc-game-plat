@@ -13,6 +13,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -32,6 +33,8 @@ public final class ColorCardsScreen extends Screen {
     private final Consumer<ColorCardsActionRequest> sendAction;
     private final Consumer<ColorCardsManageRequest> sendManage;
     private final Runnable stopWatching;
+    private final CloverMotion clover = new CloverMotion();
+    private final SettlementPanel settlement = new SettlementPanel();
     private final TurnRing ring = new TurnRing();
     private final HandSelection selection = new HandSelection();
     private final HandPanel hand = new HandPanel();
@@ -76,7 +79,7 @@ public final class ColorCardsScreen extends Screen {
 
         if (snapshot.settlement().isPresent()) {
             hand.reset();
-            new SettlementPanel(font, width, height).renderSettlement(g, snapshot, minecraft.player.getUUID(),
+            settlement.renderSettlement(font, g, snapshot, minecraft.player.getUUID(),
                     settlementExit(snapshot), mouseX, mouseY);
             return;
         }
@@ -114,7 +117,11 @@ public final class ColorCardsScreen extends Screen {
         if (!waiting && !manage.open()) {
             panel.renderActions(g, snapshot, table, sample, mouseX, mouseY);
         }
-        hand.draw(g, font, height, sample);
+        if (!manage.open()) {
+            clover.draw(g, sample.frame().layout().pages().area().wheel(), snapshot,
+                    ClientColorCards.alreadySubmitted(snapshot), mouseX, mouseY, !controls.looking(), Util.getMillis());
+        }
+        hand.draw(g, font, sample);
         if (!waiting && !manage.open()) hand.drawNotice(g, font, sample);
         if (manage.confirming()) {
             manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
@@ -173,7 +180,10 @@ public final class ColorCardsScreen extends Screen {
         if (choice.isPresent()) {
             var decision = choice.get();
             ColorWheel.choice(handLayout.pages().area().wheel(), decision, mouseX, mouseY)
-                    .ifPresent(color -> submit(ColorCardsActionRequest.chooseColor(snapshot.tableId(), decision.token(), color)));
+                    .ifPresent(color -> {
+                        submit(ColorCardsActionRequest.chooseColor(snapshot.tableId(), decision.token(), color));
+                        clover.pick(snapshot.tableId(), decision.token(), color, Util.getMillis());
+                    });
             return true;
         }
         var buttons = ColorCardsUiLayout.actionButtons(width, handLayout.baseY(), snapshot, preview);

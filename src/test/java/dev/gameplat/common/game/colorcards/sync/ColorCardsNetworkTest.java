@@ -57,6 +57,7 @@ public class ColorCardsNetworkTest {
         var single = announced(base, 1, 1);
         ClientColorCards.replace(Optional.of(single), Panel.KEEP, 100);
         ClientColorCards.replace(Optional.of(single), Panel.KEEP, 900);
+        assertEquals(800L, ClientColorCards.announcementAge(900));
         assertEquals(Optional.of(HOST), ClientColorCards.announcement(1599));
         assertTrue(ClientColorCards.announcement(1600).isEmpty());
         ClientColorCards.replace(Optional.of(announced(base, 1, 2)), Panel.KEEP, 1700);

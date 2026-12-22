@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.screen;
 
+import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
@@ -69,7 +70,7 @@ final class ActionFeedback {
 
     static void waiting(GuiGraphics g, int y, long now) {
         int x = g.guiWidth() / 2;
-        g.fill(x - 10, y - 3, x + 10, y + 15, ScreenStyle.BG_DARK);
+        UiFrame.COCOA.draw(g, x - 11, y - 5, 22, 22);
         for (int i = 0; i < 8; i++) {
             double angle = i * Math.PI / 4;
             int dx = x + (int) Math.round(6 * Math.cos(angle));
@@ -83,7 +84,7 @@ final class ActionFeedback {
         var text = Component.translatable("gui.pekora_game_plat.color_cards." + key);
         int half = font.width(text) / 2 + 4;
         int x = Math.min(g.guiWidth() - half - 3, Math.max(g.guiWidth() / 2, 106 + half));
-        g.fill(x - half, y - 2, x + half, y + font.lineHeight + 2, ScreenStyle.BG_DARK);
+        UiFrame.COCOA.draw(g, x - half - 2, y - 5, half * 2 + 4, font.lineHeight + 10);
         g.drawCenteredString(font, text, x, y, ScreenStyle.TEXT_WARN);
     }
 }
