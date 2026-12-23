@@ -1,9 +1,11 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
+import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -79,6 +81,13 @@ public final class ClientTabletops {
     static Optional<PlaybackFrame> playbackAt(ResourceLocation dimension, BlockPos center, long now) {
         var playback = TABLES.get(new Location(dimension, center));
         return playback == null ? Optional.empty() : playback.sample(now);
+    }
+
+    static Optional<PenaltyLandings> landings(ColorCardsSnapshot snapshot) {
+        var playback = TABLES.get(new Location(snapshot.dimension(), snapshot.center()));
+        if (playback == null || !playback.latest().tableId().equals(snapshot.tableId())
+                || !playback.latest().roundId().equals(snapshot.roundId())) return Optional.empty();
+        return Optional.of(playback.landings());
     }
 
     public static Optional<float[]> openingDealAlphas(ResourceLocation dimension, BlockPos center,

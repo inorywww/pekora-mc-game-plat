@@ -83,6 +83,19 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check()
 
+    def test_block_without_item_still_needs_a_display_name(self):
+        # Jade 能指向没有物品的桌面占位格。两种语言同时漏键时，单纯比较键集合会漏报。
+        block = "assets/example/blockstates/table_space.json"
+        self.entries[block] = b"{}"
+        self.write(verify_jar.RESOURCES / block, self.entries[block])
+        with self.assertRaisesRegex(ValueError, "block.example.table_space"):
+            self.check()
+        for language in ("zh_cn", "en_us"):
+            name = f"assets/example/lang/{language}.json"
+            self.entries[name] = b'{"block.example.table_space":"Card Table"}'
+            self.write(verify_jar.RESOURCES / name, self.entries[name])
+        self.check()
+
 
 if __name__ == "__main__":
     unittest.main()

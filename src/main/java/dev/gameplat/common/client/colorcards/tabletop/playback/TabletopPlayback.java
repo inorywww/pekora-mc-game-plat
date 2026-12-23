@@ -78,6 +78,7 @@ public final class TabletopPlayback {
     }
 
     private final ArrayDeque<Cue> queue = new ArrayDeque<>();
+    private PenaltyLandings landings = new PenaltyLandings();
     private ColorCardsTabletop latest;
     private boolean continuous;
     private OpeningDeal opening;
@@ -93,10 +94,19 @@ public final class TabletopPlayback {
         return !queue.isEmpty() && queue.getLast().end() > now;
     }
 
+    public PenaltyLandings landings() {
+        return landings;
+    }
+
     public void interrupt() {
-        queue.clear();
         continuous = false;
         opening = null;
+        clearQueue();
+    }
+
+    private void clearQueue() {
+        queue.clear();
+        landings = new PenaltyLandings();
         banner = null;
         announce = null;
     }
@@ -116,9 +126,7 @@ public final class TabletopPlayback {
                 && view.phase() != ColorCardsTabletop.Phase.PAUSED;
         continuous = true;
         if (!canPlay || actions.isEmpty()) {
-            queue.clear();
-            banner = null;
-            announce = null;
+            clearQueue();
             return;
         }
 
@@ -128,12 +136,12 @@ public final class TabletopPlayback {
         int natural = PlaybackTiming.duration(actions);
         long available = MAX_DELAY_MS - (start - now);
         // 只有包含罚摸的批次允许加速。两倍速仍无法播完时，直接对齐最终快照。
-        if (natural > available && (natural > available * 2 || !PlaybackTiming.hasPenalty(actions))) {
-            queue.clear();
-            banner = null;
-            announce = null;
+        boolean hasPenalty = PlaybackTiming.hasPenalty(actions);
+        if (natural > available && (natural > available * 2 || !hasPenalty)) {
+            clearQueue();
             return;
         }
+        landings.begin(view);
         long budget = Math.min(available, natural);
         long origin = start;
         int offset = 0;
@@ -144,6 +152,7 @@ public final class TabletopPlayback {
                 int duration = PlaybackTiming.cueDuration(events, j, count);
                 offset += duration;
                 long end = origin + offset * budget / natural;
+                if (hasPenalty) landings.record(batch, i, j, start, end, duration);
                 queue.addLast(new Cue(batch, i, j, count, start, end, duration));
                 start = end;
                 j += count;

@@ -11,7 +11,7 @@ import java.util.Optional;
 public final class SceneSampler {
     private SceneSampler() {}
 
-    static TabletopScene sample(ColorCardsTabletop latest, Optional<PlaybackFrame> playback) {
+    public static TabletopScene sample(ColorCardsTabletop latest, Optional<PlaybackFrame> playback) {
         return sample(latest, playback, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 

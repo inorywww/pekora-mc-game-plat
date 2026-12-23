@@ -1,0 +1,11 @@
+#!/bin/bash
+# 只使用阶段 7 已缓存的目标客户端库，避免编译正式工程或下载依赖。
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+libs=.local/phase72/runtime/libraries
+cp=$(find "$libs/net/minecraft/client" -name '*srg.jar' -type f)
+for folder in com/mojang com/google it/unimi org/slf4j org/apache/commons; do
+    cp="$cp:$(find "$libs/$folder" -name '*.jar' -type f | paste -sd ':' -)"
+done
+"$JAVA_HOME/bin/java" -cp "$cp" --source 17 scripts/playtest/tests/OfflineIdentityTest.java

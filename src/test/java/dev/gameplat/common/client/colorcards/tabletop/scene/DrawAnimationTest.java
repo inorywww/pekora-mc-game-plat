@@ -101,6 +101,9 @@ public class DrawAnimationTest {
         var automatic = empty.scene(900);
         assertEquals(1, automatic.flights().size());
         assertTrue(automatic.drawNotice().isEmpty());
+        // 汽水本身刚被回收时的普通摸牌不应在个人手牌里二次等待。
+        assertEquals(List.of(Long.MIN_VALUE), empty.landings().forSeat(SEAT, 8, 1));
+        assertEquals(List.of(650L), shortfall.landings().forSeat(SEAT, 8, 1));
         assertEquals(1, automatic.piles().discardSize());
     }
 

@@ -247,7 +247,7 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 | --- | --- |
 | 手牌底板 | [HandTray](src/main/java/dev/gameplat/common/client/colorcards/card/HandTray.java) 按当前页最宽行和页点确定底板宽度，深棕半透明底配浅木细边，左右留 7 个 GUI 单位。底板与手牌共用缩放，底部避开计时条。选中时由 `CardFaceRenderer` 在牌外叠加暖金边和微光。使用 `cocoa.png`，保留相同布局与程序回退 |
 | 手牌布局与命中 | [CardHandLayout](src/main/java/dev/gameplat/common/client/colorcards/hand/CardHandLayout.java) 单牌布局尺寸为 **36×52** GUI 单位（宽高比 9:13），默认间距 4，颜色组间额外留 6。先收组间距，再叠至最小步进 18。HandArea 按窗口空间决定单双排，HandRow 计算行宽，HandPages 按容量分页，左右按钮翻页。选中上移 12，悬停可操作牌上移 5。[HandReorder](src/main/java/dev/gameplat/common/client/colorcards/hand/HandReorder.java) 按 `card.id()` 对槽位坐标与悬停/选中高度统一做 180 毫秒 `smoothstep` 连续插值（无新增贴图），悬停点击选中直接从当前悬停高度平滑继续上浮，原牌底边只保持悬停防抖，点击按动画中的实际槽位判断，**不受 PNG 像素尺寸影响** |
-| 收牌淡入与高光 | [HandArrival](src/main/java/dev/gameplat/common/client/colorcards/hand/HandArrival.java) 配合 [OpeningDeal](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/OpeningDeal.java) 在发牌牌背临近本人席位最后 40%（约 100 毫秒）平滑淡入个人手牌；新摸牌按 `card.id()` 抬高 8 像素并由 [CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 叠加金白高光共 600 毫秒（无新增外部贴图，程序卡面与自定义 PNG 均直接生效，关闭重开界面不误亮） |
+| 收牌淡入与高光 | [HandArrival](src/main/java/dev/gameplat/common/client/colorcards/hand/HandArrival.java) 配合 [OpeningDeal](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/OpeningDeal.java) 在发牌牌背临近本人席位最后 40%（约 100 毫秒）平滑淡入个人手牌；罚摸由 [PenaltyLandings](src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/PenaltyLandings.java) 按实际飞行落点逐张入手，本人有决策或动画中断时立即展示。新摸牌按 `card.id()` 抬高 8 像素并由 [CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 叠加金白高光共 600 毫秒（无新增外部贴图，程序卡面与自定义 PNG 均直接生效，关闭重开界面不误亮） |
 | 出牌离手淡出 | [HandDeparture](src/main/java/dev/gameplat/common/client/colorcards/hand/HandDeparture.java) 仅在服务端确认手牌移除后，从上一帧显示坐标向上抬起 26 像素并在 220 毫秒内经 [CardFaceRenderer](src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 淡出（仅绘制不拦截点击，无新增外部贴图）；世界 300 毫秒席位飞出翻面复用上方 `TabletopScene` 与 `CardMotion` |
 | 选牌状态机 | [HandSelection](src/main/java/dev/gameplat/common/client/colorcards/hand/HandSelection.java) 保留逐张点选顺序，排序不改变序号；取消中间牌导致组合失效时保留选择、禁用出牌并提示原因，换回合或超时自动清除 |
 | 牌面资源路径 | [CardTextures](src/main/java/dev/gameplat/common/client/colorcards/card/CardTextures.java) 按 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png` 查找正面覆盖图，`<color>` 为 `red`、`yellow`、`blue`、`green`、`none`，`<face>` 为 `0`～`9`、`reverse`、`skip`、`draw_two`、`clear_color`、`wild`、`wild_draw_four`、`shield`、`lightning`。同牌面的所有副本共享同一路径（122 张实体牌共 60 种正面） |
@@ -290,7 +290,7 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 1. 按[音效制作说明](#田园音效设计)配置本地音频依赖后，运行 `python3 -B scripts/assets/sounds/export.py --check` 重建并解码核对内置 OGG。
 2. 运行 `./scripts/gradle17 --offline clean build --rerun-tasks`，检查根工程及引擎报告。在执行其他带临时源码的构建前，运行 `python3 -B scripts/assets/verify_jar.py`，校验正式类、资源、元数据和两种语言的参数。按当前工程约定，顶层类与源码文件同名，内部类计入所属源码。若更改源码集或打包规则，需一起调整校验。
-3. 修改校验逻辑后运行 `python3 -B scripts/assets/test_verify_jar.py`，用临时工程核对缺失类、额外测试类、资源差异和语言参数错误。对照[同机结果](docs/assets/color_cards/PLAYTEST.md#mac-帧时间对照)核对体积，超过 5 MB 时先排查重复文件、误打包和过高分辨率。
+3. 修改校验逻辑后运行 `python3 -B scripts/assets/test_verify_jar.py`，用临时工程核对缺失类、额外测试类、资源差异、语言参数和方块名称。每个 `blockstates/` 文件对应的方块都需提供中英文名称，包括 Jade 可以指向但没有独立物品的 `table_space`。对照[同机结果](docs/assets/color_cards/PLAYTEST.md#mac-帧时间对照)核对体积，超过 5 MB 时先排查重复文件、误打包和过高分辨率。
 
 ## 来源与交接
 

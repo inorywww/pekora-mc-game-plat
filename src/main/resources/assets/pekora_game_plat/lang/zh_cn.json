@@ -48,6 +48,7 @@
   "gui.pekora_game_plat.room.watching": "旁观中",
   "message.pekora_game_plat.chair.unavailable": "这个座位暂时不可用。",
   "block.pekora_game_plat.color_cards_table": "四色牌桌",
+  "block.pekora_game_plat.table_space": "四色牌桌",
   "block.pekora_game_plat.game_chair": "桌游椅",
   "message.pekora_game_plat.table.height": "桌子需要两格高的空间，请在建筑高度范围内放置。",
   "message.pekora_game_plat.table.border": "桌子不能超出世界边界。",

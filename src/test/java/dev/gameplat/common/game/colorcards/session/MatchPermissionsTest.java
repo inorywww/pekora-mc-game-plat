@@ -7,10 +7,12 @@ import dev.gameplat.engine.room.GameRoom;
 import org.junit.After;
 import org.junit.Test;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiPredicate;
 
 import static org.junit.Assert.*;
@@ -45,6 +47,27 @@ public class MatchPermissionsTest {
         session.updatePresence(P2, Presence.SEATED);
         session.markOnline(P2);
         assertEquals(Presence.SEATED, session.presence(seat).orElseThrow());
+    }
+
+    @Test
+    public void leavingTheTeamDuringMountRevokesTakeoverAndClearImmediately() {
+        var session = pausedSession();
+        int seat = session.seatOf(P2).orElseThrow();
+        var before = session.exportSave();
+        var members = new HashSet<>(Set.of(P2, TEAMMATE_OF_P2));
+        BiPredicate<UUID, UUID> sameTeam = (a, b) -> members.contains(a) && members.contains(b);
+        assertTrue(MatchPermissions.canClear(session, TEAMMATE_OF_P2, false, sameTeam));
+        assertTrue(MatchPermissions.canTakeOverSeat(session, seat, TEAMMATE_OF_P2, sameTeam));
+
+        var dismounted = new AtomicBoolean();
+        assertFalse(MatchPermissions.tryTakeOver(session, seat, TEAMMATE_OF_P2, "C", sameTeam,
+                () -> members.remove(TEAMMATE_OF_P2), () -> dismounted.set(true)));
+        assertTrue(dismounted.get());
+        assertFalse(MatchPermissions.canClear(session, TEAMMATE_OF_P2, false, sameTeam));
+        assertFalse(MatchPermissions.canTakeOverSeat(session, seat, TEAMMATE_OF_P2, sameTeam));
+        assertEquals(before, session.exportSave());
+        assertTrue(session.view(TEAMMATE_OF_P2).personal().isEmpty());
+        assertTrue(MatchPermissions.canClear(session, P2, false, sameTeam));
     }
 
     @Test

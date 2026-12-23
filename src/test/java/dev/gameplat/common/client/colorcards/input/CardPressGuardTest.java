@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.After;
 import org.junit.Test;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Optional;
@@ -51,6 +52,48 @@ public class CardPressGuardTest {
         assertFalse(guard.pressButton(0, 1400));
         guard.releaseButton(0);
         assertTrue(guard.pressButton(0, 1401));
+    }
+
+    @Test
+    public void refocusDuringRightLookRequiresReleaseAndANewFrame() {
+        int right = GLFW.GLFW_MOUSE_BUTTON_RIGHT;
+        var play = view(PLAY_TOKEN, 2000);
+        guard.presented(play, POINTER, false);
+        assertTrue(guard.pressButton(right, 900));
+        // 重新取得焦点时，HeldInputs 会重建仍被按住的物理键集合。
+        guard.reset();
+        guard.pressButton(right);
+        guard.refocused(1000);
+        assertFalse(guard.allowClick(play, POINTER, false, 60, 20, 1010));
+        guard.presented(play, POINTER, false);
+        assertFalse(guard.pressButton(right, 1200));
+        guard.releaseButton(right);
+        assertTrue(guard.pressButton(right, 1201));
+        guard.releaseButton(right);
+        assertTrue(guard.pressButton(GLFW.GLFW_MOUSE_BUTTON_LEFT, 1210));
+        assertTrue(guard.allowClick(play, POINTER, false, 60, 20, 1210));
+    }
+
+    @Test
+    public void repeatedFocusChangesRefreshTheClickGuardWithoutReplayingShortcuts() {
+        int alt = GLFW.GLFW_KEY_LEFT_ALT;
+        int recenter = GLFW.GLFW_KEY_R;
+        int left = GLFW.GLFW_MOUSE_BUTTON_LEFT;
+        guard.refocused(1000);
+        guard.reset();
+        guard.pressKey(alt);
+        guard.pressKey(recenter);
+        guard.refocused(1120);
+        assertFalse(guard.pressButton(left, 1160));
+        assertFalse(guard.pressButton(left, 1400));
+        guard.releaseButton(left);
+        assertTrue(guard.pressButton(left, 1401));
+        assertFalse(guard.pressKey(alt));
+        guard.releaseKey(alt);
+        assertTrue(guard.pressKey(alt));
+        assertFalse(guard.pressKey(recenter));
+        guard.releaseKey(recenter);
+        assertTrue(guard.pressKey(recenter));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.hand;
 
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout.Slot;
+import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.card.Card;
 
@@ -22,7 +23,7 @@ import javax.annotation.Nullable;
  * <ul>
  *   <li>开局、切桌、切局、换席或中途加入仅建立基线，不误亮旧牌；</li>
  *   <li>界面关闭重开（Esc、背包、聊天）保持同一基线，绝不重复高亮；</li>
- *   <li>对局中新摸牌按颜色插入并抬高高亮 {@value #HIGHLIGHT_MS} 毫秒，同牌面不同副本互不误伤；</li>
+ *   <li>罚摸牌按落点逐张入手，有本人决策时立即入手，按颜色插入并抬高高亮 {@value #HIGHLIGHT_MS} 毫秒，同牌面不同副本互不误伤；</li>
  *   <li>发牌阶段合并世界发牌临近席位的逐张淡入透明度。</li>
  * </ul>
  */
@@ -59,18 +60,30 @@ public final class HandArrival {
 
     private record Context(UUID tableId, UUID roundId, int seat) {}
 
+    // 主动接受时，操作回执可能比刻末的桌面动画先到。缺包时不让手牌无限等待。
+    private static final long REPLY_GRACE_MS = 150;
+
     @Nullable private Context context;
+    @Nullable private PenaltyLandings timeline;
+    private final Set<String> awaitingBatch = new HashSet<>();
     private final Set<String> seenIds = new HashSet<>();
     private final Map<String, Long> highlightStarts = new LinkedHashMap<>();
 
     public void reset() {
         context = null;
+        timeline = null;
+        awaitingBatch.clear();
         seenIds.clear();
         highlightStarts.clear();
     }
 
-    /** 收到新快照时同步已见手牌；首次建立上下文不产生新摸高亮，后续新增的实体牌记录 600ms 高亮起点。 */
+    /** 没有对应桌面时间线时，直接采用当前手牌。 */
     public void sync(@Nullable ColorCardsSnapshot snapshot, long nowMillis) {
+        sync(snapshot, nowMillis, null, false);
+    }
+
+    public void sync(@Nullable ColorCardsSnapshot snapshot, long nowMillis,
+                     @Nullable PenaltyLandings landings, boolean earlyPenalty) {
         if (snapshot == null || snapshot.personal().isEmpty()
                 || snapshot.table().isEmpty() || snapshot.settlement().isPresent()) {
             reset();
@@ -84,23 +97,57 @@ public final class HandArrival {
         }
 
         if (!next.equals(context)) {
+            reset();
             context = next;
-            seenIds.clear();
             seenIds.addAll(currentIds);
-            highlightStarts.clear();
+            timeline = landings;
             return;
         }
 
-        // 移除已离开手牌或已过期的高亮记录，保留仍在窗口内的旧批新牌起点。
+        boolean immediate = personal.decision().isPresent() || snapshot.table().orElseThrow().paused();
+        align(landings, immediate, nowMillis);
         highlightStarts.entrySet().removeIf(entry ->
                 !currentIds.contains(entry.getKey()) || isExpired(entry.getValue(), nowMillis));
-        for (String id : currentIds) {
-            if (!seenIds.contains(id)) {
-                highlightStarts.put(id, nowMillis);
+
+        // 服务端按抽取顺序追加，先按实体 ID 配对落点，再交给布局按颜色排序。
+        var added = personal.hand().stream().map(Card::id)
+                .filter(id -> !seenIds.contains(id) || (awaitingBatch.contains(id)
+                        && highlightStarts.getOrDefault(id, 0L) > nowMillis))
+                .toList();
+        awaitingBatch.clear();
+        boolean waiting = !immediate && landings != null && earlyPenalty;
+        var times = immediate || landings == null || waiting || added.isEmpty()
+                ? List.<Long>of() : landings.forSeat(personal.seat(), personal.hand().size(), added.size());
+        for (int i = 0; i < added.size(); i++) {
+            long start = times.isEmpty() ? nowMillis : Math.max(nowMillis, times.get(i));
+            if (waiting) {
+                awaitingBatch.add(added.get(i));
+                start = nowMillis + REPLY_GRACE_MS;
             }
+            highlightStarts.put(added.get(i), start);
         }
         seenIds.clear();
         seenIds.addAll(currentIds);
+    }
+
+    private void align(@Nullable PenaltyLandings landings, boolean immediate, long now) {
+        // 队列中断、换局或需要本人决策时，取消尚未落地的等待，已显示的牌不重播。
+        if (immediate || timeline != landings) {
+            highlightStarts.replaceAll((id, start) -> Math.min(start, now));
+            awaitingBatch.clear();
+        }
+        timeline = landings;
+    }
+
+    /** 布局、分页和命中共用同一份可见列表，未落地的牌不挤开旧牌。 */
+    public List<Card> visibleHand(List<Card> hand, @Nullable PenaltyLandings landings, long now) {
+        align(landings, false, now);
+        for (long start : highlightStarts.values()) {
+            if (start > now) {
+                return hand.stream().filter(card -> highlightStarts.getOrDefault(card.id(), now) <= now).toList();
+            }
+        }
+        return hand;
     }
 
     /** 将发牌淡入透明度与新摸牌抬高/高亮叠加到重排后的手牌布局上，供渲染与点击共用。 */
@@ -140,7 +187,7 @@ public final class HandArrival {
         Long start = highlightStarts.get(cardId);
         if (start == null) return 0.0f;
         long elapsed = nowMillis - start;
-        if (elapsed <= 0L) return 1.0f;
+        if (elapsed < 0L) return 0.0f;
         if (elapsed >= HIGHLIGHT_MS) return 0.0f;
         if (elapsed <= HOLD_MS) return 1.0f;
         double fadeT = (double) (elapsed - HOLD_MS) / (HIGHLIGHT_MS - HOLD_MS);
@@ -149,7 +196,7 @@ public final class HandArrival {
 
     public boolean hasActiveHighlights(long nowMillis) {
         for (long start : highlightStarts.values()) {
-            if (!isExpired(start, nowMillis)) return true;
+            if (start <= nowMillis && !isExpired(start, nowMillis)) return true;
         }
         return false;
     }

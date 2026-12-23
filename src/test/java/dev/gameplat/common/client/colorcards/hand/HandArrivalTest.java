@@ -48,7 +48,7 @@ public class HandArrivalTest {
     }
 
     @Test
-    public void penaltyCardsOnDifferentPagesLightUpAndAreImmediatelyClickable() {
+    public void activeDecisionMakesPenaltyCardsOnBothPagesImmediatelyClickable() {
         var sorted = CardHandLayout.sortByColor(StandardDeck.cards());
         int last = HandArea.capacity(320) + 1;
         var hand = sorted.subList(0, last + 1);

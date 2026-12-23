@@ -114,6 +114,43 @@ public class CardInputModeTest {
     }
 
     @Test
+    public void inspectClickCannotCarryOverToANewResponseAtTheSamePosition() {
+        var guard = new CardPressGuard();
+        var idle = snapshot(null);
+        var inspect = resolve(idle, A, true, false, true);
+        guard.presented(idle, inspect, false);
+        assertFalse(inspect.allowsCardAction(idle, A));
+        assertTrue(guard.allowClick(idle, inspect, false, 80, 90, 1000));
+
+        // 按住查看键时收到反制，松键也要保留操作指针。旧帧和紧接着的双击都不能出牌。
+        var response = snapshot(new Decision(TOKEN, Set.of(PLAY, ACCEPT_PENALTY), List.of(SHIELD), false, List.of()));
+        var mode = resolve(response, A, true, false, true);
+        assertEquals(POINTER, mode);
+        assertEquals(mode, resolve(response, A, true, false, false));
+        assertTrue(mode.allowsCardAction(response, A));
+        assertFalse(guard.allowClick(response, mode, false, 100, 90, 1020));
+        guard.presented(response, mode, false);
+        assertFalse(guard.allowClick(response, mode, false, 81, 90, 1080));
+        assertTrue(guard.allowClick(response, mode, false, 81, 90, 1300));
+    }
+
+    @Test
+    public void backgroundTurnExpiresBeforeReturningToTheWindow() {
+        var choice = snapshot(NORMAL);
+        assertEquals(POINTER, resolve(choice, A, true, false, true));
+        assertEquals(VANILLA, resolve(choice, A, false, false, true));
+        remaining = 0;
+        var expired = snapshot(NORMAL);
+        assertFalse(POINTER.allowsCardAction(expired, A));
+        assertEquals(FREE_LOOK, resolve(expired, A, true, false, false));
+        remaining = 10_000;
+        var color = snapshot(new Decision(new Token(ROUND, 3, 8), Set.of(CHOOSE_COLOR),
+                List.of(), false, List.of(RED, BLUE)));
+        assertEquals(VANILLA, resolve(color, A, false, false, false));
+        assertEquals(POINTER, resolve(color, A, true, false, false));
+    }
+
+    @Test
     public void actualChoicesKeepPointerEvenWhenInspectIsHeld() {
         for (var decision : List.of(NORMAL,
                 new Decision(TOKEN, Set.of(PLAY), HAND, true, List.of()),

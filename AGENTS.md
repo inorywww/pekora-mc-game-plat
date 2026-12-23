@@ -14,7 +14,7 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。首个�
 
 - 每类专属桌共用底层框架，可支持多个规则。卡牌与麻将使用单一世界视角和智能鼠标，棋盘使用微缩桌面与俯视操作界面。四色牌采用田园像素风，外观可由本地资源包替换。
 - 对局数据绑定逻辑席位，操作者可换。接替后旧操作者的动作和私人数据访问必须立即失效。部分真人离开继续计时，全员离开暂停。重新加载先暂停，按当前绑定归位，到齐自动恢复，未齐可手动恢复。
-- 方块实体保存一份不过期的对局，拆桌即删。FTB Teams 同队成员可确认清空或接替离线玩家。权限参照与缺失依赖时的行为仍待定。
+- 方块实体保存一份不过期的对局，拆桌即删。按[对局权限](GAME_DESIGN.md)用 FTB Teams 判断同队。缺失或未组队时，清空限本局当前参与者本人和 OP，不能强行接替离线席位。原版颜色队和殖民地保护分别验证。
 - 每个目标 MC 版本与加载器组合统一发布一个 JAR。按游戏隔离代码，暂不开放 SDK。engine、common、forge 是逻辑边界：engine 是独立的 Gradle 子工程，common 与 forge 在根工程中一起编译。不预建未来加载器或游戏的空工程。
 
 ## 已确定的开发约束
@@ -23,9 +23,9 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。首个�
 - 每款游戏在代码中固定倒计时。先用默认规则，自定义规则低优先级。只使用虚拟积分和筹码，不关联 MC 经济或物品。新对局重置局内资产，续局保留。正式结算按唯一结算 ID 去重，战绩独立于桌子存档永久保存。各游戏单独排名，指标见讨论清单。
 
 - Minecraft Java 1.20.1，Forge 47.4.28，Java 17。用 Forge MDK 自带的 Gradle Wrapper。项目目录为 game_plat，模组 ID 为 `pekora_game_plat`，显示名为 Pekora Game Plat，包名前缀为 `dev.gameplat`。模组 ID 和显示名只在 `gradle.properties` 与入口类 `GamePlat.MOD_ID` 中定义，两处需保持一致。
-- 遵循[兼容性指南](COMPATIBILITY.md)。优先使用 Forge 标准接口，隔离可选依赖，新增快捷键可改键且仅在对应场景生效。Windows 设备已可用。阶段 6 的两次玩家验收优先按 [Windows 试玩安排](README.md#阶段-6-的-windows-试玩)执行。Mac 继续日常开发和自动回归，C4、C5 的实际整合包联调仍归阶段 7。
+- 遵循[兼容性指南](COMPATIBILITY.md)。优先使用 Forge 标准接口，隔离可选依赖，新增快捷键可改键且仅在对应场景生效。Mac 维护源码、构建与自动回归。Windows 开发副本、独立安装的候选 JAR、真实整合包副本和面板服分开记录。阶段 7 先读[两端环境调查](docs/compatibility/sword_and_kingdom.md)，C5 已完成，C4 仍待实测。
 - 兼容目标为 Forge 47.2.x～47.4.x。构建依赖版本、声明允许加载的版本、实测通过的版本分别记录。不要把 47.2.0 当成已验证下限，也不要仅凭开发版本限制玩家必须安装完全相同的小版本。
-- 用户实际使用的《剑与王国》版本未知。拿到对应发布包后，查 ZIP 中 `manifest.json` 的 `minecraft.modLoaders` 或 MRPACK 中 `modrinth.index.json` 的 `dependencies.forge`。不能用发布页最新版本代替用户版本。
+- 《剑与王国》两端均为 Forge 47.4.20，Windows 使用 Java 17，面板服配置 GraalVM Java 21。整合包 1.22.1 仅由服务端面板确认。客户端按实际 RAR 和实例日志识别，不套用服务端发行号或发布页最新版。环境变更后重新核对。调查时仅获面板只读授权，安装、停启、备份与恢复按用户后续授权执行。
 - 用户第一次开发 MC 模组，有前端经验。用中文说明步骤、可见结果和未验证部分。使用 Cursor，不安装 IDEA。Mac 磁盘空间有限，初期无需完整整合包、虚拟机或全局 Gradle。
 - 本项目开发、试玩及双端测试客户端默认使用简体中文。新建或重置运行目录时，启动前检查对应的 `options.txt`，设为 `lang:zh_cn`，保留其他设置。发布模组跟随玩家的游戏语言。
 - 本机为 Apple Silicon Mac。保留系统默认 JDK 21，项目的 Gradle JVM 和编译工具链使用 JDK 17。不要修改全局 JAVA_HOME、Shell 启动文件或其他项目配置。不要提交本机绝对路径。
@@ -34,11 +34,13 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。首个�
 工程已经建好，不要重新初始化。根工程负责 Forge 及 MC 公共代码，engine 是独立的 Java 子工程。命令、产物位置和常见问题见 [README 的本地开发](README.md#本地开发)。
 
 - Mac 一律通过 `./scripts/gradle17` 调用 Gradle，脚本只为当前进程选择 JDK 17。Windows 在 JDK 17 终端使用 `.\gradlew.bat`，先检查实际 JVM。
-- [双设备试玩](README.md#阶段-6-的-windows-试玩)采用 SMB 方案 B。需要交付试玩版时，先核对变更、测试及准备发布的新文件，再由 Mac 源仓库运行 `./scripts/lan/publish` 并报告版本号。Windows 关闭试玩进程后运行共享中的 `Sync.cmd`，从本地副本启动 `Play.cmd`。只同步工程，离线服仍限本机。共享不包含提交或推送授权。
+- 双设备采用只读 SMB 共享。先核对变更、测试及交付文件。[开发副本](README.md#阶段-6-的-windows-试玩)沿用 Mac `./scripts/lan/publish`，Windows 关闭试玩进程后执行 `Sync.cmd`，从本地副本启动 `Play.cmd`。离线服仍限本机。
+- [阶段 7 候选 JAR](README.md#阶段-7-的候选-jar-交付)使用 Mac 干净构建和 `python3 -B scripts/lan/candidate/publish.py`，Windows 运行 `Candidates\Receive.cmd`。报告并对照完整 SHA-256，工程快照编号单独记录。接收只放入隔离目录，不自动安装或重启。共享不包含提交或推送授权。
 - 首次生成映射时，不要同时执行构建和启动。
 - 用户常驻试玩使用 `-Pplay runClient`，需要 Java 调试时再加 `-PdebugPlay`。不要用测试脚本操作、覆盖或关闭用户的试玩世界。修改资源后提示 F3 + T。需要重启时先提醒用户保存退出。
 - Agent 自动化客户端用 `-Pautomation runClient`。脚本要检查目标为 `run/automation/saves/Automation` 或专用测试副本，旧脚本硬编码的世界名和快速进入参数需先适配。临时验证类不能进入发布包。详见 [固定试玩与热更新](README.md#固定试玩与热更新)。
 - 独立服双人验证用 [本机双人联机测试](README.md#本机双人联机测试)。脚本先核对 `run/pair/server`、`run/pair/a`、`run/pair/b`，仅连接 `127.0.0.1:25566`。不能为了双人测试关闭普通服的在线认证或对外开放测试端口。
+- [阶段 7 双机测试](docs/compatibility/paired_test.md)使用独立整合包副本。Mac 为 TableA，Windows 为 TableB，游戏仅监听各自回环 25567。两端核对指纹且房主的绑定和公告隔离实测通过后，才可在指定私网地址短期开启配对的 TLS 入口。工具不进正式 JAR。保留普通开发服、本机双人脚本和面板服的设置。
 - `runServer` 会转发控制台输入，用 `stop` 正常停服。是否接受 Minecraft EULA 由用户决定。
 - 编译成功不能代替进游戏验证。验证结果记入 [进度表](PROGRESS.md)。
 - 推送、建库等远程仓库操作，需用户明确同意。

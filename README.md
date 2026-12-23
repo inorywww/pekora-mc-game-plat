@@ -2,11 +2,23 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-[阶段 6 已通过验收](PROGRESS.md#阶段-6-归档)，两次 Windows 开发环境试玩均获玩家确认。实际《剑与王国》整合包及不同 Forge 小版本的兼容性仍待验证。
+[阶段 6](PROGRESS.md#阶段-6-归档)已通过 Windows 开发副本试玩。阶段 7 在干净 Forge 47.4.20 环境完成双人对局和第三人接替。仅排除 SeedGen 的《剑与王国》副本通过 [Windows Jade 九格检查](docs/compatibility/stage7.md#windows-w1w5-回报)和 [Mac 与 Windows 双机入座、重连、保存重载](docs/compatibility/paired_test.md#双机首次连接与重连)。[双机首局和原桌重开](docs/compatibility/stage7.md#双机联合试玩)已跑通，[左 Alt、改键和切窗](docs/compatibility/stage7.md#左-alt-联合复验)已通过 Windows 复验，[罚摸动画与输入恢复](docs/compatibility/stage7.md#罚摸动画联合复验)已通过 Windows 玩家复验。临时 8 GiB 参数两轮正常退出，原参数稳定性另验。完整组合仍有[保存退出异常](docs/compatibility/stage7.md#后续整合包处理)，面板服尚未实测。
+
+## 生存合成
+
+使用 3×3 工作台。每次合成得到一件，空格留空。木板可混用，地毯可选任意颜色的羊毛地毯。两张配方分别在取得纸、羊毛地毯时解锁。
+
+| 从上往下 | 四色牌桌 | 桌游椅 |
+| --- | --- | --- |
+| 第一行 | 纸 · 纸 · 纸 | 木板 · 空 · 空 |
+| 第二行 | 木板 · 木板 · 木板 | 木板 · 地毯 · 空 |
+| 第三行 | 木棍 · 空 · 木棍 | 木棍 · 木棍 · 空 |
+
+一桌两椅共需 3 张纸、7 块木板、6 根木棍、2 块羊毛地毯。椅子也可以左右镜像。材料不影响外观。首次装入已有世界时，可重新拾取对应材料触发解锁。
 
 ## 试玩桌椅
 
-1. 进入创造模式，按 E 搜索「四色牌桌」和「桌游椅」。
+1. 按[生存配方](#生存合成)制作，或在创造模式按 E 搜索「四色牌桌」和「桌游椅」。
 2. 找一块 3×3 的空地，上方再留一格。站在范围外，对准中心地面放下桌子。
 3. 在四条桌边的正中外侧放椅子，椅子和桌心相距两格，地面等高。可以任选两边或三边摆放，也可以摆满四边。
 4. 右键配套椅子入座，直接移动鼠标可自由环顾。右键本桌桌面打开面板，此时鼠标只移动指针。松开再按住右键可临时环顾，松开恢复光标；打开背包或聊天再关闭，应返回面板。
@@ -54,9 +66,9 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多�
 | 游戏 | Minecraft Java 版 1.20.1 |
 | 开发基线 | [Forge 47.4.28](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.20.1.html) |
 | 工具 | JDK 17、Cursor、Forge MDK 自带的 Gradle Wrapper |
-| 测试计划 | Mac 自动回归及 Windows 独立试玩已通过，阶段 7 验证发布 JAR 与实际整合包 |
+| 测试计划 | [阶段 7 按环境分别记录](docs/compatibility/stage7.md)，从干净 Forge 到 Windows 整合包和朋友联机 |
 
-计划尽量兼容 Forge 47.2.x～47.4.x。开发和测试使用 47.4.28，其他小版本和最低兼容版本待验证。《剑与王国》是首个适配目标，基础玩法计划可独立运行。
+兼容目标为 Forge 47.2.x～47.4.x。开发使用 47.4.28，候选 JAR 已在干净的 47.4.20 上验证基础玩法。最低支持版本待确定，具体测试组合见[兼容性记录](COMPATIBILITY.md#版本与证据)。
 
 ## 从哪里开始
 
@@ -103,7 +115,7 @@ Windows 在 JDK 17 环境用 `gradlew.bat` 替代脚本。发布时只取根目�
 **Mac 发布**
 
 1. 仅在可信局域网使用。Mac 上的 `.local/PekoraPlay/` 是专用文件共享目录，SMB 名称为 `PekoraPlay`，只读、禁访客、要求加密。用 `/usr/sbin/sharing -l` 核对路径和权限。在「系统设置 → 通用 → 共享 → 文件共享」查看地址及「选项」里的 Windows 文件共享账户。账户密码只在系统界面输入。关闭或迁移时只移除本项目共享，勿影响其他共享。
-2. 核对要分享的工作区改动，运行相关测试。工程根目录执行 `./scripts/lan/publish`，记下输出的 12 位版本号。同步由 Mac 主动发布触发，后续本地编辑不会自动改变已发布版本。共享内只有 `Sync.cmd`、`Sync.java`、`snapshot.zip` 和 `latest.txt`。
+2. 核对要分享的工作区改动，运行相关测试。工程根目录执行 `./scripts/lan/publish`，记下输出的 12 位版本号。同步由 Mac 主动发布触发，后续本地编辑不会自动改变已发布版本。工程同步使用共享根目录的 `Sync.cmd`、`Sync.java`、`snapshot.zip` 和 `latest.txt`。候选 JAR 单独放在 `Candidates/`。
 3. 快照收录当前源码、运行资源、文档、构建文件和必要脚本，含符合路径与类型清单的未提交文件。新资源扩展名要核对 `scripts/lan/publish`。不传 Git 历史、本机配置、构建缓存、运行目录、测试世界、凭据和试听目录。首次发布及脚本修改后可在 JDK 17 环境用 `python3 scripts/lan/test_sync.py` 做隔离检查。
 
 **Windows 首次使用**
@@ -116,6 +128,24 @@ Windows 在 JDK 17 环境用 `gradlew.bat` 替代脚本。发布时只取根目�
 **本地牌面预览**　选 2 进入世界后，开局前在聊天栏输入 `/pekora_sample`。点选查看暖金边，Esc 关闭。用 `/pekora_sample 36` 和 `/pekora_sample 60` 观察重叠和分页，后者可查看全部 60 种基础牌面。预览只在本地双端开发模式启用，正常发行包不含此命令。见[对照与反馈步骤](docs/assets/color_cards/PLAYTEST.md)。
 
 **之后更新**　退出本地游戏、服务端及构建后再运行共享中的 `Sync.cmd`。相同版本可直接重开本地 `Play.cmd`。存档、语言设置、EULA、日志和 Gradle 缓存均留在本机。检测到源码改动、非托管目录或损坏的快照会停止，请保留现场并检查提示。此脚本不提供运行中的资源热更新。
+
+### 阶段 7 的候选 JAR 交付
+
+**Windows 接收**　打开之前连接的 `PekoraPlay` 共享，进入 `Candidates`，双击 `Receive.cmd`。使用已装的 JDK 17 和 Windows PowerShell，不需要运行 Gradle 或同步工程。只在确认来自自己 Mac 的共享中运行。
+
+1. 首次成功显示 `Received` 和本地文件位置，相同版本再次运行显示 `Already verified`。两次都核对 `Get-FileHash` 与 Mac 报告的 64 位 SHA-256，字母大小写可不同。通过终端调用时加 `/quiet` 可跳过暂停，退出码应为 0。
+2. 候选文件存入 `%LOCALAPPDATA%\PekoraPlay\phase7\received\<完整 SHA-256>\`，由该目录上一级的 `latest.txt` 标记最近成功版本。同名不同内容分目录保留。接收只建立[测试位置](docs/compatibility/stage7.md)并核验文件，不运行游戏，不写入任何 `mods/`。
+3. 失败时查看提示并保留原文件。共享更新中可稍后重试。若已有文件损坏，先确认并移走对应的损坏版本目录，再重新接收。只使用成功核验且与 Mac 报告一致的文件。
+
+**Mac 交付**　先按[素材与发布检查](ASSETS.md#田园素材制作与管理)完成 JDK 17 干净构建、全量测试及 JAR 校验。检查当前提交和未提交差异，确认现有 `PekoraPlay` 共享路径、加密、只读及禁访客设置。在项目根目录运行以下交付脚本。
+
+```sh
+python3 -B scripts/lan/candidate/publish.py
+```
+
+脚本复核根工程 JAR，先写入完整版本目录，再更新 `Candidates/latest.txt`。同一内容重复交付保留首次来源。`artifact.properties` 记录文件名、大小、校验值、Git 提交、构建输入及工作区修改状态。候选 JAR 不包含接收程序。发给 Windows 的校验值以本次脚本输出为准。
+
+修改交付工具后，在 JDK 17 终端运行 `python3 -B -m unittest discover -s scripts/lan/candidate -v` 和 `python3 -B scripts/lan/test_sync.py`。两套用例均使用临时目录，真实 Windows 的 SMB 与 PowerShell 结果需单独记录。
 
 **手动排查**　在本地副本的三个 PowerShell 终端使用 JDK 17，按[本机双人联机测试](#本机双人联机测试)的顺序执行下列命令。
 

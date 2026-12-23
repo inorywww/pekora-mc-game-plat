@@ -86,6 +86,13 @@ def verify(jar, properties):
                 if name.startswith(f"assets/{mod}/lang/"):
                     languages[path.stem] = document
         compare_languages(languages["zh_cn"], languages["en_us"])
+        # 准星也能指向没有物品的占位格。用方块状态文件发现两种语言同时漏掉的名称。
+        states = f"assets/{mod}/blockstates/"
+        block_keys = {f"block.{mod}." + name[len(states):-5].replace("/", ".")
+                      for name in files if name.startswith(states) and name.endswith(".json")}
+        missing = block_keys - languages["zh_cn"].keys()
+        if missing:
+            raise ValueError(f"缺少方块名称 {sorted(missing)}")
     print(f"{jar.name}  {jar.stat().st_size:,} 字节，{len(classes)} 个类，"
           f"{len(files)} 份资源，{len(languages['zh_cn'])} 对中英文键")
     if jar.stat().st_size > 5_000_000:

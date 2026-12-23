@@ -22,6 +22,11 @@ public final class DrawAnimation {
         return count <= 8 ? 600 : 800;
     }
 
+    /** 围绕同一落点计算桌面飞行和个人收牌，避免两处的逐张取整出现偏差。 */
+    public static int landingOffset(int count, int index, int duration) {
+        return FLIGHT_MS + (count == 1 ? 0 : Math.round(index * (duration - FLIGHT_MS) / (float) (count - 1)));
+    }
+
     public record Transfer(int launched, int landed) {}
 
     public static Transfer sample(Hand hand, int stock, Drew draw, PlaybackFrame frame,
@@ -32,8 +37,7 @@ public final class DrawAnimation {
         int launched = 0;
         int landed = 0;
         for (int i = 0; i < count; i++) {
-            // 按整段时间分摊间隔，最后一张恰好在窗口结束时落座，避免逐张取整累积误差。
-            int delay = count == 1 ? 0 : Math.round(i * (frame.durationMillis() - FLIGHT_MS) / (float) (count - 1));
+            int delay = landingOffset(count, i, frame.durationMillis()) - FLIGHT_MS;
             int age = frame.elapsedMillis() - delay;
             if (age < 0) break;
             launched++;

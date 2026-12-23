@@ -8,11 +8,14 @@ import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
 import dev.gameplat.common.client.colorcards.ring.TurnProgress;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
 import net.minecraft.Util;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -120,7 +123,11 @@ public final class ClientColorCards {
             if (leavingTable != null && update.panel() == Panel.KEEP && update.snapshot()
                     .filter(s -> leavingTable.equals(s.tableId()) && s.personal().isEmpty()).isPresent()) return;
             leavingTable = null;
-            replace(update.snapshot(), update.panel(), now);
+            // 主动接受惩罚的回执在服务端刻末桌面事件之前下发。只暂存画面，不推迟快照。
+            boolean earlyPenalty = reply && current.flatMap(ColorCardsSnapshot::personal)
+                    .flatMap(p -> p.decision()).map(d -> d.actions().contains(Action.ACCEPT_PENALTY)
+                            || d.actions().contains(Action.ACCEPT_LIGHTNING)).orElse(false);
+            replace(update.snapshot(), update.panel(), now, earlyPenalty);
         }
         // 计时推送可能比拒绝回执更早到达。只处理仍在等的尝试，不回滚画面。
         if (reply && submissions.awaiting(delivery.attempt())) submissions.resolve(delivery.result(), now);
@@ -164,6 +171,10 @@ public final class ClientColorCards {
     }
 
     public static void replace(Optional<ColorCardsSnapshot> next, Panel panel, long nowMillis) {
+        replace(next, panel, nowMillis, false);
+    }
+
+    private static void replace(Optional<ColorCardsSnapshot> next, Panel panel, long nowMillis, boolean earlyPenalty) {
         submissions.sync(next.orElse(null), nowMillis);
         if (next.isEmpty()) {
             current = Optional.empty();
@@ -195,6 +206,11 @@ public final class ClientColorCards {
         }
         current = next;
         receivedAt = nowMillis;
-        HAND_ARRIVAL.sync(snapshot, nowMillis);
+        HAND_ARRIVAL.sync(snapshot, nowMillis, ClientTabletops.landings(snapshot).orElse(null), earlyPenalty);
+    }
+
+    public static List<Card> visibleHand(ColorCardsSnapshot snapshot, long now) {
+        return HAND_ARRIVAL.visibleHand(snapshot.personal().orElseThrow().hand(),
+                ClientTabletops.landings(snapshot).orElse(null), now);
     }
 }

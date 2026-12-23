@@ -51,7 +51,7 @@ final class HandPanel {
             reset();
             pageContext = handContext;
         }
-        var handTarget = CardHandLayout.compute(width, height, personal.hand(),
+        var handTarget = CardHandLayout.compute(width, height, ClientColorCards.visibleHand(snapshot, now),
                 preview.orderMap(), preview.interactiveIds(), page, preview.outcome().automatic());
         if (page != handTarget.pages().page()) {
             inspection.reset();

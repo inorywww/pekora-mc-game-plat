@@ -2,10 +2,8 @@ package dev.gameplat.forge.compat.ftbteams;
 
 import com.mojang.logging.LogUtils;
 import dev.gameplat.common.compat.TeamAccess;
-import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 
-import javax.annotation.Nullable;
 import java.lang.reflect.Method;
 import java.util.UUID;
 
@@ -15,39 +13,56 @@ import java.util.UUID;
  */
 public final class FtbTeamsBridge {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static boolean loggedError;
+    private final Method api;
+    private final Method isManagerLoaded;
+    private final Method getManager;
+    private final Method getServer;
+    private final Method sameTeam;
+    private boolean warned;
 
-    private FtbTeamsBridge() {}
+    // Forge 并行构造模组，此时 FTB Teams 可能还没有给 api() 安装实例。
+    // 只从公开接口解析方法，不保留任何世界的管理器或队伍关系。
+    FtbTeamsBridge(Class<?> entry) throws NoSuchMethodException {
+        api = entry.getMethod("api");
+        Class<?> apiType = api.getReturnType();
+        isManagerLoaded = apiType.getMethod("isManagerLoaded");
+        getManager = apiType.getMethod("getManager");
+        Class<?> managerType = getManager.getReturnType();
+        getServer = managerType.getMethod("getServer");
+        sameTeam = managerType.getMethod("arePlayersInSameTeam", UUID.class, UUID.class);
+    }
 
     public static void register() {
         try {
-            Class<?> apiClass = Class.forName("dev.ftb.mods.ftbteams.api.FTBTeamsAPI");
-            Method apiMethod = apiClass.getMethod("api");
-            Object api = apiMethod.invoke(null);
-            Method isLoadedMethod = api.getClass().getMethod("isManagerLoaded");
-            Method getManagerMethod = api.getClass().getMethod("getManager");
-
-            TeamAccess.install((server, first, second) ->
-                    querySameTeam(api, isLoadedMethod, getManagerMethod, server, first, second));
-            LOGGER.info("FTB Teams integration enabled for Pekora Game Plat.");
-        } catch (Throwable ex) {
-            LOGGER.warn("FTB Teams detected but API bridge could not initialize; falling back to no-team policy: {}",
-                    ex.toString());
+            var entry = Class.forName("dev.ftb.mods.ftbteams.api.FTBTeamsAPI", false,
+                    FtbTeamsBridge.class.getClassLoader());
+            var bridge = new FtbTeamsBridge(entry);
+            TeamAccess.install(bridge::areTeammates);
+            LOGGER.info("Registered FTB Teams permission checks for Pekora Game Plat.");
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
+            TeamAccess.reset();
+            LOGGER.warn("Unable to bind FTB Teams API. Team permissions are unavailable.", ex);
         }
     }
 
-    private static boolean querySameTeam(Object api, Method isLoadedMethod, Method getManagerMethod,
-                                         @Nullable MinecraftServer server, UUID first, UUID second) {
+    boolean areTeammates(Object server, UUID first, UUID second) {
+        if (server == null) return false;
         try {
-            if (!(boolean) isLoadedMethod.invoke(api)) return false;
-            Object manager = getManagerMethod.invoke(api);
-            if (manager == null) return false;
-            Method sameTeam = manager.getClass().getMethod("arePlayersInSameTeam", UUID.class, UUID.class);
-            return Boolean.TRUE.equals(sameTeam.invoke(manager, first, second));
-        } catch (Throwable ex) {
-            if (!loggedError) {
-                loggedError = true;
-                LOGGER.warn("FTB Teams same-team check failed; falling back to false: {}", ex.toString());
+            Object current = api.invoke(null);
+            if (current == null || !Boolean.TRUE.equals(isManagerLoaded.invoke(current))) return false;
+            Object manager = getManager.invoke(current);
+            // 集成服可在同一 JVM 重开世界，旧管理器不能给新世界授权。
+            if (manager == null || getServer.invoke(manager) != server) return false;
+            boolean result = Boolean.TRUE.equals(sameTeam.invoke(manager, first, second));
+            if (warned) {
+                warned = false;
+                LOGGER.info("FTB Teams permission checks recovered.");
+            }
+            return result;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
+            if (!warned) {
+                warned = true;
+                LOGGER.warn("FTB Teams lookup failed. Denying team access until the next successful lookup.", ex);
             }
             return false;
         }
