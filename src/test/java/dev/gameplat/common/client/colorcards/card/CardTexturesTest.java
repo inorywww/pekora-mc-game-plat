@@ -18,9 +18,9 @@ public class CardTexturesTest {
 
     @Test
     public void cardTexturesMapAllStandardCardsAndRefreshOnCacheClear() {
-        // 122 张标准牌全部映射到稳定合法路径，且同牌面副本共享 60 个唯一正面路径。
+        // 124 张标准牌全部映射到稳定合法路径，且同牌面副本共享 60 个唯一正面路径。
         var paths = StandardDeck.cards().stream().map(CardTextures::faceLocation).toList();
-        assertEquals(122, paths.size());
+        assertEquals(124, paths.size());
         assertEquals(60, Set.copyOf(paths).size());
         assertEquals("pekora_game_plat:textures/gui/color_cards/cards/red/5.png",
                 CardTextures.faceLocation(card("red/5/1")).toString());
@@ -29,6 +29,11 @@ public class CardTexturesTest {
                 CardTextures.faceLocation(card("none/wild_draw_four/1")).toString());
         assertEquals("pekora_game_plat:textures/gui/color_cards/card_back.png",
                 CardTextures.backLocation().toString());
+
+        assertEquals("pekora_game_plat:textures/gui/color_cards/card_hidden.png",
+                CardTextures.hiddenLocation().toString());
+        assertTrue(CardTextures.resolve(loc -> false, CardTextures.hiddenLocation()).isEmpty());
+        assertFalse(paths.contains(CardTextures.hiddenLocation()));
 
         // 资源包仅覆盖红 5 时，其余牌回退空；重载清空缓存后重新探测生效。
         var redFive = CardTextures.faceLocation(card("red/5/1"));

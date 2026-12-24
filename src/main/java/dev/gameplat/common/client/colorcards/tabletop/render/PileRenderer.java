@@ -89,8 +89,8 @@ final class PileRenderer {
             pose.scale(.70f, .70f, 1);
             pose.mulPose(Axis.XP.rotationDegrees((float) (60 * up)));
             pose.mulPose(Axis.ZP.rotationDegrees((float) (-12 * slot * up)));
-            ThinCardModel.drawHandBack(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
-                    light, overlay, CardTextures.resolveBack());
+            ThinCardModel.drawHidden(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
+                    light, overlay, CardTextures.resolveHidden(), CardTextures.resolveBack(), true);
             pose.popPose();
         }
     }
@@ -105,8 +105,8 @@ final class PileRenderer {
             try {
                 flight.motion(layout).apply(pose, flight.progress());
                 if (flight.face().isEmpty()) {
-                    ThinCardModel.drawHandBack(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
-                            light, overlay, CardTextures.resolveBack());
+                    ThinCardModel.drawHidden(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
+                            light, overlay, CardTextures.resolveHidden(), CardTextures.resolveBack(), true);
                 } else {
                     var card = flight.face().get();
                     var face = new PublicPiles(0, 1, card.kind(), card.number(), card.color(), false);

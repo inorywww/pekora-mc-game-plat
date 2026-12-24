@@ -65,6 +65,7 @@ public final class ColorCardsNbt {
     private static final String KEY_TIMEOUT = "Timeout";
     private static final String KEY_ELAPSED_MS = "ElapsedMs";
     private static final String KEY_LIMIT_MS = "LimitMs";
+    private static final String KEY_BLOCKED = "ConsecutiveBlocked";
     private static final String KEY_DURATION_MS = "DurationMs";
     private static final String KEY_SHUFFLE_SEED = "ShuffleSeed";
     private static final String KEY_LIGHTNING_SEED = "LightningSeed";
@@ -148,6 +149,7 @@ public final class ColorCardsNbt {
             o.putLong(KEY_ELAPSED_MS, open.elapsedMillis());
             o.putLong(KEY_LIMIT_MS, open.limitMillis());
             o.putLong(KEY_DURATION_MS, open.durationMillis());
+            if (open.blocked() > 0) o.putInt(KEY_BLOCKED, open.blocked());
             tag.put(KEY_OPEN_DECISION, o);
         });
 
@@ -166,9 +168,7 @@ public final class ColorCardsNbt {
             throw new SnapshotException(Reason.CORRUPTED, "Missing FormatVersion");
         }
         int version = tag.getInt(KEY_FORMAT_VERSION);
-        if (version != ColorCardsSave.FORMAT_VERSION) {
-            throw new SnapshotException(Reason.UNSUPPORTED_VERSION, "Unsupported FormatVersion: " + version);
-        }
+        ColorCardsSave.deckForVersion(version);
         String gameId = requireString(tag, KEY_GAME_ID);
         if (!ColorCards.GAME.id().value().equals(gameId)) {
             throw new SnapshotException(Reason.CORRUPTED, "Unexpected GameId: " + gameId);
@@ -253,7 +253,8 @@ public final class ColorCardsNbt {
                     requireString(o, KEY_TIMEOUT),
                     requireLong(o, KEY_ELAPSED_MS),
                     requireLong(o, KEY_LIMIT_MS),
-                    requireLong(o, KEY_DURATION_MS)));
+                    requireLong(o, KEY_DURATION_MS),
+                    o.contains(KEY_BLOCKED) ? requireInt(o, KEY_BLOCKED) : 0));
         }
 
         long shuffleSeed = requireLong(tag, KEY_SHUFFLE_SEED);

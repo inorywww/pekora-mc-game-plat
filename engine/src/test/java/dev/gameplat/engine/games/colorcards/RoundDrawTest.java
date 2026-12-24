@@ -45,7 +45,19 @@ public class RoundDrawTest {
             prefix.add("green/" + n + "/1");
             prefix.add("red/" + n + "/1");
         }
-        var round = RoundFixture.start(members, prefix, "red/7/1", "none/wild/1");
+        var time = new RoundFixture.Time();
+        var round = time.start(members, prefix, "red/7/1", "none/wild/1");
+        assertEquals(RoundFixture.A.seatId(), round.turn().seat());
+        assertTrue(round.current().isEmpty());
+        assertEquals(7, round.handSize(RoundFixture.B.seatId()));
+        time.now = 899;
+        assertFalse(round.tick());
+        time.now++;
+        assertTrue(round.tick());
+        assertEquals(RoundFixture.B.seatId(), round.turn().seat());
+        assertFalse(round.tick());
+        assertEquals(900, round.remainingMillis());
+        time.finish(round);
         assertEquals(3, round.turn().number());
         assertEquals(2, round.current().orElseThrow().number()); // 序号 1 由服务端准备期占用。
         assertEquals(RoundFixture.C.seatId(), round.turn().seat());
@@ -62,8 +74,11 @@ public class RoundDrawTest {
             prefix.add("blue/" + n + "/1");
             prefix.add("green/" + n + "/1");
         }
-        var round = RoundFixture.start(List.of(RoundFixture.A, RoundFixture.B), prefix,
+        var time = new RoundFixture.Time();
+        var round = time.start(List.of(RoundFixture.A, RoundFixture.B), prefix,
                 "yellow/0/1", "red/4/1", "yellow/1/1");
+        time.finish(round);
+        assertEquals(2700, time.now);
         assertFalse(round.stalemate());
         assertEquals(4, round.turn().number());
         assertEquals(0, round.current().orElseThrow().seat());

@@ -89,6 +89,14 @@ final class ColorCardsRound {
         if (state.decisions.takeResumedPenalty()) flow.resumeTurn();
     }
 
+    int transitionMillis() {
+        return state.decisions.transitionMillis();
+    }
+
+    boolean transitioning() {
+        return state.decisions.transitioning();
+    }
+
     boolean preparing() {
         return state.decisions.preparing();
     }
@@ -115,19 +123,24 @@ final class ColorCardsRound {
         if (expired.isEmpty()) return false;
         int seat = state.turns.current().seat();
         switch (expired.get()) {
+            case ADVANCE -> flow.advance(false);
+            case RESUME_TURN -> flow.resumeTurn();
+            case BLOCKED -> flow.afterBlocked(state.decisions.blocked());
             case PREPARING -> {
                 // 从已保存的首牌恢复效果。迟到的 tick 也从此刻起给足首个决策的完整时限。
                 state.resolveOpening();
                 flow.resumeTurn();
             }
             case NORMAL -> {
-                if (state.zones.canDraw()) state.drawCards(seat, 1, DrawObserver.Cause.TIMEOUT);
-                flow.advance(false);
+                if (state.zones.canDraw()) {
+                    state.drawCards(seat, 1, DrawObserver.Cause.TIMEOUT);
+                    state.decisions.transition(seat, DecisionTimeout.ADVANCE, TurnPacing.AUTO_DRAW, 0);
+                } else flow.advance(false);
             }
             case KEEP -> throw new IllegalStateException("Legacy KEEP decision must be migrated on restore");
             case BONUS -> flow.advance(false);
             case COLOR -> effects.applyColor(state.random.timeoutColor(hand(seat)));
-            case ORDINARY, UNDEFENDED_ORDINARY -> flow.applyPenalty(seat);
+            case ORDINARY, UNDEFENDED_ORDINARY -> flow.applyPenalty(seat, false, 0, 0);
             case LIGHTNING, UNDEFENDED_LIGHTNING -> flow.applyLightning(seat);
         }
         return true;
@@ -203,7 +216,7 @@ final class ColorCardsRound {
         if (response() != PenaltyResponse.ORDINARY) return Result.REJECTED;
         if (state.decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) return Result.REJECTED;
 
-        flow.applyPenalty(request.seat());
+        flow.applyPenalty(request.seat(), true, 0, 0);
         return Result.ACCEPTED;
     }
 

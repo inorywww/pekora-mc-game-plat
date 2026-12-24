@@ -17,6 +17,7 @@ import static dev.gameplat.engine.games.colorcards.card.CardKind.*;
 import static org.junit.Assert.*;
 
 public class LightningEffectTest {
+    private final RoundFixture.Time time = new RoundFixture.Time();
     private static final String BOLT = "none/lightning/1";
     private static final String TWO = "red/draw_two/1";
     private static final String REVERSE_CARD = "red/reverse/1";
@@ -25,7 +26,7 @@ public class LightningEffectTest {
 
     @Test
     public void reversalCarriesBothPenaltiesBackAndLightningResolvesFirst() {
-        var round = scripted(List.of(A, B, C), List.of(BOLT, TWO, REVERSE_CARD, "red/0/1", "none/shield/1"),
+        var round = time.scripted(List.of(A, B, C), List.of(BOLT, TWO, REVERSE_CARD, "red/0/1", "none/shield/1"),
                 TOP, List.of(BLUE, GREEN, RED));
         capture(round, A, BOLT);
         assertEquals(List.of(new PublicAction.Played(A.seatId(), NONE, LIGHTNING, -1),
@@ -43,22 +44,25 @@ public class LightningEffectTest {
         var hit = round.current().orElseThrow();
         events.clear();
         assertEquals(REJECTED, round.collect(events, () -> round.acceptPenalty(B.playerId(), hit)));
+        time.finish(round);
         assertTrue(events.isEmpty());
         assertEquals(ACCEPTED, round.collect(events, () -> round.acceptLightning(B.playerId(), hit)));
+        time.finish(round);
         assertEquals(List.of(new Accepted(B.seatId(), 4), new PublicAction.Drew(B.seatId(), 4)), events);
         assertEquals(PenaltyResponse.ORDINARY, round.response());
         events.clear();
         assertEquals(ACCEPTED, round.collect(events, () ->
                 round.acceptPenalty(B.playerId(), round.current().orElseThrow())));
+                time.finish(round);
         assertEquals(List.of(new CardEffect.PenaltyAccepted(B.seatId(), 2),
                 new PublicAction.Drew(B.seatId(), 2)), events);
     }
 
     @Test
     public void skippedSeatDrawsBeforeSkipWithoutCreatingAResponseWindow() {
-        var round = timed(() -> 0L, List.of(A, B, C), List.of(BOLT, "red/skip/1", "red/3/1"),
+        var round = timed(time, List.of(A, B, C), List.of(BOLT, "red/skip/1", "red/3/1"),
                 TOP, List.of(BLUE, RED), "none/shield/1", "blue/4/1", "green/2/1");
-        play(round, A, BOLT);
+        time.play(round, A, BOLT);
         var previous = round.current().orElseThrow();
         capture(round, B, "red/skip/1");
         assertEquals(List.of(new PublicAction.Played(B.seatId(), RED, SKIP, -1),
@@ -69,14 +73,15 @@ public class LightningEffectTest {
         assertEquals(A.seatId(), next.seat());
         assertEquals(previous.number() + 1, next.number());
         assertEquals(REJECTED, round.acceptLightning(C.playerId(), previous));
+        time.finish(round);
         assertFalse(round.tick());
         assertEquals(10, round.handSize(C.seatId()));
     }
 
     @Test
     public void skipChecksEachSeatBeforePassingAgain() {
-        var round = scripted(List.of(A, B, C), List.of(BOLT, "red/skip/1"), TOP, List.of(BLUE, GREEN, RED));
-        play(round, A, BOLT);
+        var round = time.scripted(List.of(A, B, C), List.of(BOLT, "red/skip/1"), TOP, List.of(BLUE, GREEN, RED));
+        time.play(round, A, BOLT);
         capture(round, B, "red/skip/1");
         assertEquals(List.of(new PublicAction.Played(B.seatId(), RED, SKIP, -1),
                 new Passed(B.seatId(), C.seatId(), true, 3), new Checked(C.seatId(), RED, GREEN, 4),
@@ -87,9 +92,9 @@ public class LightningEffectTest {
 
     @Test
     public void bonusAndWildWaitUntilColorIsConfirmedWithoutRerolling() {
-        var round = scripted(List.of(A, B), List.of(BOLT, REVERSE_CARD, "green/1/1", "none/wild/1"),
+        var round = time.scripted(List.of(A, B), List.of(BOLT, REVERSE_CARD, "green/1/1", "none/wild/1"),
                 TOP, List.of(BLUE, GREEN));
-        play(round, A, BOLT);
+        time.play(round, A, BOLT);
         capture(round, B, REVERSE_CARD);
         assertTrue(round.bonusAvailable());
         assertFalse(events.stream().anyMatch(LightningEffect.class::isInstance));
@@ -105,10 +110,10 @@ public class LightningEffectTest {
 
     @Test
     public void powerStopsAtEightButRollsContinue() {
-        var round = scripted(List.of(A, B), List.of(BOLT, "red/0/1", "red/1/1", "red/2/1",
+        var round = time.scripted(List.of(A, B), List.of(BOLT, "red/0/1", "red/1/1", "red/2/1",
                 "red/3/1", "red/4/1", "red/5/1", "red/6/1"), TOP,
                 List.of(BLUE, BLUE, BLUE, BLUE, BLUE, BLUE, BLUE, RED));
-        play(round, A, BOLT);
+        time.play(round, A, BOLT);
         for (int i = 0; i < 7; i++) {
             capture(round, i % 2 == 0 ? B : A, "red/" + i + "/1");
             var checks = events.stream().filter(Checked.class::isInstance).map(Checked.class::cast).toList();
@@ -121,6 +126,6 @@ public class LightningEffectTest {
 
     private void capture(ColorCardsRound round, Member actor, String card) {
         events.clear();
-        assertNotEquals(REJECTED, round.collect(events, () -> play(round, actor, card)));
+        assertNotEquals(REJECTED, round.collect(events, () -> time.play(round, actor, card)));
     }
 }

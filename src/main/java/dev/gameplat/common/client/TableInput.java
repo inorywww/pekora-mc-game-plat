@@ -9,7 +9,6 @@ import org.lwjgl.glfw.GLFW;
 public final class TableInput {
     private String pendingChat;
     private TableLook look = TableLook.OFF;
-    private boolean needOrigin;
     private boolean waitingForRelease;
     private double lastX;
     private double lastY;
@@ -20,20 +19,18 @@ public final class TableInput {
 
     public void init(Minecraft minecraft) {
         releaseCursor(minecraft);
-        waitingForRelease = GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),
-                GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+        openedWithRightButton(GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),
+                GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS);
     }
 
-    public void setWaitingLook(Minecraft minecraft, boolean waiting) {
-        setLook(minecraft, look.waiting(waiting));
+    void openedWithRightButton(boolean held) {
+        waitingForRelease = held;
     }
 
     private void setLook(Minecraft minecraft, TableLook next) {
         boolean wasLooking = looking();
         look = next;
         if (wasLooking == looking()) return;
-        // 自动捕获时没有按下坐标。首个移动事件只建立基准，避免用旧指针位置转动镜头。
-        needOrigin = next == TableLook.WAITING;
         GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR,
                 looking() ? GLFW.GLFW_CURSOR_DISABLED : GLFW.GLFW_CURSOR_NORMAL);
     }
@@ -50,12 +47,6 @@ public final class TableInput {
 
     public boolean move(Minecraft minecraft, int width, int height, double x, double y) {
         if (!looking() || minecraft.player == null || width <= 0 || height <= 0) return false;
-        if (needOrigin) {
-            needOrigin = false;
-            lastX = x;
-            lastY = y;
-            return false;
-        }
         var window = minecraft.getWindow();
         double sensitivity = minecraft.options.sensitivity().get();
         double dx = TableLook.turnDelta(x - lastX, window.getScreenWidth(), width, sensitivity);

@@ -138,15 +138,16 @@ public class SubmissionTrackerTest {
     }
 
     @Test
-    public void missingReplyRecoveredAfterCollapseAndLateReplyCannotUndoRetry() {
+    public void missingReplyRecoveredAfterServerCloseAndLateReplyCannotUndoRetry() {
         deliver(1, 0, UPDATE, v, 0);
         var sent = ClientColorCards.prepare(request).orElseThrow();
-        ClientColorCards.collapse();
+        ClientColorCards.replace(Optional.of(v), CLOSE, 1);
+        assertFalse(ClientColorCards.expanded());
         var now = net.minecraft.Util.getMillis() + 4000;
         assertTrue(ClientColorCards.waiting(now));
         assertEquals(sent.attempt(), ClientColorCards.pollRefresh(now).orElseThrow().attempt());
         deliver(3, sent.attempt(), REFRESHED, v, now);
-        assertFalse(ClientColorCards.expanded());
+        assertTrue(ClientColorCards.expanded());
         assertFalse(ClientColorCards.waiting(now));
         assertFalse(ClientColorCards.alreadySubmitted(v));
         deliver(4, 0, UPDATE, v, now + 5);

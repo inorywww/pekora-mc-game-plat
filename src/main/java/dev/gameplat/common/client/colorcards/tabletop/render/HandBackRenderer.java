@@ -36,6 +36,7 @@ final class HandBackRenderer {
         if (player == null) return;
         var viewer = player.getUUID();
         var back = CardTextures.resolveBack();
+        var hidden = CardTextures.resolveHidden();
         for (var hand : scene.hands()) {
             var anchor = layout.hand(hand.chairIndex());
             boolean lastCardGlow = showsLastCardGlow(latest, scene, hand);
@@ -44,8 +45,8 @@ final class HandBackRenderer {
                 pose.pushPose();
                 try {
                     placement.apply(pose, anchor);
-                    ThinCardModel.drawHandBack(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
-                            light, overlay, back);
+                    ThinCardModel.drawHidden(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
+                            light, overlay, hidden, back, false);
                     if (lastCardGlow && placements.size() == 1) {
                         RoundEffects.drawLastCardGlow(paused, nowMillis, pose, buffers, light, overlay);
                     }

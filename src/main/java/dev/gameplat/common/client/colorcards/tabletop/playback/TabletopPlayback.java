@@ -4,8 +4,10 @@ import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.scene.SceneSampler;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -16,7 +18,6 @@ import java.util.UUID;
 public final class TabletopPlayback {
     public static final int COMBO_NOTICE_MS = 1500;
     public static final int COMBO_FADE_MS = 300;
-    private static final int MAX_DELAY_MS = 3000;
 
     private record Cue(PlaybackFrame.Batch batch, int action, int event, int count, long start, long end, int duration) {
         // 以原动画时钟采样，避免压缩播放时截断最后一张牌的飞行。
@@ -134,10 +135,16 @@ public final class TabletopPlayback {
         var batch = new PlaybackFrame.Batch(before, view, actions);
         long start = queue.isEmpty() ? now : queue.getLast().end();
         int natural = PlaybackTiming.duration(actions);
-        long available = MAX_DELAY_MS - (start - now);
-        // 只有包含罚摸的批次允许加速。两倍速仍无法播完时，直接对齐最终快照。
+        int transition = view.turn().map(PublicTurn::transitionMillis).orElse(0);
+        long available = (transition > 0 ? transition : TurnPacing.MAX) - (start - now);
+        // 本次过渡包含动画，旧积压会挤掉新提示时，优先从上一份快照播放新批次。
+        if (transition > 0 && natural > available * 2 && !queue.isEmpty()) {
+            clearQueue();
+            start = now;
+            available = transition;
+        }
         boolean hasPenalty = PlaybackTiming.hasPenalty(actions);
-        if (natural > available && (natural > available * 2 || !hasPenalty)) {
+        if (natural > available * 2 || (natural > available && transition == 0 && !hasPenalty)) {
             clearQueue();
             return;
         }
@@ -152,7 +159,7 @@ public final class TabletopPlayback {
                 int duration = PlaybackTiming.cueDuration(events, j, count);
                 offset += duration;
                 long end = origin + offset * budget / natural;
-                if (hasPenalty) landings.record(batch, i, j, start, end, duration);
+                if (hasPenalty || transition > 0) landings.record(batch, i, j, start, end, duration);
                 queue.addLast(new Cue(batch, i, j, count, start, end, duration));
                 start = end;
                 j += count;

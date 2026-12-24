@@ -20,6 +20,7 @@ final class ThinCardModel {
     private static final float W = (float) TabletopLayout.CARD_WIDTH / 2;
     private static final float H = (float) TabletopLayout.CARD_HEIGHT / 2;
     private static final float RIM = 0.012f;
+    static final int HIDDEN_FILL = 0xFFFFF4DE;
     static final int BACK_FILL = 0xFF2A2430;
     private static final PileProfile SINGLE = PileProfile.of(1);
     private static final int EDGE = 0xFFE6C792;
@@ -28,23 +29,28 @@ final class ThinCardModel {
 
     static void draw(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer, int light, int overlay,
                      PileProfile profile, int fill, Optional<ResourceLocation> texture) {
-        drawBody(pose, buffer, light, overlay, profile, fill, texture, false, Optional.empty());
+        drawBody(pose, buffer, light, overlay, profile, fill, texture, false, BACK_FILL, Optional.empty());
     }
 
-    static void drawHandBack(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
-                             int light, int overlay, Optional<ResourceLocation> texture) {
-        drawBody(pose, buffer, light, overlay, SINGLE, BACK_FILL, texture, true, texture);
+    static void drawHidden(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
+                           int light, int overlay, Optional<ResourceLocation> hidden,
+                           Optional<ResourceLocation> back, boolean backUp) {
+        if (backUp) {
+            drawBody(pose, buffer, light, overlay, SINGLE, BACK_FILL, back, true, HIDDEN_FILL, hidden);
+        } else {
+            drawBody(pose, buffer, light, overlay, SINGLE, HIDDEN_FILL, hidden, true, BACK_FILL, back);
+        }
     }
 
     static void drawFlying(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
                            int light, int overlay, int fill, Optional<ResourceLocation> face,
                            Optional<ResourceLocation> back) {
-        drawBody(pose, buffer, light, overlay, SINGLE, fill, face, true, back);
+        drawBody(pose, buffer, light, overlay, SINGLE, fill, face, true, BACK_FILL, back);
     }
 
     private static void drawBody(PoseStack pose, Function<ResourceLocation, VertexConsumer> buffer,
                                  int light, int overlay, PileProfile profile, int fill,
-                                 Optional<ResourceLocation> texture, boolean doubleSided,
+                                 Optional<ResourceLocation> texture, boolean doubleSided, int reverseFill,
                                  Optional<ResourceLocation> back) {
         if (profile.bands() == 0) return;
         var solid = buffer.apply(WHITE);
@@ -63,12 +69,12 @@ final class ThinCardModel {
             quad(frame, solid, light, overlay, tint, -W, H, -W, -H, bottom, top, -1, 0, 0);
             bottom = top;
         }
-        // 立放和摸牌时两面均为牌背，出牌时仅正面使用公开图案。先画完侧壁再切贴图，避免复用已结束的缓冲区。
+        // 先画完侧壁再切贴图，避免复用已结束的缓冲区。
         if (doubleSided) {
             pose.pushPose();
             try {
                 pose.mulPose(Axis.YP.rotationDegrees(180));
-                surface(pose.last(), solid, buffer, light, overlay, BACK_FILL, back);
+                surface(pose.last(), solid, buffer, light, overlay, reverseFill, back);
             } finally {
                 pose.popPose();
             }

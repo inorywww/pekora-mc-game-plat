@@ -19,7 +19,7 @@ public class StalemateTest {
     public void emptyStockSkipsOnlyBlockedSeatAndPlayMakesOldTopDrawable() {
         var round = exhaustStock(false);
         // A 摸走最后一张，B 无牌可接，A 仍可出牌。
-        assertEquals(109, round.turn().number());
+        assertEquals(111, round.turn().number());
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         assertFalse(round.stalemate());
         assertFalse(round.canDraw());
@@ -37,13 +37,27 @@ public class StalemateTest {
     @Test
     public void onePlayableCardPreventsAutomaticSkipWhenStockIsEmpty() {
         var round = exhaustStock(true);
-        assertEquals(108, round.turn().number());
+        assertEquals(110, round.turn().number());
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
         assertFalse(round.canDraw());
         assertFalse(round.stalemate());
         assertEquals(PLAYED, play(round, B, "blue/9/1"));
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         round.verifyOwnership();
+    }
+
+    static boolean seekDecision(TurnOrder turns, java.util.function.BooleanSupplier response,
+                                java.util.function.IntPredicate canAct, Runnable onStart) {
+        int blocked = 0;
+        while (!response.getAsBoolean()) {
+            boolean ready = !turns.current().skipped() && canAct.test(turns.current().seat());
+            blocked = turns.blockedCount(blocked, ready);
+            if (ready) return true;
+            if (turns.allBlocked(blocked)) return false;
+            turns.advance(false);
+            onStart.run();
+        }
+        return true;
     }
 
     // 完整牌组的万能牌即使在摸空后也可出。以下直接控制各席能否行动，验证判平边界。
@@ -53,7 +67,7 @@ public class StalemateTest {
             var seats = new RoundSeats(members);
             var turns = new TurnOrder(seats, A.seatId());
             List<Integer> checked = new ArrayList<>();
-            assertFalse(turns.seekDecision(() -> false, seat -> {
+            assertFalse(seekDecision(turns, () -> false, seat -> {
                 checked.add(seat);
                 return false;
             }, () -> {}));
@@ -67,7 +81,7 @@ public class StalemateTest {
         var turns = new TurnOrder(new RoundSeats(List.of(A, B, C)), A.seatId());
         turns.advance(true);
         List<Integer> checked = new ArrayList<>();
-        assertTrue(turns.seekDecision(() -> false, seat -> {
+        assertTrue(seekDecision(turns, () -> false, seat -> {
             checked.add(seat);
             return seat == B.seatId();
         }, () -> {}));
@@ -79,7 +93,7 @@ public class StalemateTest {
     public void decisionBreaksBlockedRunEvenWhenPlayerEndsTurnWithoutPlaying() {
         var turns = new TurnOrder(new RoundSeats(List.of(A, C)), A.seatId());
         for (int i = 0; i < 4; i++) {
-            assertTrue(turns.seekDecision(() -> false, seat -> seat == C.seatId(), () -> {}));
+            assertTrue(seekDecision(turns, () -> false, seat -> seat == C.seatId(), () -> {}));
             assertEquals(C.seatId(), turns.current().seat());
             // 模拟放弃或超时结束，不能把前一轮 A 的无操作累计到下一轮。
             turns.advance(false);
@@ -91,53 +105,83 @@ public class StalemateTest {
         var turns = new TurnOrder(new RoundSeats(List.of(A, B, C)), A.seatId());
         turns.reverse();
         List<Integer> starts = new ArrayList<>();
-        assertTrue(turns.seekDecision(() -> !starts.isEmpty(), seat -> false,
+        assertTrue(seekDecision(turns, () -> !starts.isEmpty(), seat -> false,
                 () -> starts.add(turns.current().seat())));
         assertEquals(List.of(C.seatId()), starts);
     }
 
     @Test
     public void timeoutWithEmptyStockEndsTurnWithoutCountingAsBlocked() {
-        long[] now = {0};
-        var round = exhaustStock(true, () -> now[0]);
+        var clock = new Time();
+        var round = exhaustStock(true, clock);
         var before = round.hand(B.seatId());
-        now[0] += 30000;
+        clock.now += 30000;
         assertTrue(round.tick());
         assertEquals(before, round.hand(B.seatId()));
         assertEquals(A.seatId(), round.turn().seat());
         assertFalse(round.stalemate());
-        now[0] += 30000;
+        clock.now += 30000;
         assertTrue(round.tick());
         assertEquals(B.seatId(), round.turn().seat());
         assertFalse(round.stalemate());
     }
 
-    private static ColorCardsRound exhaustStock(boolean allowBlueNine) {
-        return exhaustStock(allowBlueNine, () -> 0L);
+    @Test
+    public void blockedSeatContinuesExactlyOnceAcrossReload() throws Exception {
+        var time = new Time();
+        var round = exhaustStock(false, time);
+        var seats = new RoundSeats(List.of(A, B));
+        time.now += 310;
+        var save = round.exportSave(new UUID(1, 1), seats);
+        assertEquals(1, save.openDecision().orElseThrow().blocked());
+        var restored = ColorCardsRound.restore(save, time).round();
+        restored.updatePresence(A.seatId(), Presence.SEATED);
+        restored.updatePresence(B.seatId(), Presence.SEATED);
+        assertEquals(590, restored.remainingMillis());
+        time.finish(restored);
+        assertEquals(A.seatId(), restored.current().orElseThrow().seat());
+        assertFalse(restored.stalemate());
+        assertEquals(save.turnNumber() + 1, restored.turn().number());
     }
 
-    private static ColorCardsRound exhaustStock(boolean allowBlueNine, java.util.function.LongSupplier clock) {
+    private static ColorCardsRound exhaustStock(boolean allowBlueNine) {
+        var time = new Time();
+        var round = exhaustStock(allowBlueNine, time);
+        if (!allowBlueNine) {
+            assertTrue(round.transitioning());
+            assertEquals(B.seatId(), round.turn().seat());
+        }
+        time.finish(round);
+        return round;
+    }
+
+    private static ColorCardsRound exhaustStock(boolean allowBlueNine, Time clock) {
         var seats = new RoundSeats(List.of(A, B));
         var rest = new ArrayList<>(StandardDeck.cards());
         Card top = rest.stream().filter(c -> c.id().equals("red/9/1")).findFirst().orElseThrow();
         rest.remove(top);
-        // B 最终拿到 60 张，全部是非红且非 9 的有色牌，按需换入唯一可接的蓝 9。
+        // B 最终拿到 61 张，全部是非红且非 9 的有色牌，按需换入唯一可接的蓝 9。
         var blocked = new ArrayList<>(rest.stream().filter(c ->
-                c.color() != RED && c.color() != NONE && c.number() != 9).limit(60).toList());
+                c.color() != RED && c.color() != NONE && c.number() != 9).limit(61).toList());
         if (allowBlueNine) {
             blocked.set(0, rest.stream().filter(c -> c.id().equals("blue/9/1")).findFirst().orElseThrow());
         }
         rest.removeAll(blocked);
         List<String> ids = new ArrayList<>();
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < blocked.size(); i++) {
             ids.add(rest.get(i).id());
             ids.add(blocked.get(i).id());
         }
-        ids.add(rest.get(60).id());
+        ids.add(rest.get(blocked.size()).id());
         ids.add(14, top.id());
         var random = RoundRandom.scripted(42, seats.clockwise(), ids, A.seatId(), List.of());
         var round = RoundFixture.prepared(new UUID(1, 1), seats, random, clock);
         while (round.stockSize() > 0) {
+            if (round.transitioning()) {
+                clock.now += round.remainingMillis();
+                assertTrue(round.tick());
+                continue;
+            }
             Member actor = round.turn().seat() == A.seatId() ? A : B;
             var result = round.draw(actor.playerId(), round.current().orElseThrow());
             assertEquals(KEPT, result);

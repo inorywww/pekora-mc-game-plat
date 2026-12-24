@@ -7,18 +7,20 @@ import static org.junit.Assert.assertEquals;
 
 public class TableLookTest {
     @Test
-    public void waitingOwnsCursorUntilDecisionEvenIfRightButtonIsReleased() {
-        assertEquals(WAITING, OFF.waiting(true));
-        assertEquals(WAITING, WAITING.waiting(true).releaseRight());
-        assertEquals(OFF, WAITING.waiting(false));
-        assertEquals(OFF, OFF.waiting(false));
+    public void seatingPressCannotTurnIntoLookOrReadyClick() {
+        var input = new TableInput();
+        input.openedWithRightButton(true);
+        assertEquals(true, input.consume(null, 40, 80, 1));
+        assertEquals(false, input.looking());
+        assertEquals(true, input.consume(null, 40, 80, 0));
+        input.release(null, 1);
+        assertEquals(false, input.consume(null, 40, 80, 0));
     }
 
     @Test
-    public void manualLookSurvivesPointerUpdatesButDoesNotCancelWaiting() {
-        assertEquals(RIGHT_BUTTON, RIGHT_BUTTON.waiting(false));
+    public void releasingRightDoesNotCaptureCursor() {
+        assertEquals(OFF, OFF.releaseRight());
         assertEquals(OFF, RIGHT_BUTTON.releaseRight());
-        assertEquals(WAITING, RIGHT_BUTTON.waiting(true).releaseRight());
     }
 
     @Test

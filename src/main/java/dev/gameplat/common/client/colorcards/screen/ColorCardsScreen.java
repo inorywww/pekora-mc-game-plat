@@ -15,6 +15,7 @@ import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -26,7 +27,7 @@ import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
 
 /**
  * 四色牌简易对局与独立结算界面。
- * 保留世界视角不暂停游戏；等待时自由环顾，操作时按住右键环顾、Esc 逐层清空选牌再收起、
+ * 保留世界视角不暂停游戏；等待时自由环顾，操作时按住右键环顾、Esc 逐层退回原版菜单、
  * 背包/聊天优先让位，所有动作均通过服务端确认后再更新手牌。
  */
 public final class ColorCardsScreen extends Screen {
@@ -35,27 +36,39 @@ public final class ColorCardsScreen extends Screen {
     private final Runnable stopWatching;
     private final CloverMotion clover = new CloverMotion();
     private final SettlementPanel settlement = new SettlementPanel();
-    private final TurnRing ring = new TurnRing();
-    private final HandSelection selection = new HandSelection();
-    private final HandPanel hand = new HandPanel();
+    private final TurnRing ring = ClientColorCards.display().ring;
+    private final HandSelection selection = ClientColorCards.display().selection;
+    private final HandPanel hand = ClientColorCards.display().hand;
     private final ManagePanel manage;
     private final CardControls controls;
 
     public ColorCardsScreen(Consumer<ColorCardsActionRequest> sendAction,
                             Consumer<ColorCardsManageRequest> sendManage,
-                            Runnable stopWatching) {
+                            Runnable stopWatching, Integer inspectKey) {
         super(Component.translatable("game.pekora_game_plat.color_cards"));
         this.sendAction = sendAction;
         this.sendManage = sendManage;
         this.manage = new ManagePanel(sendManage);
-        this.controls = new CardControls(this, manage);
+        this.controls = new CardControls(this, manage, inspectKey);
         this.stopWatching = stopWatching;
+    }
+
+    public long lastLeftClick() {
+        return controls.lastLeftClick();
+    }
+
+    public boolean managing() {
+        return manage.open();
+    }
+
+    public boolean inspecting() {
+        return controls.inspecting();
     }
 
     @Override
     protected void init() {
         controls.init(minecraft);
-        hand.reset();
+        hand.dismissDescription();
     }
 
     @Override
@@ -256,22 +269,19 @@ public final class ColorCardsScreen extends Screen {
             var snapshot = ClientColorCards.current();
             selection.sync(snapshot.orElse(null));
             switch (EscapeAction.resolve(manage.open(), snapshot.flatMap(ColorCardsSnapshot::settlement).isPresent(),
-                    snapshot.filter(s -> s.personal().isEmpty()).isPresent(), selection.hasSelection())) {
+                    selection.hasSelection())) {
                 case CANCEL_MANAGE -> {
                     manage.cancel();
                     controls.selectionCleared(false);
                     controls.syncInput();
                 }
                 case CLOSE_SETTLEMENT -> closeSettlement();
-                case EXIT_SPECTATING -> exitSpectating();
                 case CLEAR_SELECTION -> {
                     selection.clear();
                     controls.selectionCleared(false);
                 }
-                case COLLAPSE -> {
-                    ClientColorCards.collapse();
-                    minecraft.setScreen(null);
-                }
+                // 直接切换，避免中途抓回鼠标。菜单关闭后按最新快照重新决定前台。
+                case OPEN_MENU -> minecraft.setScreen(new PauseScreen(true));
             }
             return true;
         }

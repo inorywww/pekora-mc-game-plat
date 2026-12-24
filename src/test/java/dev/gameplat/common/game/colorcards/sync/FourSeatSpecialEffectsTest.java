@@ -130,12 +130,21 @@ public class FourSeatSpecialEffectsTest {
 
         // 7) 逆时针轮到 D(椅3) 出绿 6 -> 轮到 C(椅2) 跳过/出牌略，先由 D 出绿 6、C 出护盾前让 A 施放闪电：
         // 当前逆时针顺序：A(0) -> D(3) -> C(2) -> B(1) -> A(0)。
+        now += 1200;
+        assertTrue(session.tick());
         play(session, D, "green/6/1");
         t = dispatch(session, tracker, playback, t + 1_000L);
         play(session, C, "blue/1/1"); // C 无绿数字，检查实际合法牌：用护盾前先摸牌或让 B 推进
         // 核实：若 C 无绿牌则自动摸牌跳过 C，直接到 B(椅1) 打绿 1 -> 回到 A(椅0)！
         // 上一行 blue/1/1 不会被接受；按真实合法窗口推进到 A。
-        while (session.view(A).personal().flatMap(p -> p.decision()).isEmpty()) {
+        for (int step = 0; session.view(A).personal().flatMap(p -> p.decision()).isEmpty(); step++) {
+            assertTrue("No progress towards seat A", step < 32);
+            if (!session.view(null).table().orElseThrow().timer().hasDecision()) {
+                now += 3000;
+                assertTrue(session.tick());
+                t = dispatch(session, tracker, playback, t + 3000);
+                continue;
+            }
             for (UUID u : List.of(D, C, B)) {
                 var dec = session.view(u).personal().flatMap(p -> p.decision());
                 if (dec.isPresent()) {
@@ -169,6 +178,8 @@ public class FourSeatSpecialEffectsTest {
         t += 1_500L;
 
         // D 出绿 7 -> 雷球以威力 3 传给 C(椅2) 并命中双色判定环（GREEN == GREEN）。
+        now += 1100;
+        assertTrue(session.tick());
         play(session, D, "green/7/1");
         receiveNext(session, tracker, playback, t);
         var checkC = playback.scene(t + 950);

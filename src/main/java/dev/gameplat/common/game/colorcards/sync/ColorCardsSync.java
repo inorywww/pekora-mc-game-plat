@@ -32,7 +32,7 @@ public final class ColorCardsSync {
         if (resolved.isEmpty()) return Optional.empty();
         var table = resolved.get();
         var sessionOpt = table.latestSession();
-        if (sessionOpt.isEmpty()) return Optional.empty();
+        if (sessionOpt.isEmpty() || (!player.isPassenger() && !RoomViews.watchingMatch(player))) return Optional.empty();
         var server = player.getServer();
         return Optional.of(project(player.level().dimension().location(), table.getBlockPos(),
                 sessionOpt.get(), player.getUUID(), player.isPassenger(), player.hasPermissions(2),

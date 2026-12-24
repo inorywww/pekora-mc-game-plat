@@ -34,13 +34,14 @@ public class CardMotionTest {
                     var draw = CardMotion.draw(layout, count, hand, slot);
                     var play = CardMotion.play(layout, hand, slot, count);
                     assertTop(layout.stock(), count, sample(draw, -1));
-                    assertTrue(fan.last().pose().equals(sample(draw, 1), EPS));
-                    // 出牌起步时背面向外，翻转后的四角与立放牌背重合。
-                    var start = sample(play, 0);
+                    assertTrue(fan.last().pose().equals(sample(play, 0), EPS));
+                    // 摸到与同色清空收走的未知牌，格纹指向桌心，水印在持牌者一侧。
+                    var arrive = sample(draw, 1);
+                    assertTrue(arrive.equals(sample(CardMotion.clearBack(layout, hand, slot, count), 0), EPS));
                     for (float x : List.of(-0.14f, 0.14f)) {
                         for (float y : List.of(-0.2f, 0.2f)) {
                             var expected = fan.last().pose().transformPosition(new Vector3f(x, y, DEPTH));
-                            assertTrue(expected.equals(start.transformPosition(new Vector3f(-x, y, 0)), EPS));
+                            assertTrue(expected.equals(arrive.transformPosition(new Vector3f(-x, y, 0)), EPS));
                         }
                     }
                     assertTop(layout.discard(), count, sample(play, 2));
@@ -85,16 +86,16 @@ public class CardMotionTest {
     }
 
     @Test
-    public void frontSeatTurnsFromBackThroughEdgeToFaceUp() {
+    public void publicFaceStartsTowardHolderAndLandsFaceUp() {
         for (var front : Direction.Plane.HORIZONTAL) {
             var hand = new Hand(8, 0, Optional.empty(), 1);
             var play = CardMotion.play(TabletopLayout.forFacing(front), hand, 0, 8);
             var outward = new Vector3f(front.getStepX(), 0, front.getStepZ());
             var start = sample(play, 0).transformDirection(new Vector3f(0, 0, 1));
-            assertTrue(start.dot(outward) < -0.99f);
+            assertTrue(start.dot(outward) > 0.99f);
             var middle = sample(play, 0.5f).transformDirection(new Vector3f(0, 0, 1));
-            assertEquals(0, middle.dot(outward), EPS);
-            assertEquals(0, middle.y, EPS);
+            assertEquals(1, middle.length(), EPS);
+            assertTrue(middle.distance(start) > .1f && middle.y < .99f);
             var end = sample(play, 1).transformDirection(new Vector3f(0, 0, 1));
             assertEquals(1, end.y, EPS);
         }

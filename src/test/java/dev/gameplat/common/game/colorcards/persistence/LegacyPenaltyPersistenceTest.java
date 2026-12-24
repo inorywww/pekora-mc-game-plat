@@ -51,6 +51,8 @@ public class LegacyPenaltyPersistenceTest {
         assertTrue(session.tick());
         if (lightning) {
             assertTrue(session.play(A, token(session, A), List.of(BOLT)).accepted());
+            now += 1100;
+            assertTrue(session.tick());
             assertTrue(session.play(B, token(session, B), List.of(TWO)).accepted());
         }
         var match = ColorCardsNbt.write(session);
@@ -103,6 +105,8 @@ public class LegacyPenaltyPersistenceTest {
         assertTrue(session.view(A).personal().orElseThrow().decision().isEmpty());
         assertTrue(session.updatePresence(B, SEATED));
         assertEquals(9, session.view(A).personal().orElseThrow().hand().size());
+        now += 3000;
+        assertTrue(session.tick());
         assertEquals(3, token(session, B).seat());
         assertEquals(30_000, session.view(null).table().orElseThrow().remainingMillis());
         assertEquals("normal", session.exportSave().openDecision().orElseThrow().timeoutKind());
@@ -164,6 +168,8 @@ public class LegacyPenaltyPersistenceTest {
         var afterGrace = session.exportSave();
         assertEquals(afterHit.stock().subList(2, afterHit.stock().size()), afterGrace.stock());
         assertEquals(afterHit.lightningSeed(), afterGrace.lightningSeed());
+        now += 3000;
+        assertTrue(session.tick());
         assertEquals(3, token(session, B).seat());
         assertFalse(session.tick());
     }
@@ -179,6 +185,8 @@ public class LegacyPenaltyPersistenceTest {
         assertTrue(session.view(A).personal().isEmpty());
         assertEquals(11, session.view(replacement).personal().orElseThrow().hand().size());
         assertEquals(0, session.exportSave().penaltyAmount());
+        now += 3000;
+        assertTrue(session.tick());
         assertEquals(3, token(session, B).seat());
         assertFalse(session.tick());
         assertFalse(session.resume(B));

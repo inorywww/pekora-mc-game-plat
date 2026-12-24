@@ -70,11 +70,10 @@ public class MatchSoundsTest {
     }
 
     @Test
-    public void collapsedViewReceivesOneReminderPerPublicWindow() {
+    public void subscribedViewReceivesOneReminderPerPublicWindow() {
         assertNull(update(0, 2000).prompt());
-        ClientColorCards.collapse();
         assertEquals(TURN, update(1, 30000, PLAY, Action.DRAW).prompt());
-        assertFalse(ClientColorCards.expanded());
+        assertTrue(ClientColorCards.expanded());
         assertNull(update(1, 29000, PLAY, Action.DRAW).prompt());
         assertNull(update(2, 10000, CHOOSE_COLOR).prompt());
         assertNull(update(3, 10000, PLAY, PASS_BONUS).prompt());

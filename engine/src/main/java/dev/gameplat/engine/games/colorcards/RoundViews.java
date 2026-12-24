@@ -98,6 +98,6 @@ final class RoundViews {
         Optional<PublicTurn.Bolt> bolt = round.lightningPower() == 0 ? Optional.empty()
                 : Optional.of(new PublicTurn.Bolt(round.lightningPower(), round.colors().lightning(), round.awaitingLightning()));
         return Optional.of(new PublicTurn(round.turn().seat(), round.preparing(), round.clockwise(),
-                round.penaltyAmount(), bolt));
+                round.penaltyAmount(), bolt, round.transitionMillis()));
     }
 }

@@ -30,12 +30,13 @@ import static org.junit.Assert.*;
 
 /** 4A.3.2：极端场景（牌堆耗尽多轮回收、长反制链、闪电+普通封顶交叠、摸空僵局与疑似循环步数/超时保护）。 */
 public class ExtremeScenarioTest {
+    private final RoundFixture.Time time = new RoundFixture.Time();
     private static final UUID ROUND_ID = new UUID(4, 32);
 
     @Test
     public void repeatedStockExhaustionAndRecyclesPreserveOwnershipAndWaiveShortfall() {
         var seats = new RoundSeats(List.of(A, B));
-        var round = scriptedTimed(() -> 0L, List.of(A, B), List.of(
+        var round = scriptedTimed(time, List.of(A, B), List.of(
                 "red/clear_color/1", "red/0/1",
                 "red/1/1", "red/2/1",
                 "red/3/1", "red/4/1",
@@ -47,13 +48,13 @@ public class ExtremeScenarioTest {
         guard.verifyState();
 
         // A 先打出红清空牌，把手中全部红数字牌送入弃牌区，再由双方交替摸光牌堆并触发多轮回收。
-        assertEquals(PLAYED, play(round, A, "red/clear_color/1"));
+        assertEquals(PLAYED, time.play(round, A, "red/clear_color/1"));
         guard.step("A clear red");
-        assertEquals(PLAYED, play(round, B, "none/lightning/1"));
+        assertEquals(PLAYED, time.play(round, B, "none/lightning/1"));
         guard.step("B strikes A, bolt recycled after automatic draw");
-        assertEquals(105, round.stockSize());
+        assertEquals(107, round.stockSize());
 
-        // 摸光初始 105 张剩余牌堆，触发第一次回收（包含清空弃牌与已消失的闪电），继续摸空直到彻底无牌可摸。
+        // 摸光初始 107 张剩余牌堆，触发第一次回收（包含清空弃牌与已消失的闪电），继续摸空直到彻底无牌可摸。
         int drawRounds = 0;
         int recycles = 0;
         int prevStock = round.stockSize();
@@ -64,13 +65,14 @@ public class ExtremeScenarioTest {
             if (round.stockSize() > prevStock) recycles++;
             prevStock = round.stockSize();
             drawRounds++;
+            time.finish(round);
             guard.step("draw#" + drawRounds);
         }
         assertTrue("Expected at least one full recycle during exhaustion", recycles >= 1);
         assertEquals(0, round.stockSize());
         assertFalse(round.canDraw());
 
-        // 再执行 5 轮「出牌产出弃牌 -> 立刻摸光回收 -> 牌堆归零」，持续验证 122 张牌唯一归属。
+        // 再执行 5 轮「出牌产出弃牌 -> 立刻摸光回收 -> 牌堆归零」，持续验证 124 张牌唯一归属。
         for (int cycle = 0; cycle < 5; cycle++) {
             Member actor = currentMember(round, List.of(A, B));
             Card chosen = firstNonFinishingPlayable(round, actor.seatId());
@@ -80,12 +82,14 @@ public class ExtremeScenarioTest {
             if (round.response() == PenaltyResponse.ORDINARY) {
                 Member target = currentMember(round, List.of(A, B));
                 assertEquals(ACCEPTED, round.acceptPenalty(target.playerId(), round.current().orElseThrow()));
+                time.finish(round);
                 guard.step("cycle" + cycle + "-acceptPenalty");
             }
             while (round.canDraw()) {
                 Member drawer = currentMember(round, List.of(A, B));
                 Result r = round.draw(drawer.playerId(), round.current().orElseThrow());
                 assertEquals(KEPT, r);
+                time.finish(round);
                 guard.step("cycle" + cycle + "-exhaust");
             }
             assertEquals(0, round.stockSize());
@@ -118,6 +122,7 @@ public class ExtremeScenarioTest {
                 round.acceptPenalty(other.playerId(), round.current().orElseThrow())));
         assertEquals(List.of(new CardEffect.PenaltyAccepted(other.seatId(), 12),
                 new PublicAction.Recycled(3), new PublicAction.Drew(other.seatId(), 3)), events);
+        time.finish(round);
         guard.step("accept +12 with shortfall waiver");
         assertEquals(beforeHand + 3, round.handSize(other.seatId()));
         assertEquals(0, round.penaltyAmount());
@@ -137,7 +142,7 @@ public class ExtremeScenarioTest {
                 List.of("blue/draw_two/1", "green/skip/1", "green/reverse/2", "yellow/0/1", "yellow/1/1", "yellow/2/1", "yellow/3/1"),
                 List.of("none/wild_draw_four/1", "green/skip/2", "yellow/4/1", "yellow/5/1", "yellow/6/1", "yellow/7/1", "yellow/8/1"),
                 List.of("none/wild_draw_four/2", "none/wild_draw_four/3", "red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")),
-                List.of("red/9/1"), A.seatId(), List.of(), () -> 0L);
+                List.of("red/9/1"), A.seatId(), List.of(), time);
         var guard = new RoundGuard(ROUND_ID, seats, round, 40, 5_000L);
         guard.verifyState();
 
@@ -162,7 +167,7 @@ public class ExtremeScenarioTest {
         guard.verifyState();
 
         // +12 已封顶，C 手中的摸四不能再叠加，反转后直接罚摸。
-        assertEquals(PLAYED, play(round, A, "green/reverse/1"));
+        assertEquals(PLAYED, time.play(round, A, "green/reverse/1"));
         guard.step("A reverse -> C auto accepts +12");
         assertEquals(18, round.handSize(C.seatId()));
         assertEquals(0, round.penaltyAmount());
@@ -175,11 +180,11 @@ public class ExtremeScenarioTest {
                 List.of("blue/draw_two/1", "green/skip/1", "yellow/0/1", "yellow/1/1", "yellow/2/1", "yellow/3/1", "yellow/4/1"),
                 List.of("none/wild_draw_four/1", "green/reverse/2", "yellow/5/1", "yellow/6/1", "yellow/7/1", "yellow/8/1", "yellow/9/1"),
                 List.of("none/wild_draw_four/2", "green/skip/2", "red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")),
-                List.of("red/9/1"), A.seatId(), List.of(), () -> 0L);
+                List.of("red/9/1"), A.seatId(), List.of(), time);
         var chainGuard = new RoundGuard(ROUND_ID, seats, chain, 40, 5_000L);
-        play(chain, A, "red/draw_two/1");
+        time.play(chain, A, "red/draw_two/1");
         chainGuard.step("A +2");
-        play(chain, B, "blue/draw_two/1");
+        time.play(chain, B, "blue/draw_two/1");
         chainGuard.step("B +4");
         play(chain, D, "none/wild_draw_four/1");
         chain.chooseColor(D.playerId(), chain.current().orElseThrow(), GREEN);
@@ -195,7 +200,7 @@ public class ExtremeScenarioTest {
         assertEquals(EFFECT_PENDING, play(chain, C, "green/skip/2"));
         chainGuard.step("C green skip -> D");
         assertEquals(D.seatId(), chain.current().orElseThrow().seat());
-        assertEquals(PLAYED, play(chain, D, "green/reverse/2"));
+        assertEquals(PLAYED, time.play(chain, D, "green/reverse/2"));
         chainGuard.step("D green reverse -> C auto accepts +12");
         assertTrue(chain.clockwise());
         assertEquals(0, chain.penaltyAmount());
@@ -218,21 +223,21 @@ public class ExtremeScenarioTest {
                         "blue/3/1", "blue/4/1", "blue/5/1", "blue/6/1"),
                 A.seatId(),
                 // B(3), C(4), A(5), B(6), C(7), A(8), B(8), C(命中 GREEN!)；前 7 次用 YELLOW 避开红/蓝/绿桌面色。
-                List.of(YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, GREEN), () -> 0L);
+                List.of(YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, GREEN), time);
         var og = new RoundGuard(ROUND_ID, seats, overlap, 50, 5_000L);
         og.verifyState();
-        play(overlap, A, "none/lightning/1"); // -> B miss(3)
+        time.play(overlap, A, "none/lightning/1"); // -> B miss(3)
         og.step("A bolt");
-        play(overlap, B, "red/5/1"); // -> C miss(4)
+        time.play(overlap, B, "red/5/1"); // -> C miss(4)
         og.step("B red5");
-        play(overlap, C, "red/6/1"); // -> A miss(5)
+        time.play(overlap, C, "red/6/1"); // -> A miss(5)
         og.step("C red6");
-        play(overlap, A, "red/0/1"); // -> B miss(6)
+        time.play(overlap, A, "red/0/1"); // -> B miss(6)
         og.step("A red0");
         // B(+2) -> C miss(7) -> C(+4) -> A miss(8) -> A(+8 选红) -> B miss(8) -> B(+12 选绿) -> C 命中 GREEN!
-        play(overlap, B, "red/draw_two/1");
+        time.play(overlap, B, "red/draw_two/1");
         og.step("B +2");
-        play(overlap, C, "blue/draw_two/1");
+        time.play(overlap, C, "blue/draw_two/1");
         og.step("C +4");
         play(overlap, A, "none/wild_draw_four/1");
         overlap.chooseColor(A.playerId(), overlap.current().orElseThrow(), RED);
@@ -249,7 +254,7 @@ public class ExtremeScenarioTest {
         assertEquals(List.of("green/reverse/1"), overlap.responseCards(C.seatId()).stream().map(Card::id).toList());
 
         int bBefore = overlap.handSize(B.seatId());
-        assertEquals(PLAYED, play(overlap, C, "green/reverse/1"));
+        assertEquals(PLAYED, time.play(overlap, C, "green/reverse/1"));
         og.step("C reflects +12 to undefended B");
         assertFalse(overlap.clockwise());
         assertEquals(0, overlap.penaltyAmount());
@@ -262,26 +267,26 @@ public class ExtremeScenarioTest {
                 List.of("red/5/1", "red/draw_two/1", "none/wild_draw_four/2", "yellow/0/1", "yellow/1/1", "yellow/2/1", "yellow/3/1"),
                 List.of("red/6/1", "blue/draw_two/1", "none/shield/1", "none/shield/2", "yellow/6/1", "yellow/7/1", "yellow/8/1")),
                 List.of("red/9/1"), A.seatId(),
-                List.of(YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, GREEN), () -> 0L);
+                List.of(YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, YELLOW, GREEN), time);
         var dsg = new RoundGuard(ROUND_ID, seats, doubleShield, 50, 5_000L);
-        play(doubleShield, A, "none/lightning/1");
-        play(doubleShield, B, "red/5/1");
-        play(doubleShield, C, "red/6/1");
-        play(doubleShield, A, "red/0/1");
-        play(doubleShield, B, "red/draw_two/1");
-        play(doubleShield, C, "blue/draw_two/1");
-        play(doubleShield, A, "none/wild_draw_four/1");
+        time.play(doubleShield, A, "none/lightning/1");
+        time.play(doubleShield, B, "red/5/1");
+        time.play(doubleShield, C, "red/6/1");
+        time.play(doubleShield, A, "red/0/1");
+        time.play(doubleShield, B, "red/draw_two/1");
+        time.play(doubleShield, C, "blue/draw_two/1");
+        time.play(doubleShield, A, "none/wild_draw_four/1");
         doubleShield.chooseColor(A.playerId(), doubleShield.current().orElseThrow(), RED);
-        play(doubleShield, B, "none/wild_draw_four/2");
+        time.play(doubleShield, B, "none/wild_draw_four/2");
         doubleShield.chooseColor(B.playerId(), doubleShield.current().orElseThrow(), GREEN);
         dsg.step("double shield setup (+8 & +12)");
 
-        assertEquals(PLAYED, play(doubleShield, C, "none/shield/1"));
+        assertEquals(PLAYED, time.play(doubleShield, C, "none/shield/1"));
         dsg.step("C shield#1 cancels +8 lightning");
         assertEquals(0, doubleShield.lightningPower());
         assertEquals(12, doubleShield.penaltyAmount());
         assertEquals(PenaltyResponse.ORDINARY, doubleShield.response());
-        assertEquals(PLAYED, play(doubleShield, C, "none/shield/2"));
+        assertEquals(PLAYED, time.play(doubleShield, C, "none/shield/2"));
         dsg.step("C shield#2 cancels +12 penalty");
         assertEquals(0, doubleShield.penaltyAmount());
         assertEquals(GREEN, doubleShield.colors().current());
@@ -290,7 +295,7 @@ public class ExtremeScenarioTest {
 
     @Test
     public void emptyStockLightningHitRecyclesBoltAndBreaksBlockedPass() {
-        // 4 人局（顺时针 A -> B -> D -> C，先手 A）：摸空 93 张牌堆后刚好轮到 B；A(31张) 与 B(除闪电外29张) 均无绿/0/无色牌。
+        // 4 人局（顺时针 A -> B -> D -> C，先手 D）：摸空 95 张牌堆后刚好轮到 B；A(31张) 与 B(除闪电外29张) 均无绿/0/无色牌。
         // B 放闪电 -> D 借自由接色出 green/0/1 -> C 摸走唯一旧顶牌使牌堆与弃牌堆同时归零 ->
         // A 无牌可出也无牌可摸被自动跳过（闪电未中升至 5）-> 推进到 B 时闪电命中 GREEN ->
         // B 余牌为 0 免除罚摸，闪电回收进弃牌堆使 canDraw() 立即恢复，B 摸回闪电打破摸空僵局！
@@ -312,22 +317,22 @@ public class ExtremeScenarioTest {
         bCards.addAll(blockedPool.subList(31, 60)); // 30 张
         List<Card> dCards = new ArrayList<>();
         dCards.add(greenZero);
-        dCards.addAll(all.subList(0, 29)); // 30 张
-        List<Card> cCards = new ArrayList<>(all.subList(29, all.size())); // 30 张
-        assertEquals(122, aCards.size() + bCards.size() + dCards.size() + cCards.size() + 1);
+        dCards.addAll(all.subList(0, 30)); // 31 张
+        List<Card> cCards = new ArrayList<>(all.subList(30, all.size())); // 31 张
+        assertEquals(124, aCards.size() + bCards.size() + dCards.size() + cCards.size() + 1);
 
-        // 先手 A，按 A -> B -> D -> C 轮流发 7 张（28 张），第 29 张为首翻，随后 93 张按 A, B, D, C 摸光。
-        List<String> order = new ArrayList<>(122);
+        // 先手 D，按 D -> C -> A -> B 轮流发 7 张（28 张），第 29 张为首翻，随后 95 张按 D, C, A, B 摸光。
+        List<String> order = new ArrayList<>(124);
         for (int i = 0; i < 7; i++) {
-            order.add(aCards.get(i).id());
-            order.add(bCards.get(i).id());
             order.add(dCards.get(i).id());
             order.add(cCards.get(i).id());
+            order.add(aCards.get(i).id());
+            order.add(bCards.get(i).id());
         }
         order.add(opening.id());
         int ai = 7, bi = 7, di = 7, ci = 7;
-        for (int draw = 0; draw < 93; draw++) {
-            switch (draw % 4) {
+        for (int draw = 0; draw < 95; draw++) {
+            switch ((draw + 2) % 4) {
                 case 0 -> order.add(aCards.get(ai++).id());
                 case 1 -> order.add(bCards.get(bi++).id());
                 case 2 -> order.add(dCards.get(di++).id());
@@ -340,9 +345,9 @@ public class ExtremeScenarioTest {
         assertEquals(cCards.size(), ci);
 
         // 闪电判定：D(YELLOW!=RED -> 3), C(YELLOW!=GREEN -> 4), A(YELLOW!=GREEN -> 5 并自动跳过 A), B(GREEN==GREEN 命中!)
-        var random = RoundRandom.scripted(77L, seats.clockwise(), order, A.seatId(),
+        var random = RoundRandom.scripted(77L, seats.clockwise(), order, D.seatId(),
                 List.of(YELLOW, YELLOW, YELLOW, GREEN));
-        var round = RoundFixture.prepared(ROUND_ID, seats, random, () -> 0L);
+        var round = RoundFixture.prepared(ROUND_ID, seats, random, time);
         var guard = new RoundGuard(ROUND_ID, seats, round, 200, 5_000L);
         guard.verifyState();
 
@@ -350,6 +355,7 @@ public class ExtremeScenarioTest {
             Member actor = currentMember(round, members);
             Result r = round.draw(actor.playerId(), round.current().orElseThrow());
             assertEquals(KEPT, r);
+            time.finish(round);
             guard.step("exhaust#" + i);
         }
         assertEquals(0, round.stockSize());
@@ -357,10 +363,10 @@ public class ExtremeScenarioTest {
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
 
         // B 放闪电（不替换红 9，弃牌堆仍空）-> D 未中(3) 借自由接色出 green/0/1（红 9 进弃牌堆）。
-        assertEquals(PLAYED, play(round, B, bolt.id()));
+        assertEquals(PLAYED, time.play(round, B, bolt.id()));
         guard.step("B places bolt on empty stock");
         assertEquals(3, round.lightningPower());
-        assertEquals(PLAYED, play(round, D, greenZero.id()));
+        assertEquals(PLAYED, time.play(round, D, greenZero.id()));
         guard.step("D plays green/0/1");
         assertEquals(4, round.lightningPower());
 
@@ -370,6 +376,10 @@ public class ExtremeScenarioTest {
         int bBefore = round.handSize(B.seatId());
         var events = new ArrayList<PublicAction.Event>();
         assertEquals(KEPT, round.collect(events, () -> round.draw(C.playerId(), round.current().orElseThrow())));
+        round.collect(events, () -> {
+            time.finish(round);
+            return true;
+        });
         guard.step("C exhausts last discard -> B recycles expired bolt");
         assertFalse(round.stalemate());
         assertEquals(List.of(new LightningEffect.Accepted(B.seatId(), 5),
@@ -388,7 +398,7 @@ public class ExtremeScenarioTest {
         for (var members : List.of(List.of(A, B), List.of(A, B, C), List.of(A, B, C, D))) {
             var seats = new RoundSeats(members);
             var turns = new TurnOrder(seats, A.seatId());
-            assertFalse(turns.seekDecision(() -> false, seat -> false, () -> {}));
+            assertFalse(StalemateTest.seekDecision(turns, () -> false, seat -> false, () -> {}));
             var seatViews = seats.clockwise().stream()
                     .map(s -> new ColorCardsView.Seat(s, seats.player(s), 4)).toList();
             var settlement = Settlement.finish(ROUND_ID, seatViews, OptionalInt.empty());
@@ -400,7 +410,7 @@ public class ExtremeScenarioTest {
         var members = List.of(A, B);
         var seats = new RoundSeats(members);
         var round = scriptedTimed(() -> clock[0], members, List.of("red/0/1", "red/1/1"), "red/9/1", List.of());
-        for (int i = 0; i < 107; i++) {
+        for (int i = 0; i < 109; i++) {
             Member actor = members.get(i % 2);
             Result r = round.draw(actor.playerId(), round.current().orElseThrow());
             assertEquals(KEPT, r);
@@ -440,7 +450,7 @@ public class ExtremeScenarioTest {
     private static ColorCardsRound deal(List<Member> members, List<List<String>> hands, List<String> afterDeal,
                                         int firstSeat, List<CardColor> strikes, LongSupplier clock) {
         var seats = new RoundSeats(members);
-        List<String> order = new ArrayList<>(122);
+        List<String> order = new ArrayList<>(124);
         Set<String> seen = new HashSet<>();
         for (int r = 0; r < 7; r++) {
             for (List<String> hand : hands) {
@@ -459,7 +469,7 @@ public class ExtremeScenarioTest {
                                                  String opening, List<CardColor> strikes) {
         var seats = new RoundSeats(members);
         int handSlots = members.size() * 7;
-        List<String> order = new ArrayList<>(122);
+        List<String> order = new ArrayList<>(124);
         Set<String> seen = new HashSet<>(dealt);
         seen.add(opening);
         order.addAll(dealt);
@@ -500,17 +510,20 @@ public class ExtremeScenarioTest {
                 .findFirst().orElse(null);
     }
 
-    private static void playSingleAndChooseRedIfWild(ColorCardsRound round, Member actor, Card card,
+    private void playSingleAndChooseRedIfWild(ColorCardsRound round, Member actor, Card card,
                                                      RoundGuard guard, String tag) {
         Result r = play(round, actor, card.id());
         assertNotEquals(REJECTED, r);
+        time.finish(round);
         guard.step(tag + ":" + card.id());
         if (round.awaitingColor()) {
             assertNotEquals(REJECTED, round.chooseColor(actor.playerId(), round.current().orElseThrow(), RED));
+            time.finish(round);
             guard.step(tag + ":choose-red");
         }
         if (round.bonusAvailable()) {
             assertEquals(PASSED, round.passBonus(actor.playerId(), round.current().orElseThrow()));
+            time.finish(round);
             guard.step(tag + ":pass-bonus");
         }
     }

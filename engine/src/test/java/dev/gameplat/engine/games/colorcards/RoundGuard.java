@@ -13,7 +13,7 @@ import java.util.function.LongSupplier;
 import static org.junit.Assert.*;
 
 /**
- * 验收测试守卫：每步校验 122 张牌归属唯一、合法动作可推进性与视图隔离，
+ * 验收测试守卫：每步校验 124 张牌归属唯一、合法动作可推进性与视图隔离，
  * 并在超过步数上限或墙钟时限时按异常中止，绝不自动判平。
  */
 final class RoundGuard {

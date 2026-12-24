@@ -56,7 +56,7 @@ public class ColorWheelTest {
     @Test
     public void leavesHandCenterAndManagementClearAtGuiScales() {
         for (int[] size : new int[][]{{240,180},{320,240},{360,240},{427,240},{512,288},{640,480},{854,480}}) {
-            for (int count : new int[]{1, 122}) {
+            for (int count : new int[]{1, 124}) {
                 var a = HandArea.fit(size[0], size[1], count);
                 var w = a.wheel();
                 int r = ColorWheel.outer(w, true);

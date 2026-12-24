@@ -1,0 +1,173 @@
+package dev.gameplat.common.game.colorcards.persistence;
+
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
+import dev.gameplat.engine.room.GameRoom.Member;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import org.junit.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static dev.gameplat.engine.games.colorcards.Presence.SEATED;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.ACCEPT_LIGHTNING;
+import static org.junit.Assert.*;
+
+public class LegacyDeckTest {
+    private static final UUID TABLE = new UUID(1, 0);
+    private static final UUID A = new UUID(1, 1);
+    private static final UUID B = new UUID(1, 2);
+    private long now;
+    private int settlements;
+
+    // 8e291b4 实际写出的合成局，不能用当前版本的发牌器重建。
+    private CompoundTag fixture(String name) throws Exception {
+        try (var stream = getClass().getResourceAsStream("/colorcards/v1/" + name + ".snbt")) {
+            assertNotNull(stream);
+            return TagParser.parseTag(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    private TableMatchStorage load(CompoundTag match) {
+        var root = new CompoundTag();
+        root.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, match);
+        var storage = new TableMatchStorage();
+        storage.load(TABLE, root, () -> now, () -> settlements++, () -> {});
+        return storage;
+    }
+
+    private static void checkDeck(ColorCardsSave save, int size, int sodas) {
+        var ids = new ArrayList<>(save.stock());
+        ids.addAll(save.discards());
+        ids.add(save.topCard());
+        save.lightningCard().ifPresent(ids::add);
+        save.seats().forEach(seat -> ids.addAll(seat.hand()));
+        assertEquals(size, ids.size());
+        assertEquals(size, new HashSet<>(ids).size());
+        assertEquals(sodas, ids.stream().filter(id -> id.startsWith("none/lightning/")).count());
+    }
+
+    @Test
+    public void pausedSnapshotsRetainCardOrderSeatsAndRemainingTime() throws Exception {
+        for (String name : List.of("soda-response", "last-card")) {
+            var match = fixture(name);
+            var original = ColorCardsNbt.read(match);
+            var save = original.save();
+            assertEquals(1, save.formatVersion());
+            checkDeck(save, 122, 2);
+            assertEquals(Map.of(8, 0, 3, 2), original.seatChairs());
+            assertEquals(Map.of(A, 8, B, 3), save.seatHistory());
+            assertEquals(1234, save.openDecision().orElseThrow().elapsedMillis());
+            if (name.equals("soda-response")) {
+                assertEquals("none/lightning/1", save.lightningCard().orElseThrow());
+                assertTrue(save.lightningHit());
+                assertEquals(2, save.penaltyAmount());
+            } else {
+                assertEquals(List.of("none/wild/1"), save.seats().get(0).hand());
+            }
+            for (int i = 0; i < 2; i++) {
+                var session = load(match).activeSession().orElseThrow();
+                now += 60_000;
+                assertFalse(session.tick());
+                match = ColorCardsNbt.write(session);
+                assertEquals(original, ColorCardsNbt.read(match));
+            }
+        }
+    }
+
+    @Test
+    public void declaredVersionDeterminesDeckEvenWhenBothNewCopiesAreMissing() throws Exception {
+        var tag = fixture("last-card");
+        tag.putInt("FormatVersion", 2);
+        assertPreserved(tag, Reason.CORRUPTED);
+        var stock = tag.getList("Stock", Tag.TAG_STRING);
+        stock.add(StringTag.valueOf("none/lightning/3"));
+        assertPreserved(tag, Reason.CORRUPTED);
+        stock.add(StringTag.valueOf("none/lightning/4"));
+        var session = load(tag).activeSession().orElseThrow();
+        checkDeck(session.exportSave(), 124, 4);
+        assertEquals(ColorCardsNbt.read(tag), ColorCardsNbt.read(ColorCardsNbt.write(session)));
+        tag.putInt("FormatVersion", 1);
+        assertPreserved(tag, Reason.CORRUPTED);
+        tag.putInt("FormatVersion", 3);
+        assertPreserved(tag, Reason.UNSUPPORTED_VERSION);
+        tag.putInt("FormatVersion", 2);
+        stock.set(0, stock.get(1));
+        assertPreserved(tag, Reason.CORRUPTED);
+    }
+
+    private void assertPreserved(CompoundTag tag, Reason reason) {
+        var expected = tag.copy();
+        var storage = load(tag);
+        assertFalse(storage.hasActiveMatch());
+        assertEquals(reason, storage.corruptReason().orElseThrow());
+        var saved = new CompoundTag();
+        storage.save(saved);
+        assertEquals(expected, saved.get(TableMatchStorage.KEY_MATCH_SNAPSHOT));
+    }
+
+    @Test
+    public void resumeSodaHitAcrossRecycleKeepsLegacyDeckAndSeed() throws Exception {
+        var match = fixture("soda-response");
+        var stock = match.getList("Stock", Tag.TAG_STRING);
+        var discards = match.getList("Discards", Tag.TAG_STRING);
+        while (stock.size() > 1) discards.add(stock.remove(stock.size() - 1));
+        var first = resolveHit(match);
+        assertEquals(first, resolveHit(match));
+        assertEquals(0, settlements);
+    }
+
+    private ColorCardsSave resolveHit(CompoundTag match) throws Exception {
+        var session = load(match).activeSession().orElseThrow();
+        session.updatePresence(A, SEATED);
+        session.updatePresence(B, SEATED);
+        var decision = session.view(A).personal().orElseThrow().decision().orElseThrow();
+        assertTrue(session.act(A, decision.token(), ACCEPT_LIGHTNING).accepted());
+        var saved = session.exportSave();
+        assertEquals(1, saved.formatVersion());
+        checkDeck(saved, 122, 2);
+        assertTrue(saved.stock().size() > 1);
+        assertTrue(saved.lightningCard().isEmpty());
+        assertEquals(2, saved.penaltyAmount());
+        assertEquals("ordinary", saved.openDecision().orElseThrow().timeoutKind());
+        assertEquals(saved, load(ColorCardsNbt.write(session)).activeSession().orElseThrow().exportSave());
+        return saved;
+    }
+
+    @Test
+    public void restoredRoundSettlesOnceAndOnlyNextRoundUsesFourSodas() throws Exception {
+        var table = load(fixture("last-card"));
+        var session = table.activeSession().orElseThrow();
+        session.updatePresence(A, SEATED);
+        session.updatePresence(B, SEATED);
+        var token = session.view(A).personal().orElseThrow().decision().orElseThrow().token();
+        var last = List.of("none/wild/1");
+        assertTrue(session.play(A, token, last).accepted());
+        assertFalse(session.play(A, token, last).accepted());
+        assertFalse(session.tick());
+        var result = session.view(null).settlement().orElseThrow();
+        assertEquals(session.roundId(), result.roundId());
+        assertTrue(result.entries().stream().anyMatch(e -> A.equals(e.player()) && e.outcome() == Settlement.Outcome.WIN));
+        checkDeck(session.exportSave(), 122, 2);
+        assertFalse(table.hasActiveMatch());
+        var saved = new CompoundTag();
+        table.save(saved);
+        assertFalse(saved.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT));
+
+        var next = table.startNew(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
+                Map.of(), 7L, () -> settlements++, () -> {});
+        assertNotEquals(session.roundId(), next.roundId());
+        assertFalse(next.play(A, token, last).accepted());
+        assertEquals(2, next.exportSave().formatVersion());
+        checkDeck(next.exportSave(), 124, 4);
+        assertEquals(1, settlements);
+    }
+}

@@ -45,6 +45,21 @@ public class HandTrayTest {
     }
 
     @Test
+    public void waitingTrayClearsStandardAndExtraStatusRowsOnEveryPage() {
+        for (int height : new int[]{240, 480}) {
+            for (boolean extraRow : new boolean[]{false, true}) {
+                var transform = HandTransform.fit(480, height, true, extraRow);
+                int pages = layout(480, height, 50, 0, false).pages().count();
+                for (int page = 0; page < pages; page++) {
+                    var tray = HandTray.bounds(layout(480, height, 50, page, false));
+                    double bottom = transform.offsetY() + tray.bottom() * transform.scale();
+                    assertEquals(height - (extraRow ? 49 : 39) - 2.6, bottom, .001);
+                }
+            }
+        }
+    }
+
+    @Test
     public void compactTrayDoesNotChangeOverlapHitsOrMakePaddingClickable() {
         var layout = layout(320, 240, 36, 0, false);
         var transform = HandTransform.fit(320, 240, true);

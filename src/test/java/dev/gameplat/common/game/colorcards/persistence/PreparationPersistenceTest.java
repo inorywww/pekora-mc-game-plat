@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static dev.gameplat.common.game.colorcards.persistence.TableMatchStorage.KEY_MATCH_SNAPSHOT;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.ACCEPT_PENALTY;
 import static org.junit.Assert.*;
 
 public class PreparationPersistenceTest {
@@ -126,6 +127,9 @@ public class PreparationPersistenceTest {
         restored.updatePresence(A, Presence.SEATED);
         assertTrue(restored.tick());
         assertFalse(restored.tick());
+        assertEquals(3, restored.view(null).table().orElseThrow().actingSeat());
+        now += 1000;
+        assertTrue(restored.tick());
         assertEquals(8, restored.view(null).table().orElseThrow().actingSeat());
         assertEquals(30000, restored.view(null).table().orElseThrow().remainingMillis());
     }
@@ -186,5 +190,61 @@ public class PreparationPersistenceTest {
         var saved = new CompoundTag();
         storage.save(saved);
         assertEquals(tag, saved);
+    }
+
+    @Test
+    public void paidPenaltySurvivesOfflinePauseReloadEarlyResumeAndReplacement() {
+        var session = start("red/draw_two/1");
+        now = 2000;
+        assertTrue(session.tick());
+        var token = session.view(B).personal().orElseThrow().decision().orElseThrow().token();
+        assertTrue(session.act(B, token, ACCEPT_PENALTY).accepted());
+        var paid = session.exportSave();
+        assertEquals(9, paid.seats().get(1).hand().size());
+        assertEquals(1100, paid.openDecision().orElseThrow().durationMillis());
+        now += 200;
+        session.updatePresence(B, Presence.OFFLINE);
+        now += 300;
+        session.updatePresence(A, Presence.AWAY);
+        now += 60000;
+        assertFalse(session.tick());
+        assertEquals(500, session.exportSave().openDecision().orElseThrow().elapsedMillis());
+        var restored = load(save(session)).activeSession().orElseThrow();
+        assertEquals(session.exportSave(), restored.exportSave());
+        assertTrue(restored.drainFrame().actions().isEmpty());
+        restored.updatePresence(A, Presence.SEATED);
+        assertTrue(restored.resume(A));
+        var other = new UUID(1, 3);
+        assertTrue(restored.takeOverSeat(3, other, "C", true));
+        assertTrue(restored.view(B).personal().isEmpty());
+        assertFalse(restored.act(B, token, ACCEPT_PENALTY).accepted());
+        assertTrue(restored.view(other).personal().orElseThrow().decision().isEmpty());
+        now += 599;
+        assertFalse(restored.tick());
+        now++;
+        assertTrue(restored.tick());
+        assertFalse(restored.tick());
+        assertEquals(30_000, restored.view(A).table().orElseThrow().remainingMillis());
+        assertEquals(paid.stock(), restored.exportSave().stock());
+        assertEquals(9, restored.view(other).personal().orElseThrow().hand().size());
+        assertTrue(restored.drainFrame().actions().isEmpty());
+    }
+
+    @Test
+    public void badContinuationDoesNotOverwriteAValidTable() {
+        var session = start("red/skip/1");
+        now = 2000;
+        session.tick();
+        for (String bad : List.of("after_turn", "same_turn", "blocked", "future_step")) {
+            var root = save(session);
+            var window = root.getCompound(KEY_MATCH_SNAPSHOT).getCompound("OpenDecision");
+            window.putString("Timeout", bad);
+            if (bad.equals("after_turn")) window.putLong("LimitMs", 1);
+            var broken = load(root);
+            assertTrue(broken.hasBlockedCorruptSnapshot());
+            var preserved = new CompoundTag();
+            broken.save(preserved);
+            assertEquals(root, preserved);
+        }
     }
 }

@@ -2,9 +2,6 @@ package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 
-import java.util.function.BooleanSupplier;
-import java.util.function.IntPredicate;
-
 /** 回合编号只在进入下一席时推进，同席选色和反转奖励不另开回合。 */
 final class TurnOrder {
     record Turn(long number, int seat, boolean skipped) {}
@@ -57,19 +54,17 @@ final class TurnOrder {
         return true;
     }
 
-    // 只统计本次自动推进中确实无操作的席位。任何玩家决策（包括放弃、超时）
-    // 都会结束本次扫描，下一次从零开始；跳过牌也不能作为僵局证据。
-    boolean seekDecision(BooleanSupplier mustRespond, IntPredicate canAct, Runnable onTurnStart) {
-        int blocked = 0;
-        while (!mustRespond.getAsBoolean()) {
-            if (!current.skipped()) {
-                if (canAct.test(current.seat())) return true;
-                if (++blocked == seats.clockwise().size()) return false;
-            }
-            advance(false);
-            onTurnStart.run();
-        }
-        return true;
+    void skipOpening() {
+        current = new Turn(current.number(), current.seat(), true);
+    }
+
+    // 跨 tick 保留连续无牌可走的席位数。跳过、摸牌和玩家决策均不能当作僵局证据。
+    int blockedCount(int previous, boolean canAct) {
+        return current.skipped() || canAct ? 0 : previous + 1;
+    }
+
+    boolean allBlocked(int count) {
+        return count == seats.clockwise().size();
     }
 
     int nextSeat() {

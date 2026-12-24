@@ -1,13 +1,8 @@
 package dev.gameplat.common.client;
 
-/** 区分等待时自动环顾和操作时按住右键环顾，只有后者随右键松开而结束。 */
+/** 只有操作界面的手动环顾需要改变光标，等待和旁观交给原版。 */
 enum TableLook {
-    OFF, WAITING, RIGHT_BUTTON;
-
-    TableLook waiting(boolean waiting) {
-        if (waiting) return WAITING;
-        return this == WAITING ? OFF : this;
-    }
+    OFF, RIGHT_BUTTON;
 
     TableLook releaseRight() {
         return this == RIGHT_BUTTON ? OFF : this;

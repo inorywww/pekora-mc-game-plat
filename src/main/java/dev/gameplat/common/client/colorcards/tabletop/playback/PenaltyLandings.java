@@ -28,13 +28,15 @@ public final class PenaltyLandings {
         if (!(batch.actions().get(action).events().get(index) instanceof PublicAction.Drew draw)) return;
         // 用桌面同一帧的实际罚摸判定，尤其是洗牌、余牌不足和汽水失效后回收的普通摸牌。
         var first = new PlaybackFrame(batch, action, index, 1, 0, duration);
-        boolean penalty = SceneSampler.sample(after, Optional.of(first)).drawNotice().isPresent();
+        // 同一批可能含上一家主动摸牌。只有过渡席的自动摸牌要等飞牌落地。
+        boolean automatic = after.turn().filter(t -> t.transitionMillis() > 0 && t.seat() == draw.seat()).isPresent();
+        boolean waitForLanding = automatic || SceneSampler.sample(after, Optional.of(first)).drawNotice().isPresent();
         var seatTimes = times.computeIfAbsent(draw.seat(), ignored -> new ArrayList<>());
         for (int i = 0; i < draw.count(); i++) {
             // 与 Cue.elapsed 的向下取整互逆，队列加速时也在牌背落地的第一帧出现。
             int offset = DrawAnimation.landingOffset(draw.count(), i, duration);
             long at = start + (offset * (end - start) + duration - 1) / duration;
-            seatTimes.add(penalty ? at : Long.MIN_VALUE);
+            seatTimes.add(waitForLanding ? at : Long.MIN_VALUE);
         }
     }
 

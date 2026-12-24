@@ -22,7 +22,7 @@ public final class TurnRing {
                 table.clockwise(), table.paused(), now);
         RingTrack.draw(g, layout, frame, table.clockwise());
         if (table.paused()) RingTrack.pause(g, font, layout.center(), seats.attendance());
-        if (table.timer().hasDecision()) RingTrack.highlight(g, layout, frame);
+        if (TurnProgress.highlight(table)) RingTrack.highlight(g, layout, frame);
         // 预告框在余牌数下方，避免边框穿过两位数和三位数。
         RingPreview.from(snapshot, seats, play).ifPresent(effect -> effect.draw(g, font, layout));
         var progress = ClientColorCards.progress(now);

@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.tabletop.playback;
 import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.DrawAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
+import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
@@ -59,12 +60,23 @@ final class PlaybackTiming {
                 && events.get(index + 1) instanceof PublicAction.Cleared cleared) {
             return ClearAnimation.duration(cleared.totalRemoved());
         }
+        // 直接罚摸时，传递与接受共享 400 ms 提示。反转、跳过和中途判定仍各自播放。
+        if (directPenalty(events, index)) return 150;
+        if (directPenalty(events, index - 1)) return 250;
         return durationMillis(first) + (count - 1) * PlaybackFrame.PLAY_INTERVAL_MS;
+    }
+
+    private static boolean directPenalty(List<PublicAction.Event> events, int index) {
+        return index >= 0 && index + 1 < events.size()
+                && events.get(index) instanceof CardEffect.PenaltySent sent
+                && (sent.via() == CardKind.DRAW_TWO || sent.via() == CardKind.WILD_DRAW_FOUR)
+                && events.get(index + 1) instanceof CardEffect.PenaltyAccepted accepted
+                && sent.target() == accepted.seat() && sent.amount() == accepted.amount();
     }
 
     private static int durationMillis(PublicAction.Event event) {
         if (event instanceof PublicAction.Drew draw) return DrawAnimation.duration(draw.count());
-        if (event instanceof PublicAction.Played) return 300;
+        if (event instanceof PublicAction.Played) return TurnPacing.PLAY;
         if (event instanceof PublicAction.RoundEnded) return 1000;
         if (event instanceof CardEffect.Reversed || event instanceof LightningEffect.Checked) return 500;
         if (event instanceof CardEffect.Skipped || event instanceof CardEffect.Shielded

@@ -14,7 +14,9 @@ import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.ColorChosen;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.PenaltyAccepted;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.PenaltySent;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
@@ -191,6 +193,58 @@ public class PenaltyHandSyncTest {
         assertEquals(9, visible(3000).size());
     }
 
+    @Test
+    public void forcedDrawHighlightsOnLandingAndGapUsesLatestSnapshot() {
+        begin(7);
+        transition(0, 8, 900, new Drew(0, 1));
+        sync(0, 8, false);
+        checkLanding(250, 8);
+        sequence++;
+        transition(900, 9, 900, new Drew(0, 1));
+        sync(900, 9, false);
+        assertEquals(9, visible(900).size());
+    }
+
+    @Test
+    public void automaticTwoAndFourShareOnePromptAndLandBeforeHandoff() {
+        begin(7);
+        transition(0, 9, 1600, new PublicAction.Played(1, CardColor.RED, CardKind.DRAW_TWO, Card.NO_NUMBER),
+                new PenaltySent(1, 0, CardKind.DRAW_TWO, 2), new PenaltyAccepted(0, 2), new Drew(0, 2));
+        sync(0, 9, false);
+        checkLanding(950, 8);
+        checkLanding(1100, 9);
+        assertTrue(ClientTabletops.sceneAt(KEY.dimension(), KEY.center(), 1599).orElseThrow().flights().isEmpty());
+
+        transition(1600, 13, 1700, new ColorChosen(1, CardColor.RED),
+                new PenaltySent(1, 0, CardKind.WILD_DRAW_FOUR, 4), new PenaltyAccepted(0, 4), new Drew(0, 4));
+        sync(1600, 13, false);
+        checkLanding(2650, 10);
+        checkLanding(2800, 13);
+        assertEquals(13, visible(3300).size());
+    }
+
+    @Test
+    public void longPenaltyCatchesUpOrDiscardsOldQueueBeforeDeadline() {
+        begin(7);
+        send(0, 7, Collections.nCopies(4, new Drew(1, 1)).toArray(PublicAction.Event[]::new));
+        transition(0, 19, 1700, new PenaltyAccepted(0, 12), new Drew(0, 12));
+        sync(0, 19, false);
+        checkLanding(1700, 19);
+
+        // 前一批足以耗尽下一次过渡，直接从最新动作开始，不能吞掉本次罚摸。
+        send(1800, 19, Collections.nCopies(6, new Drew(1, 1)).toArray(PublicAction.Event[]::new));
+        transition(1800, 21, 1100, new PenaltyAccepted(0, 2), new Drew(0, 2));
+        sync(1800, 21, false);
+        checkLanding(2600, 21);
+    }
+
+    private void checkLanding(long at, int size) {
+        assertEquals(size - 1, visible(at - 1).size());
+        assertEquals(size, visible(at).size());
+        assertEquals(size, ClientTabletops.sceneAt(KEY.dimension(), KEY.center(), at).orElseThrow().hands().get(0).count());
+        assertEquals(1f, ClientColorCards.handArrival().highlightOf(CARDS.get(size - 1).id(), at), 0);
+    }
+
     private void begin(int count) {
         send(0, count);
         sync(0, count, false);
@@ -206,11 +260,15 @@ public class PenaltyHandSyncTest {
     }
 
     private void send(long now, int count, PublicAction.Event... events) {
+        transition(now, count, 0, events);
+    }
+
+    private void transition(long now, int count, int duration, PublicAction.Event... events) {
         var view = new ColorCardsTabletop(KEY.tableId(), KEY.roundId(), ColorCardsTabletop.Phase.PLAYING,
                 new PublicPiles(114 - count, 1, CardKind.NUMBER, 7, CardColor.RED, false),
                 List.of(new ColorCardsTabletop.Hand(0, 0, Optional.of(PLAYER), count),
                         new ColorCardsTabletop.Hand(1, 2, Optional.empty(), 7)),
-                Optional.of(new PublicTurn(1, false, true, 0, Optional.empty())));
+                Optional.of(new PublicTurn(duration == 0 ? 1 : 0, false, true, 0, Optional.empty(), duration)));
         var actions = events.length == 0 ? List.<PublicAction>of() : List.of(new PublicAction(List.of(events)));
         ClientTabletops.receive(connection, KEY.dimension(),
                 new TabletopUpdate(++sequence, KEY, Optional.of(view), actions), now);

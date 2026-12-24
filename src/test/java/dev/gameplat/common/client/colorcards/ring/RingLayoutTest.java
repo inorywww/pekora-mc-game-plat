@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 public class RingLayoutTest {
     static RingSeats seats(int count, boolean local) {
         var rows = List.of(8, 3, 6, 1).stream().limit(count)
-                .map(i -> new SeatEntry(i, new UUID(0, i), "Player", 122)).toList();
+                .map(i -> new SeatEntry(i, new UUID(0, i), "Player", 124)).toList();
         return new RingSeats(rows, local);
     }
 

@@ -15,6 +15,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Personal;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -63,7 +64,11 @@ final class HandPanel {
         // 先计算重排和收牌抬升后的实际牌面，悬停目标再驱动下一帧的上浮。
         var handFrame = displayedHandFrame(snapshot, table, personal, handTarget, handContext,
                 blocked ? null : hovered, now);
-        var transform = zoom.sample(width, height, compact, now);
+        var mc = Minecraft.getInstance();
+        boolean extraRow = compact && mc.gameMode != null && mc.gameMode.canHurtPlayer() && mc.player != null
+                && (mc.player.getArmorValue() > 0 || mc.player.getMaxHealth() + mc.player.getAbsorptionAmount() > 20
+                || mc.player.getAirSupply() < mc.player.getMaxAirSupply());
+        var transform = zoom.sample(width, height, compact, extraRow, now);
         hovered = blocked ? null : handFrame.hoverTarget(transform.localX(mouseX), transform.localY(mouseY), hovered).orElse(null);
         feedback.sync(snapshot);
         return new Sample(snapshot, handFrame, handContext, hovered, now, transform,

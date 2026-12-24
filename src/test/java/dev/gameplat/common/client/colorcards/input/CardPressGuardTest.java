@@ -97,14 +97,13 @@ public class CardPressGuardTest {
     }
 
     @Test
-    public void temporaryCoverDoesNotExpandCollapsedPanelAndUnloadClearsPrivateState() {
+    public void temporaryCoverKeepsSubscriptionAndUnloadClearsPrivateState() {
         var snap = view(PLAY_TOKEN, 30000);
         ClientColorCards.replace(Optional.of(snap), Panel.OPEN, 0);
         ClientColorCards.replace(Optional.of(view(PLAY_TOKEN, 27000)), Panel.KEEP, 3000);
         assertTrue(ClientColorCards.expanded());
-        ClientColorCards.collapse();
         ClientColorCards.replace(Optional.of(view(COLOR_TOKEN, 9000)), Panel.KEEP, 4000);
-        assertFalse(ClientColorCards.expanded());
+        assertTrue(ClientColorCards.expanded());
         ClientColorCards.unload(ResourceLocation.tryParse("minecraft:the_nether"));
         assertTrue(ClientColorCards.hasActiveMatch());
         ClientColorCards.replace(Optional.of(snap), Panel.OPEN, 4500);
@@ -205,7 +204,6 @@ public class CardPressGuardTest {
         assertTrue(ClientColorCards.beginSubmission(TABLE, PLAY_TOKEN));
         ClientColorCards.replace(Optional.of(view(PLAY_TOKEN, 29000)), Panel.KEEP, 1000);
         assertFalse(ClientColorCards.beginSubmission(TABLE, PLAY_TOKEN));
-        ClientColorCards.collapse();
         ClientColorCards.replace(Optional.of(view(PLAY_TOKEN, 28000)), Panel.OPEN, 2000);
         assertFalse(ClientColorCards.beginSubmission(TABLE, PLAY_TOKEN));
         ClientColorCards.replace(Optional.of(view(COLOR_TOKEN, 10000)), Panel.KEEP, 2050);

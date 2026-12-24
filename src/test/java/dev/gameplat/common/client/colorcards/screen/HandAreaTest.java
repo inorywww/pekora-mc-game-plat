@@ -9,7 +9,7 @@ public class HandAreaTest {
     @Test
     public void reserveTopCardActionsPointerDotsAndTimerAtMultipleScales() {
         for (int height : new int[]{240, 270, 360, 428, 480, 540, 1080}) {
-            for (int count : new int[]{1, 122}) {
+            for (int count : new int[]{1, 124}) {
                 int width = height * 4 / 3;
                 var area = HandArea.fit(width, height, count);
                 int y = DecisionPointer.safeY(width, height, 0, false, count);
@@ -24,7 +24,7 @@ public class HandAreaTest {
                 assertTrue(Math.hypot(wheel.x() - width / 2, wheel.y() - height / 2) > wheel.radius());
             }
         }
-        assertEquals(1, HandArea.fit(320, 240, 122).rows());
-        assertEquals(2, HandArea.fit(640, 480, 122).rows());
+        assertEquals(1, HandArea.fit(320, 240, 124).rows());
+        assertEquals(2, HandArea.fit(640, 480, 124).rows());
     }
 }

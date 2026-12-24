@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.tabletop.scene;
 
+import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
@@ -108,6 +109,19 @@ public class DrawAnimationTest {
     }
 
     @Test
+    public void projectionCanLandLastStockCardPastLegacyLimit() {
+        var before = view(122, 1, 1);
+        var after = view(123, 0, 1);
+        var action = new PublicAction(List.of(new Drew(SEAT, 1)));
+        var frame = new PlaybackFrame(new PlaybackFrame.Batch(before, after, List.of(action)), 0, 0, 1, 250, 250);
+        var projection = new SceneProjection(before, after);
+        assertTrue(projection.advance(frame));
+        var result = projection.scene(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        assertEquals(after.hands(), result.hands());
+        assertEquals(after.piles(), result.piles());
+    }
+
+    @Test
     public void lowFrameRateAndInterruptDoNotLeaveGhosts() {
         var after = view(19, 95, 1);
         var playback = start(view(7, 107, 1), after, new PenaltyAccepted(SEAT, 12), new Drew(SEAT, 12));
@@ -130,7 +144,7 @@ public class DrawAnimationTest {
         return new ColorCardsTabletop(new UUID(1, 2), new UUID(3, 4), ColorCardsTabletop.Phase.PLAYING,
                 new PublicPiles(stock, discard, CardKind.NUMBER, 4, CardColor.BLUE, false),
                 List.of(new Hand(SEAT, 3, Optional.of(OWNER), count),
-                        new Hand(10, 1, Optional.of(OTHER), 122 - stock - discard - count)),
+                        new Hand(10, 1, Optional.of(OTHER), 124 - stock - discard - count)),
                 Optional.of(new PublicTurn(SEAT, false, true, 0, Optional.empty())));
     }
 }

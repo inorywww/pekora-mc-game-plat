@@ -10,7 +10,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 
+import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import javax.annotation.Nullable;
 
 public final class ChairInteraction {
@@ -196,29 +198,34 @@ public final class ChairInteraction {
             return;
         }
 
-        // 同桌只移动椅位。跨桌先取得新房间席位，失败时原房间完全不变。
-        if (place != null) {
-            var room = table.room();
-            boolean accepted = current != null && current.belongsTo(table)
-                    ? room.changeChair(player.getUUID(), place.index())
-                    : room.join(player.getUUID(), place.index()) == GameRoom.JoinResult.JOINED;
-            if (!accepted) {
-                unavailable(player);
-                return;
-            }
+        if (current != null && table != null && current.belongsTo(table)) {
+            // 同桌换座只移动椅位，不覆盖玩家的面板开合选择。
+            if (table.room().changeChair(player.getUUID(), place.index())) {
+                current.changeChair(player, table, chair, facing);
+            } else unavailable(player);
+            return;
         }
-        if (current != null) {
+        BooleanSupplier mount = () -> {
+            if (current == null) return createMount(player, table, chair, facing);
             current.changeChair(player, table, chair, facing);
-            if (table != null) seated.accept(player, table);
-            return;
+            return true;
+        };
+        if (place == null) {
+            if (!mount.getAsBoolean()) unavailable(player);
+        } else if (!enterRoom(table.room(), player.getUUID(), place.index(), mount, () -> seated.accept(player, table))) {
+            unavailable(player);
         }
+    }
 
-        if (createMount(player, table, chair, facing)) {
-            if (table != null) seated.accept(player, table);
-            return;
+    // 跨桌先取得目标席位，挂载成功再请求打开面板，失败时保留原桌。
+    static boolean enterRoom(GameRoom room, UUID player, int chair, BooleanSupplier mount, Runnable open) {
+        if (room.join(player, chair) != GameRoom.JoinResult.JOINED) return false;
+        if (!mount.getAsBoolean()) {
+            room.leave(player);
+            return false;
         }
-        if (table != null && !table.isRemoved()) table.room().leave(player.getUUID());
-        unavailable(player);
+        open.run();
+        return true;
     }
 
     private static void unavailable(ServerPlayer player) {

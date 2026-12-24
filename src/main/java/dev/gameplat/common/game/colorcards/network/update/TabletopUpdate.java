@@ -4,6 +4,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
@@ -52,11 +53,12 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
 
     private static boolean isOpening(ColorCardsTabletop view) {
         int seats = view.hands().size();
+        int total = view.piles().stockSize() + 1 + seats * ColorCards.OPENING_HAND_SIZE;
         return view.phase() == ColorCardsTabletop.Phase.PLAYING && view.turn().orElseThrow().preparing()
                 && ColorCards.GAME.supportsPlayerCount(seats)
                 && view.hands().stream().allMatch(hand -> hand.count() == ColorCards.OPENING_HAND_SIZE)
                 && view.piles().discardSize() == 1 && view.piles().faceColor() != CardColor.NONE
-                && view.piles().stockSize() == 121 - seats * ColorCards.OPENING_HAND_SIZE;
+                && (total == StandardDeck.SIZE || total == StandardDeck.LEGACY.contents().size());
     }
 
     public void encode(FriendlyByteBuf out) {
@@ -89,6 +91,7 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
             out.writeVarInt(turn.seat());
             out.writeBoolean(turn.preparing());
             if (turn.preparing()) out.writeBoolean(opening);
+            out.writeVarInt(turn.transitionMillis());
             out.writeBoolean(turn.clockwise());
             out.writeVarInt(turn.penalty());
             out.writeBoolean(turn.bolt().isPresent());
@@ -117,8 +120,8 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
         if (!in.readBoolean()) return new TabletopUpdate(sequence, key, Optional.empty());
 
         var phase = in.readEnum(ColorCardsTabletop.Phase.class);
-        int stock = bounded(in.readVarInt(), 0, 121);
-        int discard = bounded(in.readVarInt(), 1, 122);
+        int stock = bounded(in.readVarInt(), 0, StandardDeck.SIZE - 1);
+        int discard = bounded(in.readVarInt(), 1, StandardDeck.SIZE);
         var kind = in.readEnum(CardKind.class);
         int number = kind == CardKind.NUMBER ? bounded(in.readByte(), 0, 9) : bounded(in.readByte(), -1, -1);
         var piles = new PublicPiles(stock, discard, kind, number, in.readEnum(CardColor.class), in.readBoolean());
@@ -131,7 +134,7 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
             if ((occupied & (1 << chair)) != 0) throw new IllegalArgumentException("Duplicate chair");
             occupied |= 1 << chair;
             Optional<UUID> player = in.readBoolean() ? Optional.of(in.readUUID()) : Optional.empty();
-            hands.add(new Hand(seat, chair, player, bounded(in.readVarInt(), 0, 122)));
+            hands.add(new Hand(seat, chair, player, bounded(in.readVarInt(), 0, StandardDeck.SIZE)));
         }
         // 结算保留牌堆和余牌数量，但没有进行中的回合。
         boolean opening = false;
@@ -140,12 +143,13 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
             int seat = in.readVarInt();
             boolean preparing = in.readBoolean();
             if (preparing) opening = bounded(in.readUnsignedByte(), 0, 1) == 1;
+            int transitionMillis = in.readVarInt();
             boolean clockwise = in.readBoolean();
             int penalty = in.readVarInt();
             Optional<PublicTurn.Bolt> bolt = in.readBoolean()
                     ? Optional.of(new PublicTurn.Bolt(in.readVarInt(), in.readEnum(CardColor.class), in.readBoolean()))
                     : Optional.empty();
-            turn = Optional.of(new PublicTurn(seat, preparing, clockwise, penalty, bolt));
+            turn = Optional.of(new PublicTurn(seat, preparing, clockwise, penalty, bolt, transitionMillis));
         }
         var view = new ColorCardsTabletop(key.tableId(), key.roundId(), phase, piles, hands, turn);
         return new TabletopUpdate(sequence, key, Optional.of(view), PublicActionCodec.read(in, view), opening);

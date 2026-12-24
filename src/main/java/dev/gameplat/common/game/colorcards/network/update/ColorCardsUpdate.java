@@ -8,6 +8,7 @@ import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
@@ -25,16 +26,31 @@ import java.util.Set;
 import java.util.UUID;
 
 /** 四色牌下行同步包。空快照用于清除客户端缓存并关闭对局界面。 */
-public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel panel) {
+public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel panel, Optional<SpectatorResult> result) {
+    public ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel panel) {
+        this(snapshot, panel, Optional.empty());
+    }
+
+    public ColorCardsUpdate {
+        if (result.isPresent() && (snapshot.isPresent() || panel != Panel.CLOSE)) {
+            throw new IllegalArgumentException("Spectator result must end the subscription");
+        }
+    }
+
+    private enum Payload { CLEAR, VIEW, RESULT }
+
     public enum Panel { KEEP, OPEN, CLOSE }
 
     private static final int MAX_SEATS = 4;
-    private static final int MAX_CARDS = 122;
+    private static final int MAX_CARDS = StandardDeck.SIZE;
     private static final int MAX_COLORS = 4;
 
     public void encode(FriendlyByteBuf out) {
-        out.writeBoolean(snapshot.isPresent());
-        if (snapshot.isEmpty()) return;
+        out.writeEnum(snapshot.isPresent() ? Payload.VIEW : result.isPresent() ? Payload.RESULT : Payload.CLEAR);
+        if (snapshot.isEmpty()) {
+            result.ifPresent(value -> value.encode(out));
+            return;
+        }
         out.writeEnum(panel);
         var view = snapshot.get();
         out.writeResourceLocation(view.dimension());
@@ -125,7 +141,11 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
     }
 
     public static ColorCardsUpdate decode(FriendlyByteBuf in) {
-        if (!in.readBoolean()) return new ColorCardsUpdate(Optional.empty(), Panel.CLOSE);
+        var payload = in.readEnum(Payload.class);
+        if (payload == Payload.CLEAR) return new ColorCardsUpdate(Optional.empty(), Panel.CLOSE);
+        if (payload == Payload.RESULT) {
+            return new ColorCardsUpdate(Optional.empty(), Panel.CLOSE, Optional.of(SpectatorResult.decode(in)));
+        }
         Panel panel = in.readEnum(Panel.class);
         var dimension = in.readResourceLocation();
         var center = in.readBlockPos();
@@ -147,7 +167,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         if (in.readBoolean()) {
             Card top = readCard(in);
             TableColors colors = new TableColors(in.readEnum(CardColor.class), in.readEnum(CardColor.class));
-            int stockSize = checkRange(in.readVarInt(), 0, MAX_CARDS, "stockSize");
+            int stockSize = checkRange(in.readVarInt(), 0, MAX_CARDS - 1, "stockSize");
             int actingSeat = in.readVarInt();
             boolean clockwise = in.readBoolean();
             int penalty = checkRange(in.readVarInt(), 0, 12, "penalty");

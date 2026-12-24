@@ -81,7 +81,7 @@ public class ClientRoomTest {
     }
 
     @Test
-    public void initialSyncAndSeatingDoNotRequestCursor() {
+    public void initialSyncAndExplicitCloseDoNotRequestCursor() {
         receive(view(table, 1), Panel.KEEP);
         assertFalse(ClientRoom.expanded());
         receive(view(table, 1), Panel.CLOSE);
@@ -90,12 +90,17 @@ public class ClientRoomTest {
     }
 
     @Test
-    public void sittingAfterInspectingSameTableRestoresFreeLook() {
+    public void firstSeatOpensAndOnlySameTableKeepsManualCollapse() {
         receive(view(table, 1), Panel.OPEN);
         receive(view(table, 3), Panel.KEEP);
         assertTrue(ClientRoom.expanded());
-        receive(view(table, 3), Panel.CLOSE);
+        ClientRoom.collapse();
+        receive(view(table, 5), Panel.KEEP);
         assertFalse(ClientRoom.expanded());
+        var next = UUID.randomUUID();
+        receive(view(next, 3), Panel.OPEN);
+        assertEquals(next, ClientRoom.current().orElseThrow().tableId());
+        assertTrue(ClientRoom.expanded());
     }
 
     @Test

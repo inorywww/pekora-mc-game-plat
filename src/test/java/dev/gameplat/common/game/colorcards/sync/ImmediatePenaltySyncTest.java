@@ -63,6 +63,8 @@ public class ImmediatePenaltySyncTest {
         now += 2000;
         assertTrue(session.tick());
         assertTrue(ColorCardsSync.dispatchAction(session, A, play(A, BOLT)));
+        now += 1100;
+        assertTrue(session.tick());
         return play(B, TWO);
     }
 
@@ -82,6 +84,15 @@ public class ImmediatePenaltySyncTest {
                 new LightningEffect.Accepted(8, 3), new PublicAction.Drew(8, 3),
                 new CardEffect.PenaltyAccepted(8, 2), new PublicAction.Drew(8, 2));
         assertEquals(List.of(new PublicAction(events)), packet.actions());
+        var turn = packet.tabletop().orElseThrow().turn().orElseThrow();
+        assertEquals(8, turn.seat());
+        assertEquals(2800, turn.transitionMillis());
+        assertTrue(snapshot(A).personal().orElseThrow().decision().isEmpty());
+        assertTrue(snapshot(B).personal().orElseThrow().decision().isEmpty());
+        assertStale(request);
+        now += turn.transitionMillis();
+        assertTrue(session.tick());
+        assertTrue(broadcast().actions().isEmpty());
         var next = verifyViews(B, 11);
         assertEquals(request.decisionNumber() + 1, next.token().number());
         assertTrue(next.actions().contains(DRAW));

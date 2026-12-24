@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+import struct
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,6 +73,10 @@ def verify(jar, properties):
         check_names(classes, compiled)
         check_names({n[:-6].split("$", 1)[0] for n in classes}, sources)
         check_names(set(names) - classes, set(files) | {"META-INF/MANIFEST.MF"})
+        for side in ("card_hidden", "card_back"):
+            name = f"assets/{mod}/textures/gui/color_cards/{side}.png"
+            if name not in files or archive.read(name)[16:24] != struct.pack(">II", 72, 104):
+                raise ValueError(f"缺少 72×104 的隐藏手牌贴图 {name}")
         languages = {}
         for name, path in files.items():
             expected = path.read_bytes()

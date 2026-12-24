@@ -15,9 +15,9 @@ public class HandPagesTest {
     @Test
     public void everyPhysicalCardHasExactlyOneReachableSlotInReadingOrder() {
         var deck = sortByColor(StandardDeck.cards());
-        assertEquals(122, deck.size());
+        assertEquals(124, deck.size());
         for (int[] size : new int[][]{{240, 180}, {320, 240}, {427, 240}, {480, 432}, {640, 480}, {960, 540}}) {
-            for (int count = 1; count <= 122; count++) {
+            for (int count = 1; count <= 124; count++) {
                 var sorted = deck.subList(0, count);
                 var area = HandArea.fit(size[0], size[1], count);
                 var seen = new ArrayList<Card>();

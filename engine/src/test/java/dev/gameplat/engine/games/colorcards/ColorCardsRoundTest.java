@@ -113,6 +113,7 @@ public class ColorCardsRoundTest {
         var opening = start(red(4), red(5), BLUE_FIVE, drawTwo);
         assertEquals(0, opening.penaltyAmount());
         assertEquals(9, opening.handSize(2));
+        time.finish(opening);
         assertEquals(0, opening.current().orElseThrow().seat());
         assertEquals(REJECTED, play(opening, A, red(0)));
         var round = start(red(4), red(5), drawTwo, OPENING);
@@ -120,6 +121,7 @@ public class ColorCardsRoundTest {
         assertEquals(PLAYED, play(round, A, drawTwo));
         assertEquals(0, round.penaltyAmount());
         assertEquals(9, round.handSize(0));
+        time.finish(round);
         assertEquals(2, round.current().orElseThrow().seat());
         assertEquals(REJECTED, round.play(A, request, List.of(red(0).id())));
         round.verifyOwnership();
@@ -133,7 +135,9 @@ public class ColorCardsRoundTest {
         return round.play(actor, round.current().orElseThrow(), List.of(cards).stream().map(Card::id).toList());
     }
 
-    private static ColorCardsRound start(Card fifth, Card sixth, Card seventh, Card opening) {
+    private final RoundFixture.Time time = new RoundFixture.Time();
+
+    private ColorCardsRound start(Card fifth, Card sixth, Card seventh, Card opening) {
         var seats = new RoundSeats(List.of(new Member(B, 3, 0), new Member(A, 1, 2)));
         List<Card> order = new ArrayList<>();
         List<Card> a = List.of(red(0), red(1), red(2), red(3), fifth, sixth, seventh);
@@ -147,7 +151,7 @@ public class ColorCardsRoundTest {
             if (!order.contains(card)) order.add(card);
         }
         var random = RoundRandom.scripted(42, seats.clockwise(), order.stream().map(Card::id).toList(), 2, List.of());
-        return RoundFixture.prepared(new UUID(1, 1), seats, random, DecisionTimeout.MONOTONIC_MILLIS);
+        return RoundFixture.prepared(new UUID(1, 1), seats, random, time);
     }
 
     private static Card blue(int number) {

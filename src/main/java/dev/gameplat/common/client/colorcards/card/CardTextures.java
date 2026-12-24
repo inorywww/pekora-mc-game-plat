@@ -21,7 +21,18 @@ public final class CardTextures {
     private static final ResourceLocation BACK = ResourceLocation.tryBuild(
             GamePlat.MOD_ID, "textures/gui/color_cards/card_back.png");
 
+    private static final ResourceLocation HIDDEN = ResourceLocation.tryBuild(
+            GamePlat.MOD_ID, "textures/gui/color_cards/card_hidden.png");
+
     private CardTextures() {}
+
+    public static ResourceLocation hiddenLocation() {
+        return HIDDEN;
+    }
+
+    public static Optional<ResourceLocation> resolveHidden() {
+        return resolve(Minecraft.getInstance().getResourceManager(), HIDDEN);
+    }
 
     /** 稳定牌面贴图路径：同牌面副本共用同一路径，不随副本号或语言变化。 */
     public static ResourceLocation faceLocation(Card card) {

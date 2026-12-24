@@ -81,7 +81,7 @@ public class RoundOpeningTest {
             assertNotEquals(NONE, start.colors().current());
             assertEquals(7, start.zones().hand(0).size());
             assertEquals(7, start.zones().hand(2).size());
-            List<Card> rest = start.zones().draw(0, 122);
+            List<Card> rest = start.zones().draw(0, 124);
             assertEquals(stock.subList(1, stock.size()), rest);
             assertTrue(rest.contains(deck.get(14)));
             start.zones().verifyOwnership();

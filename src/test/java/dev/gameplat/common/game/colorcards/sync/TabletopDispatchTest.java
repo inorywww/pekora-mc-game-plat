@@ -148,6 +148,17 @@ public class TabletopDispatchTest {
         assertEquals(1, packets.size());
         assertEquals(game.roundId(), packets.get(0).key().roundId());
         assertEquals(List.of(new PublicAction(List.of(new Drew(8, 1)))), packets.get(0).actions());
+        var transition = packets.get(0).tabletop().orElseThrow().turn().orElseThrow();
+        assertEquals(8, transition.seat());
+        assertEquals(900, transition.transitionMillis());
+        now += 900;
+        assertTrue(game.tick());
+        new TabletopDispatch(WORLD, POS, game).observe(tracker);
+        new TabletopDispatch(WORLD, POS.east(), other).observe(tracker);
+        var next = flush(tracker).get(0);
+        assertTrue(next.actions().isEmpty());
+        assertEquals(3, next.tabletop().orElseThrow().turn().orElseThrow().seat());
+        assertEquals(0, next.tabletop().orElseThrow().turn().orElseThrow().transitionMillis());
         now += 30000;
         assertTrue(game.tick());
         new TabletopDispatch(WORLD, POS, game).observe(tracker);

@@ -26,6 +26,29 @@ public class RoundDecisionsTest {
     private final Window window = decisions.open(0);
 
     @Test
+    public void transitionNeverIssuesTokensAndSlowTicksDoNotShortenTheNextWindow() {
+        for (long delay : List.of(0L, 8000L)) {
+            long[] now = {100};
+            var clocked = new RoundDecisions(round, seats, zones, () -> now[0]);
+            var old = clocked.open(0);
+            assertTrue(clocked.tryAccept(a, old, List.of(), List::isEmpty).isPresent());
+            clocked.transition(0, DecisionTimeout.ADVANCE, 900, 0);
+            assertTrue(clocked.current().isEmpty());
+            assertFalse(clocked.publicTimer().hasDecision());
+            now[0] += 899;
+            assertTrue(clocked.takeExpired().isEmpty());
+            assertTrue(clocked.tryAccept(a, new Window(round, old.number() + 1, 0), List.of(), List::isEmpty).isEmpty());
+            now[0] += 1 + delay;
+            assertEquals(DecisionTimeout.ADVANCE, clocked.takeExpired().orElseThrow());
+            assertTrue(clocked.takeExpired().isEmpty());
+            clocked.open(0);
+            assertEquals(30000, clocked.remainingMillis());
+            assertEquals(2, clocked.publicTimer().windowId());
+            assertTrue(clocked.tryAccept(a, old, List.of(), List::isEmpty).isEmpty());
+        }
+    }
+
+    @Test
     public void rejectsWrongRoundSeatActorAndSequenceBeforeRuleCheck() {
         reject(b, window, List.of());
         reject(new UUID(0, 3), window, List.of());
@@ -88,7 +111,7 @@ public class RoundDecisionsTest {
         assertEquals(baseline.top(), zones.top());
         assertEquals(hand, zones.hand(0));
         assertEquals(baseline.hand(2), zones.hand(2));
-        assertEquals(baseline.draw(2, 122), zones.draw(2, 122));
+        assertEquals(baseline.draw(2, 124), zones.draw(2, 124));
         assertEquals(control.reshuffle(StandardDeck.cards()), random.reshuffle(StandardDeck.cards()));
         for (int i = 0; i < 12; i++) assertEquals(control.nextLightningColor(), random.nextLightningColor());
         zones.verifyOwnership();

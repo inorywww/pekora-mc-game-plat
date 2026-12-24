@@ -104,6 +104,8 @@ public class PersistenceAndSeatControlTest {
 
         // 4. 摸牌后恢复到下一席，不能重复摸牌。
         assertTrue(restoredPenalty.play(P2, penDec.token(), List.of("none/shield/1")).accepted());
+        restoredNow[0] += 1200;
+        assertTrue(restoredPenalty.tick());
         var drawTok = restoredPenalty.view(P1).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(restoredPenalty.act(P1, drawTok, Action.DRAW).accepted());
         ColorCardsSave afterDraw = restoredPenalty.exportSnapshot();
@@ -344,12 +346,12 @@ public class PersistenceAndSeatControlTest {
         var migratedBlocked = ColorCardsGame.restore(legacyKeepBlocked, () -> 600_000L);
         var blockedTable = migratedBlocked.view(null).table().orElseThrow();
         assertTrue(blockedTable.paused());
-        assertEquals(0, blockedTable.actingSeat());
-        assertEquals(30_000L, blockedTable.remainingMillis());
+        assertEquals(1, blockedTable.actingSeat());
+        assertFalse(blockedTable.timer().hasDecision());
         assertEquals("Seat 0 kept drawn card without extra draw", 8, migratedBlocked.view(null).seats().get(0).remaining());
         assertEquals("Blocked seat 1 auto-drew once", 8, migratedBlocked.view(null).seats().get(1).remaining());
         assertEquals(legacyKeepBlocked.stock().size() - 1, blockedTable.stockSize());
-        assertEquals(blockedBase.turnNumber() + 2, migratedBlocked.exportSnapshot().turnNumber());
+        assertEquals(blockedBase.turnNumber() + 1, migratedBlocked.exportSnapshot().turnNumber());
 
         // 2. 场上有闪电且推进到席位 1 时命中：暂停在闪电响应窗口。
         var lightningGame = startTwoPlayer(List.of(
@@ -366,8 +368,12 @@ public class PersistenceAndSeatControlTest {
         // P1 放闪电（未命中 P2），P2 出红 2 回到 P1（未命中 P1，闪电色仍为红），随后构造 P1 的旧 KEEP 并固定命中红的闪电种子。
         var t1 = lightningGame.view(P1).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(lightningGame.play(P1, t1, List.of("none/lightning/1")).accepted());
+        now += 1100;
+        assertTrue(lightningGame.tick());
         var t2 = lightningGame.view(P2).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(lightningGame.play(P2, t2, List.of("red/2/1")).accepted());
+        now += 1100;
+        assertTrue(lightningGame.tick());
         ColorCardsSave lightningBase = lightningGame.exportSnapshot();
         assertEquals(0, lightningBase.actingSeat());
         assertFalse(lightningBase.lightningHit());
@@ -425,8 +431,8 @@ public class PersistenceAndSeatControlTest {
         var restoredBlocked = ColorCardsGame.restore(blockedNormal, () -> 800_000L);
         var table = restoredBlocked.view(null).table().orElseThrow();
         assertTrue(table.paused());
-        assertEquals(1, table.actingSeat());
-        assertEquals(30_000L, table.remainingMillis());
+        assertEquals(0, table.actingSeat());
+        assertFalse(table.timer().hasDecision());
         assertEquals(8, restoredBlocked.view(null).seats().get(0).remaining());
         assertEquals(blockedNormal.stock().size() - 1, table.stockSize());
         ColorCardsSave afterBlocked = restoredBlocked.exportSnapshot();

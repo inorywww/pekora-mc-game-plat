@@ -47,6 +47,11 @@ public class ColorCardsPersistenceTest {
                 RoundRandom.seeded(17L, seats), () -> now[0], () -> {});
         now[0] += 2_000L;
         assertTrue(session.tick());
+        if (!session.view(null).table().orElseThrow().timer().hasDecision()) {
+            now[0] += 3000;
+            assertTrue(session.tick());
+        }
+        assertTrue(session.view(null).table().orElseThrow().timer().hasDecision());
         int actor = session.view(null).table().orElseThrow().actingSeat();
         boolean first = actor == seats.get(0);
         now[0] = 12_000;

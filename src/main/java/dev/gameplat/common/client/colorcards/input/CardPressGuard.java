@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /** 每个界面独立记录按下边沿。跨决策仍保留按住状态，不能让一次长按变成新的点击。 */
 public final class CardPressGuard {
-    private static final int DOUBLE_CLICK_MS = 250;
+    public static final int DOUBLE_CLICK_MS = 250;
     private static final int RADIUS = 4;
     private final Set<Integer> keys = new HashSet<>();
     private final Set<Integer> buttons = new HashSet<>();

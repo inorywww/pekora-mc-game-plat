@@ -53,7 +53,7 @@ public class TabletopRendererTest {
 
     @Test
     public void fallbackAndCustomTextureUseSameClosedThinBody() {
-        for (int count : new int[]{1, 2, 4, 10, 107, 122}) {
+        for (int count : new int[]{1, 2, 4, 10, 107, 124}) {
             verifyMesh(count, false);
             verifyMesh(count, true);
         }
@@ -133,7 +133,7 @@ public class TabletopRendererTest {
         ThinCardModel.draw(new PoseStack(), type -> { throw new AssertionError("Empty pile"); },
                 0, 0, empty, 0, Optional.empty());
         assertEquals(0.012, PileProfile.of(1).height(), 1e-6);
-        for (int n = 1; n <= 122; n++) {
+        for (int n = 1; n <= 124; n++) {
             var profile = PileProfile.of(n);
             assertTrue(profile.height() > PileProfile.of(n - 1).height());
             assertTrue(profile.height() <= 0.20f);

@@ -36,7 +36,7 @@ public class HandFanTest {
     public void centeredSpacingCompressesOnlyAfterSevenAndCapsAtTwelve() {
         assertThrows(IllegalArgumentException.class, () -> HandFan.forCount(-1));
         double previous = 0.16;
-        for (int count = 0; count <= 122; count++) {
+        for (int count = 0; count <= 124; count++) {
             var fan = HandFan.forCount(count);
             assertEquals(Math.min(count, 12), fan.size());
             for (int i = 0; i < fan.size(); i++) {

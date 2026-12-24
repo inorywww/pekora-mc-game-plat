@@ -36,6 +36,8 @@ public class DecisionTimeoutTest {
         assertTrue(round.tick());
         assertFalse(round.tick());
         assertEquals("red/2/1", round.hand(A.seatId()).get(7).id());
+        assertTrue(round.current().isEmpty());
+        expire(round, 900);
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
         assertEquals(30000, round.remainingMillis());
         assertEquals(REJECTED, round.draw(A.playerId(), window));
@@ -69,6 +71,7 @@ public class DecisionTimeoutTest {
         assertEquals(SHIELD, round.hand(A.seatId()).get(0).id());
         assertEquals(9, round.hand(A.seatId()).size());
         assertEquals(0, round.penaltyAmount());
+        expire(round, 1300);
         assertEquals(B.seatId(), round.turn().seat());
     }
 
@@ -79,6 +82,7 @@ public class DecisionTimeoutTest {
         expire(round, 10000);
         assertEquals(SHIELD, round.hand(B.seatId()).get(0).id());
         assertEquals(9, round.hand(B.seatId()).size());
+        expire(round, 1200);
         assertEquals(B.seatId(), round.turn().seat());
         assertEquals(30000, round.remainingMillis());
     }
@@ -89,6 +93,7 @@ public class DecisionTimeoutTest {
             var round = timed(() -> now, List.of(A, B, C), List.of(BOLT, TWO, "green/0/1"),
                     TOP, List.of(BLUE, RED), newDefense ? SHIELD : "blue/5/1", "green/5/1", "yellow/5/1");
             play(round, A, BOLT);
+            expire(round, 1100);
             play(round, B, TWO);
             assertFalse(round.awaitingLightning());
             assertEquals(0, round.lightningPower());
@@ -101,6 +106,7 @@ public class DecisionTimeoutTest {
                 assertFalse(round.tick());
             }
             assertEquals(12, round.hand(C.seatId()).size());
+            expire(round, newDefense ? 1300 : 2800);
             assertEquals(A.seatId(), round.turn().seat());
             round.verifyOwnership();
         }
@@ -133,6 +139,7 @@ public class DecisionTimeoutTest {
         expire(round, 10000);
         assertEquals(YELLOW, round.colors().current());
         assertEquals(8, round.handSize(B.seatId()));
+        expire(round, round.remainingMillis());
         assertEquals(A.seatId(), round.turn().seat());
         assertEquals(30000, round.remainingMillis());
         assertFalse(round.awaitingColor());

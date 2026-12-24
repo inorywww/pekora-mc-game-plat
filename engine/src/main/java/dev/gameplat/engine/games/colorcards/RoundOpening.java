@@ -19,7 +19,7 @@ record RoundOpening(CardZones zones, RoundDecisions decisions, int firstSeat,
         DrawPenalty penalty = DrawPenalty.NONE;
         switch (kind) {
             case REVERSE -> turns.reverse();
-            case SKIP -> turns.advance(false);
+            case SKIP -> turns.skipOpening();
             case DRAW_TWO -> penalty = penalty.add(CardKind.DRAW_TWO);
             case NUMBER, CLEAR_COLOR -> { /* 只提供匹配条件，不移除任何手牌。 */ }
             default -> throw new IllegalStateException("Unexpected opening effect");

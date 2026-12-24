@@ -9,7 +9,8 @@ import org.lwjgl.glfw.GLFW;
 
 /** 只处理从等待环顾到操作指针的切换。界面重排和决策编号变化不重置指针。 */
 final class DecisionPointer {
-    private CardInputMode previous = CardInputMode.VANILLA;
+    // 新建操作界面时上一层是世界 HUD，失焦后的同一界面仍沿用原指针。
+    private CardInputMode previous = CardInputMode.FREE_LOOK;
     private boolean awaitingMove;
 
     private Context origin;

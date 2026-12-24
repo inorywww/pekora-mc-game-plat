@@ -3,6 +3,7 @@ package dev.gameplat.common.game.colorcards.network.update;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.*;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect.*;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
@@ -28,7 +29,7 @@ final class PublicEventCodec {
         } else if (event instanceof Drew e) {
             buf.writeByte(1).writeByte(index(e.seat())).writeByte(count(e.count(), 12));
         } else if (event instanceof Recycled e) {
-            buf.writeByte(2).writeByte(count(e.count(), 121));
+            buf.writeByte(2).writeByte(count(e.count(), StandardDeck.SIZE - 1));
         } else if (event instanceof Cleared e) {
             buf.writeByte(3).writeByte(index(e.seat())).writeByte(count(e.totalRemoved(), 21));
         } else if (event instanceof AnnouncedOne e) {
@@ -69,7 +70,7 @@ final class PublicEventCodec {
         return switch (buf.readUnsignedByte()) {
             case 0 -> new Played(seat(), value(CardColor.values()), value(CardKind.values()), buf.readByte());
             case 1 -> new Drew(seat(), count(buf.readUnsignedByte(), 12));
-            case 2 -> new Recycled(count(buf.readUnsignedByte(), 121));
+            case 2 -> new Recycled(count(buf.readUnsignedByte(), StandardDeck.SIZE - 1));
             case 3 -> new Cleared(seat(), count(buf.readUnsignedByte(), 21));
             case 4 -> new AnnouncedOne(seat());
             case 5 -> new ColorChosen(seat(), value(CardColor.values()));

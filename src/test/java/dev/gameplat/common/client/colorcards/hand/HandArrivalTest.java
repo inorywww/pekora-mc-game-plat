@@ -230,22 +230,19 @@ public class HandArrivalTest {
         ClientColorCards.replace(Optional.of(snap1), Panel.OPEN, 1_000L);
         assertFalse(ClientColorCards.handArrival().hasActiveHighlights(1_000L));
 
-        // 玩家按 Esc 收起界面后再右键重开（重建 ColorCardsScreen），同手牌绝不误亮。
-        ClientColorCards.collapse();
+        // 从原版菜单返回操作界面，同手牌绝不误亮。
         ClientColorCards.replace(Optional.of(snap1), Panel.OPEN, 1_500L);
         assertFalse(ClientColorCards.handArrival().hasActiveHighlights(1_500L));
 
-        // 摸入一张新牌后短时收起并重开：窗口内自然延续，过 600ms 后自动熄灭。
+        // 摸入一张新牌后短时切换前台，窗口内自然延续，过 600ms 后自动熄灭。
         var hand2 = List.of(card("red/5/1"), card("yellow/2/1"), card("blue/8/1"), card("green/4/1"));
         var snap2 = snapshot(ROUND_ID, 0, hand2, true);
         ClientColorCards.replace(Optional.of(snap2), Panel.KEEP, 2_000L);
-        ClientColorCards.collapse();
         ClientColorCards.replace(Optional.of(snap2), Panel.OPEN, 2_250L);
         assertEquals(1.0f, ClientColorCards.handArrival().highlightOf("green/4/1", 2_250L), 1e-4f);
         assertEquals(0.0f, ClientColorCards.handArrival().highlightOf("green/4/1", 2_600L), 1e-4f);
 
-        // 界面收起期间收到罚摸，超过 600ms 后再打开界面，不再残留过期高亮。
-        ClientColorCards.collapse();
+        // 前台遮挡期间收到罚摸，超过 600ms 后再打开界面，不再残留过期高亮。
         var hand3 = List.of(card("red/5/1"), card("yellow/2/1"), card("blue/8/1"), card("green/4/1"), card("red/9/1"));
         var snap3 = snapshot(ROUND_ID, 0, hand3, false);
         ClientColorCards.replace(Optional.of(snap3), Panel.KEEP, 3_000L);

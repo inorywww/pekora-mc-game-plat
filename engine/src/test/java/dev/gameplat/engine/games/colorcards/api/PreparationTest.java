@@ -69,6 +69,8 @@ public class PreparationTest {
                 assertEquals(List.of(new PenaltyAccepted(8, 2), new Drew(8, 2)), events);
                 assertEquals(9, game.view(A).personal().orElseThrow().hand().size());
                 assertTrue(game.view(A).personal().orElseThrow().decision().isEmpty());
+                now += 1300;
+                assertTrue(game.tick());
                 assertEquals(30_000L, game.view(B).table().orElseThrow().remainingMillis());
                 assertFalse(game.tick());
                 continue;
@@ -101,6 +103,11 @@ public class PreparationTest {
             now++;
             assertTrue(game.tick());
             assertFalse(game.tick());
+            if (skip) {
+                assertEquals(8, game.view(A).table().orElseThrow().actingSeat());
+                now += 1000;
+                assertTrue(game.tick());
+            }
             var view = game.view(skip ? B : A);
             assertEquals(skip, view.table().orElseThrow().clockwise());
             assertEquals(skip ? 3 : 8, view.table().orElseThrow().actingSeat());
@@ -119,6 +126,9 @@ public class PreparationTest {
         assertTrue(result.advanced());
         assertEquals(List.of(new Drew(8, 1)), result.action().events());
         assertEquals(8, game.view(A).personal().orElseThrow().hand().size());
+        assertFalse(game.view(B).personal().orElseThrow().decision().isPresent());
+        now += 900;
+        assertTrue(game.tick());
         assertEquals(30000, game.view(B).table().orElseThrow().remainingMillis());
         assertTrue(game.view(B).personal().orElseThrow().decision().isPresent());
         assertFalse(game.tick());

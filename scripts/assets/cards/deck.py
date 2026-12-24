@@ -70,6 +70,20 @@ def back():
     return card
 
 
+def hidden():
+    # 所有未知手牌共用同一张浅色纸面，不接受牌色或牌型参数。
+    card = Pixels(72, 104, "bf9369")
+    for y in range(card.h):
+        for x in range(card.w):
+            u, v = min(x, 71-x), min(y, 103-y)
+            if min(u, v) >= 2 and u+v >= 7:
+                card.rows[y][x] = "ecd4af" if min(u, v) in (5, 6) or u+v in (14, 15) else "fff4de"
+    ink = dict.fromkeys(FRUIT, "f2dbbb")
+    ink.update(s="dabc97", G="dbc9a3", g="e4d6af", d="e9cda7", e="e0bf96", h="fcf0d6")
+    card.stamp(APPLE, ink, 16, 30, 4)
+    return card
+
+
 def images():
     for color in COLORS:
         for kind in NUMBERS + ACTIONS:
@@ -80,6 +94,7 @@ def images():
         for color in COLORS:
             yield f"cards/{color}/{kind}.png", face(color, kind)
     yield "card_back.png", back()
+    yield "card_hidden.png", hidden()
 
 
 def generate(check=False):
@@ -94,8 +109,8 @@ def generate(check=False):
                 raise ValueError(f"{path} 缺失或与生成结果不一致")
         else:
             image.save(path)
-    if len(paths) != 60 + 12 + 1:
-        raise ValueError(f"应有 60 张正面、12 张桌面变体和 1 张牌背，实际 {len(paths)} 张")
+    if len(paths) != 60 + 12 + 2:
+        raise ValueError(f"应有 60 张正面、12 张桌面变体、1 张格纹牌背和 1 张隐藏面，实际 {len(paths)} 张")
     if check:
         actual = {p.relative_to(OUTPUT).as_posix() for p in (OUTPUT / "cards").rglob("*.png")}
         if actual - paths:

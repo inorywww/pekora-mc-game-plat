@@ -14,6 +14,7 @@ import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
 import static org.junit.Assert.*;
 
 public class LightningResponseTest {
+    private final RoundFixture.Time time = new RoundFixture.Time();
     private static final String BOLT = "none/lightning/1";
     private static final String SHIELD = "none/shield/1";
     private static final String SECOND = "none/shield/2";
@@ -23,20 +24,21 @@ public class LightningResponseTest {
 
     @Test
     public void newlyDrawnReverseCanImmediatelyReflectPendingAttack() {
-        var round = scripted(List.of(A, B, C), List.of(BOLT, TWO, "green/1/1"), TOP,
+        var round = time.scripted(List.of(A, B, C), List.of(BOLT, TWO, "green/1/1"), TOP,
                 List.of(BLUE, RED), REVERSE, "green/2/1", "blue/1/1");
-        play(round, A, BOLT);
+        time.play(round, A, BOLT);
         var previous = round.current().orElseThrow();
-        play(round, B, TWO);
+        time.play(round, B, TWO);
         assertEquals(previous.number() + 1, round.current().orElseThrow().number());
         assertEquals(2, round.penaltyAmount());
         assertEquals(REJECTED, round.acceptLightning(C.playerId(), round.current().orElseThrow()));
+        time.finish(round);
         assertEquals(10, round.hand(C.seatId()).size());
         assertEquals(PenaltyResponse.ORDINARY, round.response());
         assertEquals(List.of(REVERSE), round.responseCards(C.seatId()).stream().map(Card::id).toList());
         assertTrue(round.responseCards(A.seatId()).isEmpty());
         assertEquals(REJECTED, round.play(C.playerId(), previous, List.of(REVERSE)));
-        assertEquals(PLAYED, play(round, C, REVERSE));
+        assertEquals(PLAYED, time.play(round, C, REVERSE));
         assertFalse(round.clockwise());
         assertEquals(0, round.penaltyAmount());
         assertEquals(8, round.handSize(B.seatId()));
@@ -46,18 +48,18 @@ public class LightningResponseTest {
 
     @Test
     public void eachShieldCancelsOneSourceAndConsumedShieldCannotBeReused() {
-        var round = scripted(List.of(A, B), List.of(BOLT, TWO, SHIELD, "red/0/1", SECOND, "red/1/1", REVERSE),
+        var round = time.scripted(List.of(A, B), List.of(BOLT, TWO, SHIELD, "red/0/1", SECOND, "red/1/1", REVERSE),
                 TOP, List.of(GREEN, RED));
-        play(round, A, BOLT);
-        play(round, B, TWO);
+        time.play(round, A, BOLT);
+        time.play(round, B, TWO);
         assertEquals(List.of(SHIELD, SECOND), round.responseCards(A.seatId()).stream().map(Card::id).toList());
-        assertEquals(REJECTED, play(round, A, REVERSE));
-        assertEquals(PLAYED, play(round, A, SHIELD));
+        assertEquals(REJECTED, time.play(round, A, REVERSE));
+        assertEquals(PLAYED, time.play(round, A, SHIELD));
         assertEquals(PenaltyResponse.ORDINARY, round.response());
         assertEquals(2, round.penaltyAmount());
         assertEquals(List.of(SECOND, REVERSE), round.responseCards(A.seatId()).stream().map(Card::id).toList());
-        assertEquals(REJECTED, play(round, A, SHIELD));
-        assertEquals(PLAYED, play(round, A, SECOND));
+        assertEquals(REJECTED, time.play(round, A, SHIELD));
+        assertEquals(PLAYED, time.play(round, A, SECOND));
         assertEquals(PenaltyResponse.NONE, round.response());
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
         assertEquals(4, round.hand(A.seatId()).size());
@@ -66,7 +68,7 @@ public class LightningResponseTest {
 
     @Test
     public void finalShieldWinsBeforePendingEightCanBeApplied() {
-        var round = scripted(List.of(A, B, C), List.of(
+        var round = time.scripted(List.of(A, B, C), List.of(
                 "red/clear_color/1", "red/6/1", "red/7/1",
                 BOLT, "none/wild_draw_four/1", "none/wild_draw_four/2",
                 SHIELD, "blue/1/1", "blue/2/1",
@@ -74,13 +76,13 @@ public class LightningResponseTest {
                 "red/1/1", "green/2/1", "yellow/2/1",
                 "red/2/1", "green/3/1", "yellow/3/1",
                 "red/3/1", "green/4/1", "yellow/4/1"), TOP, List.of(BLUE, GREEN, RED));
-        play(round, A, "red/clear_color/1");
-        play(round, B, "red/6/1");
-        play(round, C, "red/7/1");
-        assertEquals(ANNOUNCE_ONE, play(round, A, BOLT));
-        play(round, B, "none/wild_draw_four/1");
+        time.play(round, A, "red/clear_color/1");
+        time.play(round, B, "red/6/1");
+        time.play(round, C, "red/7/1");
+        assertEquals(ANNOUNCE_ONE, time.play(round, A, BOLT));
+        time.play(round, B, "none/wild_draw_four/1");
         round.chooseColor(B.playerId(), round.current().orElseThrow(), RED);
-        play(round, C, "none/wild_draw_four/2");
+        time.play(round, C, "none/wild_draw_four/2");
         assertEquals(PenaltyResponse.NONE, round.response());
         assertTrue(round.awaitingColor());
         round.chooseColor(C.playerId(), round.current().orElseThrow(), RED);
@@ -105,18 +107,19 @@ public class LightningResponseTest {
         assertTrue(round.current().isEmpty());
         assertTrue(round.hand(A.seatId()).isEmpty());
         assertEquals(REJECTED, round.acceptPenalty(A.playerId(), hit));
+        time.finish(round);
         round.verifyOwnership();
     }
 
     @Test
     public void skippedPlayerResolvesHitBeforeLosingNormalTurn() {
-        var round = scripted(List.of(A, B, C), List.of(BOLT, "red/skip/1", "red/3/1"),
+        var round = time.scripted(List.of(A, B, C), List.of(BOLT, "red/skip/1", "red/3/1"),
                 TOP, List.of(BLUE, RED));
-        play(round, A, BOLT);
-        play(round, B, "red/skip/1");
+        time.play(round, A, BOLT);
+        time.play(round, B, "red/skip/1");
         assertFalse(round.turn().skipped());
         assertFalse(round.awaitingLightning());
-        assertEquals(REJECTED, play(round, C, "red/3/1"));
+        assertEquals(REJECTED, time.play(round, C, "red/3/1"));
         assertEquals(10, round.hand(C.seatId()).size());
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         assertEquals(4, round.turn().number());
@@ -125,9 +128,9 @@ public class LightningResponseTest {
 
     @Test
     public void skippedMissStillIncreasesPowerAndPassesToNextSeat() {
-        var round = scripted(List.of(A, B, C), List.of(BOLT, "red/skip/1"), TOP, List.of(BLUE, GREEN, RED));
-        play(round, A, BOLT);
-        play(round, B, "red/skip/1");
+        var round = time.scripted(List.of(A, B, C), List.of(BOLT, "red/skip/1"), TOP, List.of(BLUE, GREEN, RED));
+        time.play(round, A, BOLT);
+        time.play(round, B, "red/skip/1");
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         assertFalse(round.awaitingLightning());
         assertEquals(0, round.lightningPower());
@@ -136,11 +139,11 @@ public class LightningResponseTest {
 
     @Test
     public void defensiveReverseSendsBothEffectsBackAlongNewDirection() {
-        var round = scripted(List.of(A, B, C), List.of(BOLT, TWO, REVERSE, "red/0/1", SHIELD),
+        var round = time.scripted(List.of(A, B, C), List.of(BOLT, TWO, REVERSE, "red/0/1", SHIELD),
                 TOP, List.of(BLUE, GREEN, RED));
-        play(round, A, BOLT);
-        play(round, B, TWO);
-        play(round, C, REVERSE);
+        time.play(round, A, BOLT);
+        time.play(round, B, TWO);
+        time.play(round, C, REVERSE);
         assertFalse(round.clockwise());
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
         assertEquals(PenaltyResponse.LIGHTNING, round.response());
@@ -150,14 +153,14 @@ public class LightningResponseTest {
 
     @Test
     public void twoPlayerBonusDoesNotRepeatCheckAndLastCardSetsTargetColor() {
-        var round = scripted(List.of(A, B), List.of(BOLT, REVERSE, SHIELD, "green/reverse/1"),
+        var round = time.scripted(List.of(A, B), List.of(BOLT, REVERSE, SHIELD, "green/reverse/1"),
                 TOP, List.of(BLUE, GREEN));
-        play(round, A, BOLT);
-        play(round, B, REVERSE);
+        time.play(round, A, BOLT);
+        time.play(round, B, REVERSE);
         assertTrue(round.bonusAvailable());
         assertEquals(3, round.lightningPower());
         assertFalse(round.awaitingLightning());
-        play(round, B, "green/reverse/1");
+        time.play(round, B, "green/reverse/1");
         assertTrue(round.awaitingLightning());
         assertEquals(A.seatId(), round.turn().seat());
         assertEquals(3, round.lightningPower());

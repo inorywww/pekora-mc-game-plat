@@ -166,6 +166,17 @@ public class ColorCardsNetworkTest {
                 .update().snapshot().orElseThrow().personal().orElseThrow();
         assertEquals(11, guest.hand().size());
         assertTrue(guest.decision().isEmpty());
+        var watched = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, WATCHER)), Panel.KEEP))
+                .update().snapshot().orElseThrow();
+        assertFalse(watched.table().orElseThrow().timer().hasDecision());
+        assertTrue(watched.personal().isEmpty());
+        assertTrue(session.view(HOST).personal().orElseThrow().decision().isEmpty());
+        now += 1699;
+        assertFalse(session.tick());
+        now++;
+        assertTrue(session.tick());
+        assertEquals(30000, session.view(HOST).table().orElseThrow().remainingMillis());
         assertTrue(session.play(HOST,
                 session.view(HOST).personal().orElseThrow().decision().orElseThrow().token(),
                 List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")).announceOne());
@@ -310,14 +321,14 @@ public class ColorCardsNetworkTest {
         var snap3 = ColorCardsSync.project(DIM, POS, session, HOST);
         assertFalse(snap3.sameSyncState(snap1));
 
-        // 展开、收起、KEEP 不重开、再次 OPEN 重开。
+        // 在座者切换前台不丢订阅，收到新私人快照即可恢复。
         ClientColorCards.replace(Optional.of(snap1), Panel.OPEN);
         assertTrue(ClientColorCards.expanded());
         assertTrue(ClientColorCards.hasActiveMatch());
-        ClientColorCards.collapse();
+        ClientColorCards.replace(Optional.of(snap1), Panel.CLOSE);
         assertFalse(ClientColorCards.expanded());
         ClientColorCards.replace(Optional.of(snap3), Panel.KEEP);
-        assertFalse(ClientColorCards.expanded());
+        assertTrue(ClientColorCards.expanded());
         ClientColorCards.replace(Optional.of(snap3), Panel.OPEN);
         assertTrue(ClientColorCards.expanded());
 
@@ -422,10 +433,13 @@ public class ColorCardsNetworkTest {
         // HOST 主动摸牌后直接结束并跨过无牌的 GUEST（自动摸 1 张）回到 HOST，旧令牌全部拒绝。
         var snapBefore = ColorCardsSync.project(DIM, POS, session, HOST);
         ClientColorCards.replace(Optional.of(snapBefore), Panel.OPEN);
-        ClientColorCards.collapse();
         assertTrue(ColorCardsSync.dispatchAction(session, HOST,
                 ColorCardsActionRequest.simple(TABLE_ID, oldTok, Action.DRAW)));
 
+        assertFalse(ColorCardsSync.dispatchAction(session, HOST,
+                ColorCardsActionRequest.simple(TABLE_ID, oldTok, Action.DRAW)));
+        now += 900;
+        assertTrue(session.tick());
         var snapAfter = ColorCardsSync.project(DIM, POS, session, HOST);
         var nextDec = snapAfter.personal().orElseThrow().decision().orElseThrow();
         assertFalse(nextDec.actions().contains(Action.KEEP));
@@ -439,9 +453,9 @@ public class ColorCardsNetworkTest {
                 ColorCardsSync.dispatchAction(session, HOST,
                         ColorCardsActionRequest.play(TABLE_ID, oldTok, List.of("red/0/1"))));
 
-        // Panel.KEEP 仍保留收起状态语义，不因自动摸牌后的新快照误展开。
+        // 新决策自动可用，不必右键桌子再发 OPEN。
         ClientColorCards.replace(Optional.of(snapAfter), Panel.KEEP);
-        assertFalse(ClientColorCards.expanded());
+        assertTrue(ClientColorCards.expanded());
     }
 
     private ColorCardsSession startScripted() {

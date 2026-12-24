@@ -129,6 +129,7 @@ public class FixedDeckRegressionTest {
         assertEquals(0, table(game).penalty());
         assertFalse(table(game).clockwise());
         assertEquals(new TableColors(BLUE, BLUE), table(game).colors());
+        finish(game);
         assertEquals(C.seatId(), table(game).actingSeat());
         assertEquals(Set.of(PLAY, DRAW), decision(game, C_ID).actions());
 
@@ -138,6 +139,7 @@ public class FixedDeckRegressionTest {
         // B 无合法牌，自动摸一张后直接轮到 A。
         assertTrue(game.view(B_ID).personal().orElseThrow().decision().isEmpty());
         assertEquals(6, game.view(B_ID).personal().orElseThrow().hand().size());
+        finish(game);
         assertEquals(A.seatId(), table(game).actingSeat());
         var winningToken = token(game, A_ID);
         assertEquals(new Reply(true, false),
@@ -208,12 +210,14 @@ public class FixedDeckRegressionTest {
         assertEquals(new Reply(true, false), control.chooseColor(A_ID, token(control, A_ID), RED));
         assertEquals(8, game.view(B_ID).personal().orElseThrow().hand().size());
         assertEquals(control.view(B_ID).personal().orElseThrow().hand(), game.view(B_ID).personal().orElseThrow().hand());
+        finish(game, control);
         assertEquals(new Reply(true, false), game.play(A_ID, token(game, A_ID), List.of("none/lightning/1")));
         assertEquals(new Reply(true, false), control.play(A_ID, token(control, A_ID), List.of("none/lightning/1")));
         assertFalse(table(game).lightningHit());
         assertEquals(10, game.view(B_ID).personal().orElseThrow().hand().size());
         // 两局的 roundId 独立生成，比较实际手牌、操作和窗口序号。
         assertEquals(control.view(B_ID).personal().orElseThrow().hand(), game.view(B_ID).personal().orElseThrow().hand());
+        finish(game, control);
         assertEquals(decision(control, B_ID).actions(), decision(game, B_ID).actions());
         assertEquals(decision(control, B_ID).playable(), decision(game, B_ID).playable());
         assertEquals(token(control, B_ID).number(), token(game, B_ID).number());
@@ -243,6 +247,7 @@ public class FixedDeckRegressionTest {
         assertTrue(game.view(A_ID).personal().orElseThrow().decision().isEmpty());
         assertEquals(3, game.view(A_ID).personal().orElseThrow().hand().size());
 
+        finish(game);
         assertEquals(new Reply(true, false), game.play(B_ID, token(game, B_ID), List.of("red/7/1")));
         // 3 张 -> 1 张，再次触发报单。
         assertEquals(new Reply(true, true), game.play(A_ID, token(game, A_ID), List.of("red/5/1", "red/5/2")));
@@ -285,9 +290,11 @@ public class FixedDeckRegressionTest {
         // B 的第二道闪电不可用，自动摸到红 3 后直接传回 A。
         assertTrue(boltScene.view(B_ID).personal().orElseThrow().decision().isEmpty());
         assertEquals(2, boltScene.view(B_ID).personal().orElseThrow().hand().size());
+        finish(boltScene);
         assertTrue(table(boltScene).lightningHit());
         assertEquals(new Reply(true, false), boltScene.act(A_ID, token(boltScene, A_ID), ACCEPT_LIGHTNING));
         assertEquals(0, table(boltScene).lightningPower());
+        finish(boltScene);
         assertEquals(new Reply(true, false), boltScene.play(A_ID, token(boltScene, A_ID), List.of("red/7/1")));
         assertEquals(new Reply(true, true), boltScene.play(B_ID, token(boltScene, B_ID), List.of("red/3/2")));
         assertEquals(new Reply(true, false), boltScene.play(A_ID, token(boltScene, A_ID), List.of("red/8/1")));
@@ -311,6 +318,7 @@ public class FixedDeckRegressionTest {
         var drawToken = token(clearDrawWin, A_ID);
         assertEquals(new Reply(true, false), clearDrawWin.act(A_ID, drawToken, DRAW));
         assertEquals(6, clearDrawWin.view(B_ID).personal().orElseThrow().hand().size());
+        finish(clearDrawWin);
         assertNotEquals(drawToken, token(clearDrawWin, A_ID));
         assertEquals(new Reply(false, false), clearDrawWin.play(A_ID, drawToken, List.of("red/clear_color/1")));
         assertEquals(new Reply(true, false), clearDrawWin.play(A_ID, token(clearDrawWin, A_ID), List.of("red/clear_color/1")));
@@ -329,6 +337,7 @@ public class FixedDeckRegressionTest {
         assertEquals(new Reply(true, false), shieldWin.play(B_ID, token(shieldWin, B_ID), List.of("red/6/1")));
         assertEquals(new Reply(true, false), shieldWin.play(C_ID, token(shieldWin, C_ID), List.of("red/7/1")));
         assertEquals(new Reply(true, true), shieldWin.play(A_ID, token(shieldWin, A_ID), List.of("none/lightning/1")));
+        finish(shieldWin);
         assertEquals(new Reply(true, false), shieldWin.play(B_ID, token(shieldWin, B_ID), List.of("none/wild_draw_four/1")));
         assertEquals(new Reply(true, false), shieldWin.chooseColor(B_ID, token(shieldWin, B_ID), RED));
         assertEquals(new Reply(true, false), shieldWin.play(C_ID, token(shieldWin, C_ID), List.of("none/wild_draw_four/2")));
@@ -367,11 +376,11 @@ public class FixedDeckRegressionTest {
         var aHand = List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1", "red/5/1", "red/reverse/2");
         var bHand = List.of("blue/0/1", "blue/1/1", "blue/2/1", "blue/3/1", "blue/4/1", "blue/5/1", "red/6/1");
 
-        // 无色首翻（连续无色牌）全部洗回重翻，直到翻出有色牌；牌堆剩余固定 107 张。
+        // 无色首翻（连续无色牌）全部洗回重翻，直到翻出有色牌；牌堆剩余固定 109 张。
         var colorless = deal(List.of(A, B), List.of(aHand, bHand),
                 List.of("none/wild/1", "none/shield/1", "none/lightning/1"), A.seatId(), List.of());
         assertNotEquals(NONE, table(colorless).top().color());
-        assertEquals(107, table(colorless).stockSize());
+        assertEquals(109, table(colorless).stockSize());
         assertEquals(A.seatId(), table(colorless).actingSeat());
 
         // 彩色反转首翻：双人改变初始方向但不赠送额外行动。
@@ -382,6 +391,7 @@ public class FixedDeckRegressionTest {
 
         // 彩色跳过首翻：随机先手被跳过，由下家直接行动。
         var skip = deal(List.of(A, B), List.of(aHand, bHand), List.of("red/skip/1"), A.seatId(), List.of());
+        finish(skip);
         assertEquals(B.seatId(), table(skip).actingSeat());
         assertTrue(skip.view(A_ID).personal().orElseThrow().decision().isEmpty());
 
@@ -416,6 +426,7 @@ public class FixedDeckRegressionTest {
         assertEquals(new Reply(false, false), game.act(A_ID, stale, DRAW));
         assertTrue(game.tick());
         assertEquals(8, game.view(A_ID).personal().orElseThrow().hand().size());
+        finish(game);
         assertEquals(B.seatId(), table(game).actingSeat());
 
         // 2. 即使摸到能出的红 1，也立即开启 A 的正常窗口。
@@ -452,6 +463,7 @@ public class FixedDeckRegressionTest {
         assertEquals(11, game.view(B_ID).personal().orElseThrow().hand().size());
         assertTrue(game.view(B_ID).personal().orElseThrow().hand().stream()
                 .anyMatch(c -> c.id().equals("none/shield/1")));
+        finish(game);
         assertEquals(A.seatId(), table(game).actingSeat());
 
         // 6. 闪电命中且有护盾 10s 超时：接受闪电罚摸 2 张，保留护盾并继续正常回合（30s）。
@@ -463,6 +475,7 @@ public class FixedDeckRegressionTest {
         assertEquals(13, game.view(B_ID).personal().orElseThrow().hand().size());
         assertFalse(table(game).lightningHit());
         assertEquals(B.seatId(), table(game).actingSeat());
+        finish(game);
         assertEquals(30_000L, table(game).remainingMillis());
 
         // 7. 无解的普通惩罚和闪电均不单独开窗。
@@ -476,6 +489,7 @@ public class FixedDeckRegressionTest {
 
         var oldToken = token(undefended, A_ID);
         assertEquals(new Reply(true, false), undefended.play(A_ID, oldToken, List.of("red/draw_two/1")));
+        finish(undefended);
         assertEquals(30_000L, table(undefended).remainingMillis());
         assertTrue(undefended.view(B_ID).personal().orElseThrow().decision().isEmpty());
         assertEquals(oldToken.number() + 1, token(undefended, A_ID).number());
@@ -487,6 +501,7 @@ public class FixedDeckRegressionTest {
         assertEquals(A.seatId(), table(undefended).actingSeat());
 
         assertEquals(new Reply(true, false), undefended.play(A_ID, token(undefended, A_ID), List.of("none/lightning/1")));
+        finish(undefended);
         assertEquals(30_000L, table(undefended).remainingMillis());
         assertEquals(Set.of(PLAY, DRAW), decision(undefended, B_ID).actions());
         assertFalse(undefended.act(B_ID, token(undefended, B_ID), ACCEPT_LIGHTNING).accepted());
@@ -522,6 +537,15 @@ public class FixedDeckRegressionTest {
     private static void addUnique(List<String> order, Set<String> seen, String id) {
         if (!seen.add(id)) throw new IllegalArgumentException("Duplicate card id in fixture: " + id);
         order.add(id);
+    }
+
+    private void finish(ColorCardsGame... games) {
+        for (int i = 0; !table(games[0]).timer().hasDecision(); i++) {
+            assertTrue(i < 10);
+            var open = games[0].exportSnapshot().openDecision().orElseThrow();
+            now += open.durationMillis() - open.elapsedMillis();
+            for (var game : games) assertTrue(game.tick());
+        }
     }
 
     private static ColorCardsView.Table table(ColorCardsGame game) {

@@ -8,7 +8,6 @@ import dev.gameplat.common.client.colorcards.input.CardShortcut;
 import dev.gameplat.common.client.colorcards.input.HeldInputs;
 import dev.gameplat.common.client.colorcards.input.TableRecenter;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
-import dev.gameplat.common.world.seat.SeatEntity;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
@@ -26,7 +25,12 @@ final class CardControls {
     private Integer inspectKey;
     private final TableInput input = new TableInput();
 
-    CardControls(ColorCardsScreen screen, ManagePanel manage) {
+    private long lastLeftClick = Long.MIN_VALUE;
+
+    long lastLeftClick() { return lastLeftClick; }
+
+    CardControls(ColorCardsScreen screen, ManagePanel manage, Integer inspectKey) {
+        this.inspectKey = inspectKey;
         this.screen = screen;
         this.manage = manage;
     }
@@ -37,6 +41,7 @@ final class CardControls {
         syncInput();
     }
 
+    boolean inspecting() { return inspectKey != null; }
     boolean looking() { return input.looking(); }
     boolean awaitingMove() { return pointer.awaitingMove(); }
     CardInputMode mode() { return mode; }
@@ -53,7 +58,7 @@ final class CardControls {
                 && minecraft.getOverlay() == null && ClientColorCards.expanded()
                 && snapshot != null && minecraft.level != null && minecraft.player != null
                 && minecraft.player.isAlive() && snapshot.dimension().equals(minecraft.level.dimension().location())
-                && (snapshot.personal().isEmpty() || minecraft.player.getVehicle() instanceof SeatEntity);
+                && (snapshot.personal().isEmpty() || MatchDisplay.mountedHere(minecraft, snapshot));
         var previous = mode;
         mode = minecraft.player == null ? CardInputMode.VANILLA
                 : CardInputMode.resolve(snapshot, minecraft.player.getUUID(), foreground, manage.open(), inspectKey != null);
@@ -68,7 +73,11 @@ final class CardControls {
             if (interrupted) presses.refocused(Util.getMillis());
             interrupted = false;
         }
-        input.setWaitingLook(minecraft, mode == CardInputMode.FREE_LOOK);
+        // 刻末才卸下操作界面。中间帧不能重新捕获鼠标，也不能接受上一帧点击。
+        if (mode == CardInputMode.FREE_LOOK) {
+            input.releaseCursor(minecraft);
+            return false;
+        }
         recenter.update(minecraft, snapshot);
         if (place) pointer.place(minecraft.getWindow(), screen.width, screen.height, snapshot, manage.confirming());
         return true;
@@ -90,7 +99,9 @@ final class CardControls {
         var snapshotOpt = ClientColorCards.current();
         if (snapshotOpt.isEmpty()) return false;
         var snapshot = snapshotOpt.get();
-        if (!presses.allowClick(snapshot, mode, manage.confirming(), mouseX, mouseY, Util.getMillis())) return false;
+        long now = Util.getMillis();
+        if (!presses.allowClick(snapshot, mode, manage.confirming(), mouseX, mouseY, now)) return false;
+        lastLeftClick = now;
         return true;
     }
 
@@ -152,6 +163,10 @@ final class CardControls {
 
     void tick() {
         input.tick(minecraft);
+        // 其他界面或模组可能消费松开事件，不能让临时查看一直占用指针。
+        if (inspectKey != null && !HeldInputs.stillHeld(minecraft.getWindow().getWindow(), inspectKey)) {
+            inspectKey = null;
+        }
         syncInput();
     }
 

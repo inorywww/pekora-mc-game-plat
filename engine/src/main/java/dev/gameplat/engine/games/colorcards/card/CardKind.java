@@ -9,7 +9,7 @@ public enum CardKind {
     WILD("wild", false, 4),
     WILD_DRAW_FOUR("wild_draw_four", false, 4),
     SHIELD("shield", false, 4),
-    LIGHTNING("lightning", false, 2);
+    LIGHTNING("lightning", false, 4);
 
     final String key;
     private final boolean colored;

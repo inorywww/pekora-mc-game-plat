@@ -39,6 +39,10 @@ class ReleaseTest(unittest.TestCase):
         for name in ("assets/example/lang/zh_cn.json", "assets/example/lang/en_us.json"):
             self.write(resources / name, b'{"name":"%1$s"}')
             self.entries[name] = b'{"name":"%1$s"}'
+        for side in ("card_hidden", "card_back"):
+            name = f"assets/example/textures/gui/color_cards/{side}.png"
+            self.entries[name] = bytes(16) + bytes.fromhex("0000004800000068")
+            self.write(resources / name, self.entries[name])
         self.write(resources / "pack.mcmeta", b'{"name":"${mod_id}"}')
         self.entries["pack.mcmeta"] = b'{"name":"example"}'
         for project, cls in (("", "Client"), ("engine", "Rules")):
@@ -72,6 +76,13 @@ class ReleaseTest(unittest.TestCase):
     def test_unexpected_class_even_when_compiled(self):
         self.add_class("", "Probe")
         with self.assertRaises(ValueError):
+            self.check()
+
+    def test_missing_hidden_surface_in_both_jar_and_resources(self):
+        name = "assets/example/textures/gui/color_cards/card_hidden.png"
+        del self.entries[name]
+        (self.root / "src/main/resources" / name).unlink()
+        with self.assertRaisesRegex(ValueError, "card_hidden"):
             self.check()
 
     def test_corrupt_or_extra_resource(self):

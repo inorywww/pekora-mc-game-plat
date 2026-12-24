@@ -98,6 +98,9 @@ public class PublicTabletopStateTest {
         var first = join(session);
         assertEquals(NONE, first.piles().faceColor());
         assertEquals(new PublicTurn.Bolt(3, RED, false), first.turn().orElseThrow().bolt().orElseThrow());
+        assertEquals(1100, first.turn().orElseThrow().transitionMillis());
+        now += 1100;
+        assertTrue(session.tick());
         play(session, B, "red/draw_two/1");
         play(session, A, "red/reverse/1");
         var reflected = join(session);
@@ -107,7 +110,10 @@ public class PublicTabletopStateTest {
         assertEquals(3, target.chairIndex());
         assertEquals(Optional.of(B), target.operator());
         play(session, B, "none/shield/1");
-        // 唯一的护盾已抵消闪电，普通 +2 当场结算并转回 A。
+        // 护盾抵消汽水，普通 +2 在同席结算，过渡到期后切回 A。
+        assertEquals(2100, join(session).turn().orElseThrow().transitionMillis());
+        now += 2100;
+        assertTrue(session.tick());
         assertEquals(new PublicTurn(20, false, false, 0, Optional.empty()), join(session).turn().orElseThrow());
     }
 
@@ -139,6 +145,9 @@ public class PublicTabletopStateTest {
         var duplicate = new ColorCardsTabletop.Hand(hand.seat(), 3, Optional.of(B), 7);
         assertThrows(IllegalArgumentException.class, () -> new ColorCardsTabletop(state.tableId(),
                 state.roundId(), state.phase(), state.piles(), List.of(hand, duplicate), state.turn()));
+        assertThrows(IllegalArgumentException.class, () -> new PublicTurn(10, false, true, 0, Optional.empty(), -1));
+        assertThrows(IllegalArgumentException.class, () -> new PublicTurn(10, false, true, 0, Optional.empty(), 3001));
+        assertThrows(IllegalArgumentException.class, () -> new PublicTurn(10, true, true, 0, Optional.empty(), 900));
         var unknown = new PublicTurn(99, false, true, 0, Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> new ColorCardsTabletop(state.tableId(),
                 state.roundId(), state.phase(), state.piles(), state.hands(), Optional.of(unknown)));
@@ -158,6 +167,8 @@ public class PublicTabletopStateTest {
         play(session, A, "red/clear_color/1");
         play(session, B, "none/lightning/1");
         assertTrue(join(session).turn().orElseThrow().bolt().isPresent());
+        now += 1100;
+        assertTrue(session.tick());
         play(session, A, "green/6/1");
         var end = join(session);
         assertEquals(ColorCardsTabletop.Phase.SETTLED, end.phase());

@@ -7,6 +7,10 @@ import java.util.function.LongSupplier;
 /** 时限与到期动作在开窗时固定，后续查询不会重置计时。 */
 public enum DecisionTimeout {
     PREPARING("preparing", 2),
+    // 过渡只存后续动作，时长按本次已经生效的事件决定。
+    ADVANCE("after_turn", 0),
+    RESUME_TURN("same_turn", 0),
+    BLOCKED("blocked", 0),
     NORMAL("normal", 30),
     KEEP("keep", 10),
     COLOR("color", 10),
@@ -24,6 +28,10 @@ public enum DecisionTimeout {
     DecisionTimeout(String key, int seconds) {
         this.key = key;
         millis = TimeUnit.SECONDS.toMillis(seconds);
+    }
+
+    boolean transition() {
+        return this == ADVANCE || this == RESUME_TURN || this == BLOCKED;
     }
 
     boolean legacyPenalty() {

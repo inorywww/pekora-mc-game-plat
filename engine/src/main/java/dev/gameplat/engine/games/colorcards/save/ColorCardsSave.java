@@ -1,6 +1,7 @@
 package dev.gameplat.engine.games.colorcards.save;
 
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 
 import java.util.List;
 import java.util.Map;
@@ -41,7 +42,24 @@ public record ColorCardsSave(
         boolean stalemate,
         OptionalInt winner
 ) {
-    public static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
+
+    // 显式按版本解码。丢失两张牌的新版快照也必须按坏档处理。
+    public static StandardDeck deckForVersion(int version) throws SnapshotException {
+        return switch (version) {
+            case 1 -> StandardDeck.LEGACY;
+            case FORMAT_VERSION -> StandardDeck.CURRENT;
+            default -> throw new SnapshotException(SnapshotException.Reason.UNSUPPORTED_VERSION,
+                    "Unsupported snapshot format version: " + version);
+        };
+    }
+
+    public static int versionForDeck(StandardDeck deck) {
+        return switch (deck) {
+            case LEGACY -> 1;
+            case CURRENT -> FORMAT_VERSION;
+        };
+    }
 
     public record SeatState(int seat, Optional<UUID> operator, List<String> hand) {
         public SeatState {
@@ -53,7 +71,12 @@ public record ColorCardsSave(
     public record PendingWild(int seat, String cardId) {}
 
     public record OpenDecision(long number, int seat, String timeoutKind,
-                               long elapsedMillis, long limitMillis, long durationMillis) {}
+                               long elapsedMillis, long limitMillis, long durationMillis, int blocked) {
+        public OpenDecision(long number, int seat, String timeoutKind, long elapsedMillis,
+                            long limitMillis, long durationMillis) {
+            this(number, seat, timeoutKind, elapsedMillis, limitMillis, durationMillis, 0);
+        }
+    }
 
     public ColorCardsSave {
         seats = seats == null ? List.of() : List.copyOf(seats);

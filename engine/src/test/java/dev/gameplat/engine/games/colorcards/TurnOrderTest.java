@@ -31,10 +31,13 @@ public class TurnOrderTest {
 
     @Test
     public void fourPlayersSkipInReverseAndKeepDirection() {
-        var round = start(List.of(D, C, B, A), List.of(REVERSE, "red/1/1", AGAIN, SKIP));
+        var time = new Time();
+        var round = time.start(List.of(D, C, B, A), List.of(REVERSE, "red/1/1", AGAIN, SKIP));
         assertEquals(PLAYED, play(round, A, REVERSE));
         assertTurn(round, C, 2);
         assertEquals(PLAYED, play(round, C, SKIP));
+        assertEquals(1300, round.remainingMillis());
+        time.finish(round);
         assertTurn(round, B, 4);
         assertEquals(PLAYED, play(round, B, "red/1/1"));
         assertTurn(round, A, 5);
@@ -103,9 +106,12 @@ public class TurnOrderTest {
 
     @Test
     public void bonusSkipStartsFullNewTurnIncludingDraw() {
-        var round = start(List.of(A, B), List.of(REVERSE, "red/1/1", SKIP), "red/6/1");
+        var time = new Time();
+        var round = time.start(List.of(A, B), List.of(REVERSE, "red/1/1", SKIP), "red/6/1");
         play(round, A, REVERSE);
         assertEquals(PLAYED, play(round, A, SKIP));
+        assertEquals(B.seatId(), round.turn().seat());
+        time.finish(round);
         assertTurn(round, A, 3);
         assertEquals(KEPT, round.draw(A.playerId(), round.current().orElseThrow()));
         round.verifyOwnership();

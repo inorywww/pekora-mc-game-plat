@@ -31,7 +31,7 @@ import static org.junit.Assert.*;
 
 /**
  * 4A.3.3：覆盖 2、3、4 人的 10,000 局可复现随机对局综合验收。
- * 穿插非法请求核对状态与随机流不变，每步核验 122 张牌归属唯一与决策可推进性，
+ * 穿插非法请求核对状态与随机流不变，每步核验 124 张牌归属唯一与决策可推进性，
  * 异常时保存单局诊断与复现信息，绝不跳过失败局。
  */
 public class RandomMatchAcceptanceTest {
@@ -172,6 +172,17 @@ public class RandomMatchAcceptanceTest {
         assertEquals(first.trace(), second.trace());
     }
 
+    private static void finishTransitions(ColorCardsRound round, long[] clock) {
+        int steps = 0;
+        while (round.transitioning()) {
+            assertTrue(++steps <= 256);
+            assertTrue(round.current().isEmpty());
+            clock[0] += round.remainingMillis();
+            assertTrue(round.tick());
+            round.verifyOwnership();
+        }
+    }
+
     /** 支持任意单局复现的确定性执行入口。 */
     private static MatchOutcome runMatch(MatchSpec spec, boolean probeIllegal) {
         UUID roundId = new UUID(spec.deckSeed(), spec.actorSeed());
@@ -193,6 +204,7 @@ public class RandomMatchAcceptanceTest {
         Window lastWindow = null;
 
         try {
+            finishTransitions(round, clock);
             guard.verifyState();
             while (!guard.finished()) {
                 Window window = round.current().orElseThrow();
@@ -229,6 +241,7 @@ public class RandomMatchAcceptanceTest {
                     if (choice.combination()) combinations++;
                     stepDesc = executeChoice(round, actor, window, choice);
                 }
+                finishTransitions(round, clock);
                 metrics.verifyStep(seats.clockwise().stream().mapToInt(round::handSize).sum(), initialTotal);
                 trace.add(stepDesc);
                 guard.step(stepDesc);

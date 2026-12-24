@@ -11,6 +11,7 @@ import java.util.UUID;
 public final class TableRecenter {
     private static final int DURATION = 250;
     private Flight flight;
+    private TableAim lastAngle;
 
     record Flight(UUID table, UUID round, TableAim start, long since) {
         TableAim at(TableAim end, long now) {
@@ -30,6 +31,12 @@ public final class TableRecenter {
 
     public void update(Minecraft mc, ColorCardsSnapshot snapshot) {
         if (flight == null) return;
+        // HUD 中原版直接旋转玩家，没有 Screen.mouseMoved 回调。
+        if (lastAngle != null && (mc.player == null || mc.player.getYRot() != lastAngle.yaw()
+                || mc.player.getXRot() != lastAngle.pitch())) {
+            cancel();
+            return;
+        }
         if (!flight.table.equals(snapshot.tableId()) || !flight.round.equals(snapshot.roundId())) {
             cancel();
             return;
@@ -43,6 +50,7 @@ public final class TableRecenter {
         long now = Util.getMillis();
         var angle = flight.at(end.get(), now);
         // 已在每帧插值，同步上一刻角度以免原版再次插值造成抖动。
+        lastAngle = angle;
         mc.player.setYRot(angle.yaw());
         mc.player.yRotO = angle.yaw();
         mc.player.setXRot(angle.pitch());
@@ -52,5 +60,6 @@ public final class TableRecenter {
 
     public void cancel() {
         flight = null;
+        lastAngle = null;
     }
 }

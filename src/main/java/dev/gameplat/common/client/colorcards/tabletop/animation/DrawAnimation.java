@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.tabletop.animation;
 
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
+import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
@@ -12,14 +13,12 @@ import java.util.List;
 
 /** 一段连续摸牌。洗牌前后分别计时，起飞和落地均由当前时间直接计算。 */
 public final class DrawAnimation {
-    private static final int FLIGHT_MS = 250;
+    private static final int FLIGHT_MS = TurnPacing.drawFlight(1);
 
     private DrawAnimation() {}
 
     public static int duration(int count) {
-        if (count == 1) return FLIGHT_MS;
-        if (count <= 4) return 400;
-        return count <= 8 ? 600 : 800;
+        return TurnPacing.drawFlight(count);
     }
 
     /** 围绕同一落点计算桌面飞行和个人收牌，避免两处的逐张取整出现偏差。 */

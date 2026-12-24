@@ -45,6 +45,17 @@ public class TurnProgressTest {
     }
 
     @Test
+    public void highlightSurvivesTransitionWithoutStartingTheNextClock() {
+        receive(PublicTimer.PREPARING, 2000, false, Panel.OPEN, 0);
+        assertFalse(TurnProgress.highlight(ClientColorCards.current().orElseThrow().table().orElseThrow()));
+        receive(PublicTimer.NONE, 0, false, Panel.KEEP, 2000);
+        assertTrue(TurnProgress.highlight(ClientColorCards.current().orElseThrow().table().orElseThrow()));
+        assertTrue(ClientColorCards.progress(3599).isEmpty());
+        receive(new PublicTimer(2, 30000), 30000, false, Panel.KEEP, 3600);
+        check(3600, 30000, 1f);
+    }
+
+    @Test
     public void interpolateEveryDurationWithoutPersonalData() {
         for (long duration : List.of(30000L, 15000L, 10000L)) {
             receive(new PublicTimer(1, duration), duration, false, Panel.OPEN, 100);
@@ -56,10 +67,10 @@ public class TurnProgressTest {
     }
 
     @Test
-    public void collapseAndReopenUseFreshServerTimeEvenOnSameSeat() {
+    public void serverCloseAndReopenUseFreshServerTimeEvenOnSameSeat() {
         var timer = new PublicTimer(1, 10000);
         receive(timer, 10000, false, Panel.OPEN, 0);
-        ClientColorCards.collapse();
+        receive(timer, 10000, false, Panel.CLOSE, 0);
         check(500, 9500, .95f);
         receive(timer, 8800, false, Panel.KEEP, 1000);
         assertFalse(ClientColorCards.expanded());

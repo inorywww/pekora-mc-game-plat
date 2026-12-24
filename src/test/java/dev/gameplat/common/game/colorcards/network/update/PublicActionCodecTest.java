@@ -90,6 +90,13 @@ public class PublicActionCodecTest {
     }
 
     @Test
+    public void recycleLeavesOneTopCardInEitherDeck() {
+        for (int size : List.of(122, 124)) {
+            roundTrip(packet(false, List.of(action(new Recycled(size - 1)))));
+        }
+    }
+
+    @Test
     public void refusesMalformedBatches() {
         reject(33);
         reject(1, 0, 0);
@@ -99,7 +106,7 @@ public class PublicActionCodecTest {
         reject(1, 0, 1, 5, 0, 255);
         reject(1, 0, 1, 6, 0, 1, 2, 0);
         reject(1, 0, 1, 1, 0, 13);
-        reject(1, 0, 1, 2, 122);
+        reject(1, 0, 1, 2, 124);
         reject(1, 0, 1, 3, 0, 22);
         reject(1, 0, 1, 1, 0);
         reject(0, 1);
@@ -107,7 +114,7 @@ public class PublicActionCodecTest {
 
     @Test
     public void rejectsUnknownSeatAndOversizedCountsBeforeByteTruncation() {
-        for (Event event : List.of(new Drew(99, 1), new Drew(20, 257), new Recycled(122), new Cleared(10, 22))) {
+        for (Event event : List.of(new Drew(99, 1), new Drew(20, 257), new Recycled(124), new Cleared(10, 22))) {
             buf.clear();
             assertThrows(IllegalArgumentException.class, () -> packet(false, List.of(action(event))).encode(buf));
         }

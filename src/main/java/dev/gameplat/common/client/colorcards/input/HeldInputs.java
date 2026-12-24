@@ -8,6 +8,13 @@ import org.lwjgl.glfw.GLFW;
 public final class HeldInputs {
     private HeldInputs() {}
 
+    public static boolean stillHeld(long window, int code) {
+        if (code >= GLFW.GLFW_KEY_SPACE) return InputConstants.isKeyDown(window, code);
+        // 鼠标按键使用 ~button，与键盘码分离。未知扫描码只依赖原始松开事件。
+        return code >= ~GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                || GLFW.glfwGetMouseButton(window, ~code) == GLFW.GLFW_PRESS;
+    }
+
     public static void capture(Minecraft minecraft, CardPressGuard guard) {
         guard.reset();
         long window = minecraft.getWindow().getWindow();

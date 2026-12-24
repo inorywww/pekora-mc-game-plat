@@ -9,7 +9,9 @@ import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.stats.ColorCardsStatsData;
+import dev.gameplat.common.game.colorcards.sync.CardUpdates;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
+import dev.gameplat.common.world.room.RoomViews;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.room.MatchPanels;
 import dev.gameplat.forge.GamePlat;
@@ -29,9 +31,9 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
-    // v12 管理请求回传席位状态编号，拒绝同局上一次暂停或换人前的请求。
     static final class Protocol {
-        static final String VERSION = "12";
+        // v15 在退订包中增加可选的旁观结果，旧端无法安全解码。
+        static final String VERSION = "15";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);
@@ -57,8 +59,7 @@ public final class ColorCardsNetwork {
     private static void reply(ServerPlayer player, long attempt, CardDelivery.Result result) {
         // 只重新投影发送者当前有权查看的桌子，绝不按请求里的桌号查私牌。
         var current = ColorCardsSync.current(player);
-        var panel = current.isPresent() ? ColorCardsUpdate.Panel.KEEP : ColorCardsUpdate.Panel.CLOSE;
-        deliver(player, attempt, result, new ColorCardsUpdate(current, panel));
+        deliver(player, attempt, result, CardUpdates.reply(current, player.getUUID(), player.isPassenger()));
     }
 
     public static void register() {
@@ -152,15 +153,16 @@ public final class ColorCardsNetwork {
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             var snapshot = ColorCardsSync.current(player);
             var panel = MatchPanels.consumePanel(player, snapshot);
-            if (snapshot.isEmpty()) {
-                if (LAST.remove(player) == null) continue;
-            } else {
-                var next = snapshot.get();
-                var prev = LAST.get(player);
-                if (panel == ColorCardsUpdate.Panel.KEEP && next.sameSyncState(prev)) continue;
-                LAST.put(player, next);
+            var next = CardUpdates.next(snapshot, LAST.get(player), panel, player.getUUID(), player.isPassenger());
+            // 服务端立即撤销订阅，提示只在本地淡出，不用延迟退订包误关新桌。
+            if (!player.isPassenger() && snapshot.filter(s -> s.settlement().isPresent()).isPresent()) {
+                RoomViews.stopWatching(player);
             }
-            deliver(player, 0, CardDelivery.Result.UPDATE, new ColorCardsUpdate(snapshot, panel));
+            if (next.isEmpty()) continue;
+            var update = next.get();
+            if (update.snapshot().isEmpty()) LAST.remove(player);
+            else LAST.put(player, update.snapshot().get());
+            deliver(player, 0, CardDelivery.Result.UPDATE, update);
         }
     }
 }

@@ -27,14 +27,27 @@ public enum CardInputMode {
         return inspectHeld ? INSPECT : FREE_LOOK;
     }
 
-    /** 管理和提前恢复也有指针，不能把它们当作本人的出牌窗口。 */
-    public boolean allowsCardAction(ColorCardsSnapshot snapshot, UUID viewer) {
-        return this == POINTER && snapshot.settlement().isEmpty()
-                && snapshot.table().filter(t -> !t.paused()).isPresent() && needsPlayerInput(snapshot, viewer);
+    public enum Surface { NONE, HUD, SCREEN }
+
+    /** 订阅只表示可以展示。本人离座或席位被替换时，连上一帧手牌也不能展示。 */
+    public static Surface surface(@Nullable ColorCardsSnapshot snapshot, UUID viewer, boolean mounted,
+                                  boolean foreground, boolean managementOpen, boolean inspectHeld) {
+        if (snapshot != null && snapshot.personal().isPresent()
+                && (!mounted || !isSeated(snapshot, viewer, snapshot.personal().get().seat()))) return Surface.NONE;
+        return switch (resolve(snapshot, viewer, foreground, managementOpen, inspectHeld)) {
+            case VANILLA -> Surface.NONE;
+            case FREE_LOOK -> Surface.HUD;
+            case INSPECT, POINTER -> Surface.SCREEN;
+        };
     }
 
-    /** 收起后只提示本人能操作的限时决策，暂停恢复和结算没有倒计时。 */
-    public static boolean showCollapsedHint(ColorCardsSnapshot snapshot, UUID viewer) {
+    /** 管理和提前恢复也有指针，不能把它们当作本人的出牌窗口。 */
+    public boolean allowsCardAction(ColorCardsSnapshot snapshot, UUID viewer) {
+        return this == POINTER && hasTimedDecision(snapshot, viewer);
+    }
+
+    /** 本人能操作的限时决策，暂停恢复和结算没有倒计时。 */
+    public static boolean hasTimedDecision(ColorCardsSnapshot snapshot, UUID viewer) {
         return snapshot.settlement().isEmpty()
                 && snapshot.table().filter(t -> !t.paused() && t.timer().hasDecision()).isPresent()
                 && needsPlayerInput(snapshot, viewer);
@@ -48,7 +61,7 @@ public enum CardInputMode {
 
         // 发牌和自动推进期间也可能轮到本席，只有本局本席的可操作窗口才唤出指针。
         var decision = personal.decision().orElse(null);
-        if (decision == null || table.actingSeat() != personal.seat() || table.remainingMillis() <= 0) return false;
+        if (decision == null || !table.timer().hasDecision() || table.actingSeat() != personal.seat() || table.remainingMillis() <= 0) return false;
         var token = decision.token();
         return token.roundId().equals(snapshot.roundId()) && token.seat() == personal.seat()
                 && token.number() > 0 && hasChoice(decision);

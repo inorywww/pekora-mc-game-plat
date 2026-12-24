@@ -23,8 +23,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /** 服务端只订阅当前乘坐或主动查看的桌子，不遍历世界里的所有桌子。 */
 public final class RoomViews {
-    private static final int VIEW_DISTANCE = 8;
-    private static final Map<ServerPlayer, WeakReference<TableBlockEntity>> WATCHING = new WeakHashMap<>();
+    private record Watch(WeakReference<TableBlockEntity> table, WatchTarget target) {}
+    private static final Map<ServerPlayer, Watch> WATCHING = new WeakHashMap<>();
     private record PanelRequest(UUID tableId, Panel panel) {}
     private static final Map<ServerPlayer, PanelRequest> PENDING = new WeakHashMap<>();
 
@@ -39,8 +39,12 @@ public final class RoomViews {
     public static void inspect(ServerPlayer player, TableBlockEntity table) {
         if (table.hasBlockedCorruptSnapshot()) return;
         // 对局进行中，若是本局已绑定的离座参与者右键桌面，按本人绑定自动归位而非进入旁观。
-        if (table.hasActiveMatch()
-                && table.activeSession().filter(s -> s.seatOf(player.getUUID()).isPresent()).isPresent()) {
+        var session = table.activeSession();
+        var target = new WatchTarget(table.tableId(), session.map(s -> s.roundId()));
+        var prior = WATCHING.get(player);
+        var action = target.click(prior != null && prior.table().get() == table ? prior.target() : null,
+                session.filter(s -> s.seatOf(player.getUUID()).isPresent()).isPresent());
+        if (action == WatchTarget.Action.RETURN) {
             if (player.isPassenger() && player.getVehicle() instanceof SeatEntity seat
                     && seat.belongsTo(table) && seat.getFirstPassenger() == player) {
                 MatchPanels.inspect(player, table);
@@ -53,7 +57,9 @@ public final class RoomViews {
             if (!(player.getVehicle() instanceof SeatEntity seat) || !seat.belongsTo(table)
                     || seat.getFirstPassenger() != player) return;
         } else {
-            WATCHING.put(player, new WeakReference<>(table));
+            stopWatching(player);
+            if (action == WatchTarget.Action.STOP) return;
+            WATCHING.put(player, new Watch(new WeakReference<>(table), target));
         }
         // 对局进行中通知对局同步展开，准备阶段则打开准备面板。
         if (table.hasActiveMatch()) {
@@ -74,9 +80,8 @@ public final class RoomViews {
     }
 
     private static void seated(ServerPlayer player, TableBlockEntity table) {
-        // 即使刚才正在旁观同一张桌子，入座也要回到自由视角。
         WATCHING.remove(player);
-        PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
+        PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
     }
 
     /** 未入座玩家主动退出旁观时清除服务端订阅；在座玩家不受影响。 */
@@ -152,23 +157,34 @@ public final class RoomViews {
         } else {
             var reference = WATCHING.get(player);
             if (reference == null) return Optional.empty();
-            table = reference.get();
+            table = reference.table().get();
+            if (table == null || !reference.target().matches(table.tableId(),
+                    table.latestSession().map(s -> s.roundId()), table.hasActiveMatch())) {
+                stopWatching(player);
+                return Optional.empty();
+            }
         }
-        if (table == null || table.isRemoved() || table.getLevel() != player.level() || !player.isAlive()
-                || !table.getBlockPos().closerToCenterThan(player.position(), VIEW_DISTANCE)
+        if (table == null || !player.isAlive()
+                || !WatchTarget.inRange(table.getLevel() == player.level(), !table.isRemoved(),
+                        table.getBlockPos(), player.position())
                 || !player.level().hasChunkAt(table.getBlockPos())
                 || player.level().getBlockEntity(table.getBlockPos()) != table) {
-            WATCHING.remove(player);
+            stopWatching(player);
             return Optional.empty();
         }
         return Optional.of(table);
+    }
+
+    public static boolean watchingMatch(ServerPlayer player) {
+        var watch = WATCHING.get(player);
+        return watch != null && watch.target().round().isPresent();
     }
 
     public static Optional<RoomView> current(ServerPlayer player) {
         var resolved = subscribedTable(player);
         if (resolved.isEmpty()) return Optional.empty();
         var table = resolved.get();
-        if (table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()) return Optional.empty();
+        if (watchingMatch(player) || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()) return Optional.empty();
 
         int mask = 0;
         var chairs = new BlockPos[TableSeats.CAPACITY];

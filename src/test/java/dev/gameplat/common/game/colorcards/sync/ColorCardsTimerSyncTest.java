@@ -90,7 +90,7 @@ public class ColorCardsTimerSyncTest {
         var decision = personal.decision().orElseThrow();
         var selection = new HandSelection();
         assertTrue(selection.toggle(before, decision.playable().get(0)));
-        assertTrue(CardInputMode.showCollapsedHint(before, A));
+        assertTrue(CardInputMode.hasTimedDecision(before, A));
         assertTrue(session.updatePresence(A, Presence.OFFLINE));
         assertFalse(session.takeOverSeat(8, B, "B", true));
         assertFalse(session.takeOverSeat(8, WATCHER, "C", false));
@@ -102,10 +102,10 @@ public class ColorCardsTimerSyncTest {
         selection.sync(old);
         assertFalse(selection.hasSelection());
         assertTrue(old.personal().isEmpty());
-        assertFalse(CardInputMode.showCollapsedHint(old, A));
+        assertFalse(CardInputMode.hasTimedDecision(old, A));
         var inherited = receive(WATCHER);
         assertEquals(personal.hand(), inherited.personal().orElseThrow().hand());
-        assertTrue(CardInputMode.showCollapsedHint(inherited, WATCHER));
+        assertTrue(CardInputMode.hasTimedDecision(inherited, WATCHER));
         assertEquals(before.table().orElseThrow().remainingMillis() - 800,
                 inherited.table().orElseThrow().remainingMillis());
         assertFalse(session.act(A, decision.token(),

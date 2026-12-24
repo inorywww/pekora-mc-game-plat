@@ -31,12 +31,12 @@ public class TabletopLayoutTest {
         for (var side : SIDES) {
             var layout = forFacing(side);
             for (var pile : List.of(layout.stock(), layout.discard())) {
-                for (var point : corners(pile, PileProfile.of(122).height())) {
+                for (var point : corners(pile, PileProfile.of(124).height())) {
                     assertTrue(bounds.contains(point.add(center.getX(), center.getY(), center.getZ())));
                     // HandFanTest 保证手牌区从距桌心 13/16 格处开始。
                     assertTrue(Math.abs(point.x - 0.5) < 13.0 / 16);
                     assertTrue(Math.abs(point.z - 0.5) < 13.0 / 16);
-                    assertEquals(pile.anchor().base().y + PileProfile.of(122).height(), point.y, 1e-6);
+                    assertEquals(pile.anchor().base().y + PileProfile.of(124).height(), point.y, 1e-6);
                 }
             }
         }

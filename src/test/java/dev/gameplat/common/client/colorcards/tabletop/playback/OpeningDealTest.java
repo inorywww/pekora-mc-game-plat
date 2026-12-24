@@ -27,6 +27,10 @@ public class OpeningDealTest {
     private static final UUID WATCHER = new UUID(1, 99);
 
     private static ColorCardsTabletop view(int mask, int first, Phase phase) {
+        return view(mask, first, phase, 124);
+    }
+
+    private static ColorCardsTabletop view(int mask, int first, Phase phase, int size) {
         var hands = new ArrayList<Hand>();
         for (int chair = 0; chair < 4; chair++) {
             if ((mask & (1 << chair)) != 0) {
@@ -34,17 +38,22 @@ public class OpeningDealTest {
             }
         }
         return new ColorCardsTabletop(new UUID(2, 1), new UUID(3, mask), phase,
-                new PublicPiles(121 - 7 * hands.size(), 1, CardKind.DRAW_TWO, -1, CardColor.BLUE, false),
+                new PublicPiles(size - 1 - 7 * hands.size(), 1, CardKind.DRAW_TWO, -1, CardColor.BLUE, false),
                 hands, Optional.of(new PublicTurn(hands.get(first).seat(), true, true, 0, Optional.empty())));
     }
 
     @Test
     public void dealsClockwiseFromEveryStarterWithoutCompressingEmptyChairs() {
+        verifyDeals(122);
+        verifyDeals(124);
+    }
+
+    private void verifyDeals(int size) {
         for (int mask = 0; mask < 16; mask++) {
             int n = Integer.bitCount(mask);
             if (n < 2) continue;
             for (int first = 0; first < n; first++) {
-                var view = view(mask, first, Phase.PLAYING);
+                var view = view(mask, first, Phase.PLAYING, size);
                 var playback = new TabletopPlayback();
                 playback.receive(view, List.of(), START, true);
                 int reveal = (7 * n - 1) * 50 + 250;
@@ -58,16 +67,16 @@ public class OpeningDealTest {
                         assertEquals(hand.count(), scene.stationary(hand, WATCHER).size());
                         assertTrue(scene.stationary(hand, hand.operator().orElseThrow()).isEmpty());
                     }
-                    assertEquals(122, shown);
+                    assertEquals(size, shown);
                     for (var flight : scene.flights()) {
-                        int index = 122 - flight.pileSize();
+                        int index = size - flight.pileSize();
                         assertEquals(view.hands().get((first + index) % n), flight.hand());
                         assertEquals(index / n, flight.slot());
                         assertTrue(flight.face().isEmpty());
                         assertEquals((t - index * 50) / 250f, flight.progress(), 0.00001);
                     }
                     if (t % 50 == 0 && t / 50 < 7 * n) {
-                        assertEquals(121 - t / 50, scene.piles().stockSize());
+                        assertEquals(size - 1 - t / 50, scene.piles().stockSize());
                         assertEquals(0, scene.flights().get(scene.flights().size() - 1).progress(), 0);
                     }
                 }

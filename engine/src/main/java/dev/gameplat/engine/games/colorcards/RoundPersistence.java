@@ -30,16 +30,13 @@ final class RoundPersistence {
         if (save == null) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Snapshot is null");
         }
-        if (save.formatVersion() != ColorCardsSave.FORMAT_VERSION) {
-            throw new SnapshotException(SnapshotException.Reason.UNSUPPORTED_VERSION,
-                    "Unsupported snapshot format version: " + save.formatVersion());
-        }
+        StandardDeck deck = ColorCardsSave.deckForVersion(save.formatVersion());
         if (save.roundId() == null) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Missing roundId");
         }
 
         Map<String, Card> index = new HashMap<>();
-        for (Card card : StandardDeck.cards()) index.put(card.id(), card);
+        for (Card card : deck.contents()) index.put(card.id(), card);
 
         List<Integer> clockwise = new ArrayList<>(save.seats().size());
         Map<Integer, UUID> operators = new HashMap<>();
@@ -71,7 +68,7 @@ final class RoundPersistence {
                         "Lightning slot holds non-lightning card: " + lightningCard.id());
             }
         }
-        CardZones zones = CardZones.restore(random, hands, stock, discards, top, lightningCard);
+        CardZones zones = CardZones.restore(deck, random, hands, stock, discards, top, lightningCard);
 
         TableColors colors;
         DrawPenalty penalty;
@@ -157,6 +154,12 @@ final class RoundPersistence {
                     "Penalty window conflicts with available defenses");
         }
         boolean valid = switch (openKind) {
+            case ADVANCE -> state.pending() == null && expectedResponse == PenaltyResponse.NONE;
+            case RESUME_TURN -> !state.turns.bonus() && state.pending() == null && expectedResponse == PenaltyResponse.NONE
+                    && !state.turns.current().skipped() && state.hasPlay(state.turns.current().seat());
+            case BLOCKED -> !state.turns.bonus() && state.pending() == null && expectedResponse == PenaltyResponse.NONE
+                    && !state.turns.current().skipped() && !state.zones.canDraw()
+                    && !state.hasPlay(state.turns.current().seat());
             case PREPARING -> state.turns.current().number() == 1 && state.turns.clockwise() && !state.turns.bonus()
                     && !state.turns.current().skipped() && state.pending() == null && !state.penalty().active()
                     && state.lightning.power() == 0 && state.top().color() != CardColor.NONE
@@ -203,7 +206,7 @@ final class RoundPersistence {
             }
             // 旧无解窗口在实际恢复时处理，勿在载入暂停桌时提前罚摸。
             case UNDEFENDED_ORDINARY, UNDEFENDED_LIGHTNING -> {}
-            case PREPARING, COLOR, ORDINARY, LIGHTNING -> {}
+            case ADVANCE, RESUME_TURN, BLOCKED, PREPARING, COLOR, ORDINARY, LIGHTNING -> {}
         }
     }
 
@@ -224,7 +227,7 @@ final class RoundPersistence {
                         state.zones.hand(seat).stream().map(Card::id).toList()))
                 .toList();
         return new ColorCardsSave(
-                ColorCardsSave.FORMAT_VERSION,
+                ColorCardsSave.versionForDeck(state.zones.deck),
                 roundId,
                 seatStates,
                 seats.boundHistory(),

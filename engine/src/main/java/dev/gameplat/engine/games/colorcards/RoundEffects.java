@@ -33,7 +33,7 @@ final class RoundEffects {
             Result result = finishHandChange(seat, before);
             if (result != Result.WON) {
                 state.emit(new CardEffect.Shielded(seat, ShieldUse.LIGHTNING));
-                flow.resumeTurn();
+                flow.afterShield();
             }
             return result;
         }
@@ -59,10 +59,12 @@ final class RoundEffects {
             }
             return result;
         }
-        return resolvePlay(seat, last, result);
+        int flight = TurnPacing.PLAY + TurnPacing.INTERVAL * (cards.size() - 1);
+        if (last.kind() == CardKind.CLEAR_COLOR) flight += TurnPacing.clearLead(before - state.zones.handSize(seat));
+        return resolvePlay(seat, last, result, flight);
     }
 
-    private Result resolvePlay(int seat, Card last, Result result) {
+    private Result resolvePlay(int seat, Card last, Result result, int flight) {
         switch (last.kind()) {
             case REVERSE -> {
                 state.turns.reverse();
@@ -73,23 +75,25 @@ final class RoundEffects {
                     state.emit(new CardEffect.BonusGranted(seat));
                 } else if (state.penalty().active()) {
                     sendPenalty(last.kind());
-                } else flow.advance(false);
+                } else flow.advance(false, flight);
             }
             case DRAW_TWO -> startAttack(last.kind());
             // 防御跳过消耗自己的回合，不能再越过下一位响应者。
             case SKIP -> {
                 if (state.penalty().active()) sendPenalty(last.kind());
-                else flow.advance(true);
+                else flow.advance(true, flight);
             }
             case SHIELD -> {
                 state.emit(new CardEffect.Shielded(seat, state.penalty().active() ? ShieldUse.ORDINARY : ShieldUse.ACTIVE));
+                boolean defended = state.penalty().active();
                 state.clearPenalty();
-                flow.advance(false);
+                if (defended) flow.finishSeat(flight + TurnPacing.SHIELD);
+                else flow.advance(false, flight);
             }
-            case NUMBER, CLEAR_COLOR -> flow.advance(false);
+            case NUMBER, CLEAR_COLOR -> flow.advance(false, flight);
             case LIGHTNING -> {
                 state.placeLightning(last);
-                flow.advance(false);
+                flow.advance(false, flight);
             }
             case WILD, WILD_DRAW_FOUR -> {
                 state.awaitColor(seat, last);
@@ -106,7 +110,7 @@ final class RoundEffects {
             startAttack(kind);
             return state.response() == PenaltyResponse.NONE ? Result.PLAYED : Result.EFFECT_PENDING;
         }
-        flow.advance(false);
+        flow.advance(false, 400);
         return Result.PLAYED;
     }
 
@@ -117,7 +121,7 @@ final class RoundEffects {
 
     private void sendPenalty(CardKind via) {
         state.emit(new CardEffect.PenaltySent(state.turns.current().seat(), state.turns.nextSeat(), via, state.penalty().amount()));
-        flow.advance(false);
+        flow.advance(false, via == CardKind.WILD_DRAW_FOUR ? 400 : TurnPacing.PLAY);
     }
 
     private Result finishHandChange(int seat, int before) {

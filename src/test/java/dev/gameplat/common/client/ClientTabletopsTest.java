@@ -179,7 +179,6 @@ public class ClientTabletopsTest {
         assertTrue(ClientColorCards.expanded());
         assertEquals(snapshot, ClientColorCards.current().orElseThrow());
         receive(3, first);
-        ClientColorCards.collapse();
         ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
         assertEquals(first, ClientTabletops.at(WORLD, POS).orElseThrow());
         receive(4, second);

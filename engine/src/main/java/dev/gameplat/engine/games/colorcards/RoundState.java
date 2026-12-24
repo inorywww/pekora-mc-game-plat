@@ -141,9 +141,10 @@ final class RoundState {
         return stalemate || winner.isPresent();
     }
 
-    void drawCards(int seat, int count, DrawObserver.Cause cause) {
+    int drawCards(int seat, int count, DrawObserver.Cause cause) {
         int received = zones.draw(seat, count, eventSink).size();
         draws.received(cause, received, zones.handSize(seat));
+        return received;
     }
 
     void emit(PublicAction.Event event) {

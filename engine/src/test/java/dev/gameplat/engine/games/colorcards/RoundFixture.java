@@ -60,4 +60,42 @@ final class RoundFixture {
         var random = RoundRandom.scripted(42, seats.clockwise(), order, A.seatId(), strikes);
         return prepared(new UUID(1, 1), seats, random, clock);
     }
+
+    // 规则断言需要观察连续事件的最终结果时，逐个走过真实过渡，不跳过 tick。
+    static final class Time implements LongSupplier {
+        long now;
+
+        public long getAsLong() {
+            return now;
+        }
+
+        ColorCardsRound start(List<Member> members, List<String> prefix, String... draws) {
+            return scripted(members, prefix, "red/9/1", List.of(), draws);
+        }
+
+        ColorCardsRound scripted(List<Member> members, List<String> prefix, String opening,
+                                 List<CardColor> strikes, String... draws) {
+            return timed(this, members, prefix, opening, strikes, draws);
+        }
+
+        ColorCardsRound withOpening(List<Member> members, List<String> prefix, String opening, String... draws) {
+            return scripted(members, prefix, opening, List.of(), draws);
+        }
+
+        ColorCardsRound.Result play(ColorCardsRound round, Member actor, String... ids) {
+            var result = RoundFixture.play(round, actor, ids);
+            finish(round);
+            return result;
+        }
+
+        void finish(ColorCardsRound round) {
+            int count = 0;
+            while (round.transitioning()) {
+                if (++count > 256 || round.paused()) throw new AssertionError("Transition did not finish");
+                now += round.remainingMillis();
+                if (!round.tick()) throw new AssertionError("Transition did not advance");
+                round.verifyOwnership();
+            }
+        }
+    }
 }

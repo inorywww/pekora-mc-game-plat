@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.tabletop.animation;
 
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
+import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Cleared;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Played;
 
@@ -13,15 +14,12 @@ import java.util.List;
  */
 public final class ClearAnimation {
     static final int BACK_FLIGHT_MS = 220;
-    static final int CLEAR_FLIGHT_MS = 300;
+    static final int CLEAR_FLIGHT_MS = TurnPacing.PLAY;
 
     private ClearAnimation() {}
 
     static int sweepLead(int totalRemoved) {
-        int extra = Math.max(0, totalRemoved - 1);
-        if (extra == 0) return 0;
-        if (extra == 1) return 80;
-        return Math.min(260, 80 + (extra - 1) * 35);
+        return TurnPacing.clearLead(totalRemoved);
     }
 
     public static int duration(int totalRemoved) {

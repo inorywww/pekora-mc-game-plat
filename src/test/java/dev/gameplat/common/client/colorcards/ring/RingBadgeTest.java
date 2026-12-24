@@ -30,7 +30,7 @@ public class RingBadgeTest {
         assertTrue(badge(1, 8, 0).fresh());
         assertFalse(badge(3, 8, 0).single());
         assertFalse(badge(3, 8, 0).fresh());
-        assertEquals(122, badge(122, 8, 0).count());
+        assertEquals(124, badge(124, 8, 0).count());
     }
 
     @Test

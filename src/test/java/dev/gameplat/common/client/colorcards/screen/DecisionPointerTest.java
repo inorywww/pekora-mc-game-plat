@@ -10,7 +10,7 @@ public class DecisionPointerTest {
     @Test
     public void onlyLeavingFreeLookForVisibleCursorRequestsPlacement() {
         var pointer = new DecisionPointer();
-        assertFalse(pointer.update(POINTER));
+        assertTrue(pointer.update(POINTER));
         assertFalse(pointer.update(FREE_LOOK));
         assertFalse(pointer.update(FREE_LOOK));
         assertTrue(pointer.update(POINTER));

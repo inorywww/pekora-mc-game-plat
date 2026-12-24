@@ -75,6 +75,9 @@ public final class CardMotion {
     private static Endpoint hand(TabletopLayout layout, Hand hand, int slot) {
         var pose = new PoseStack();
         HandFan.forCount(hand.count()).get(slot).apply(pose, layout.hand(hand.chairIndex()));
+        // 飞牌的局部 +Z 是朝上的格纹。抵达扇面时格纹朝桌心，绕牌心翻转以保持两面严丝合缝。
+        pose.translate(0, 0, 2 * HALF_DEPTH);
+        pose.mulPose(Axis.YP.rotationDegrees(180));
         return Endpoint.from(pose, 1, HALF_DEPTH);
     }
 
@@ -87,7 +90,7 @@ public final class CardMotion {
         return Endpoint.from(pose, pile.scale(), HALF_DEPTH);
     }
 
-    /** 正面沿局部 +Z。摸牌始终使用双面牌背，出牌与洗牌在空中绕长轴翻面。 */
+    /** 局部 +Z 在摸牌时为格纹，公开出牌时为牌面，出牌与洗牌在空中绕长轴翻面。 */
     public void apply(PoseStack pose, float progress) {
         if (!Float.isFinite(progress)) throw new IllegalArgumentException("Invalid flight progress");
         float time = Math.max(0, Math.min(1, progress));

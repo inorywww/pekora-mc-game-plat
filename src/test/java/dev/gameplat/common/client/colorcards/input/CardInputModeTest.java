@@ -41,6 +41,7 @@ public class CardInputModeTest {
     private static final Decision NORMAL = new Decision(TOKEN, Set.of(PLAY, DRAW), HAND, true, List.of());
 
     private int acting = 8;
+    private PublicTimer timer = new PublicTimer(1, 30000);
     private long remaining = 30_000;
     private boolean paused;
     private SeatStatus status = SeatStatus.SEATED;
@@ -49,7 +50,7 @@ public class CardInputModeTest {
     private ColorCardsSnapshot snapshot(Decision decision) {
         var table = new Table(new Card(RED, CardKind.NUMBER, 1, 1), new TableColors(RED, RED),
                 80, acting, true, 0, 0, false, remaining, paused,
-                new PublicTimer(1, 30_000L));
+                timer);
         return new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND,
                 List.of(new SeatEntry(8, Optional.of(A), "A", HAND.size(), status)),
                 Optional.of(table), Optional.of(new Personal(8, HAND, Optional.ofNullable(decision))),
@@ -57,27 +58,50 @@ public class CardInputModeTest {
     }
 
     @Test
-    public void collapsedHintRequiresLiveSeatedDecision() {
+    public void onlyInteractiveLayersOwnAScreen() {
+        for (var clock : List.of(PublicTimer.PREPARING, PublicTimer.NONE, timer)) {
+            timer = clock;
+            remaining = clock.durationMillis();
+            assertEquals(Surface.HUD, surface(snapshot(null), A, true, true, false, false));
+            assertEquals(Surface.SCREEN, surface(snapshot(null), A, true, true, false, true));
+            assertEquals(Surface.SCREEN, surface(snapshot(null), A, true, true, true, false));
+        }
+        assertEquals(Surface.SCREEN, surface(snapshot(NORMAL), A, true, true, false, false));
+        timer = PublicTimer.PREPARING;
+        assertEquals(Surface.HUD, surface(snapshot(NORMAL), A, true, true, false, false));
+        timer = new PublicTimer(1, 30000);
+        assertEquals(Surface.NONE, surface(snapshot(NORMAL), A, false, true, false, true));
+        assertEquals(Surface.NONE, surface(snapshot(NORMAL), B, true, true, true, true));
+        assertEquals(Surface.NONE, surface(snapshot(NORMAL), A, true, false, true, true));
+        paused = true;
+        caps = new ManageCaps(true, true, false, List.of(), 9);
+        assertEquals(Surface.SCREEN, surface(snapshot(null), A, true, true, false, false));
+        status = SeatStatus.AWAY;
+        assertEquals(Surface.NONE, surface(snapshot(null), A, true, true, false, true));
+    }
+
+    @Test
+    public void timedActionRequiresLiveSeatedDecision() {
         remaining = 7500;
-        assertTrue(CardInputMode.showCollapsedHint(snapshot(NORMAL), A));
-        assertFalse(CardInputMode.showCollapsedHint(snapshot(NORMAL), B));
-        assertFalse(CardInputMode.showCollapsedHint(snapshot(null), A));
+        assertTrue(CardInputMode.hasTimedDecision(snapshot(NORMAL), A));
+        assertFalse(CardInputMode.hasTimedDecision(snapshot(NORMAL), B));
+        assertFalse(CardInputMode.hasTimedDecision(snapshot(null), A));
         var penalty = new Decision(TOKEN, Set.of(PLAY, ACCEPT_PENALTY), HAND, false, List.of());
-        assertTrue(CardInputMode.showCollapsedHint(snapshot(penalty), A));
+        assertTrue(CardInputMode.hasTimedDecision(snapshot(penalty), A));
         var choose = new Decision(TOKEN, Set.of(CHOOSE_COLOR), List.of(), false, List.of(RED));
-        assertTrue(CardInputMode.showCollapsedHint(snapshot(choose), A));
+        assertTrue(CardInputMode.hasTimedDecision(snapshot(choose), A));
         for (var action : List.of(PASS_BONUS, ACCEPT_LIGHTNING)) {
             var response = new Decision(TOKEN, Set.of(PLAY, action), List.of(SHIELD), false, List.of());
-            assertTrue(CardInputMode.showCollapsedHint(snapshot(response), A));
+            assertTrue(CardInputMode.hasTimedDecision(snapshot(response), A));
         }
         remaining = 0;
-        assertFalse(CardInputMode.showCollapsedHint(snapshot(NORMAL), A));
+        assertFalse(CardInputMode.hasTimedDecision(snapshot(NORMAL), A));
         remaining = 7500;
         paused = true;
-        assertFalse(CardInputMode.showCollapsedHint(snapshot(choose), A));
+        assertFalse(CardInputMode.hasTimedDecision(snapshot(choose), A));
         paused = false;
         status = SeatStatus.AWAY;
-        assertFalse(CardInputMode.showCollapsedHint(snapshot(choose), A));
+        assertFalse(CardInputMode.hasTimedDecision(snapshot(choose), A));
     }
 
     private static void waiting(ColorCardsSnapshot view, UUID viewer) {
@@ -100,6 +124,13 @@ public class CardInputModeTest {
         var watcher = new UUID(538, 5);
         var publicView = ColorCardsSync.project(WORLD, BlockPos.ZERO, session, watcher);
         waiting(publicView, watcher);
+        // 无 Screen 时原版自行处理移动、交互和快捷栏，其他界面前台时连 HUD 也不抢。
+        assertEquals(Surface.HUD, surface(publicView, watcher, false, true, false, false));
+        assertEquals(Surface.SCREEN, surface(publicView, watcher, false, true, false, true));
+        assertEquals(Surface.SCREEN, surface(publicView, watcher, false, true, true, false));
+        assertEquals(Surface.NONE, surface(publicView, watcher, false, false, true, true));
+        assertEquals(Surface.NONE, surface(null, watcher, false, true, false, false));
+        assertFalse(POINTER.allowsCardAction(publicView, watcher));
         assertEquals(POINTER, resolve(publicView, watcher, true, true, false));
     }
 
@@ -229,7 +260,7 @@ public class CardInputModeTest {
         waiting(guest, B);
         assertEquals(POINTER, resolve(guest, B, true, true, false));
         assertFalse(POINTER.allowsCardAction(guest, B));
-        assertFalse(CardInputMode.showCollapsedHint(guest, B));
+        assertFalse(CardInputMode.hasTimedDecision(guest, B));
     }
 
     @Test
@@ -243,9 +274,23 @@ public class CardInputModeTest {
     }
 
     @Test
+    public void coveredUpdatesNeverStealFocusAndReturnUsesOnlyLatestSnapshot() {
+        var idle = snapshot(null);
+        var turn = snapshot(NORMAL);
+        for (var newest : List.of(idle, turn)) {
+            assertEquals(Surface.NONE, surface(newest, A, true, false, true, true));
+            assertEquals(newest == idle ? Surface.HUD : Surface.SCREEN,
+                    surface(newest, A, true, true, false, false));
+        }
+        assertEquals(Surface.NONE, surface(null, A, true, true, true, true));
+        assertEquals(Surface.NONE, surface(turn, A, false, true, false, false));
+    }
+
+    @Test
     public void foregroundTakesPriorityOverDialogsSettlementAndDecision() {
         var result = new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND, List.of(), Optional.empty(),
                 Optional.empty(), Optional.of(new Settlement(ROUND, List.of())), 0, Optional.empty());
+        assertEquals(Surface.SCREEN, surface(result, A, true, true, false, false));
         assertEquals(POINTER, resolve(result, A, true, false, false));
         assertEquals(VANILLA, resolve(result, A, false, true, true));
         assertEquals(VANILLA, resolve(snapshot(NORMAL), A, false, false, true));

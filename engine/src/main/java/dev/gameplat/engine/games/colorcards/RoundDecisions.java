@@ -24,6 +24,7 @@ final class RoundDecisions {
     private final DecisionClock clock;
     private DecisionTimeout timeout;
     private long sequence;
+    private int blocked;
     private Window current;
     private PublicTimer timer = PublicTimer.NONE;
 
@@ -50,7 +51,7 @@ final class RoundDecisions {
         this.sequence = sequence;
         this.timeout = timeout;
         this.current = current;
-        if (current != null) timer = timer.next(timeout);
+        if (current != null && !timeout.transition()) timer = timer.next(timeout);
     }
 
     static RoundDecisions restore(UUID roundId, RoundSeats seats, CardZones zones, LongSupplier clockMillis,
@@ -78,7 +79,12 @@ final class RoundDecisions {
         var timeoutKind = DecisionTimeout.fromKey(open.timeoutKind())
                 .orElseThrow(() -> new SnapshotException(SnapshotException.Reason.CORRUPTED,
                         "Unknown timeout kind: " + open.timeoutKind()));
-        if (open.durationMillis() != timeoutKind.millis) {
+        if (timeoutKind.transition()) {
+            if (!validTransition(timeoutKind, open.durationMillis(), open.blocked(), seats.clockwise().size())
+                    || open.limitMillis() != open.durationMillis()) {
+                throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid turn transition");
+            }
+        } else if (open.blocked() != 0 || open.durationMillis() != timeoutKind.millis) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Decision duration does not match timeout kind");
         }
         // 准备期和旧无解窗口均短于离线宽限，暂停只改变已耗时间，不会缩短上限。
@@ -89,7 +95,9 @@ final class RoundDecisions {
         var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
                 open.elapsedMillis(), open.limitMillis(), open.durationMillis());
         var window = new Window(roundId, open.number(), open.seat());
-        return new RoundDecisions(roundId, seats, zones, clock, sequence, timeoutKind, window);
+        var restored = new RoundDecisions(roundId, seats, zones, clock, sequence, timeoutKind, window);
+        restored.blocked = open.blocked();
+        return restored;
     }
 
     long sequence() {
@@ -100,7 +108,7 @@ final class RoundDecisions {
         if (current == null || timeout == null) return Optional.empty();
         return Optional.of(new ColorCardsSave.OpenDecision(
                 current.number(), current.seat(), timeout.key,
-                clock.elapsedMillis(), clock.limitMillis(), clock.durationMillis()));
+                clock.elapsedMillis(), clock.limitMillis(), clock.durationMillis(), blocked));
     }
 
     Presence presence(int seat) {
@@ -112,17 +120,52 @@ final class RoundDecisions {
     }
 
     Window open(int seat, DecisionTimeout timeout) {
+        if (timeout.transition()) throw new IllegalArgumentException("Missing transition duration");
+        return begin(seat, timeout, timeout.millis, 0);
+    }
+
+    private static boolean validTransition(DecisionTimeout next, long millis, int blocked, int players) {
+        return next.transition() && millis > 0 && millis <= TurnPacing.MAX
+                && (next == DecisionTimeout.BLOCKED ? blocked >= 1 && blocked <= players : blocked == 0);
+    }
+
+    void transition(int seat, DecisionTimeout next, int millis, int consecutiveBlocked) {
+        if (!validTransition(next, millis, consecutiveBlocked, seats.clockwise().size())) {
+            throw new IllegalArgumentException("Invalid transition");
+        }
+        begin(seat, next, millis, consecutiveBlocked);
+    }
+
+    int blocked() {
+        return blocked;
+    }
+
+    int transitionMillis() {
+        // 只同步固定总时长，不逐刻发送剩余时间，也不暴露内部续接点。
+        return transitioning() ? (int) clock.durationMillis() : 0;
+    }
+
+    boolean transitioning() {
+        return current != null && timeout.transition();
+    }
+
+    private Window begin(int seat, DecisionTimeout timeout, long millis, int blocked) {
         if (!seats.clockwise().contains(seat)) throw new IllegalArgumentException("Unknown seat: " + seat);
         if (current != null) throw new IllegalStateException("Decision already open");
         this.timeout = timeout;
-        clock.start(seat, timeout.millis);
-        timer = timer.next(timeout);
-        current = new Window(roundId, ++sequence, seat);
+        this.blocked = blocked;
+        clock.start(seat, millis);
+        // 过渡不签发操作，也不占用下一次公开计时编号。
+        if (!timeout.transition()) {
+            timer = timer.next(timeout);
+            sequence++;
+        }
+        current = new Window(roundId, sequence, seat);
         return current;
     }
 
     PublicTimer publicTimer() {
-        return current == null ? PublicTimer.NONE : timer;
+        return current == null || transitioning() ? PublicTimer.NONE : timer;
     }
 
     long remainingMillis() {
@@ -183,9 +226,9 @@ final class RoundDecisions {
         return current != null && timeout == DecisionTimeout.PREPARING;
     }
 
-    // 准备期只借用暂停、存档和到期机制，内部窗口不向玩家签发操作令牌。
+    // 准备期和过渡只借用暂停、存档和到期机制，内部窗口不向玩家签发操作令牌。
     Optional<Window> current() {
-        return preparing() ? Optional.empty() : Optional.ofNullable(current);
+        return preparing() || transitioning() ? Optional.empty() : Optional.ofNullable(current);
     }
 
     Optional<DecisionTimeout> currentTimeout() {
@@ -204,7 +247,7 @@ final class RoundDecisions {
      */
     Optional<List<Card>> tryAccept(UUID actor, Window request, List<String> ids,
                                    Predicate<List<Card>> legal) {
-        if (current == null || preparing() || paused() || remainingMillis() == 0 || !current.equals(request)
+        if (current == null || preparing() || transitioning() || paused() || remainingMillis() == 0 || !current.equals(request)
                 || !seated(current.seat()) || !seats.controls(actor, current.seat())) {
             return Optional.empty();
         }

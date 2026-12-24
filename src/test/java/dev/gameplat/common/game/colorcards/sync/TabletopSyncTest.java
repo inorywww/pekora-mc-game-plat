@@ -179,7 +179,7 @@ public class TabletopSyncTest {
             assertEquals(session.roundId(), bytes.readUUID());
             assertTrue(bytes.readBoolean());
             assertEquals(ColorCardsTabletop.Phase.PLAYING, bytes.readEnum(ColorCardsTabletop.Phase.class));
-            assertEquals(107, bytes.readVarInt());
+            assertEquals(109, bytes.readVarInt());
             assertEquals(1, bytes.readVarInt());
             assertEquals(CardKind.NUMBER, bytes.readEnum(CardKind.class));
             assertEquals(7, bytes.readByte());
@@ -195,6 +195,7 @@ public class TabletopSyncTest {
             }
             assertEquals(20, bytes.readVarInt());
             assertFalse(bytes.readBoolean()); // 已完成发牌准备
+            assertEquals(0, bytes.readVarInt()); // 不在过渡期
             assertTrue(bytes.readBoolean()); // 顺时针
             assertEquals(0, bytes.readVarInt());
             assertFalse(bytes.readBoolean()); // 无闪电

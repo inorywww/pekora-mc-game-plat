@@ -19,6 +19,7 @@ import java.util.function.Consumer;
 
 /** 只负责实体牌的归属，出牌合法性和效果顺序由对局决定。 */
 final class CardZones {
+    final StandardDeck deck;
     private final RoundRandom random;
     private final Map<Integer, List<Card>> hands = new HashMap<>();
     private final ArrayDeque<Card> stock;
@@ -29,6 +30,7 @@ final class CardZones {
     private Card lightning;
 
     CardZones(RoundRandom random) {
+        deck = StandardDeck.CURRENT;
         this.random = random;
         stock = new ArrayDeque<>(random.initialDeck());
         for (int seat : random.seats()) {
@@ -36,9 +38,10 @@ final class CardZones {
         }
     }
 
-    private CardZones(RoundRandom random, Map<Integer, List<Card>> hands, List<Card> stock,
+    private CardZones(StandardDeck deck, RoundRandom random, Map<Integer, List<Card>> hands, List<Card> stock,
                       List<Card> discards, Card top, Card lightning) {
         this.random = random;
+        this.deck = deck;
         this.stock = new ArrayDeque<>(stock);
         this.discards.addAll(discards);
         this.top = top;
@@ -48,12 +51,12 @@ final class CardZones {
         }
     }
 
-    static CardZones restore(RoundRandom random, Map<Integer, List<Card>> hands, List<Card> stock,
+    static CardZones restore(StandardDeck deck, RoundRandom random, Map<Integer, List<Card>> hands, List<Card> stock,
                              List<Card> discards, Card top, Card lightning) throws SnapshotException {
         if (top == null) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Missing top card");
         }
-        CardZones zones = new CardZones(random, hands, stock, discards, top, lightning);
+        CardZones zones = new CardZones(deck, random, hands, stock, discards, top, lightning);
         try {
             zones.verifyOwnership();
         } catch (IllegalStateException ex) {
@@ -218,7 +221,7 @@ final class CardZones {
         if (lightning != null) all.add(lightning);
 
         Set<String> missing = new HashSet<>();
-        StandardDeck.cards().forEach(card -> missing.add(card.id()));
+        deck.contents().forEach(card -> missing.add(card.id()));
         for (Card card : all) {
             if (!missing.remove(card.id())) {
                 throw new IllegalStateException("Duplicate or unknown card: " + card.id());

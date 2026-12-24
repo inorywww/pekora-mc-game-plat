@@ -21,7 +21,7 @@ public class CardZonesTest {
     @Test
     public void drawsFiveThenSevenWithoutRecyclingTop() {
         zones.verifyOwnership();
-        zones.draw(3, 117);
+        zones.draw(3, deck.size() - 5);
         for (Card card : deck.subList(0, 8)) {
             zones.beginPlay(3, List.of(card));
             zones.settleOnTop(card);
@@ -31,7 +31,7 @@ public class CardZonesTest {
         List<Card> drawn = zones.draw(1, 12, events::add);
         assertEquals(List.of(new PublicAction.Drew(1, 5), new PublicAction.Recycled(7),
                 new PublicAction.Drew(1, 7)), events);
-        assertEquals(deck.subList(117, 122), drawn.subList(0, 5));
+        assertEquals(deck.subList(deck.size() - 5, deck.size()), drawn.subList(0, 5));
         assertEquals(new HashSet<>(deck.subList(0, 7)), new HashSet<>(drawn.subList(5, 12)));
         assertEquals(drawn, zones.hand(1));
         assertEquals(deck.get(7), zones.top().orElseThrow());
@@ -41,7 +41,7 @@ public class CardZonesTest {
 
     @Test
     public void shortDrawExcludesPendingCardsAndActiveLightning() {
-        List<Card> hand = zones.draw(3, 122);
+        List<Card> hand = zones.draw(3, deck.size());
         Card bolt = find(hand, CardKind.LIGHTNING);
         Card clear = find(hand, CardKind.CLEAR_COLOR);
         Card number = hand.stream().filter(c -> c.kind() == CardKind.NUMBER && c.color() == clear.color())
@@ -75,7 +75,7 @@ public class CardZonesTest {
 
     @Test
     public void exactDrawWaitsForNextRequestAndRecyclesTheWholeDiscardPool() {
-        zones.draw(3, 121);
+        zones.draw(3, deck.size() - 1);
         for (Card card : deck.subList(0, 5)) {
             zones.beginPlay(3, List.of(card));
             zones.settleOnTop(card);
@@ -111,8 +111,9 @@ public class CardZonesTest {
 
     @Test
     public void secondLightningCannotReplaceActiveCard() {
-        List<Card> bolts = zones.draw(3, 122).stream().filter(c -> c.kind() == CardKind.LIGHTNING).toList();
-        zones.beginPlay(3, bolts);
+        List<Card> bolts = zones.draw(3, deck.size()).stream().filter(c -> c.kind() == CardKind.LIGHTNING).toList();
+        assertEquals(4, bolts.size());
+        zones.beginPlay(3, bolts.subList(0, 2));
         zones.placeLightning(bolts.get(0));
         assertThrows(IllegalStateException.class, () -> zones.placeLightning(bolts.get(1)));
         assertEquals(bolts.get(0), zones.lightning().orElseThrow());
@@ -124,14 +125,14 @@ public class CardZonesTest {
 
     @Test
     public void repeatedRecyclingNeverLosesOrDuplicatesCards() {
-        zones.draw(3, 122);
+        zones.draw(3, deck.size());
         for (int i = 0; i < 20; i++) {
             int seat = i % 2 == 0 ? 3 : 1;
             for (Card card : zones.hand(seat)) {
                 zones.beginPlay(seat, List.of(card));
                 zones.settleOnTop(card);
             }
-            assertEquals(121, zones.draw(seat == 3 ? 1 : 3, 122).size());
+            assertEquals(deck.size() - 1, zones.draw(seat == 3 ? 1 : 3, deck.size()).size());
             zones.verifyOwnership();
         }
     }

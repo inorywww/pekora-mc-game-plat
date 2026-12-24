@@ -16,6 +16,7 @@ import static org.junit.Assert.*;
 
 /** 同一组固定牌序对照个人视图、实际出牌和存档窗口，避免三条路径各自定义反制规则。 */
 public class ResponseOptionsTest {
+    private final RoundFixture.Time time = new RoundFixture.Time();
     private static final String TWO = "red/draw_two/1";
     private static final String SHIELD = "none/shield/1";
     private static final String REVERSE = "red/reverse/1";
@@ -27,40 +28,40 @@ public class ResponseOptionsTest {
     @Test
     public void ordinaryDefensesMatchTheWindowBeforeAndAfterRestore() throws Exception {
         // A 的七张手牌在奇数位置，B 的七张在偶数位置（从 1 开始）。
-        var round = timed(() -> 0L, List.of(A, B), List.of(
+        var round = timed(time, List.of(A, B), List.of(
                 TWO, REVERSE, "blue/reverse/2", SKIP_RED, "red/2/1", BLUE_TWO, "red/3/1", FOUR,
                 "red/4/1", SHIELD, "red/5/1", "blue/reverse/1", "red/6/1", "green/skip/1"),
                 "red/9/1", List.of());
-        assertEquals(EFFECT_PENDING, play(round, A, TWO));
+        assertEquals(EFFECT_PENDING, time.play(round, A, TWO));
         assertWindow(round, B, ACCEPT_PENALTY, "ordinary", 15_000L,
                 List.of(REVERSE, SKIP_RED, BLUE_TWO, FOUR, SHIELD));
-        assertEquals(REJECTED, play(round, B, "blue/reverse/1"));
-        assertEquals(REJECTED, play(round, B, "green/skip/1"));
-        assertEquals(REJECTED, play(round, B, REVERSE, SKIP_RED));
-        assertEquals(EFFECT_PENDING, play(round, B, BLUE_TWO));
+        assertEquals(REJECTED, time.play(round, B, "blue/reverse/1"));
+        assertEquals(REJECTED, time.play(round, B, "green/skip/1"));
+        assertEquals(REJECTED, time.play(round, B, REVERSE, SKIP_RED));
+        assertEquals(EFFECT_PENDING, time.play(round, B, BLUE_TWO));
         assertEquals(4, round.penaltyAmount());
     }
 
     @Test
     public void lightningOnlyAllowsShieldThenRechecksTheSameHand() throws Exception {
-        var round = timed(() -> 0L, List.of(A, B), List.of(
+        var round = timed(time, List.of(A, B), List.of(
                 BOLT, TWO, SHIELD, "blue/1/1", REVERSE, "blue/2/1", BLUE_TWO),
                 "red/9/1", List.of(GREEN, RED));
-        assertEquals(PLAYED, play(round, A, BOLT));
-        assertEquals(EFFECT_PENDING, play(round, B, TWO));
+        assertEquals(PLAYED, time.play(round, A, BOLT));
+        assertEquals(EFFECT_PENDING, time.play(round, B, TWO));
         assertWindow(round, A, ACCEPT_LIGHTNING, "lightning", 10_000L, List.of(SHIELD));
-        assertEquals(REJECTED, play(round, A, REVERSE));
-        assertEquals(PLAYED, play(round, A, SHIELD));
+        assertEquals(REJECTED, time.play(round, A, REVERSE));
+        assertEquals(PLAYED, time.play(round, A, SHIELD));
         assertWindow(round, A, ACCEPT_PENALTY, "ordinary", 15_000L, List.of(REVERSE, BLUE_TWO));
     }
 
     @Test
     public void twoUndefendedPenaltiesOpenOnlyTheNextNormalTurn() {
-        var round = timed(() -> 0L, List.of(A, B), List.of(BOLT, TWO),
+        var round = timed(time, List.of(A, B), List.of(BOLT, TWO),
                 "red/9/1", List.of(GREEN, RED), "blue/7/1", "green/7/1", "yellow/7/1");
-        assertEquals(PLAYED, play(round, A, BOLT));
+        assertEquals(PLAYED, time.play(round, A, BOLT));
         var before = round.current().orElseThrow();
-        assertEquals(PLAYED, play(round, B, TWO));
+        assertEquals(PLAYED, time.play(round, B, TWO));
         assertEquals(before.number() + 1, round.current().orElseThrow().number());
         assertEquals(30_000L, round.remainingMillis());
         assertEquals(0, round.lightningPower());

@@ -2,6 +2,7 @@ package dev.gameplat.forge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
 import dev.gameplat.common.client.colorcards.input.CardShortcut;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.forge.GamePlat;
@@ -26,13 +27,15 @@ public final class CardKeyRegistration {
         @Override
         public boolean isActive() {
             var mc = Minecraft.getInstance();
-            return mc.screen instanceof ColorCardsScreen && mc.isWindowActive() && mc.getOverlay() == null
+            boolean waiting = mc.screen == null && RoomClientEvents.cardSurface(mc) == Surface.HUD;
+            return (waiting || mc.screen instanceof ColorCardsScreen) && mc.isWindowActive() && mc.getOverlay() == null
                     && ClientColorCards.expanded() && ClientColorCards.hasActiveMatch();
         }
 
         @Override
         public boolean conflicts(IKeyConflictContext other) {
-            return other == this || other == KeyConflictContext.GUI || other == KeyConflictContext.UNIVERSAL;
+            return other == this || other == KeyConflictContext.GUI
+                    || other == KeyConflictContext.IN_GAME || other == KeyConflictContext.UNIVERSAL;
         }
     };
 

@@ -9,6 +9,7 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.*;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
@@ -244,7 +245,7 @@ final class SceneProjection {
         if (index < 0) return false;
         var hand = hands.get(index);
         int count = hand.count() + delta;
-        if (count < 0 || count > 122) return false;
+        if (count < 0 || count > StandardDeck.SIZE) return false;
         hands.set(index, withCount(hand, count));
         return true;
     }

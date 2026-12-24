@@ -1,6 +1,8 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.client.colorcards.hand.HandArrival;
+import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
+import dev.gameplat.common.client.colorcards.screen.SpectatorNotice;
 import dev.gameplat.common.client.colorcards.input.SubmissionTracker;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.request.CardRefresh;
@@ -22,9 +24,25 @@ import java.util.UUID;
 
 /** 客户端主线程持有的单桌四色牌视图缓存。结算允许各自关闭，开新局自动清旧结算。 */
 public final class ClientColorCards {
+    private static final MatchDisplay DISPLAY = new MatchDisplay();
+
+    public static MatchDisplay display() {
+        return DISPLAY;
+    }
+
     private static final HandArrival HAND_ARRIVAL = new HandArrival();
     private static Optional<ColorCardsSnapshot> current = Optional.empty();
+    private static SpectatorNotice notice;
     private static long receivedAt;
+
+    public static Optional<SpectatorNotice> notice(long now) {
+        if (notice != null && notice.opacity(now) <= 0) notice = null;
+        return Optional.ofNullable(notice);
+    }
+
+    public static void clearNotice() {
+        notice = null;
+    }
     private static boolean expanded;
     private static SubmissionTracker submissions = new SubmissionTracker();
     private static long lastSequence;
@@ -40,7 +58,7 @@ public final class ClientColorCards {
         return current;
     }
 
-    // 接收时校准，收起面板和打开背包都不改变计时起点。
+    // 接收时校准，HUD 和背包切换都不改变计时起点。
     public static Optional<TurnProgress> progress(long nowMillis) {
         return current.flatMap(ColorCardsSnapshot::table)
                 .flatMap(table -> TurnProgress.sample(table, receivedAt, nowMillis));
@@ -52,11 +70,6 @@ public final class ClientColorCards {
 
     public static boolean expanded() {
         return expanded;
-    }
-
-    /** 主动收起对局界面但保留座位与对局快照，右键桌面可重新展开。 */
-    public static void collapse() {
-        expanded = false;
     }
 
     /** 各自关闭当前局结算界面回房间，不等待其他人，下一局开始自动覆盖。 */
@@ -71,7 +84,7 @@ public final class ClientColorCards {
                 .isPresent();
     }
 
-    // 收起界面、切去背包和倒计时刷新都不是新决策。只保留最近一次提交，不缓存手牌。
+    // 切到 HUD、切去背包和倒计时刷新都不是新决策。只保留最近一次提交，不缓存手牌。
     public static boolean beginSubmission(UUID tableId, Token token) {
         return begin(tableId, token) != 0;
     }
@@ -119,6 +132,14 @@ public final class ClientColorCards {
         if (delivery.sequence() > lastSequence) {
             lastSequence = delivery.sequence();
             var update = delivery.update();
+            if (update.result().isPresent()) {
+                var result = update.result().get();
+                if (expanded && result.follows(current.orElse(null))) {
+                    replace(Optional.empty(), Panel.CLOSE, now);
+                    notice = new SpectatorNotice(result, now);
+                }
+                return;
+            }
             // 退订往返期间仍可能收到最后一帧或结算。保留序号水位，重新右键或接替成功立即放行。
             if (leavingTable != null && update.panel() == Panel.KEEP && update.snapshot()
                     .filter(s -> leavingTable.equals(s.tableId()) && s.personal().isEmpty()).isPresent()) return;
@@ -134,6 +155,7 @@ public final class ClientColorCards {
     }
 
     public static void unload(ResourceLocation dimension) {
+        if (notice != null && notice.result().dimension().equals(dimension)) clearNotice();
         // 换维度保留同连接的结算去重和请求水位，但立即释放私牌与动画。
         if (current.filter(s -> s.dimension().equals(dimension)).isPresent()) {
             replace(Optional.empty(), Panel.CLOSE);
@@ -175,8 +197,10 @@ public final class ClientColorCards {
     }
 
     private static void replace(Optional<ColorCardsSnapshot> next, Panel panel, long nowMillis, boolean earlyPenalty) {
+        clearNotice();
         submissions.sync(next.orElse(null), nowMillis);
         if (next.isEmpty()) {
+            DISPLAY.sync(null, false);
             current = Optional.empty();
             expanded = false;
             announcementUntil = 0;
@@ -201,9 +225,14 @@ public final class ClientColorCards {
             expanded = switch (panel) {
                 case OPEN -> true;
                 case CLOSE -> false;
-                case KEEP -> sameTable && expanded;
+                // 归位或接替后的第一份私人快照就能恢复。失去席位时不能自动变成主动旁观。
+                case KEEP -> snapshot.personal().isPresent()
+                        || (sameRound && expanded && current.orElseThrow().personal().isEmpty());
             };
         }
+        boolean sameSeat = sameRound && snapshot.personal().isPresent() && current.orElseThrow().personal()
+                .filter(p -> p.seat() == snapshot.personal().orElseThrow().seat()).isPresent();
+        DISPLAY.sync(snapshot, sameSeat);
         current = next;
         receivedAt = nowMillis;
         HAND_ARRIVAL.sync(snapshot, nowMillis, ClientTabletops.landings(snapshot).orElse(null), earlyPenalty);

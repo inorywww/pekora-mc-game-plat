@@ -10,7 +10,7 @@ public record CardDelivery(long sequence, long attempt, Result result, ColorCard
         if (sequence <= 0 || attempt < 0 || (result == Result.UPDATE) != (attempt == 0)) {
             throw new IllegalArgumentException("Invalid delivery header");
         }
-        if (attempt > 0 && update.panel() == ColorCardsUpdate.Panel.OPEN) {
+        if (attempt > 0 && (update.panel() == ColorCardsUpdate.Panel.OPEN || update.result().isPresent())) {
             throw new IllegalArgumentException("Reply cannot open a panel");
         }
     }
