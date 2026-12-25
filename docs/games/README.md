@@ -5,6 +5,6 @@
 | 游戏 | 状态 | 人数与目标 | 常用入口 |
 | --- | --- | --- | --- |
 | [四色牌](color_cards/README.md) | 已可玩，维护中 | 2～4 人，个人先出完获胜 | [规则](color_cards/rules.md) · [操作](color_cards/play.md) · [计划与验收](color_cards/README.md#计划与验收) |
-| [斗地主](doudizhu/README.md) | 开发中，尚不能开局 | 3 人，地主对两名农民，任一人出完则其阵营获胜 | [规则](doudizhu/rules.md) · [操作](doudizhu/interaction.md) · [美术](doudizhu/assets.md) · [设计清单](doudizhu/README.md) · [计划](doudizhu/plan.md) |
+| [斗地主](doudizhu/README.md) | 三人联机可试玩 | 3 人，地主对两名农民，任一人出完则其阵营获胜 | [规则](doudizhu/rules.md) · [操作](doudizhu/interaction.md) · [美术](doudizhu/assets.md) · [设计清单](doudizhu/README.md) · [计划](doudizhu/plan.md) |
 
 每个游戏目录以游戏 ID 命名。README 提供该游戏的讨论进度与导航，rules.md 只写已经确认的玩法。计划、实现细节、素材和验收随实际需要拆分。共用规则只在公共文档维护。

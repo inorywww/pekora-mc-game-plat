@@ -77,7 +77,7 @@ python3 -B scripts/lan/candidate/publish.py
 
 ### 开发客户端语言
 
-项目试玩使用简体中文。普通开发、固定试玩、自动化和双人客户端分别读取 `run/client`、`run/play`、`run/automation`、`run/pair/a`、`run/pair/b` 下的 `options.txt`。本机配置不入库。新环境可在游戏的「选项 → 语言」中选择简体中文，或在关闭客户端后将对应文件的语言行设为 `lang:zh_cn`。发布模组跟随玩家的语言设置。
+项目试玩使用简体中文。普通开发、固定试玩、自动化和双人客户端分别读取 `run/client`、`run/play`、`run/automation`、`run/pair/a`、`run/pair/b` 下的 `options.txt`。本机配置不入库。新环境可在游戏的「选项 → 语言」中选择简体中文，或在关闭客户端后将对应文件的语言行设为 `lang:zh_cn`。[三人入口](#本机三人联机测试)在启动前写入该语言行，保留其他已有选项。发布模组跟随玩家的语言设置。
 
 ### 本机双人联机测试
 
@@ -92,6 +92,29 @@ python3 -B scripts/lan/candidate/publish.py
 等服务端显示 `Done` 再启动客户端，A 进入世界后再开 B。客户端以 `TableA`、`TableB` 自动连接 `127.0.0.1:25566`。双人测试客户端会在连接界面第 60 个游戏刻检查本机登录状态。若仍在握手且收包统计为零，会在原连接上请求读取一次，不自动重连。辅助类位于 `src/pair/java`，只随 `-Ppair` 编译，不打入发布包。若仍超时，确认服务端在运行后可手动直连同一地址。在服务端输入 `list` 应同时看到两人。结束时分别退出客户端，并在服务端输入 `stop`。每个角色只开一个实例，不能与 `-Pplay` 或 `-Pautomation` 混用。
 
 三个目录分别为 `run/pair/server`、`run/pair/a`、`run/pair/b`。首次启动测试服时，若本项目 `run/server/eula.txt` 已由本人接受，则复用该文件的副本；否则需自行阅读并确认。测试服使用独立的创造模式世界和本地开发身份，不验证正版账号，仅允许在本机使用，不要对外开放或转发端口。普通开发服和固定试玩世界不使用这套配置。
+
+### 本机三人联机测试
+
+先退出本机双人测试服和客户端。两套流程共用 `127.0.0.1:25566`，不要同时开服。下列四条命令各用一个终端。等服务端显示 `Done` 再开 A，A 进服后再依次开 B、C。首次生成映射或编译时先等待完成，避免多个 Gradle 进程同时构建。
+
+```sh
+./scripts/gradle17 --offline -Ptrio -Ppair=server runServer
+./scripts/gradle17 --offline -Ptrio -Ppair=a runClient
+./scripts/gradle17 --offline -Ptrio -Ppair=b runClient
+./scripts/gradle17 --offline -Ptrio -Ppair=c runClient
+```
+
+服务端使用 `run/trio/server`，TableA、TableB、TableC 各用 `run/trio/a`、`b`、`c`。首次沿用本项目已确认的 EULA，缺少时由用户自行决定。服务端只允许本机离线连接，容量 3，关闭 Forge 局域网公告、RCON 和查询。每个游戏进程限制到 2 个逻辑处理器和 1 GiB Java 堆。新客户端初始视距 4、30 FPS。可在服务端控制台用 `list` 核对三名玩家。
+
+手动试玩时从创造栏放置斗地主牌桌及通用桌游椅，任选三边入座。两人准备，房主开局。结束时依次退出三个客户端，在服务端控制台输入 `stop`，等待保存完成。普通开发服、双人存档、固定试玩和单人自动化世界各自独立。
+
+#### 三端自动回归
+
+给上述四条命令都加上同一个 `-PtrioTest=smoke1`。每轮完整测试换一个新名字，重启续局时使用同一名字。名字限 1～32 个英文字母、数字、下划线或连字符，仅写 `-PtrioTest` 时默认 `default`。专用目录为 `run/trio/<角色>/automation-smoke1`，四份日志各在 `logs/latest.log`。只接受脚本新建并标记的测试世界，保留原有手动试玩世界。驱动在 `src/pair/trioTest/java`，只有该模式编译，发行 JAR 排除 `dev/gameplat/devpair/`。
+
+1. 等服务端打印 `[TRIO] FIXTURE_READY`，再依次启动 A、B、C。测试服放置桌椅并安排三人出生位置。三台客户端实际右键入座、准备和开局。A 占用物理椅位 3，B、C 使用 0 和 1。首局由地主按同点牌领出，有解者主动过牌。核对三端各自的 `SETTLED`、局标识和零和分数。
+2. 原桌重开后 C 主动断开并重连，验证归位、手牌和逻辑席。三端随后全部离线，等待服务端出现 `[TRIO] RESTART_READY`。在服务端输入 `stop`，保留三个断开画面。日志中的 `CHECKPOINT` 记录桌标识、局标识、暂停阶段、剩余毫秒和已出牌数量。
+3. 待服务端保存退出后，重跑原服务端命令。看到 `[TRIO] RESTORED_PAUSED` 后三端自动重连，三人归位后各端验证原席和本人手牌。看到服务端 `[TRIO] PASS` 与三个客户端的 `RESUMED`、`EXIT` 后，待客户端退出再用 `stop` 正常停服。标记文件仅协调本机进程，不传输手牌或代替游戏消息。自动化结果与[三人手动试玩](../games/doudizhu/plan.md#第四组-三人联机可玩)分开记录。
 
 ### 固定试玩与热更新
 

@@ -10,6 +10,7 @@ import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,7 +42,15 @@ public final class RoomViews {
     public static void inspect(ServerPlayer player, TableBlockEntity table) {
         if (table.hasBlockedCorruptSnapshot()) return;
         // 对局进行中，若是本局已绑定的离座参与者右键桌面，按本人绑定自动归位而非进入旁观。
-        var session = table.activeSession();
+        var session = table.activeSeats();
+        if (Doudizhu.GAME.equals(table.game()) && session.isPresent()) {
+            if (!player.isPassenger() && session.get().seatOf(player.getUUID()).isPresent()) {
+                CHAIRS.tryReturnToMatchSeat(player, table);
+            } else {
+                PokerPanels.inspect(player, table);
+            }
+            return;
+        }
         var target = new WatchTarget(table.tableId(), session.map(s -> s.roundId()));
         var prior = WATCHING.get(player);
         var action = target.click(prior != null && prior.table().get() == table ? prior.target() : null,
@@ -75,7 +84,7 @@ public final class RoomViews {
     public static void returnedToMatch(ServerPlayer player, TableBlockEntity table) {
         WATCHING.remove(player);
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
-        MatchPanels.inspect(player, table);
+        if (ColorCards.GAME.equals(table.game())) MatchPanels.inspect(player, table);
     }
 
     public static boolean seatReplacement(ServerPlayer player, TableBlockEntity table, int chairIndex) {
@@ -120,7 +129,7 @@ public final class RoomViews {
     public static void handleStart(ServerPlayer player, StartRequest request) {
         if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)) return;
         var table = seat.table();
-        if (table == null || !ColorCards.GAME.equals(table.game())
+        if (table == null || !canStart(table.game())
                 || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()
                 || !table.tableId().equals(request.tableId())) return;
         // 从实际乘坐重新投影，校验本桌全部物理席位，不能只按旧视图里的房主身份放行。
@@ -142,12 +151,14 @@ public final class RoomViews {
         }
 
         if (!table.room().requestStart(player.getUUID(), request.revision())) return;
-        table.startColorCards(names, ThreadLocalRandom.current().nextLong());
+        long seed = ThreadLocalRandom.current().nextLong();
+        if (Doudizhu.GAME.equals(table.game())) table.startDoudizhu(names, seed);
+        else table.startColorCards(names, seed);
         // 服务端确认开局后收起全员准备面板，直接通知对局通道展开。
         for (var participant : seatedPlayers) {
             PENDING.put(participant, new PanelRequest(table.tableId(), Panel.CLOSE));
         }
-        MatchPanels.onMatchStarted(table, seatedPlayers);
+        if (ColorCards.GAME.equals(table.game())) MatchPanels.onMatchStarted(table, seatedPlayers);
     }
 
     /** 供准备面板和对局同步共用的桌子订阅入口，保持同一套距离与有效性校验。 */
@@ -184,9 +195,12 @@ public final class RoomViews {
         return watch != null && watch.target().round().isPresent();
     }
 
-    // 房间可以准备，直到对应会话接入前都不签发开局序号。
+    private static boolean canStart(GameDefinition game) {
+        return ColorCards.GAME.equals(game) || Doudizhu.GAME.equals(game);
+    }
+
     static RoomView.Action hostAction(GameDefinition game, GameRoom room, UUID player) {
-        if (!ColorCards.GAME.equals(game) || room.checkStart(player) != GameRoom.StartCheck.ALLOWED) {
+        if (!canStart(game) || room.checkStart(player) != GameRoom.StartCheck.ALLOWED) {
             return RoomView.Action.NONE;
         }
         return room.startAccepted() ? RoomView.Action.START_ACCEPTED : RoomView.Action.START;

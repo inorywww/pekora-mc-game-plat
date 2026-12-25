@@ -1,6 +1,6 @@
 package dev.gameplat.common.game.colorcards.session;
 
-import dev.gameplat.common.game.colorcards.persistence.TableMatchStorage;
+import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.common.game.colorcards.stats.AccountingFixture;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;

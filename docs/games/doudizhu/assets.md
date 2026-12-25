@@ -13,8 +13,15 @@
 资源包根目录为 `assets/pekora_game_plat/`。下列映射用于第一组基础版本，后续沿用标识。
 
 - [专属桌](../../../src/main/resources/assets/pekora_game_plat/models/block/doudizhu_table.json)沿用项目原创 3×3 切角几何、15/16 格桌面和四向旋转。模型引用原版 `minecraft:block/oak_planks` 与 `minecraft:block/light_blue_wool`，不分发原版图片。物品继承方块模型。覆盖 `models/block/doudizhu_table.json` 的 `wood`、`surface` 可单独换材质。若覆盖父模型的几何，两桌都会受影响。
-- [PokerFace](../../../src/main/java/dev/gameplat/common/client/doudizhu/PokerFace.java)按 `textures/gui/doudizhu/cards/<牌 ID>.png` 查询独立整牌图，例如 `hearts_10.png`、`big_joker.png`。尚未内置 PNG 或固定正式分辨率。无覆盖图时返回项目内定义的红黑文字、点数和花色，双王使用中英文译名。字符由游戏字体提供，无外部图像或字体文件。绘制接入留到第四组。
+- [PokerFace](../../../src/main/java/dev/gameplat/common/client/doudizhu/PokerFace.java)按 `textures/gui/doudizhu/cards/<牌 ID>.png` 查询独立整牌图，例如 `hearts_10.png`、`big_joker.png`。尚未内置 PNG 或固定正式分辨率。无覆盖图时返回项目内定义的红黑文字、点数和花色，双王使用中英文译名。字符由游戏字体提供，无外部图像或字体文件。
 - 移除覆盖并按 F3 + T 重载，恢复内置模型和缺图回退。自动测试仅模拟资源查询与缓存清除，实机重载和视觉效果待验。
+
+## 第四组基础桌面与界面
+
+- [DoudizhuRenderer](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java)按桌面正面和四向椅位布置三个出牌区。每张牌约 0.124 × 0.192 格，超过十张时暂分两排，桌心保留三张底牌。只读公开桌面，暗底用三个蓝色矩形代替，公开后才查询真实牌面。缺图时用游戏字体和原版 `minecraft:textures/block/white_concrete.png` 着色，不分发原版纹理。
+- [MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)显示本人手牌、跟牌目标、身份和时限。[MatchLayout](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)统一绘制位置和点选边界。手牌 32×46、目标牌 18×27、底牌 21×31，均为 GUI 单位。整牌图按区域缩放，建议使用约 2:3 的纵向图，并让点数与花色靠近左上角。320×240 窗口展示 20 张手牌时，每张至少露出左侧 14 单位。选中上移 8 单位并加金边。本人决策时限按服务端剩余秒数绘制手牌下方的进度条。
+- [DoudizhuScreen](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuScreen.java)的按钮、确认框和结算复用[田园界面素材](../color_cards/assets/ui.md#界面贴图与回退)，缺图时使用内置底色和边框。翻译键为 `gui.pekora_game_plat.doudizhu.*`。选中描边、计时条与暗底色块均由项目代码绘制，未引入外部素材。手牌、目标和世界牌面共用第一组的独立 PNG 覆盖路径与重载方式。
+- 本组只支持逐张点选。正式牌背、扇形手牌、圆环、拖选和长组合重叠留在第五组，音效与动画留在第六组。小窗口、长组合辨识、不同资源包与实际操作感受仍需试玩确认。
 
 ## 8-F.1 桌椅与配色
 

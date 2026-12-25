@@ -174,7 +174,7 @@ public class BiddingTest {
             assertEquals(1, round.bidMultiplier());
             assertEquals(Map.of(13, false, 4, false, 8, false), round.doubles());
             assertTrue(round.chosenSeats().isEmpty());
-            phase(round, Phase.LEAD, 30_000);
+            phase(round, Phase.LEAD, 45_000);
             only(round, landlord, Set.of(PLAY));
         }
         assertEquals(Set.copyOf(SEATS.counterclockwise()), starters);
@@ -224,7 +224,7 @@ public class BiddingTest {
             assertEquals(timeout ? Set.of(8, 4) : result.keySet(), round.chosenSeats());
             assertEquals(result, round.doubles());
             show(round, Phase.SHOW_DOUBLES, 1_500);
-            phase(round, Phase.LEAD, 30_000);
+            phase(round, Phase.LEAD, 45_000);
             assertEquals(result, round.doubles());
             only(round, round.landlord().orElseThrow(), Set.of(PLAY));
         }

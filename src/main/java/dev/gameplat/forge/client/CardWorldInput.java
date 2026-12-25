@@ -9,6 +9,7 @@ import dev.gameplat.common.client.colorcards.input.TableRecenter;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.forge.GamePlat;
+import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -73,6 +74,7 @@ public final class CardWorldInput {
     @SubscribeEvent
     public static void closing(ScreenEvent.Closing event) {
         if (event.getScreen() instanceof ColorCardsScreen screen) HANDOFF.lastClick = screen.lastLeftClick();
+        else if (event.getScreen() instanceof DoudizhuScreen poker) HANDOFF.lastClick = poker.lastLeftClick();
         else if (!(event.getScreen() instanceof RoomPanelScreen)) return;
         // 原版重新抓取鼠标时可能按物理键恢复键盘绑定的攻击/使用，持续拦至松开。
         var mc = Minecraft.getInstance();

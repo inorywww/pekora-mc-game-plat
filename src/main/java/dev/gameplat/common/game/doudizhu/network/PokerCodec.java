@@ -1,0 +1,142 @@
+package dev.gameplat.common.game.doudizhu.network;
+
+import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
+import dev.gameplat.engine.games.doudizhu.round.Action;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/** 公开桌面与私人视图各走独立的消息，公开编码入口无法取得任何手牌。 */
+public final class PokerCodec {
+    private PokerCodec() {}
+
+    static void cards(FriendlyByteBuf out, List<PokerCard> cards) {
+        out.writeVarInt(cards.size());
+        for (var card : cards) out.writeUtf(card.id(), 24);
+    }
+
+    static List<PokerCard> cards(FriendlyByteBuf in) {
+        int size = size(in, PokerDeal.MAX_HAND_SIZE);
+        var result = new ArrayList<PokerCard>(size);
+        for (int i = 0; i < size; i++) result.add(PokerCard.fromId(in.readUtf(24)));
+        return List.copyOf(result);
+    }
+
+    private static int size(FriendlyByteBuf in, int max) {
+        int n = in.readVarInt();
+        if (n < 0 || n > max) throw new IllegalArgumentException("Invalid doudizhu list length");
+        return n;
+    }
+
+    public static void writeTable(DoudizhuTableUpdate update, FriendlyByteBuf out) {
+        out.writeResourceLocation(update.dimension());
+        out.writeBlockPos(update.center());
+        out.writeBoolean(update.board().isPresent());
+        update.board().ifPresent(b -> board(out, b));
+    }
+
+    public static DoudizhuTableUpdate readTable(FriendlyByteBuf in) {
+        var dimension = in.readResourceLocation();
+        var center = in.readBlockPos();
+        return new DoudizhuTableUpdate(dimension, center,
+                in.readBoolean() ? Optional.of(board(in, dimension, center)) : Optional.empty());
+    }
+
+    private static void board(FriendlyByteBuf out, DoudizhuBoard b) {
+        out.writeUUID(b.tableId());
+        out.writeUUID(b.roundId());
+        out.writeUtf(b.phase(), 24);
+        out.writeBoolean(b.paused());
+        out.writeVarInt(b.seconds());
+        out.writeVarInt(b.landlord());
+        out.writeVarInt(b.candidate());
+        out.writeVarInt(b.multiplier());
+        out.writeVarInt(b.bombs());
+        cards(out, b.bottom());
+        cards(out, b.target());
+        for (var seat : b.seats()) {
+            out.writeVarInt(seat.id());
+            out.writeByte(seat.chair());
+            out.writeUtf(seat.name(), 64);
+            out.writeByte(seat.count());
+            out.writeBoolean(seat.acting());
+            out.writeBoolean(seat.chosen());
+            out.writeByte(seat.doubled());
+            out.writeUtf(seat.bid(), 24);
+            cards(out, seat.cards());
+            out.writeBoolean(seat.passed());
+            out.writeUtf(seat.presence(), 16);
+        }
+    }
+
+    private static DoudizhuBoard board(FriendlyByteBuf in, ResourceLocation dimension, BlockPos center) {
+        var table = in.readUUID();
+        var round = in.readUUID();
+        var phase = in.readUtf(24);
+        boolean paused = in.readBoolean();
+        int seconds = in.readVarInt(), landlord = in.readVarInt(), candidate = in.readVarInt();
+        int multiplier = in.readVarInt(), bombs = in.readVarInt();
+        var bottom = cards(in);
+        var target = cards(in);
+        var seats = new ArrayList<DoudizhuBoard.Seat>(3);
+        for (int i = 0; i < 3; i++) {
+            seats.add(new DoudizhuBoard.Seat(in.readVarInt(), in.readByte(), in.readUtf(64), in.readByte(),
+                    in.readBoolean(), in.readBoolean(), in.readByte(), in.readUtf(24), cards(in),
+                    in.readBoolean(), in.readUtf(16)));
+        }
+        return new DoudizhuBoard(dimension, center, table, round, phase, paused, seconds, landlord,
+                candidate, multiplier, bombs, bottom, target, List.copyOf(seats));
+    }
+
+    public static void writeView(DoudizhuUpdate update, FriendlyByteBuf out) {
+        out.writeBoolean(update.open());
+        out.writeBoolean(update.view().isPresent());
+        if (update.view().isEmpty()) return;
+        var v = update.view().get();
+        out.writeResourceLocation(v.board().dimension());
+        out.writeBlockPos(v.board().center());
+        board(out, v.board());
+        out.writeVarInt(v.self());
+        cards(out, v.hand());
+        out.writeVarInt(v.actions().size());
+        for (var action : v.actions()) out.writeEnum(action);
+        out.writeLong(v.window());
+        out.writeLong(v.revision());
+        out.writeBoolean(v.canResume());
+        out.writeBoolean(v.canYield());
+        out.writeBoolean(v.canClear());
+        out.writeVarInt(v.replacements().size());
+        for (int seat : v.replacements()) out.writeVarInt(seat);
+        out.writeVarInt(v.points().size());
+        v.points().forEach((seat, delta) -> {
+            out.writeVarInt(seat);
+            out.writeVarInt(delta);
+        });
+    }
+
+    public static DoudizhuUpdate readView(FriendlyByteBuf in) {
+        boolean open = in.readBoolean();
+        if (!in.readBoolean()) return new DoudizhuUpdate(Optional.empty(), open);
+        var board = board(in, in.readResourceLocation(), in.readBlockPos());
+        int self = in.readVarInt();
+        var hand = cards(in);
+        var actions = new ArrayList<Action>();
+        for (int n = size(in, Action.values().length); n > 0; n--) actions.add(in.readEnum(Action.class));
+        long window = in.readLong(), revision = in.readLong();
+        boolean resume = in.readBoolean(), yieldSeat = in.readBoolean(), clear = in.readBoolean();
+        var replacements = new ArrayList<Integer>();
+        for (int n = size(in, 3); n > 0; n--) replacements.add(in.readVarInt());
+        var points = new HashMap<Integer, Integer>();
+        for (int n = size(in, 3); n > 0; n--) points.put(in.readVarInt(), in.readVarInt());
+        return new DoudizhuUpdate(Optional.of(new DoudizhuView(board, self, hand, Set.copyOf(actions),
+                window, revision, resume, yieldSeat, clear, List.copyOf(replacements), Map.copyOf(points))), open);
+    }
+}

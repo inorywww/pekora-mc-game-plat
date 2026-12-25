@@ -17,6 +17,7 @@ import java.util.Optional;
 final class PlayState {
     private final DoudizhuSeats seats;
     private final Map<Integer, Integer> playCounts = new HashMap<>();
+    private final Map<Integer, DoudizhuRound.Move> moves = new HashMap<>();
     private int actor;
     private int leader;
     private int bombs;
@@ -31,6 +32,23 @@ final class PlayState {
         actor = leader = landlord;
     }
 
+    PlayState(DoudizhuSeats seats, RoundSnapshot.Turn saved) {
+        this.seats = seats;
+        actor = saved.actor();
+        leader = saved.leader();
+        bombs = saved.bombs();
+        rocketPlayed = saved.rocketPlayed();
+        playCounts.putAll(saved.playCounts());
+        targetCards = saved.targetCards();
+        target = targetCards.isEmpty() ? null : PlayRules.classify(targetCards).orElseThrow();
+        moves.putAll(saved.moves());
+        lastMove = saved.lastMove().orElse(null);
+    }
+
+    RoundSnapshot.Turn snapshot() {
+        return new RoundSnapshot.Turn(actor, leader, bombs, rocketPlayed, playCounts, targetCards, moves, lastMove());
+    }
+
     int actor() { return actor; }
     int bombs() { return bombs; }
     boolean rocketPlayed() { return rocketPlayed; }
@@ -39,9 +57,12 @@ final class PlayState {
     Optional<PlayPattern> target() { return Optional.ofNullable(target); }
     List<PokerCard> targetCards() { return targetCards; }
     Optional<DoudizhuRound.Move> lastMove() { return Optional.ofNullable(lastMove); }
+    Map<Integer, DoudizhuRound.Move> moves() { return Map.copyOf(moves); }
+    void clearMoves() { moves.clear(); }
 
     void played(List<PokerCard> selected, PlayPattern pattern, boolean finished) {
         lastMove = new DoudizhuRound.Move(actor, selected);
+        moves.put(actor, lastMove);
         playCounts.merge(actor, 1, Integer::sum);
         if (pattern.isBomb()) bombs++;
         if (pattern.kind() == PlayKind.ROCKET) rocketPlayed = true;
@@ -57,6 +78,7 @@ final class PlayState {
 
     void pass() {
         lastMove = new DoudizhuRound.Move(actor, List.of());
+        moves.put(actor, lastMove);
         actor = seats.next(actor);
         if (actor == leader) clearTarget();
     }

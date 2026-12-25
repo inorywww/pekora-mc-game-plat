@@ -4,7 +4,7 @@
 
 ## 按游戏查
 
-| 我想了解 | 四色牌 · 已可玩 | 斗地主 · 开发中，尚不能开局 |
+| 我想了解 | 四色牌 · 已可玩 | 斗地主 · 三人联机可试玩 |
 | --- | --- | --- |
 | 怎么玩 | [试玩指南](games/color_cards/play.md) · [规则](games/color_cards/rules.md) | [规则与叫抢示例](games/doudizhu/rules.md) · [操作](games/doudizhu/interaction.md) |
 | 哪些决定已经确定 | [设计决定](games/color_cards/decisions.md) | [8-A～8-F 清单](games/doudizhu/README.md) · [麦田丰收方案](games/doudizhu/assets.md) |

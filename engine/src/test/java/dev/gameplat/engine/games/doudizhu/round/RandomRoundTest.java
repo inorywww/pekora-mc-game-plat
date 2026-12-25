@@ -72,6 +72,15 @@ public class RandomRoundTest {
         try {
             while (true) {
                 checkCards(round);
+                // 第四组跨阶段抽样恢复。另起请求序号，其余存档字段和可用操作必须完全一致。
+                if (probe && seed - FIRST_SEED < 32) {
+                    var saved = round.snapshot();
+                    var restored = DoudizhuRound.restore(SEATS, saved);
+                    assertEquals(saved, restored.snapshot());
+                    for (int id : ORDER) assertEquals(round.actions(id), restored.actions(id));
+                    assertEquals(round.doubles(), restored.doubles());
+                    assertEquals(round.settlement().map(Settlement::points), restored.settlement().map(Settlement::points));
+                }
                 Phase phase = round.phase();
                 if (phase == Phase.SETTLED) break;
                 assertTrue("Round did not terminate", ++steps <= 512);

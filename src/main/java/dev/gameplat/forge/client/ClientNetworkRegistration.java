@@ -4,6 +4,7 @@ import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.doudizhu.DoudizhuClient;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.ClientboundHandlers;
 import net.minecraft.client.Minecraft;
@@ -31,6 +32,20 @@ public final class ClientNetworkRegistration {
                     // 应用消息时再检查连接与维度，切换世界后不能把旧桌面带入新世界。
                     var level = Minecraft.getInstance().level;
                     if (level != null) ClientTabletops.receive(source, level.dimension().location(), update);
+                },
+                (source, update) -> {
+                    var mc = Minecraft.getInstance();
+                    if (mc.getConnection() == null || mc.getConnection().getConnection() != source || mc.level == null) return;
+                    if (update.view().filter(v -> !v.board().dimension().equals(mc.level.dimension().location())).isEmpty()) {
+                        DoudizhuClient.accept(update);
+                    }
+                },
+                (source, update) -> {
+                    var mc = Minecraft.getInstance();
+                    if (mc.getConnection() != null && mc.getConnection().getConnection() == source
+                            && mc.level != null && update.dimension().equals(mc.level.dimension().location())) {
+                        DoudizhuClient.acceptTable(update);
+                    }
                 }));
     }
 }

@@ -1,6 +1,6 @@
 package dev.gameplat.common.world.room;
 
-import dev.gameplat.common.game.colorcards.persistence.TableMatchStorage;
+import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
@@ -33,9 +33,10 @@ public class DoudizhuRoomTest {
     }
 
     @Test
-    public void onlyColorCardsOffersStartAndSpectating() {
+    public void bothGamesOfferStartButOnlyColorCardsOffersSpectating() {
         var poker = readyRoom(Doudizhu.GAME);
-        assertEquals(NONE, RoomViews.hostAction(Doudizhu.GAME, poker, host));
+        assertEquals(START, RoomViews.hostAction(Doudizhu.GAME, poker, host));
+        assertEquals(NONE, RoomViews.hostAction(Doudizhu.GAME, poker, b));
         assertFalse(poker.startAccepted());
         assertFalse(WatchTarget.supportsSpectators(Doudizhu.GAME));
 

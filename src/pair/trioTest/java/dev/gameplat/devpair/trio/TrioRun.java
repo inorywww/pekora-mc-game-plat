@@ -1,0 +1,61 @@
+package dev.gameplat.devpair.trio;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Map;
+
+/** 同机测试进程仅通过标记协调重连与停服节点，游戏操作和状态始终走真实网络。 */
+final class TrioRun {
+    static final BlockPos CENTER = new BlockPos(8, 100, 8);
+    static final Map<String, Direction> SIDES = Map.of("TableA", Direction.WEST,
+            "TableB", Direction.NORTH, "TableC", Direction.EAST);
+    static final String ROLE = System.getProperty("pekora.trio.role", "");
+    private static final String ID = System.getProperty("pekora.trio.test", "");
+    private static final Path CWD = Path.of("").toAbsolutePath().normalize();
+    private static final Path SERVER = CWD.resolve("../../server/automation-" + ID).normalize();
+    static final Path WORLD = SERVER.resolve("world");
+
+    private TrioRun() {}
+
+    static void verify() {
+        if (!ID.matches("[a-zA-Z0-9_-]{1,32}") || !ROLE.matches("server|a|b|c")
+                || !CWD.endsWith(Path.of("run", "trio", ROLE, "automation-" + ID))) {
+            throw new IllegalStateException("Not an isolated trio test directory");
+        }
+        try {
+            if (!WORLD.toRealPath().equals(WORLD) || !ID.equals(Files.readString(WORLD.resolve(".pekora-trio-test")))) {
+                throw new IllegalStateException("Missing trio world marker");
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static boolean has(String key) {
+        return Files.isRegularFile(SERVER.resolve(key));
+    }
+
+    static String read(String key) {
+        try {
+            return Files.readString(SERVER.resolve(key));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static void mark(String key, Object value) {
+        try {
+            var temporary = Files.createTempFile(SERVER, ".trio-", ".tmp");
+            Files.writeString(temporary, value.toString());
+            Files.move(temporary, SERVER.resolve(key), StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

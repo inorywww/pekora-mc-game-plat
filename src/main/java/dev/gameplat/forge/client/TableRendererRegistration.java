@@ -1,6 +1,8 @@
 package dev.gameplat.forge.client;
 
 import dev.gameplat.common.client.colorcards.tabletop.render.TabletopRenderer;
+import dev.gameplat.common.client.doudizhu.DoudizhuRenderer;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.registry.FurnitureRegistry;
 import net.minecraftforge.api.distmarker.Dist;
@@ -14,6 +16,13 @@ public final class TableRendererRegistration {
 
     @SubscribeEvent
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(FurnitureRegistry.TABLE_ENTITY.get(), TabletopRenderer::new);
+        event.registerBlockEntityRenderer(FurnitureRegistry.TABLE_ENTITY.get(), context -> {
+            var colors = new TabletopRenderer(context);
+            var poker = new DoudizhuRenderer(context);
+            return (table, tick, pose, buffers, light, overlay) -> {
+                if (Doudizhu.GAME.equals(table.game())) poker.render(table, tick, pose, buffers, light, overlay);
+                else colors.render(table, tick, pose, buffers, light, overlay);
+            };
+        });
     }
 }

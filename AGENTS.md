@@ -42,6 +42,7 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。首个�
 - 用户常驻试玩使用 `-Pplay runClient`，需要 Java 调试时再加 `-PdebugPlay`。不要用测试脚本操作、覆盖或关闭用户的试玩世界。修改资源后提示 F3 + T。需要重启时先提醒用户保存退出。
 - Agent 自动化客户端用 `-Pautomation runClient`。脚本要检查目标为 `run/automation/saves/Automation` 或专用测试副本，旧脚本硬编码的世界名和快速进入参数需先适配。临时验证类不能进入发布包。详见 [固定试玩与热更新](docs/common/development.md#固定试玩与热更新)。
 - 独立服双人验证用 [本机双人联机测试](docs/common/development.md#本机双人联机测试)。脚本先核对 `run/pair/server`、`run/pair/a`、`run/pair/b`，仅连接 `127.0.0.1:25566`。不能为了双人测试关闭普通服的在线认证或对外开放测试端口。
+- [本机三人联机测试](docs/common/development.md#本机三人联机测试)使用 `-Ptrio` 配合 `-Ppair=server/a/b/c`，工作目录为 `run/trio` 下的对应角色，限回环 25566，不与双人服同时启动。自动联调另加同名 `-PtrioTest=<用例>`，仅在带标记的专用新世界运行，手动试玩不带该参数。
 - [阶段 7 双机测试](docs/compatibility/paired_test.md)使用独立整合包副本。Mac 为 TableA，Windows 为 TableB，游戏仅监听各自回环 25567。两端核对指纹且房主的绑定和公告隔离实测通过后，才可在指定私网地址短期开启配对的 TLS 入口。工具不进正式 JAR。保留普通开发服、本机双人脚本和面板服的设置。
 - `runServer` 会转发控制台输入，用 `stop` 正常停服。是否接受 Minecraft EULA 由用户决定。
 - 编译成功不能代替进游戏验证。验证结果记入 [进度表](PROGRESS.md)。

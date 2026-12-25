@@ -1,30 +1,79 @@
 import java.nio.file.Files
 
-// 双客户端仅供本机测试。默认 runServer、固定试玩和自动化世界均不使用这些目录。
+// 双人、三人均限本机。三人测试有自己的角色目录，自动化再按用例隔离。
+def trio = project.hasProperty('trio')
+def automated = project.hasProperty('trioTest')
+if (automated && !trio) throw new GradleException('-PtrioTest 必须同时使用 -Ptrio。')
+if (trio && !project.hasProperty('pair')) throw new GradleException('-Ptrio 需要指定 -Ppair=server/a/b/c。')
 if (!project.hasProperty('pair')) return
 def role = project.property('pair')
-if (!(role in ['server', 'a', 'b']) || ['play', 'automation', 'debugPlay'].any { project.hasProperty(it) }) {
-    throw new GradleException('单独使用 -Ppair=server、-Ppair=a 或 -Ppair=b。')
+def names = [a: 'TableA', b: 'TableB']
+if (trio) names.c = 'TableC'
+if ((role != 'server' && !names.containsKey(role)) || ['play', 'automation', 'debugPlay'].any { project.hasProperty(it) }) {
+    throw new GradleException("单独使用 -Ppair=server 或 -Ppair=${names.keySet().join('/')}。")
 }
 
 def server = role == 'server'
 def taskName = server ? 'runServer' : 'runClient'
-def dir = file("run/pair/$role")
+def testId = project.findProperty('trioTest') ?: 'default'
+if (automated && !(testId ==~ /[a-zA-Z0-9_-]{1,32}/)) {
+    throw new GradleException('三端自动化用例名只使用 1～32 个英文字母、数字、下划线或连字符。')
+}
+def relative = "run/${trio ? 'trio' : 'pair'}/$role" + (automated ? "/automation-$testId" : '')
+def dir = file(relative)
+if (trio && dir.canonicalFile != dir.absoluteFile) throw new GradleException("三人测试目录不能使用符号链接：$relative")
 def host = '127.0.0.1'
 def port = '25566'
 def launch = minecraft.runs.getByName(server ? 'server' : 'client')
 launch.workingDirectory(dir)
+if (trio) {
+    launch.jvmArg '-XX:ActiveProcessorCount=2'
+    launch.jvmArg '-Xmx1024m'
+}
 tasks.matching { it.name == (server ? 'runClient' : 'runServer') }.configureEach {
     doFirst { throw new GradleException("-Ppair=$role 需要使用 $taskName。") }
 }
 
-// 仅本机双人联调编译登录辅助类，三个进程共用相同的编译输入。
+// 只有专用自动化运行才编译驱动。所有角色共用同一份编译输入，发行包始终排除。
 sourceSets.main.java.srcDir('src/pair/java')
+if (automated) {
+    sourceSets.main.java.srcDir('src/pair/trioTest/java')
+    launch.property 'pekora.trio.test', testId
+    launch.property 'pekora.trio.role', role
+}
 tasks.named('jar') { exclude 'dev/gameplat/devpair/**' }
 
 if (!server) {
-    launch.args '--username', (role == 'a' ? 'TableA' : 'TableB'),
+    launch.args '--username', names[role],
             '--quickPlayMultiplayer', "${host}:${port}".toString()
+    if (trio) {
+        tasks.matching { it.name == 'runClient' }.configureEach {
+            doFirst {
+                dir.mkdirs()
+                def options = new File(dir, 'options.txt')
+                if (Files.isSymbolicLink(options.toPath())) throw new GradleException("拒绝改写链接：$options")
+                if (!options.exists()) {
+                    options.setText('''version:3465
+lang:zh_cn
+onboardAccessibility:true
+tutorialStep:none
+renderDistance:4
+simulationDistance:5
+enableVsync:false
+graphicsMode:0
+maxFps:30
+mipmapLevels:0
+pauseOnLostFocus:false
+''', 'UTF-8')
+                } else {
+                    def old = options.getText('UTF-8')
+                    def updated = (old =~ /(?m)^lang:/) ? old.replaceAll(/(?m)^lang:.*$/, 'lang:zh_cn')
+                            : old + (old.endsWith('\n') ? '' : '\n') + 'lang:zh_cn\n'
+                    if (old != updated) options.setText(updated, 'UTF-8')
+                }
+            }
+        }
+    }
     return
 }
 
@@ -43,23 +92,40 @@ tasks.matching { it.name == 'runServer' }.configureEach {
             Files.copy(accepted.toPath(), eula.toPath())
         }
         if (!eula.isFile() || readProperties(eula)['eula'] != 'true') {
-            throw new GradleException('请先阅读 Minecraft EULA，并自行在 run/pair/server/eula.txt 确认。')
+            throw new GradleException("请先阅读 Minecraft EULA，并自行在 $relative/eula.txt 确认。")
         }
         def config = new File(dir, 'server.properties')
         def required = ['server-ip': host, 'server-port': port, 'online-mode': 'false',
                         'enable-rcon': 'false', 'enable-query': 'false', 'level-name': 'world']
+        if (trio) required['max-players'] = '3'
         if (!config.exists()) {
             def defaults = new Properties()
             defaults.putAll(required)
-            defaults.putAll(['gamemode': 'creative', 'difficulty': 'peaceful', 'max-players': '2',
+            defaults.putAll(['gamemode': 'creative', 'difficulty': 'peaceful', 'max-players': trio ? '3' : '2',
                              'view-distance': '4', 'simulation-distance': '4', 'spawn-protection': '0'])
-            config.withOutputStream { defaults.store(it, 'Local two-client development only') }
+            if (automated) defaults.putAll([
+                    'level-type': 'minecraft:flat', 'generate-structures': 'false',
+                    'generator-settings': '{"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1}]}',
+                    'spawn-animals': 'false', 'spawn-npcs': 'false'])
+            config.withOutputStream { defaults.store(it, 'Local development only') }
         }
         // 离线开发身份不得对外开放。已有配置仅校验，不覆盖。
         def actual = readProperties(config)
         required.each { key, value ->
             if (actual[key] != value) {
-                throw new GradleException("双人测试服要求 run/pair/server/server.properties 中 $key=$value。")
+                throw new GradleException("本机测试服要求 $relative/server.properties 中 $key=$value。")
+            }
+        }
+        def world = new File(dir, 'world')
+        if (trio && world.canonicalFile != world.absoluteFile) throw new GradleException("测试世界不能使用符号链接：$world")
+        if (automated) {
+            def marker = new File(world, '.pekora-trio-test')
+            if (!world.exists()) {
+                world.mkdirs()
+                marker.setText(testId, 'UTF-8')
+            }
+            if (!marker.isFile() || marker.getText('UTF-8') != testId) {
+                throw new GradleException("仅允许在本脚本新建的专用测试世界运行：$world")
             }
         }
         // Forge 的局域网发现独立于游戏端口。仅预设本测试世界，其他字段由 Forge 补齐。
@@ -67,6 +133,9 @@ tasks.matching { it.name == 'runServer' }.configureEach {
         if (!forgeConfig.exists()) {
             forgeConfig.parentFile.mkdirs()
             forgeConfig.setText('[server]\nadvertiseDedicatedServerToLan = false\n', 'UTF-8')
+        }
+        if (trio && !(forgeConfig.getText('UTF-8') =~ /(?m)^\s*advertiseDedicatedServerToLan\s*=\s*false\s*$/)) {
+            throw new GradleException("三人测试服必须关闭 Forge 局域网公告：$forgeConfig")
         }
     }
 }

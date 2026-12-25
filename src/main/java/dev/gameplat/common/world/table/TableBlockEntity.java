@@ -1,7 +1,8 @@
 package dev.gameplat.common.world.table;
 
 import com.mojang.logging.LogUtils;
-import dev.gameplat.common.game.colorcards.persistence.TableMatchStorage;
+import dev.gameplat.common.game.SeatSession;
+import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
@@ -87,6 +88,21 @@ public final class TableBlockEntity extends BlockEntity {
         return storage.hasActiveMatch();
     }
 
+    public Optional<SeatSession> activeSeats() {
+        return storage.activeSeats();
+    }
+
+    public Optional<DoudizhuSession> latestDoudizhu() {
+        return storage.latestDoudizhu();
+    }
+
+    public void startDoudizhu(Map<UUID, String> names, long seed) {
+        var currentRoom = room();
+        matchHostId = currentRoom.host().orElse(null);
+        storage.startDoudizhu(tableId(), currentRoom.members(), names, seed, this::onMatchSettled, this::setChanged);
+        ActiveMatches.register(this);
+    }
+
     public Optional<ColorCardsSession> activeSession() {
         return storage.activeSession();
     }
@@ -143,7 +159,7 @@ public final class TableBlockEntity extends BlockEntity {
     }
 
     private void onMatchSettled() {
-        // 回调时会话已经终局，activeSession 已为空。先读取冻结结果再重建房间。
+        // 仅四色牌已有永久记账。两种游戏都在终局后按实际乘坐重建房间。
         if (level instanceof ServerLevel serverLevel) {
             storage.latestSession().ifPresent(session -> {
                 try {
@@ -208,7 +224,7 @@ public final class TableBlockEntity extends BlockEntity {
     }
 
     public void serverTick() {
-        storage.activeSession().ifPresent(ColorCardsSession::tick);
+        storage.activeSeats().ifPresent(SeatSession::tick);
     }
 
     public void track(TableMount seat) {
@@ -217,7 +233,7 @@ public final class TableBlockEntity extends BlockEntity {
 
     public void release(TableMount seat, UUID playerId, boolean offline) {
         if (!occupied.remove(seat)) return;
-        storage.activeSession().ifPresent(s -> s.updatePresence(playerId, offline ? Presence.OFFLINE : Presence.AWAY));
+        storage.activeSeats().ifPresent(s -> s.updatePresence(playerId, offline ? Presence.OFFLINE : Presence.AWAY));
         if (room != null) room.leave(playerId);
     }
 
@@ -253,15 +269,11 @@ public final class TableBlockEntity extends BlockEntity {
                 tableId = UUID.randomUUID();
                 setChanged();
             }
-            storage.activeSession().ifPresent(session -> {
+            storage.activeSeats().ifPresent(session -> {
                 ActiveMatches.register(this);
                 // 已在线的玩家不会因区块加载再次触发登录事件。
                 var players = level.getServer().getPlayerList();
-                for (var seat : session.view(null).seats()) {
-                    if (seat.player() != null && players.getPlayer(seat.player()) != null) {
-                        session.markOnline(seat.player());
-                    }
-                }
+                for (var player : players.getPlayers()) session.markOnline(player.getUUID());
             });
         }
     }

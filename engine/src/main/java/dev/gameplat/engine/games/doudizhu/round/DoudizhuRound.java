@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** 单局权威规则状态。调用方串行推进有效游戏时间，并负责把操作者映射到本局逻辑席。 */
 public final class DoudizhuRound {
@@ -61,6 +62,48 @@ public final class DoudizhuRound {
         deal(deal, openingSeat);
     }
 
+    public RoundSnapshot snapshot() {
+        var hands = new HashMap<Integer, List<PokerCard>>();
+        for (int seat : seats.counterclockwise()) hands.put(seat, cards.hand(seat));
+        return new RoundSnapshot(openingSeat, redealSeed, forcedSeat, dealNumber, phase, remaining,
+                bids(), choices, hands, turns == null ? hiddenBottom() : bottom(), played(),
+                Optional.ofNullable(turns).map(PlayState::snapshot));
+    }
+
+    public static DoudizhuRound restore(DoudizhuSeats seats, RoundSnapshot saved) {
+        return new DoudizhuRound(seats, saved);
+    }
+
+    private DoudizhuRound(DoudizhuSeats seats, RoundSnapshot saved) {
+        this.seats = seats;
+        openingSeat = saved.openingSeat();
+        redealSeed = saved.redealSeed();
+        forcedSeat = saved.forcedSeat();
+        dealNumber = saved.dealNumber();
+        phase = saved.phase();
+        remaining = saved.remainingMillis();
+        bidding = RoundValidation.bidding(seats, saved);
+        if (phase == Phase.LANDLORD || saved.turn().isPresent()) {
+            landlord = OptionalInt.of(candidate().orElse(forcedSeat));
+        }
+        choices.putAll(saved.choices());
+        RoundValidation.check(seats, saved, landlord, forced());
+        cards = new RoundCards(saved);
+        if (saved.turn().isPresent()) {
+            turns = new PlayState(seats, saved.turn().get());
+            if (phase != Phase.REVEAL && phase != Phase.DOUBLE) doubles = revealedChoices();
+            if (phase == Phase.FINISH || phase == Phase.SETTLED) {
+                settlement = calculateResult(turns.leader());
+            }
+        }
+        renewWindow();
+    }
+
+    /** 接替和重载只撤销在途请求，不改变本局剩余时限及已锁定的个人选择。 */
+    public void renewWindow() {
+        window = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE - 1_000);
+    }
+
     private void deal(PokerDeal deal, int first) {
         cards = new RoundCards(seats, deal);
         bidding = new Bidding(seats, first);
@@ -89,6 +132,7 @@ public final class DoudizhuRound {
     public boolean rocketPlayed() { return turns != null && turns.rocketPlayed(); }
     public Map<Integer, Integer> playCounts() { return turns == null ? Map.of() : turns.playCounts(); }
     public Optional<Move> lastMove() { return turns == null ? Optional.empty() : turns.lastMove(); }
+    public Map<Integer, Move> moves() { return turns == null ? Map.of() : turns.moves(); }
     public Optional<PlayPattern> target() { return turns == null ? Optional.empty() : turns.target(); }
     public List<PokerCard> targetCards() { return turns == null ? List.of() : turns.targetCards(); }
     public OptionalInt leader() { return turns == null ? OptionalInt.empty() : OptionalInt.of(turns.leader()); }
@@ -131,8 +175,7 @@ public final class DoudizhuRound {
         turns.played(selected, pattern.get(), finished);
         if (finished) {
             // 末手炸弹和出牌次数已入账。立即冻结唯一结果，结算展示取代所有后续响应。
-            settlement = Settlement.calculate(landlord.orElseThrow(), seat, bidMultiplier(), doubles,
-                    bombs(), rocketPlayed(), playCounts());
+            settlement = calculateResult(seat);
             enter(Phase.FINISH, 1_500);
         } else {
             long delay = switch (pattern.get().kind()) {
@@ -143,6 +186,11 @@ public final class DoudizhuRound {
             afterMove(delay);
         }
         return true;
+    }
+
+    private Settlement calculateResult(int finisher) {
+        return Settlement.calculate(landlord.orElseThrow(), finisher, bidMultiplier(), doubles,
+                bombs(), rocketPlayed(), playCounts());
     }
 
     private void bid(Action action) {
@@ -159,17 +207,21 @@ public final class DoudizhuRound {
             landlord = OptionalInt.of(candidate().orElse(forcedSeat));
             enter(Phase.LANDLORD, 1_000);
         } else if (firstCaller().isPresent()) {
-            enter(Phase.ROB, 8_000);
+            decide(Phase.ROB);
         } else {
-            enter(Phase.CALL, 10_000);
+            decide(Phase.CALL);
         }
     }
 
-    private void revealDoubles() {
+    private Map<Integer, Boolean> revealedChoices() {
         var results = new HashMap<>(choices);
         for (int seat : seats.counterclockwise()) results.putIfAbsent(seat, false);
-        doubles = Map.copyOf(results);
-        if (forced()) enter(Phase.LEAD, 30_000);
+        return Map.copyOf(results);
+    }
+
+    private void revealDoubles() {
+        doubles = revealedChoices();
+        if (forced()) decide(Phase.LEAD);
         else enter(Phase.SHOW_DOUBLES, 1_500);
     }
 
@@ -191,11 +243,17 @@ public final class DoudizhuRound {
     }
 
     private void openTurn() {
-        if (target().isEmpty()) enter(Phase.LEAD, 20_000);
-        else enter(Phase.FOLLOW, 15_000);
+        if (target().isEmpty()) decide(Phase.LEAD);
+        else decide(Phase.FOLLOW);
+    }
+
+    private void decide(Phase next) {
+        boolean opening = next == Phase.LEAD && cards.played().isEmpty();
+        enter(next, next.decisionSeconds(opening) * 1_000L);
     }
 
     private void enter(Phase next, long millis) {
+        if (next == Phase.LEAD) turns.clearMoves();
         phase = next;
         remaining = millis;
         window++;
@@ -234,7 +292,7 @@ public final class DoudizhuRound {
 
     private void finishDisplay() {
         switch (phase) {
-            case DEAL -> enter(Phase.CALL, 10_000);
+            case DEAL -> decide(Phase.CALL);
             case SHOW_BID -> afterBid();
             case REDEAL -> {
                 dealNumber++;
@@ -247,9 +305,9 @@ public final class DoudizhuRound {
             }
             case REVEAL -> {
                 if (forced()) revealDoubles();
-                else enter(Phase.DOUBLE, 8_000);
+                else decide(Phase.DOUBLE);
             }
-            case SHOW_DOUBLES -> enter(Phase.LEAD, 30_000);
+            case SHOW_DOUBLES -> decide(Phase.LEAD);
             case PLAY_PAUSE -> openTurn();
             case AUTO_PASS -> pass(true);
             case FINISH -> enter(Phase.SETTLED, 0);

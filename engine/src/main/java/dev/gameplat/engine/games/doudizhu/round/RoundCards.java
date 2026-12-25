@@ -21,6 +21,13 @@ final class RoundCards {
         originalBottom = deal.bottom();
     }
 
+    RoundCards(RoundSnapshot saved) {
+        hands.putAll(saved.hands());
+        originalBottom = saved.bottom();
+        played.addAll(saved.played());
+        revealed = saved.turn().isPresent();
+    }
+
     List<PokerCard> hand(int seat) {
         var hand = hands.get(seat);
         if (hand == null) throw new IllegalArgumentException("Unknown seat: " + seat);

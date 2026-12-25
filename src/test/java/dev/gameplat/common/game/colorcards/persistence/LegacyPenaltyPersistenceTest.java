@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.colorcards.persistence;
 
+import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.engine.games.colorcards.Presence;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static dev.gameplat.common.game.colorcards.persistence.TableMatchStorage.KEY_MATCH_SNAPSHOT;
+import static dev.gameplat.common.world.table.TableMatchStorage.KEY_MATCH_SNAPSHOT;
 import static dev.gameplat.engine.games.colorcards.Presence.SEATED;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
 import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;

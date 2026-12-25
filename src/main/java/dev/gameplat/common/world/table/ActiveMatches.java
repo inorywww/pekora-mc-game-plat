@@ -38,11 +38,11 @@ public final class ActiveMatches {
 
     private static void updateConnection(UUID playerId, boolean online) {
         for (TableBlockEntity table : loadedTables()) {
-            if (table.isRemoved() || table.latestSession().isEmpty()) {
+            if (table.isRemoved() || (table.latestSession().isEmpty() && table.latestDoudizhu().isEmpty())) {
                 TABLES.remove(table);
                 continue;
             }
-            table.activeSession().ifPresent(session -> {
+            table.activeSeats().ifPresent(session -> {
                 if (online) {
                     session.markOnline(playerId);
                 } else if (session.seatOf(playerId).isPresent()) {

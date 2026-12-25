@@ -110,3 +110,49 @@ python3 -B scripts/assets/verify_jar.py
 新增 21 项，斗地主引擎累计 51 项。干净构建通过，引擎 289 项、根工程 499 项，共 788 项，失败、错误、跳过均为 0。编译仍有弃用 API 提示。JAR 校验通过，430 个类、133 份资源、150 对中英文键。
 
 **验收结果**　8.3.1～8.3.4 自动通过，父项 8.3 保持未勾选。未启动 MC 或进行三人试玩。下一步从[第四组 8.3.5](plan.md#第四组-三人联机可玩)补 TableC 测试入口，再接入服务端会话、存档、按接收者同步和基础界面。届时验证实际收包隐私与断线恢复，完成后安排首次三人试玩。
+
+## 第四组 三人联机可玩
+
+2026-12-25 · 第二、三组共 29 个文件经缺陷审查、788 项回归、JAR 与文档核验后，以 `283df5f` 推送至 `feature/doudizhu`。第四组基于该提交在本地开发。六项自动通过，首次手动试玩已结束，反馈和修改见本组末尾。
+
+### 接入范围与审查
+
+- **8.3.5**　[本机三端入口](../../common/development.md#本机三人联机测试)沿用双人启动参数，加 `-Ptrio` 后允许第三客户端。新目录按角色隔离，自动化再分用例。实际核对 TableA、TableB、TableC 均为 `lang:zh_cn`，服务端限 `127.0.0.1:25566`，容量 3，关闭局域网公告。原双人目录、常驻试玩、正式服都未调整。
+- **8.3.6**　[RoomViews](../../../src/main/java/dev/gameplat/common/world/room/RoomViews.java)按桌型分发开局，复核房主、准备序号和全部实际乘坐。[SeatSession](../../../src/main/java/dev/gameplat/common/game/SeatSession.java)让两款游戏共用归位、离席和时钟入口。[服务端校验](../../../src/main/java/dev/gameplat/common/game/doudizhu/sync/DoudizhuSync.java)从实际挂载或右键管理对象反查，检查当前维度、桌心、桌实例、局号、绑定及窗口。接替在挂载前后分别核验，不给斗地主增加旁观入口。
+- **8.3.7**　[牌桌存储](../../../src/main/java/dev/gameplat/common/world/table/TableMatchStorage.java)从四色牌包移至牌桌包，继续使用同一处 `MatchSnapshot`。斗地主 [NBT v1](../../../src/main/java/dev/gameplat/common/game/doudizhu/persistence/DoudizhuNbt.java)按游戏和桌实例校验。恢复时重建叫抢资格、候选者、目标与可用动作，保留私牌、原底牌、部分加倍锁定、手数、倍数、原席绑定、历史操作者和剩余毫秒，重新签发窗口。坏档及未知版本保留原文并禁止覆盖。清空与拆桌删除当前局，卸载保留。四色牌存档格式未改。
+- **8.3.8**　新增两端均须支持的 `doudizhu` v1 通道。房间 v6 和四色牌 v15 格式不变，未安装新通道的旧端不能与本版混连。[真实编解码测试](../../../src/test/java/dev/gameplat/common/game/doudizhu/sync/DoudizhuNetworkTest.java)分别核对公开桌面和个人包字节。暗底不发送，队友只能看到本人手牌，提前加倍与不加倍的公开状态相同，过牌不发原因。局外人只有附近公开桌面，接替或管理确认不附私牌。第四身份、接替前后、旧窗口与跨桌请求由自动化测试覆盖，未在本机安装 FTB Teams 做真队伍实测。
+- **8.3.9**　[临时界面与桌面](assets.md#第四组基础桌面与界面)支持查看三席、底牌、跟牌目标、本人手牌和时限，逐张点选、重选、出牌及不要。等待时右键桌子管理。结算显示本局三席得分，返回原桌重新准备。正式美术与拖选留到第五组，完整动效及永久战绩留到第六组。
+
+### 8.3.10 独立服与三个客户端
+
+在 Mac 使用项目 JDK 17 和 Forge 47.4.28，按[三端自动回归](../../common/development.md#三端自动回归)运行 `smoke1`。以下是服务端命令，三个独立客户端分别把末尾替换成 `-Ppair=a runClient`、`-Ppair=b runClient`、`-Ppair=c runClient`。重跑整套使用新用例名。
+
+```sh
+./scripts/gradle17 --offline --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx768m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8' -Ptrio -PtrioTest=smoke1 -Ppair=server runServer
+```
+
+1. 服务端日志出现 `FIXTURE_READY`，桌心 (8,100,8)。TableA 在椅位 3 任房主，另两人入座准备，3/3 开始。客户端走真实网络上行叫抢、秘密加倍、出牌与过牌。首局 `a8df868c` 三端结算一致，逻辑席 0、1、2 分别为 −2、+4、−2。
+2. 返回原桌重新准备并开第二局 `e661e730`。TableC 单独断开再连回，席位与手牌相同。三人离开后 `RESTART_READY`，控制台输入 `stop`，等待所有维度保存并退出。
+3. 同一命令重启，`RESTORED_PAUSED` 与原检查点一致，仍为叫牌阶段，剩余 9,300 毫秒、已出 0 张。三人归位自动恢复，三份各 17 张手牌与停服前逐张相同。服务端记录 `PASS`，三端均记录 `RESUMED`、`EXIT` 并正常退出，再次 `stop` 停服。两次服务端与三次客户端进程退出码均为 0。
+
+自动化只在带标记的隔离世界中执行。首次联调后归并客户端包至既有 `common.client.doudizhu`，收紧坏档检查，重新编译三端驱动并做全量回归。手动入口去掉 `-PtrioTest`，使用另一份新超平坦世界，桌心 (8,−60,8)，四把椅子。首次启动已确认 3/3 在线，未代替玩家作选择。
+
+### 第四组回归
+
+```sh
+./scripts/gradle17 --offline :engine:test --tests '*doudizhu.*'
+./scripts/gradle17 --offline :test --tests '*doudizhu.*' --tests '*Doudizhu*' --tests '*ColorCardsPersistenceTest' --tests '*ColorCardsNetworkTest' --tests '*TabletopSyncTest' --tests '*Legacy*' --tests '*ChairInteractionTest' --tests '*RoomPanelTest'
+./scripts/gradle17 --offline clean build --rerun-tasks
+python3 -B scripts/assets/verify_jar.py
+```
+
+- 初次读档测试两个种子未走到自动过牌。加入种子 2 后通过全部 15 个阶段，另从四种随机策略各取前 32 局逐步检查恢复结果。审查发现伪造炸弹数可能在末手触发结算异常，已在读档时按席校验，并补充卡牌归属、跟牌目标和可见出牌顺序的反例。
+- 斗地主引擎 55 项，根工程专项 69 项。干净构建共 816 项通过，其中引擎 293 项、根工程 523 项，失败、错误、跳过均为 0。仍有弃用 API 提示。JAR 校验通过，468 个类、133 份资源、213 对中英文键，无联调辅助类。
+- **首次试玩范围**　三个窗口各自入座、准备、叫抢、逐张点选、跟牌和过牌，再结算并重开。记录点击是否顺手、手牌与目标是否清楚、轮到本人时计时和鼠标是否正常、重连能否继续。自动驱动直接使用客户端收发接口，未验证真人点击和视觉体验。人工反馈与[第五组 8.3.11](plan.md#第五组-正式交互与美术)分开记录。
+
+### 首次试玩与推送前复查
+
+- 玩家已结束试玩，反馈自己出牌的时间太短。三个客户端正常退出，独立服用 `stop` 保存所有维度后退出，25566 已释放。没有逐项确认其他体验。
+- 首次领出 30 → 45 秒、重新领出 20 → 30 秒、跟牌 15 → 25 秒。叫抢、加倍、无解过牌和展示时长不变。服务端决策、存档校验、客户端进度条统一使用 Phase.decisionSeconds。保留旧局的剩余时间，下一次决策才使用新时限。
+- 初次专项测试发现跟牌入口仍固定为 15 秒，改用同一时限后增加旧时限读档和最后一毫秒边界回归。按上方命令运行引擎和根工程斗地主专项 56 + 31 项通过。干净构建 294 + 523 = 817 项全部通过。JAR 校验结果同上，文档链接与 JDK 17 下的 `python3 -B scripts/lan/test_sync.py` 通过。
+- 推送前复查第四组引擎、存档、权限和收包、客户端、三端驱动、回归测试与文档。调整后的实际操作时长随第二次试玩复验。

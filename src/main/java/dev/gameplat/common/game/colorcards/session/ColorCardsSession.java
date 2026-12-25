@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.colorcards.session;
 
+import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.ColorCardsGame;
 import dev.gameplat.engine.games.colorcards.Presence;
@@ -27,7 +28,7 @@ import javax.annotation.Nullable;
  * 绑定到单张桌子的四色牌服务端对局会话。
  * 负责驱动引擎操作、超时推进、席位椅位映射与终局/脏标回调，不直接处理网络发包或方块读写。
  */
-public final class ColorCardsSession {
+public final class ColorCardsSession implements SeatSession {
     private static final ColorCardsGame.Reply REJECTED = new ColorCardsGame.Reply(false, false);
 
     private final UUID tableId;

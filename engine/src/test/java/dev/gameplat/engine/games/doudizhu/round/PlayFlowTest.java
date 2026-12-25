@@ -22,10 +22,27 @@ public class PlayFlowTest {
             new Member(new UUID(0, 3), 0, 2)));
 
     @Test
+    public void restoredTimersKeepTheRemainingTimeEvenAtTheOldLimits() {
+        var round = fixed("3", "4", "5");
+        round.advance(15_000);
+        var restored = DoudizhuRound.restore(SEATS, round.snapshot());
+        phase(restored, Phase.LEAD, 30_000);
+        play(restored, 0, "3");
+        restored.advance(600);
+        restored.advance(10_000);
+        var follow = DoudizhuRound.restore(SEATS, restored.snapshot());
+        phase(follow, Phase.FOLLOW, 15_000);
+        follow.advance(14_999);
+        phase(follow, Phase.FOLLOW, 1);
+        follow.advance(1);
+        phase(follow, Phase.PLAY_PAUSE, 800);
+    }
+
+    @Test
     public void rejectedSelectionsDoNotConsumeTimeAndAPasserCanFollowANewTarget() {
         var round = fixed("35", "36", "4");
         long first = round.window();
-        round.advance(29_999);
+        round.advance(44_999);
         var three = select(round, 0, "3");
         assertFalse(round.act(0, first, PASS));
         assertFalse(round.act(0, first, PLAY));
@@ -40,7 +57,7 @@ public class PlayFlowTest {
         assertFalse(round.play(0, first, three));
         phase(round, Phase.PLAY_PAUSE, 600);
         round.advance(600);
-        phase(round, Phase.FOLLOW, 15_000);
+        phase(round, Phase.FOLLOW, 25_000);
         assertFalse(round.play(1, round.window(), select(round, 1, "3")));
         assertTrue(round.act(1, round.window(), PASS));
         assertEquals(three, round.targetCards());
@@ -63,8 +80,8 @@ public class PlayFlowTest {
         round.advance(600);
         assertTrue(round.act(1, round.window(), PASS));
         round.advance(800);
-        phase(round, Phase.FOLLOW, 15_000);
-        round.advance(14_999);
+        phase(round, Phase.FOLLOW, 25_000);
+        round.advance(24_999);
         assertEquals(Set.of(PLAY, PASS), round.actions(2));
         round.advance(Long.MAX_VALUE);
         phase(round, Phase.PLAY_PAUSE, 800);
@@ -72,7 +89,7 @@ public class PlayFlowTest {
         assertTrue(round.target().isEmpty());
         assertTrue(round.targetCards().isEmpty());
         round.advance(800);
-        phase(round, Phase.LEAD, 20_000);
+        phase(round, Phase.LEAD, 30_000);
         assertEquals(Set.of(PLAY), round.actions(0));
         assertEquals(Map.of(0, 1, 1, 0, 2, 0), round.playCounts());
     }
@@ -86,7 +103,7 @@ public class PlayFlowTest {
         assertEquals(0, round.lastMove().orElseThrow().seat());
         round.advance(1);
         assertEquals(new DoudizhuRound.Move(1, List.of()), round.lastMove().orElseThrow());
-        phase(round, Phase.FOLLOW, 15_000);
+        phase(round, Phase.FOLLOW, 25_000);
         play(round, 2, "大");
         phase(round, Phase.AUTO_PASS, 2_000);
         round.advance(2_000);
@@ -95,7 +112,7 @@ public class PlayFlowTest {
         round.advance(999);
         assertTrue(round.actions(2).isEmpty());
         round.advance(1);
-        phase(round, Phase.LEAD, 20_000);
+        phase(round, Phase.LEAD, 30_000);
         assertEquals(Set.of(PLAY), round.actions(2));
         assertTrue(round.target().isEmpty());
     }
@@ -105,12 +122,12 @@ public class PlayFlowTest {
         var round = fixed("A小", "22", "22大");
         play(round, 0, "A");
         round.advance(600);
-        phase(round, Phase.FOLLOW, 15_000);
-        round.advance(14_999);
+        phase(round, Phase.FOLLOW, 25_000);
+        round.advance(24_999);
         play(round, 1, "2");
         phase(round, Phase.PLAY_PAUSE, 600);
         round.advance(600);
-        phase(round, Phase.FOLLOW, 15_000);
+        phase(round, Phase.FOLLOW, 25_000);
         play(round, 2, "大");
     }
 
@@ -120,17 +137,17 @@ public class PlayFlowTest {
         play(round, 0, "3333");
         phase(round, Phase.PLAY_PAUSE, 1_500);
         round.advance(1_500);
-        phase(round, Phase.FOLLOW, 15_000);
+        phase(round, Phase.FOLLOW, 25_000);
         play(round, 1, "4444");
         round.advance(1_500);
-        phase(round, Phase.FOLLOW, 15_000);
+        phase(round, Phase.FOLLOW, 25_000);
         play(round, 2, "小大");
         phase(round, Phase.PLAY_PAUSE, 2_500);
         assertEquals(3, round.bombs());
         assertTrue(round.rocketPlayed());
         assertTrue(round.target().isEmpty());
         round.advance(2_500);
-        phase(round, Phase.LEAD, 20_000);
+        phase(round, Phase.LEAD, 30_000);
         assertEquals(Set.of(PLAY), round.actions(2));
     }
 
@@ -149,8 +166,8 @@ public class PlayFlowTest {
         var bottom = round.bottom();
         play(round, 0, "333444555666777888");
         round.advance(3_000);
-        phase(round, Phase.LEAD, 20_000);
-        round.advance(20_000);
+        phase(round, Phase.LEAD, 30_000);
+        round.advance(30_000);
         var result = finish(round);
         assertTrue(result.rocketPlayed());
         assertEquals(1, result.bombs());
@@ -161,7 +178,7 @@ public class PlayFlowTest {
 
         round = fixed("333344445555667789小大", "", "");
         var expected = select(round, 0, "8");
-        round.advance(30_000);
+        round.advance(45_000);
         assertEquals(expected, round.played());
         assertTimeout("333344455小大", "4");
         assertTimeout("333344小大", "4");
@@ -181,7 +198,7 @@ public class PlayFlowTest {
         }
         for (var bomb : List.of("3333", "4444", "5555", "6666")) {
             round.advance(Long.MAX_VALUE);
-            phase(round, Phase.LEAD, 20_000);
+            phase(round, Phase.LEAD, 30_000);
             play(round, 1, bomb);
         }
         var result = finish(round);
@@ -257,7 +274,7 @@ public class PlayFlowTest {
         round.advance(Long.MAX_VALUE);
         for (int seat : SEATS.counterclockwise()) assertTrue(round.act(seat, round.window(), DECLINE_DOUBLE));
         round.advance(Long.MAX_VALUE);
-        phase(round, Phase.LEAD, 30_000);
+        phase(round, Phase.LEAD, 45_000);
         return round;
     }
 }

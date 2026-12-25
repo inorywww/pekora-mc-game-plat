@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.colorcards.persistence;
 
+import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
 import dev.gameplat.engine.games.colorcards.view.Settlement;

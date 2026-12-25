@@ -1,6 +1,6 @@
 package dev.gameplat.common.game.colorcards.sync;
 
-import dev.gameplat.common.game.colorcards.persistence.TableMatchStorage;
+import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;

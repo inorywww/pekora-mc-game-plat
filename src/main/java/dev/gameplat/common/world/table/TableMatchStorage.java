@@ -1,11 +1,16 @@
-package dev.gameplat.common.game.colorcards.persistence;
+package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.game.SeatSession;
+import dev.gameplat.common.game.colorcards.persistence.ColorCardsNbt;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.doudizhu.persistence.DoudizhuNbt;
+import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -25,7 +30,7 @@ public final class TableMatchStorage {
     public static final String KEY_MATCH_SNAPSHOT = "MatchSnapshot";
 
     private final GameId tableGame;
-    @Nullable private ColorCardsSession session;
+    @Nullable private SeatSession session;
     @Nullable private Tag preservedCorruptTag;
     @Nullable private Reason corruptReason;
     @Nullable private String corruptDetail;
@@ -43,11 +48,19 @@ public final class TableMatchStorage {
     }
 
     public Optional<ColorCardsSession> activeSession() {
-        return hasActiveMatch() ? Optional.of(session) : Optional.empty();
+        return latestSession().filter(SeatSession::isActive);
     }
 
     public Optional<ColorCardsSession> latestSession() {
-        return Optional.ofNullable(session);
+        return session instanceof ColorCardsSession colors ? Optional.of(colors) : Optional.empty();
+    }
+
+    public Optional<DoudizhuSession> latestDoudizhu() {
+        return session instanceof DoudizhuSession poker ? Optional.of(poker) : Optional.empty();
+    }
+
+    public Optional<SeatSession> activeSeats() {
+        return Optional.ofNullable(session).filter(SeatSession::isActive);
     }
 
     /** 结算后仍可看收尾牌，清档或尚未开局时没有桌面。 */
@@ -72,12 +85,22 @@ public final class TableMatchStorage {
         if (!ColorCards.GAME.id().equals(tableGame)) {
             throw new IllegalStateException("Cannot start color cards on " + tableGame.value());
         }
-        if (preservedCorruptTag != null) {
-            throw new IllegalStateException("Cannot overwrite preserved corrupt match snapshot");
+        if (hasActiveMatch() || preservedCorruptTag != null) {
+            throw new IllegalStateException("Cannot overwrite active or protected match");
         }
-        session = ColorCardsSession.start(tableId, members, names, seed, onSettled, onDirty);
+        var started = ColorCardsSession.start(tableId, members, names, seed, onSettled, onDirty);
+        session = started;
         onDirty.run();
-        return session;
+        return started;
+    }
+
+    public void startDoudizhu(UUID tableId, List<Member> members, Map<UUID, String> names,
+                              long seed, Runnable onSettled, Runnable onDirty) {
+        if (!Doudizhu.GAME.id().equals(tableGame) || hasActiveMatch() || hasBlockedCorruptSnapshot()) {
+            throw new IllegalStateException("Cannot start doudizhu on this table");
+        }
+        session = DoudizhuSession.start(tableId, members, names, seed, onSettled, onDirty);
+        onDirty.run();
     }
 
     /** 拆桌或经明确确认清档时调用：清除活跃会话及保留的坏档原文。 */
@@ -92,13 +115,13 @@ public final class TableMatchStorage {
         load(tableId, tableTag, null, onSettled, onDirty);
     }
 
-    void load(UUID tableId, CompoundTag tableTag, @Nullable LongSupplier clockMillis,
-              Runnable onSettled, Runnable onDirty) {
+    public void load(UUID tableId, CompoundTag tableTag, @Nullable LongSupplier clockMillis,
+                     Runnable onSettled, Runnable onDirty) {
         clear();
         Tag value = tableTag.get(KEY_MATCH_SNAPSHOT);
         if (value == null) return;
         // 两种桌共用方块实体 ID。即使误附有效的四色牌快照，也不能在其他桌型恢复。
-        if (!ColorCards.GAME.id().equals(tableGame)) {
+        if (!ColorCards.GAME.id().equals(tableGame) && !Doudizhu.GAME.id().equals(tableGame)) {
             preservedCorruptTag = value.copy();
             corruptReason = Reason.UNSUPPORTED_VERSION;
             corruptDetail = "No snapshot reader for " + tableGame.value();
@@ -111,6 +134,11 @@ public final class TableMatchStorage {
             return;
         }
         try {
+            if (Doudizhu.GAME.id().equals(tableGame)) {
+                var poker = DoudizhuNbt.read(tableId, raw, onSettled, onDirty);
+                if (poker.isActive()) session = poker;
+                return;
+            }
             var decoded = ColorCardsNbt.read(raw);
             ColorCardsSession restored = clockMillis == null
                     ? ColorCardsSession.restore(tableId, decoded.save(), decoded.seatChairs(),
@@ -136,7 +164,8 @@ public final class TableMatchStorage {
             return;
         }
         if (session != null && session.isActive()) {
-            tableTag.put(KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(session));
+            if (session instanceof DoudizhuSession poker) tableTag.put(KEY_MATCH_SNAPSHOT, DoudizhuNbt.write(poker));
+            else if (session instanceof ColorCardsSession colors) tableTag.put(KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(colors));
         }
     }
 }

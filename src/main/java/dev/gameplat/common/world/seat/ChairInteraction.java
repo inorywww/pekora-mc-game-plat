@@ -44,7 +44,7 @@ public final class ChairInteraction {
                 // 对局进行中点击任一配套椅子（即使该椅已有他人落座）：若是本局原参与者，按本人绑定自动归位。
                 if (tryReturnToMatchSeat(player, table)) return;
                 // 若非本局参与者或归位条件不满足（缺椅时已在上面提示），不再允许强行入座。
-                if (table.activeSession().filter(s -> s.seatOf(player.getUUID()).isPresent()).isEmpty()) {
+                if (table.activeSeats().filter(s -> s.seatOf(player.getUUID()).isPresent()).isEmpty()) {
                     unavailable(player);
                 }
                 return;
@@ -77,7 +77,7 @@ public final class ChairInteraction {
      */
     public boolean tryReturnToMatchSeat(ServerPlayer player, TableBlockEntity table) {
         if (player.isSpectator() || !player.isAlive() || player.isSleeping()) return false;
-        var sessionOpt = table.activeSession();
+        var sessionOpt = table.activeSeats();
         if (sessionOpt.isEmpty()) return false;
         var session = sessionOpt.get();
         var seatOpt = session.seatOf(player.getUUID());
