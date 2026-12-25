@@ -120,6 +120,7 @@ public class DoudizhuNetworkTest {
         assertTrue(session.act(A, r.window(), Action.DOUBLE, List.of()));
         assertEquals(DoudizhuViews.board(WORLD, POS, other), DoudizhuViews.board(WORLD, POS, session));
         var b = view(B, true, true).orElseThrow();
+        assertTrue(b.result().isEmpty());
         assertEquals(3, b.board().bottom().size());
         assertTrue(b.board().seats().stream().allMatch(s -> s.doubled() == -1));
         assertTrue(b.board().seats().get(0).chosen());
@@ -139,7 +140,11 @@ public class DoudizhuNetworkTest {
             if (r.phase() == Phase.FINISH) assertTrue(visible.points().isEmpty());
         }
         var end = view(B, true, false).orElseThrow();
-        assertEquals(r.settlement().orElseThrow().points(), end.points());
+        var result = r.settlement().orElseThrow();
+        assertEquals(result.points(), end.points());
+        assertEquals(result.spring(), end.result().orElseThrow().spring());
+        assertEquals(result.rocketPlayed(), end.result().get().rocket());
+        assertEquals(result.bidMultiplier(), end.result().get().bid());
         assertTrue(end.actions().isEmpty());
         assertFalse(end.canClear());
         assertTrue(view(GUEST, false, true).isEmpty());

@@ -4,12 +4,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
 import dev.gameplat.common.client.colorcards.input.CardPressGuard;
-import dev.gameplat.common.client.colorcards.input.CardShortcut;
-import dev.gameplat.common.client.colorcards.input.TableRecenter;
+import dev.gameplat.common.client.colorcards.input.DiscardAim;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
+import dev.gameplat.common.client.doudizhu.DoudizhuClient;
+import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
+import dev.gameplat.common.client.input.CardShortcut;
+import dev.gameplat.common.client.input.TableRecenter;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.forge.GamePlat;
-import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -40,32 +42,41 @@ public final class CardWorldInput {
     @SubscribeEvent
     public static void key(InputEvent.Key event) {
         var mc = Minecraft.getInstance();
+        if (event.getAction() == GLFW.GLFW_RELEASE) DoudizhuClient.releaseInspect(event.getKey());
         if (event.getAction() != GLFW.GLFW_REPEAT) HANDOFF.keys.remove(event.getKey());
         if (mc.screen != null) return;
         if (event.getAction() == GLFW.GLFW_REPEAT) suppressHeld(mc);
-        if (event.getAction() == GLFW.GLFW_PRESS && waiting(mc)) {
+        if (event.getAction() == GLFW.GLFW_PRESS && (waiting(mc) || DoudizhuClient.canRecenter(mc))) {
             shortcut(mc, CardShortcut.keyboard(event.getKey(), event.getScanCode()), event.getKey());
         }
     }
 
     @SubscribeEvent
     public static void mouse(InputEvent.MouseButton.Pre event) {
+        if (event.getAction() == GLFW.GLFW_RELEASE) DoudizhuClient.releaseInspect(~event.getButton());
         if (event.getAction() != GLFW.GLFW_PRESS) return;
         var mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getOverlay() != null) return;
         int button = event.getButton();
         if (HANDOFF.repeated(button, Util.getMillis())
-                || (waiting(mc) && shortcut(mc, CardShortcut.mouse(button), ~button))) event.setCanceled(true);
+                || (waiting(mc) || DoudizhuClient.canRecenter(mc)) && shortcut(mc, CardShortcut.mouse(button), ~button)) {
+            event.setCanceled(true);
+        }
     }
 
     private static boolean shortcut(Minecraft mc, CardShortcut shortcut, int code) {
+        if (DoudizhuClient.canRecenter(mc)) {
+            if (shortcut == CardShortcut.RECENTER) return DoudizhuClient.recenter(mc);
+            return shortcut == CardShortcut.INSPECT && DoudizhuClient.startInspect(mc, code);
+        }
         switch (shortcut) {
             case NONE -> { return false; }
             case INSPECT -> RoomClientEvents.openCards(mc, code);
             case RECENTER -> {
                 var view = ClientColorCards.current().orElseThrow();
                 if (view.personal().isEmpty()) return false;
-                AIM.start(mc, view);
+                AIM.start(mc, view.tableId(), view.roundId(),
+                        () -> DiscardAim.target(mc, view));
             }
         }
         return true;
@@ -113,7 +124,9 @@ public final class CardWorldInput {
     public static void render(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
         var mc = Minecraft.getInstance();
-        if (waiting(mc)) ClientColorCards.current().ifPresent(s -> AIM.update(mc, s));
+        DoudizhuClient.updateAim(mc);
+        if (waiting(mc)) ClientColorCards.current().ifPresent(s -> AIM.update(mc, s.tableId(), s.roundId(),
+                    () -> DiscardAim.target(mc, s)));
         else AIM.cancel();
     }
 

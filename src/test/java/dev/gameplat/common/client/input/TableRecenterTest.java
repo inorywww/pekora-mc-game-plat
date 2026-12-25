@@ -1,4 +1,4 @@
-package dev.gameplat.common.client.colorcards.input;
+package dev.gameplat.common.client.input;
 
 import org.junit.Test;
 

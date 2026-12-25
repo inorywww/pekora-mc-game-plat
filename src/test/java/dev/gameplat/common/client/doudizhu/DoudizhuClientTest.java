@@ -7,6 +7,7 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.game.doudizhu.network.Management;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
+import dev.gameplat.engine.games.doudizhu.round.Settlement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.After;
@@ -24,7 +25,8 @@ import static org.junit.Assert.*;
 public class DoudizhuClientTest {
     private static final ResourceLocation WORLD = ResourceLocation.tryParse("minecraft:overworld");
     private static final ResourceLocation OTHER = ResourceLocation.tryParse("minecraft:the_end");
-    private static final List<PokerCard> HAND = PokerCard.deck().subList(0, 20);
+    private static final List<PokerCard> HAND = PokerCard.deck().stream()
+            .filter(card -> !card.id().equals("hearts_5")).limit(20).toList();
 
     private static DoudizhuBoard board(ResourceLocation dimension, String phase) {
         return new DoudizhuBoard(dimension, BlockPos.ZERO, new UUID(0, 1), new UUID(0, 2),
@@ -35,7 +37,8 @@ public class DoudizhuClientTest {
     private static DoudizhuView view(String phase, int self, long window, long revision, Action... actions) {
         return new DoudizhuView(board(WORLD, phase), self, self < 0 ? List.of() : HAND, Set.of(actions),
                 window, revision, phase.equals("PAUSED"), self >= 0, true, self < 0 ? List.of(2) : List.of(),
-                phase.equals("SETTLED") ? Map.of(0, 2, 1, -1, 2, -1) : Map.of());
+                phase.equals("SETTLED") ? Optional.of(new DoudizhuView.Result(
+                        Map.of(0, 2, 1, -1, 2, -1), 1, false, Settlement.Spring.NONE)) : Optional.empty());
     }
 
     @After
@@ -113,7 +116,7 @@ public class DoudizhuClientTest {
     }
 
     @Test
-    public void followValidatesOnlyTheChosenCardsAndResetsOnNewWindow() {
+    public void followValidatesOnlyTheChosenCardsAndResetsWhenTurnEnds() {
         var input = new MatchInput();
         var view = view("FOLLOW", 1, 23, 2, PLAY, PASS);
         assertTrue(input.pointer(view));
@@ -132,7 +135,11 @@ public class DoudizhuClientTest {
         input.clear();
         assertFalse(input.canPlay(view));
         input.toggle(view, high);
-        input.sync(view, view("FOLLOW", 1, 24, 2, PLAY, PASS), false);
+        var refreshed = view("FOLLOW", 1, 24, 3, PLAY, PASS);
+        input.sync(view, refreshed, false);
+        assertEquals(List.of(high), input.selected());
+        assertTrue(input.canPlay(refreshed));
+        input.sync(refreshed, view("PLAY_PAUSE", 1, 25, 3), false);
         assertTrue(input.selected().isEmpty());
         var lead = view("LEAD", 0, 25, 2, PLAY);
         input.toggle(lead, low);
@@ -160,11 +167,11 @@ public class DoudizhuClientTest {
             var input = new MatchInput();
             var view = view("LEAD", 0, 2, 1, PLAY);
             for (int i = 0; i < 20; i++) {
-                var card = layout.hand(20, i, false, false);
+                var card = layout.hand(20, i, false);
                 assertTrue(card.x() >= 0 && card.x() + card.w() <= width);
                 assertEquals(HAND.get(i), layout.hit(HAND, input, card.x() + 12, card.y() + 5).orElseThrow());
                 input.toggle(view, HAND.get(i));
-                var up = layout.hand(20, i, true, false);
+                var up = layout.hand(20, i, true);
                 assertEquals(HAND.get(i), layout.hit(HAND, input, up.x() + 3, up.y()).orElseThrow());
                 assertTrue(up.y() > layout.action(3, 0).y() + 20);
                 var target = layout.target(20, i);
@@ -173,5 +180,71 @@ public class DoudizhuClientTest {
             }
             assertTrue(layout.hit(HAND, input, width / 2, layout.action(3, 1).y()).isEmpty());
         }
+    }
+
+    @Test
+    public void handScalesWithBothAxesAndHorizontalDragStopsAtTheEdges() {
+        for (int width : List.of(320, 341, 342, 400, 496, 640, 1920)) {
+            for (int height : List.of(240, 360, 480, 1080)) {
+                var layout = new MatchLayout(width, height);
+                assertEquals(-1, layout.dragIndex(0, 0));
+                for (int count : List.of(1, 17, 20)) {
+                    assertEquals(0, layout.dragIndex(count, -1));
+                    assertEquals(count - 1, layout.dragIndex(count, width + 1));
+                    for (int i = 0; i < count; i++) {
+                        var card = layout.hand(count, i, false);
+                        var raised = layout.hand(count, i, true);
+                        assertEquals(3 * card.w(), 2 * card.h());
+                        assertTrue(card.x() >= 8 && card.x() + card.w() <= width - 8);
+                        assertEquals(i, layout.dragIndex(count, card.x()));
+                        assertEquals(i, layout.dragIndex(count, card.x() + card.w() * .38));
+                        assertEquals(card.y() - 8, raised.y());
+                        assertTrue(raised.y() - 3 > layout.action(3, 0).y() + 20);
+                        assertSelectionBelowCard(layout, raised, height - 8);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void waitingShowsWholeHandAboveHotbarIncludingPreselection() {
+        for (int width : List.of(320, 427, 569, 854, 1920)) {
+            for (int height : List.of(240, 320, 480, 1080)) {
+                var expanded = new MatchLayout(width, height);
+                assertFalse(expanded.waiting());
+                for (int hudHeight : List.of(0, 49, 59, 69)) {
+                    var compact = MatchLayout.waiting(width, height, hudHeight);
+                    assertTrue(compact.waiting());
+                    int bottom = height - Math.max(24, hudHeight);
+                    for (int count : List.of(1, 2, 17, 20)) {
+                        for (int i = 0; i < count; i++) {
+                            var card = compact.hand(count, i, false);
+                            var raised = compact.hand(count, i, true);
+                            assertEquals(bottom, card.y() + card.h());
+                            assertEquals(3 * card.w(), 2 * card.h());
+                            assertTrue(card.w() < expanded.hand(count, i, false).w());
+                            assertTrue(card.x() >= 8 && card.x() + card.w() <= width - 8);
+                            assertEquals(new MatchLayout.Box(card.x(), card.y() - 3, card.w(), card.h()), raised);
+                            assertTrue(raised.y() >= 0);
+                            assertSelectionBelowCard(compact, raised, bottom);
+                            if (i > 0) assertTrue(card.x() - compact.hand(count, i - 1, false).x() >= 14);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void assertSelectionBelowCard(MatchLayout layout, MatchLayout.Box raised, int bottom) {
+        var bar = layout.selectionBar(raised);
+        assertEquals(raised.y() + raised.h(), bar.y());
+        assertTrue(bar.h() > 0 && bar.y() + bar.h() <= bottom);
+    }
+
+    @Test
+    public void tallStatusOverlayCannotPushWaitingHandOverSeatRing() {
+        var layout = MatchLayout.waiting(320, 240, 200);
+        assertTrue(layout.hand(20, 0, true).y() > 96);
     }
 }

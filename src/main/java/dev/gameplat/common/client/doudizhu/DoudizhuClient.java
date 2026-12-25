@@ -1,5 +1,8 @@
 package dev.gameplat.common.client.doudizhu;
 
+import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.input.CardShortcut;
+import dev.gameplat.common.client.input.TableRecenter;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
@@ -9,17 +12,15 @@ import dev.gameplat.common.world.table.TableSeats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /** 个人输入只读自己的快照。世界桌面另按维度和桌心索引，不能从附近桌面打开操作界面。 */
 public final class DoudizhuClient {
-    private record Location(ResourceLocation dimension, BlockPos center) {}
-
-    private static final Map<Location, DoudizhuBoard> TABLES = new HashMap<>();
     static final MatchInput INPUT = new MatchInput();
     private static Optional<DoudizhuView> current = Optional.empty();
 
@@ -30,25 +31,27 @@ public final class DoudizhuClient {
     public static void accept(DoudizhuUpdate update) {
         INPUT.sync(current.orElse(null), update.view().orElse(null), update.open());
         current = update.view();
+        if (current.isEmpty()) {
+            AIM.cancel();
+            endInspect();
+        }
     }
 
     public static void acceptTable(DoudizhuTableUpdate update) {
-        var key = new Location(update.dimension(), update.center().immutable());
-        if (update.board().isPresent()) TABLES.put(key, update.board().get());
-        else TABLES.remove(key);
+        ClientTabletops.receivePoker(update);
     }
 
     static Optional<DoudizhuBoard> board(ResourceLocation dimension, BlockPos center) {
-        return Optional.ofNullable(TABLES.get(new Location(dimension, center)));
+        return ClientTabletops.pokerAt(dimension, center).map(PokerTabletop::board);
     }
 
     public static void unload(ResourceLocation dimension) {
-        TABLES.keySet().removeIf(key -> key.dimension().equals(dimension));
+        ClientTabletops.unloadPoker(dimension);
         if (current.filter(view -> view.board().dimension().equals(dimension)).isPresent()) dismiss();
     }
 
     public static void disconnect() {
-        TABLES.clear();
+        ClientTabletops.clearPoker();
         dismiss();
     }
 
@@ -64,12 +67,80 @@ public final class DoudizhuClient {
                         && TableSeats.ownerOf(mc.level, seat.chairPosition()).filter(view.board().center()::equals).isPresent());
     }
 
+    private static final TableRecenter AIM = new TableRecenter();
+
+    public static boolean canRecenter(Minecraft mc) {
+        return (mc.screen == null || mc.screen instanceof DoudizhuScreen) && mc.getOverlay() == null
+                && mc.isWindowActive() && !INPUT.menu()
+                && visible(mc).filter(v -> v.self() >= 0 && v.points().isEmpty()).isPresent();
+    }
+
+    public static boolean recenter(Minecraft mc) {
+        if (!canRecenter(mc)) return false;
+        var board = current.orElseThrow().board();
+        AIM.start(mc, board.tableId(), board.roundId(), () -> center(board));
+        return true;
+    }
+
+    public static void updateAim(Minecraft mc) {
+        if (!AIM.active()) return;
+        if (!canRecenter(mc)) {
+            AIM.cancel();
+            return;
+        }
+        var board = current.orElseThrow().board();
+        AIM.update(mc, board.tableId(), board.roundId(), () -> center(board));
+    }
+
+    private static Optional<Vec3> center(DoudizhuBoard board) {
+        return board(board.dimension(), board.center()).filter(b -> PokerTabletop.sameRound(b, board))
+                .map(b -> Vec3.atCenterOf(b.center()).add(0, 7.0 / 16, 0));
+    }
+
+    private static Supplier<Component> inspectLabel = Component::empty;
+    private static Integer inspectKey;
+
+    public static void inspectBinding(Supplier<Component> name) { inspectLabel = name; }
+    static Component inspectLabel() { return inspectLabel.get(); }
+
+    public static boolean canInspect(Minecraft mc) {
+        return mc.screen == null && mc.getOverlay() == null && mc.isWindowActive()
+                && visible(mc).filter(INPUT::canInspect).isPresent();
+    }
+
+    public static boolean startInspect(Minecraft mc, int code) {
+        if (!canInspect(mc)) return false;
+        inspectKey = code;
+        INPUT.inspect(true);
+        return true;
+    }
+
+    static void endInspect() {
+        inspectKey = null;
+        INPUT.inspect(false);
+    }
+
+    public static void releaseInspect(int code) {
+        if (inspectKey != null && inspectKey == code) endInspect();
+    }
+
+    public static void checkFocus(Minecraft mc) {
+        if (!mc.isWindowActive() || mc.getOverlay() != null
+                || mc.screen != null && !(mc.screen instanceof DoudizhuScreen)) {
+            INPUT.cancelDrag();
+            endInspect();
+        } else if (inspectKey != null && (!INPUT.inspecting()
+                || !CardShortcut.stillHeld(mc.getWindow().getWindow(), inspectKey))) {
+            endInspect();
+        }
+    }
+
     public static boolean wantsScreen(Minecraft mc) {
         return visible(mc).filter(INPUT::pointer).isPresent();
     }
 
-    public static void drawWaiting(Minecraft mc, GuiGraphics g) {
+    public static void drawWaiting(Minecraft mc, GuiGraphics g, int hudHeight) {
         visible(mc).filter(view -> view.self() >= 0 && !INPUT.pointer(view)).ifPresent(view ->
-                MatchHud.draw(g, mc.font, view, INPUT, true));
+                MatchHud.draw(g, mc.font, view, INPUT, MatchLayout.waiting(g.guiWidth(), g.guiHeight(), hudHeight), -1, -1));
     }
 }

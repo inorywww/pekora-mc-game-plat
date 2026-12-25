@@ -3,6 +3,7 @@ package dev.gameplat.common.game.doudizhu.network;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
 import dev.gameplat.engine.games.doudizhu.round.Action;
+import dev.gameplat.engine.games.doudizhu.round.Settlement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -10,7 +11,6 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -115,6 +115,12 @@ public final class PokerCodec {
         out.writeBoolean(v.canClear());
         out.writeVarInt(v.replacements().size());
         for (int seat : v.replacements()) out.writeVarInt(seat);
+        out.writeBoolean(v.result().isPresent());
+        if (v.result().isEmpty()) return;
+        var result = v.result().get();
+        out.writeVarInt(result.bid());
+        out.writeBoolean(result.rocket());
+        out.writeEnum(result.spring());
         out.writeVarInt(v.points().size());
         v.points().forEach((seat, delta) -> {
             out.writeVarInt(seat);
@@ -134,9 +140,19 @@ public final class PokerCodec {
         boolean resume = in.readBoolean(), yieldSeat = in.readBoolean(), clear = in.readBoolean();
         var replacements = new ArrayList<Integer>();
         for (int n = size(in, 3); n > 0; n--) replacements.add(in.readVarInt());
-        var points = new HashMap<Integer, Integer>();
-        for (int n = size(in, 3); n > 0; n--) points.put(in.readVarInt(), in.readVarInt());
+        Optional<DoudizhuView.Result> result = Optional.empty();
+        if (in.readBoolean()) {
+            int bid = in.readVarInt();
+            boolean rocket = in.readBoolean();
+            var spring = in.readEnum(Settlement.Spring.class);
+            var points = new HashMap<Integer, Integer>();
+            for (int n = size(in, 3); n > 0; n--) points.put(in.readVarInt(), in.readVarInt());
+            if (points.size() != 3 || board.seats().stream().anyMatch(s -> !points.containsKey(s.id()))) {
+                throw new IllegalArgumentException("Invalid result seats");
+            }
+            result = Optional.of(new DoudizhuView.Result(points, bid, rocket, spring));
+        }
         return new DoudizhuUpdate(Optional.of(new DoudizhuView(board, self, hand, Set.copyOf(actions),
-                window, revision, resume, yieldSeat, clear, List.copyOf(replacements), Map.copyOf(points))), open);
+                window, revision, resume, yieldSeat, clear, List.copyOf(replacements), result)), open);
     }
 }

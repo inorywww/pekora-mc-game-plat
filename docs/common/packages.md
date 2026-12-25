@@ -50,3 +50,8 @@
 5. **R10～R11 引擎**。PublicAction.Event 是密封接口，当前无命名 Java 模块，直接实现 CardEffect、LightningEffect 必须和接口同包迁移。R1 时 LightningEffect 读取 Lightning 的包内常量，PublicTurn、PublicPiles 和 RoundViews 读取回合内部状态。迁移时先分离视图数据与组装逻辑。保留单一回合状态，避免复制可变牌堆。脚本 `scripts/colorcards/compare` 同时编译历史和当前引擎，StrategyComparison 与 current/DrawTracker 依赖包内 ColorCardsRound、RoundDecisions、RoundOpening 等。保留同包适配或按版本分开适配，不能改历史基线来消除差异。用 `bash scripts/colorcards/compare` 复查。
 6. **跨层检查**。R12 将 [GameDefinition](../../engine/src/main/java/dev/gameplat/engine/GameDefinition.java) 放在 GameId 同层，规则和注册表都依赖定义。房间通过回调请求榜单。Forge 路由只依赖消息和接收接口，[ClientNetworkRegistration](../../src/main/java/dev/gameplat/forge/client/ClientNetworkRegistration.java) 在客户端初始化时安装接收逻辑。[PackageBoundaryTest](../../src/test/java/dev/gameplat/PackageBoundaryTest.java) 检查引擎和非客户端字节码，两个网络入口均纳入检查。R13 已验证干净构建后的开发独立服和简中双端。
    - 注册、网络、CardTextures 和 ColorCardsStatsData 保留对 GamePlat.MOD_ID 的常量引用。检查包循环时需区分 javac 保留的常量池引用与实际方法调用，避免为消除静态引用而复制模组 ID。
+
+## 斗地主客户端接入
+
+- [共用输入](../../src/main/java/dev/gameplat/common/client/input)维护两款游戏的可改键查看、回正和角度插值。四色牌的 [DiscardAim](../../src/main/java/dev/gameplat/common/client/colorcards/input/DiscardAim.java) 定位弃牌顶面，斗地主核对同桌同局后定位桌心。按住查看键时，两款游戏分别判断可否选择。
+- [斗地主客户端](../../src/main/java/dev/gameplat/common/client/doudizhu)分为公开桌面、本人手牌输入和三席界面。第五组共 13 个源文件，绘制与命中共用包内布局、快照和牌面。保持辅助类型包内可见，避免为拆包扩大公开接口。公开牌背和牌面渲染不接收私牌列表。

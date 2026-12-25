@@ -17,6 +17,18 @@ public record PokerFace(Optional<ResourceLocation> texture, Component label, int
     private static final int RED = 0xFFAC3830;
     private static final int BLACK = 0xFF302E2B;
 
+    record Corner(String top, String bottom) {}
+
+    /** 缺图时桌面与 HUD 共用两行窄角标。长译名使用首字与 J。 */
+    Corner corner(PokerCard card) {
+        String text = label.getString();
+        boolean joker = card.rank().isJoker();
+        if (joker && text.isBlank()) text = card.rank().name();
+        int split = joker ? text.offsetByCodePoints(0, 1) : text.length() - 1;
+        return new Corner(text.substring(0, split),
+                joker && text.codePointCount(0, text.length()) != 2 ? "J" : text.substring(split));
+    }
+
     public static PokerFace resolve(PokerCard card) {
         return resolve(card, id -> Minecraft.getInstance().getResourceManager().getResource(id).isPresent());
     }

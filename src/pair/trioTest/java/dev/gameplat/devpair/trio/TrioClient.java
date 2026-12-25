@@ -3,6 +3,8 @@ package dev.gameplat.devpair.trio;
 import com.mojang.logging.LogUtils;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.doudizhu.DoudizhuClient;
+import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
+import dev.gameplat.common.client.doudizhu.PokerFace;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.game.doudizhu.network.Management;
@@ -17,11 +19,13 @@ import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.DoudizhuNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -34,9 +38,11 @@ import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.net.InetSocketAddress;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 import static dev.gameplat.devpair.trio.TrioRun.*;
 
@@ -45,7 +51,12 @@ public final class TrioClient {
     private static final Logger LOG = LogUtils.getLogger();
     private static final String ADDRESS = "127.0.0.1:25566";
     private static final String NAME = "Table" + ROLE.toUpperCase(Locale.ROOT);
+    private static final Set<String> CAPTURED = new HashSet<>();
     private static int ticks;
+    private static boolean reloadStarted;
+    private static boolean reloaded;
+    private static String pending;
+    private static int captureAt;
     private static int nextClick;
     private static long lastWindow = -1;
     private static long roomRevision;
@@ -81,6 +92,18 @@ public final class TrioClient {
         }
         if (!(mc.level.getBlockState(CENTER).getBlock() instanceof TableBlock table)
                 || !Doudizhu.GAME.equals(table.game())) return;
+        if ("a".equals(ROLE) && !reloaded) {
+            if (!reloadStarted) {
+                reloadStarted = true;
+                mc.reloadResourcePacks().thenRunAsync(() -> {
+                    long faces = PokerCard.deck().stream().filter(c -> PokerFace.resolve(c).texture().isPresent()).count();
+                    LOG.info("[TRIO] RELOADED {} faces={}", NAME, faces);
+                    if (faces != 54) throw new IllegalStateException("Missing card faces");
+                    reloaded = true;
+                }, mc);
+            }
+            return;
+        }
         if (!(mc.player.getVehicle() instanceof SeatEntity)) {
             sit(mc);
             return;
@@ -131,6 +154,7 @@ public final class TrioClient {
             rematch(mc, view, id);
             return;
         }
+        if (capture(mc, view)) return;
         if (!view.points().isEmpty()) {
             if (settled) return;
             if (view.points().size() != 3 || view.points().values().stream().mapToInt(Integer::intValue).sum() != 0) {
@@ -159,6 +183,36 @@ public final class TrioClient {
                 .filter(c -> c.rank() == view.hand().get(0).rank()).toList();
         LOG.info("[TRIO] ACT {} {} cards={} window={}", NAME, action, cards.size(), view.window());
         DoudizhuNetwork.send(view, action, cards);
+    }
+
+    // 只在标记过的本机自动化世界取图。多窗口中后台客户端不会自动取得指针。
+    private static boolean capture(Minecraft mc, DoudizhuView view) {
+        String phase = view.board().phase();
+        if (!Set.of("LEAD", "FOLLOW", "SETTLED").contains(phase) || CAPTURED.contains(phase)
+                || !DoudizhuClient.wantsScreen(mc)) return false;
+        if (!phase.equals(pending)) {
+            pending = phase;
+            captureAt = ticks + 12;
+            mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(CENTER));
+            if (!(mc.screen instanceof DoudizhuScreen)) {
+                mc.setScreen(new DoudizhuScreen(DoudizhuNetwork::send, DoudizhuNetwork::manage));
+            }
+        }
+        if (ticks == captureAt - 4 && "LEAD".equals(phase) && view.hand().size() == 20
+                && mc.screen instanceof DoudizhuScreen screen) {
+            // 从牌列中央向右划，再回拖。松手后等待一帧取图，之后才由驱动显式发包。
+            int x = screen.width / 2, y = screen.height - 24;
+            screen.mouseClicked(x - 10, y, 0);
+            screen.mouseDragged(x + 80, y, 0, 90, 0);
+            screen.mouseDragged(x + 10, y, 0, -70, 0);
+            screen.mouseReleased(x + 10, y, 0);
+            LOG.info("[TRIO] DRAG {} gui={}x{}", NAME, screen.width, screen.height);
+        }
+        if (ticks < captureAt) return true;
+        CAPTURED.add(phase);
+        Screenshot.grab(mc.gameDirectory, phase + ".png", mc.getMainRenderTarget(),
+                message -> LOG.info("[TRIO] CAPTURE {} {} {}", NAME, phase, message.getString()));
+        return false;
     }
 
     private static void rematch(Minecraft mc, DoudizhuView view, String id) {

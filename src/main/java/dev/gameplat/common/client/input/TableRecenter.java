@@ -1,11 +1,13 @@
-package dev.gameplat.common.client.colorcards.input;
+package dev.gameplat.common.client.input;
 
-import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /** 仅改变本地朝向。按经过的毫秒采样，避免帧率和联机时钟影响转动速度。 */
 public final class TableRecenter {
@@ -22,27 +24,27 @@ public final class TableRecenter {
         }
     }
 
-    public void start(Minecraft mc, ColorCardsSnapshot snapshot) {
+    public void start(Minecraft mc, UUID table, UUID round, Supplier<Optional<Vec3>> target) {
         cancel();
-        if (TableAim.target(mc, snapshot).isEmpty()) return;
-        flight = new Flight(snapshot.tableId(), snapshot.roundId(),
+        if (mc.player == null || target.get().isEmpty()) return;
+        flight = new Flight(table, round,
                 new TableAim(mc.player.getYRot(), mc.player.getXRot()), Util.getMillis());
     }
 
-    public void update(Minecraft mc, ColorCardsSnapshot snapshot) {
+    public void update(Minecraft mc, UUID table, UUID round, Supplier<Optional<Vec3>> target) {
         if (flight == null) return;
         // HUD 中原版直接旋转玩家，没有 Screen.mouseMoved 回调。
-        if (lastAngle != null && (mc.player == null || mc.player.getYRot() != lastAngle.yaw()
+        if (mc.player == null || lastAngle != null && (mc.player.getYRot() != lastAngle.yaw()
                 || mc.player.getXRot() != lastAngle.pitch())) {
             cancel();
             return;
         }
-        if (!flight.table.equals(snapshot.tableId()) || !flight.round.equals(snapshot.roundId())) {
+        if (!flight.table.equals(table) || !flight.round.equals(round)) {
             cancel();
             return;
         }
-        var end = TableAim.target(mc, snapshot)
-                .flatMap(target -> flight.start.towards(mc.player.getEyePosition(), target));
+        var end = target.get()
+                .flatMap(point -> flight.start.towards(mc.player.getEyePosition(), point));
         if (end.isEmpty()) {
             cancel();
             return;
@@ -56,6 +58,10 @@ public final class TableRecenter {
         mc.player.setXRot(angle.pitch());
         mc.player.xRotO = angle.pitch();
         if (now - flight.since >= DURATION) cancel();
+    }
+
+    public boolean active() {
+        return flight != null;
     }
 
     public void cancel() {

@@ -11,7 +11,6 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -75,6 +74,6 @@ public final class DoudizhuViews {
                 seated && !session.paused() ? round.actions(self) : Set.of(),
                 seated ? round.window() : 0L, session.manageRevision(), seated && session.paused(),
                 seated && mutable, clear, List.copyOf(replacements),
-                seated && session.isSettled() ? round.settlement().orElseThrow().points() : Map.of()));
+                seated && session.isSettled() ? round.settlement().map(DoudizhuView.Result::from) : Optional.empty()));
     }
 }

@@ -1,8 +1,9 @@
-package dev.gameplat.common.client.colorcards.input;
+package dev.gameplat.common.client.input;
 
+import dev.gameplat.common.client.colorcards.input.CardPressGuard;
 import org.junit.Test;
 
-import static dev.gameplat.common.client.colorcards.input.CardShortcut.*;
+import static dev.gameplat.common.client.input.CardShortcut.*;
 import static org.junit.Assert.*;
 
 public class CardShortcutTest {

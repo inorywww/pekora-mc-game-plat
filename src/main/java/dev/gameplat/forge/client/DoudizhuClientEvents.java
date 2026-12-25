@@ -10,6 +10,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -23,6 +24,7 @@ public final class DoudizhuClientEvents {
     public static void update(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
+        DoudizhuClient.checkFocus(mc);
         if (mc.screen != null && !(mc.screen instanceof DoudizhuScreen)
                 && !(mc.screen instanceof RoomPanelScreen)) return;
         if (!mc.isWindowActive() || mc.getOverlay() != null) return;
@@ -39,7 +41,12 @@ public final class DoudizhuClientEvents {
     public static void draw(RenderGuiEvent.Post event) {
         var mc = Minecraft.getInstance();
         if (mc.screen == null && mc.getOverlay() == null && !mc.options.hideGui) {
-            DoudizhuClient.drawWaiting(mc, event.getGuiGraphics());
+            // Post 时 Forge 已累加本帧的生命、护甲、饥饿和氧气栏。创造模式只需避开快捷栏。
+            int hudHeight = 0;
+            if (mc.gameMode != null && mc.gameMode.canHurtPlayer()) {
+                hudHeight = mc.gui instanceof ForgeGui gui ? Math.max(gui.leftHeight, gui.rightHeight) : 52;
+            }
+            DoudizhuClient.drawWaiting(mc, event.getGuiGraphics(), hudHeight);
         }
     }
 

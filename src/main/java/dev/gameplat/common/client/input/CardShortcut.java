@@ -1,4 +1,4 @@
-package dev.gameplat.common.client.colorcards.input;
+package dev.gameplat.common.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import org.lwjgl.glfw.GLFW;
@@ -23,6 +23,13 @@ public enum CardShortcut {
         // 左右键固定用于点击和环顾。允许改到中键或侧键。
         if (button <= GLFW.GLFW_MOUSE_BUTTON_RIGHT) return NONE;
         return matcher.apply(InputConstants.Type.MOUSE.getOrCreate(button));
+    }
+
+    public static boolean stillHeld(long window, int code) {
+        if (code >= GLFW.GLFW_KEY_SPACE) return InputConstants.isKeyDown(window, code);
+        // 鼠标按键使用 ~button，与键盘码分离。未知扫描码只依赖原始松开事件。
+        return code >= ~GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                || GLFW.glfwGetMouseButton(window, ~code) == GLFW.GLFW_PRESS;
     }
 
     public static CardShortcut resolve(boolean inspect, boolean recenter) {

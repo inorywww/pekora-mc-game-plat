@@ -110,7 +110,7 @@ python3 -B scripts/lan/candidate/publish.py
 
 #### 三端自动回归
 
-给上述四条命令都加上同一个 `-PtrioTest=smoke1`。每轮完整测试换一个新名字，重启续局时使用同一名字。名字限 1～32 个英文字母、数字、下划线或连字符，仅写 `-PtrioTest` 时默认 `default`。专用目录为 `run/trio/<角色>/automation-smoke1`，四份日志各在 `logs/latest.log`。只接受脚本新建并标记的测试世界，保留原有手动试玩世界。驱动在 `src/pair/trioTest/java`，只有该模式编译，发行 JAR 排除 `dev/gameplat/devpair/`。
+给上述四条命令都加上同一个 `-PtrioTest=smoke1`。每轮完整测试换一个新名字，重启续局时使用同一名字。名字限 1～32 个英文字母、数字、下划线或连字符，仅写 `-PtrioTest` 时默认 `default`。专用目录为 `run/trio/<角色>/automation-smoke1`，四份日志各在 `logs/latest.log`。只接受脚本新建并标记的测试世界，保留原有手动试玩世界。驱动在 `src/pair/trioTest/java`，只有该模式编译，发行 JAR 排除 `dev/gameplat/devpair/`。第五组起 TableA 先重载资源并核对 54 张牌面，三端在首次进入本人领出、跟牌和结算时向各自的 `screenshots/` 写入 LEAD、FOLLOW 或 SETTLED 画面。没有出现的决策不取图。20 张首次领出时，测试驱动会向操作界面发送一次拖选与回拖并截图，随后仍按本人收包显式选择操作。真实按键和鼠标手感仍需人工试玩。
 
 1. 等服务端打印 `[TRIO] FIXTURE_READY`，再依次启动 A、B、C。测试服放置桌椅并安排三人出生位置。三台客户端实际右键入座、准备和开局。A 占用物理椅位 3，B、C 使用 0 和 1。首局由地主按同点牌领出，有解者主动过牌。核对三端各自的 `SETTLED`、局标识和零和分数。
 2. 原桌重开后 C 主动断开并重连，验证归位、手牌和逻辑席。三端随后全部离线，等待服务端出现 `[TRIO] RESTART_READY`。在服务端输入 `stop`，保留三个断开画面。日志中的 `CHECKPOINT` 记录桌标识、局标识、暂停阶段、剩余毫秒和已出牌数量。

@@ -3,8 +3,9 @@ package dev.gameplat.forge.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
-import dev.gameplat.common.client.colorcards.input.CardShortcut;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
+import dev.gameplat.common.client.doudizhu.DoudizhuClient;
+import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -27,6 +28,7 @@ public final class CardKeyRegistration {
         @Override
         public boolean isActive() {
             var mc = Minecraft.getInstance();
+            if (DoudizhuClient.canRecenter(mc)) return true;
             boolean waiting = mc.screen == null && RoomClientEvents.cardSurface(mc) == Surface.HUD;
             return (waiting || mc.screen instanceof ColorCardsScreen) && mc.isWindowActive() && mc.getOverlay() == null
                     && ClientColorCards.expanded() && ClientColorCards.hasActiveMatch();
@@ -42,6 +44,7 @@ public final class CardKeyRegistration {
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent event) {
         var inspect = bind(event, "inspect", GLFW.GLFW_KEY_LEFT_ALT);
+        DoudizhuClient.inspectBinding(inspect::getTranslatedKeyMessage);
         var recenter = bind(event, "recenter", GLFW.GLFW_KEY_R);
         Predicate<KeyModifier> held = modifier -> modifier.isActive(MATCH);
         CardShortcut.install(key -> CardShortcut.resolve(

@@ -6,7 +6,7 @@
 
 需要换桌布时看[桌面换肤示例](../games/color_cards/assets/table.md#桌面换肤示例)，制作准备界面时看[房间面板](#房间面板)。本文件维护资源位置、制作规格和验收方法。开发完成度与实测结果见[进度表](../../PROGRESS.md)。
 
-通用桌椅与房间面板在本页维护。卡牌贴图、动画和音效见[四色牌素材清单](../games/color_cards/README.md#素材与表现)。斗地主目前使用[临时资源](../games/doudizhu/assets.md#第一组临时资源)，正式麦田丰收主题留到第五组。
+通用桌椅与房间面板在本页维护。卡牌贴图、动画和音效见[四色牌素材清单](../games/color_cards/README.md#素材与表现)。斗地主采用[麦田丰收资源](../games/doudizhu/assets.md#第五组-麦田丰收资源)。
 
 ## 田园桌椅设计
 
@@ -21,9 +21,9 @@
 | 对象 | 项目文件 | 更换时注意 |
 | --- | --- | --- |
 | 四色牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/color_cards_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/color_cards_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/color_cards_table.json) | 小切角方桌。桌心绘制整张桌，木架和顶面分别换材质，正面绣绿叶。保留模型中的 `display`，复查手持和物品栏缩放 |
-| 斗地主牌桌（临时） | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/doudizhu_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/doudizhu_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/doudizhu_table.json) | 继承项目内四色牌桌几何和显示参数，使用原版橡木与淡蓝羊毛。按独立模型路径换肤。两桌外围共用 `table_space`，名称为「牌桌」 |
-| 斗地主牌面映射（临时） | [PokerFace](../../src/main/java/dev/gameplat/common/client/doudizhu/PokerFace.java) · `textures/gui/doudizhu/cards/<牌 ID>.png` | 54 个独立路径，缺图时返回花色、点数或双王译名及文字颜色。[来源与回退](../games/doudizhu/assets.md#第一组临时资源) |
-| 斗地主基础桌面与界面（临时） | [世界桌面](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java) · [本人手牌与状态](../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) · [操作与结算](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuScreen.java) | 项目内程序绘制与现有田园控件，按牌复用上行映射。见[规格、换肤和限制](../games/doudizhu/assets.md#第四组基础桌面与界面) |
+| 斗地主牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/doudizhu_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/doudizhu_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/doudizhu_table.json) | 继承项目内四色牌桌几何，使用浅橡木、蓝灰亚麻、麦穗与专属物品图案。按独立模型路径换肤。两桌外围共用 `table_space`，名称为「牌桌」 |
+| 斗地主牌面映射 | [PokerFace](../../src/main/java/dev/gameplat/common/client/doudizhu/PokerFace.java) · `textures/gui/doudizhu/cards/<牌 ID>.png` | 54 个独立 64×96 路径。A 和 2～10 的中央单个花色与双向角标同色。缺图时返回花色、点数或双王译名及文字颜色。[来源与回退](../games/doudizhu/assets.md#第五组-麦田丰收资源) |
+| 斗地主桌面与界面 | [世界桌面](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java) · [本人手牌与状态](../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) · [操作与结算](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuScreen.java) | 项目原创牌背、中性面、皇冠、麦穗，复用田园控件。三席圆环和成绩单按公开身份与本人结算绘制。[等待手牌](../games/doudizhu/assets.md#第五组显示规格)等比缩小，选中金条绘制在牌下。见[规格、换肤和限制](../games/doudizhu/assets.md#第五组-麦田丰收资源) |
 | 桌游椅 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/game_chair.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/game_chair.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/game_chair.json) | [通用椅源工程](../../artwork/common/furniture/game_chair.bbmodel)。镂空靠背和椅腿共用桌架木纹，红白格坐垫用 `game_chair_cushion.png`（32×32）。独立摆放和配桌使用同一模型 |
 | 桌面外围八格 | [占位模型](../../src/main/resources/assets/pekora_game_plat/models/block/table_space.json) · [状态](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json) | 保持不可见，模型只指定粒子材质。换木材时检查边缘破坏粒子，避免重复绘制桌面 |
 | 名称与提示 | [简体中文](../../src/main/resources/assets/pekora_game_plat/lang/zh_cn.json) · [英语](../../src/main/resources/assets/pekora_game_plat/lang/en_us.json) | 两份语言文件保持键名和占位参数一致。按钮文字单独翻译，避免烘焙进贴图 |

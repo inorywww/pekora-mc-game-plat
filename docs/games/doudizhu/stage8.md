@@ -156,3 +156,57 @@ python3 -B scripts/assets/verify_jar.py
 - 首次领出 30 → 45 秒、重新领出 20 → 30 秒、跟牌 15 → 25 秒。叫抢、加倍、无解过牌和展示时长不变。服务端决策、存档校验、客户端进度条统一使用 Phase.decisionSeconds。保留旧局的剩余时间，下一次决策才使用新时限。
 - 初次专项测试发现跟牌入口仍固定为 15 秒，改用同一时限后增加旧时限读档和最后一毫秒边界回归。按上方命令运行引擎和根工程斗地主专项 56 + 31 项通过。干净构建 294 + 523 = 817 项全部通过。JAR 校验结果同上，文档链接与 JDK 17 下的 `python3 -B scripts/lan/test_sync.py` 通过。
 - 推送前复查第四组引擎、存档、权限和收包、客户端、三端驱动、回归测试与文档。调整后的实际操作时长随第二次试玩复验。
+
+## 第五组 正式交互与美术
+
+基线 `2babe57`。第四组和首次试玩的计时调整已推送到 `origin/feature/doudizhu`。第五组只在本地开发，资源、三维桌面和拖选并行，主 Agent 负责输入接线、身份计分、界面及组末回归。
+
+### 第五组实现与审查
+
+- **8.3.11**　[麦田丰收资源与制作方法](assets.md#第五组-麦田丰收资源)覆盖 54 张牌面、两种非公开面、身份图标和桌子材质。按两端角标、中心花色数量、人物差异、透明度和模型多向引用核对。旧临时材质断言和双排布局断言最初失败，已替换为正式资源路径、重叠和四向边界检查。
+- **8.3.12**　[桌面](../../../src/main/java/dev/gameplat/common/client/doudizhu/PokerTabletop.java)仅保存公开状态，按维度和桌心索引。三席独立布局，隐藏自己的世界手牌，其他席最多 10 张扇形牌背、实际余牌数和固定隐藏面。20 张组合保留单排，底牌持续显示。换局、卸载、退出清理。复查补测同一席再次自动过牌，仅在新目标和公开行动顺序已确定该席过牌时补短提示。
+- **8.3.13**　[输入测试](../../../src/test/java/dev/gameplat/common/client/doudizhu/MatchInputTest.java)覆盖左右拖选和取消、回拖、跨起点、顺子与连对唯一解、多个解、拆炸保护及预选。等待期间无发包，按键松开保留预选。目标变化和转入本人回合重新校验，取消跨目标拖动，其他人离线导致窗口刷新时保留未变的本人决策。两款游戏共用[查看键与回正](../../../src/main/java/dev/gameplat/common/client/input)，斗地主指向桌心，四色牌仍指向弃牌堆顶面。
+- **8.3.14**　[三人圆环](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java)从本人逆时针跳过空椅，区分行动、余一张和余两张、秘密加倍已选和身份。加倍揭晓才出现个人分值，地主悬停本人头像可看两份明细。按份复用规则层封顶公式。接替确认只显示公开身份与已公开的幅度。结算含三席、胜方绶带、净变化、叫抢、普通炸弹、王炸及春天类型。斗地主个人包改为 v2，双方须一起升级。公开桌面、存档、房间和四色牌协议不变。
+
+### 第五组三端验证
+
+按[隔离启动方法](../../common/development.md#本机三人联机测试)先启动独立服，依次启动 a、b、c。四条命令追加同名 `-PtrioTest=smoke2`，见 RESTART_READY 输入 `stop`，随后用同一命令重启服务端。所有实例仅连回环地址。手动试玩存档未参与。
+
+- `smoke2` 三端简中，GUI 缩放分别为 2、3、自动。TableA 主动重载并找到 54 张牌面。检查了 20 张地主手牌、17 张农民手牌、跟牌对子、桌面扇形、底牌、圆环和春天结算的实机截图。首局 TableA +4，TableB、TableC 各 −2。原桌重开，TableC 断开再归位，全员离开暂停，重启后恢复到同一局，三人手牌逐张一致。服务端 PASS，进程均正常退出。
+
+- `smoke3` 在共用输入接线、过牌提示修正后复跑。TableC 在 427×240 GUI 中领出 20 张手牌，向界面注入左键按下、拖过、回拖和释放。截图可见两张 10 抬高、金边和可用的「出牌」按钮，随后驱动独立提交一张牌。可见松开未自动提交。离线服的原版聊天验证通知短暂挡住上方部分底牌，未关闭原版通知。首局 TableA、TableB 各 −2，TableC +4。原桌重开、C 重连、全离暂停、`stop` 保存和重启后三人恢复通过。三个客户端和重启前后的独立服退出码均为 0，25566 已释放。
+
+### 第五组回归
+
+```sh
+(cd scripts/assets && python3 -B -m doudizhu.generate --check)
+./scripts/gradle17 --offline :test --tests '*TableAimTest' --tests '*TableRecenterTest' --tests '*doudizhu.*' --tests '*Doudizhu*' --tests '*CardKey*' --tests '*CardWorld*' --tests '*CardInputMode*' --tests '*CardPressGuard*' --tests '*CardShortcut*' --tests '*Tabletop*' --tests '*Spectat*' --tests '*Watch*' :engine:test --tests '*SettlementTest'
+./scripts/gradle17 --offline clean build --rerun-tasks
+python3 -B scripts/assets/verify_jar.py
+python3 -B scripts/lan/test_sync.py
+```
+
+- 专项 162 + 9 项通过，包含四色牌输入、按键冲突、旁观、桌面与回正。干净回归共 846 项通过，引擎 294、根工程 552，失败、错误和跳过均为 0。现有弃用提示仍在。JAR 478 个类、194 份资源、222 对中英文键，未包含联调驱动。61 份 PNG 与生成脚本逐字节一致。JDK 17 下 Windows 试玩副本临时同步、文档链接和差异检查通过，未发布候选 JAR。
+- 复审覆盖第五组已跟踪差异和新增脚本、贴图、界面与测试。8.3.11～8.3.14 自动通过，正式资源和三席布局满足 8.1。8.3、8.4 和阶段 8 仍未验收。
+- **第二次试玩检查范围**　实机确认 45／30／25 秒、按住左 Alt 预选及松开、目标切换、回拖、长飞机辨识、地主悬停明细、拆炸提醒、聊天和背包、分层 Esc、右键环顾与 R 回正、局外人经过和右键。自动化没有操作系统级按键，未代替真人验收。第六组从 [8.3.15](plan.md#第六组-表现战绩与交付) 开始。
+
+### 第五组数字牌简化与第二次试玩
+
+- 按玩家反馈调整 8-F.2。2～10 中央改为一个 20×20 的花色，沿用角标的原色。A 继续使用 24×24 的单一花色。手牌、目标与桌面共用更新后的牌面，手牌间距、命中、计时和对局规则不变。
+- 运行 `(cd scripts/assets && python3 -B -m doudizhu.generate --preview && python3 -B -m doudizhu.generate --check)`。61 张贴图均可复现。对比生成前后 SHA-256，仅四种花色的 2～10 共 36 张内容改变。核对整副牌预览及客户端构建资源目录，两端角标保留。
+- 运行 `./scripts/gradle17 --offline :test --tests '*DoudizhuCardResourcesTest' --tests '*PokerFaceTest' --tests '*PokerSurfacesTest' --tests '*DoudizhuRendererTest' --tests '*DoudizhuClientTest' --tests '*MatchInputTest'`，6 类 31 项全部通过。覆盖 54 张双向角标、40 张单花色的形状、墨色和留白、人物与双王、牌面回退、世界渲染和手牌输入。此次只做专项回归，前述 846 项为调整前的记录。
+- 第二次手动试玩按[本机三人入口](../../common/development.md#本机三人联机测试)在原世界依次启动 server、a、b、c，未启用自动驱动。服务端仅监听 `127.0.0.1:25566`。三个客户端均为简体中文，16:01 执行 `list` 确认 TableA、TableB、TableC 在线 3/3。
+- 玩家结束试玩并反馈非本人轮次的手牌底部被裁。16:02 三端正常退出，16:03 服务端执行 `stop` 并记录 `All dimensions are saved`，原四个进程与 25566 监听均已退出。已进行两次试玩，仅记录实际反馈。
+
+### 第五组等待手牌修复
+
+- **8.3.13**　先用[布局测试](../../../src/test/java/dev/gameplat/common/client/doudizhu/DoudizhuClientTest.java)复现。320×240 界面上牌底位于 236，原绘制在 216 截止，缺 20 个 GUI 单位。取消裁剪，按[显示规格](assets.md#第五组显示规格)缩放整张牌并重新计算重叠间距。保留主动回合和按住查看键的展开尺寸、选牌及拖选命中。两种尺寸下选中金条都移到牌下。
+- `./scripts/gradle17 --offline :test --tests '*doudizhu.*' --tests '*Doudizhu*' --tests '*CardInputMode*' --tests '*CardWorldInput*'` 通过 80 项。覆盖 5 种宽度、4 种高度，1、2、17、20 张牌，快捷栏与多行状态栏留空、预选、完整牌高和展开命中。用实际牌图和布局做离线排版检查，核对小窗口的预选金条、底边和末张右下角标。
+- `./scripts/gradle17 --offline clean build --rerun-tasks` 通过 849 项，根工程 555、引擎 294，失败、错误和跳过均为 0。仍有既存弃用提示。`python3 -B scripts/assets/verify_jar.py` 通过，478 个类、194 份资源、222 对中英文键。
+- **待实机复验**　按要求保持三端与测试服关闭。下次观察等待时 17／20 张牌的底边、按住左 Alt 预选再松开、切回本人回合及生存状态栏避让。时限手感与其他未反馈项保留待验。
+
+### 第五组推送前审查
+
+- 对照远端基线 `2babe57`，核对公开与本人快照、v2 编解码、分值封顶、手牌预选与释放、四色牌共用输入、贴图生成、三端驱动、测试和文档。
+- 跟 34567 时拖过 345678 会把玩家选中的 3 删掉。先用 `MatchInputTest.assistDropsOnlyDuplicatesNeverAnExtraRankOrJoker` 复现，再限制为只略去重复点数的多余牌，保留异点、大小王和原有手选。另测连对、拆炸和多解。
+- `./scripts/gradle17 --offline :test --tests '*MatchInputTest' --tests '*DoudizhuClientTest' --tests '*CardWorldInput*' --tests '*CardShortcut*' --tests '*TableRecenter*' --tests '*TableAim*'` 通过 27 项。随后 `./scripts/gradle17 --offline clean build --rerun-tasks` 通过 850 项，根工程 556、引擎 294，无失败、错误或跳过。贴图脚本 `--check` 核对 61 张，`python3 -B scripts/assets/verify_jar.py` 通过。待在第六组人工试玩复验手牌与时限。

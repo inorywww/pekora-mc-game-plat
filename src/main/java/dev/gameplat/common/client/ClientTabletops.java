@@ -4,9 +4,11 @@ import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
+import dev.gameplat.common.client.doudizhu.PokerTabletop;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
@@ -24,10 +26,35 @@ public final class ClientTabletops {
     private record Location(ResourceLocation dimension, BlockPos center) {}
 
     private static final Map<Location, TabletopPlayback> TABLES = new HashMap<>();
+    private static final Map<Location, PokerTabletop> POKER = new HashMap<>();
     private static Connection connection;
     private static long lastSequence;
 
     private ClientTabletops() {}
+
+    public static Optional<PokerTabletop> pokerAt(ResourceLocation dimension, BlockPos center) {
+        return Optional.ofNullable(POKER.get(new Location(dimension, center)));
+    }
+
+    /** 连接和当前维度由接收端核对。斗地主公开通道独立于四色牌的动画序号。 */
+    public static void receivePoker(DoudizhuTableUpdate update) {
+        var key = new Location(update.dimension(), update.center().immutable());
+        var board = update.board().orElse(null);
+        if (board == null) {
+            POKER.remove(key);
+        } else if (key.dimension().equals(board.dimension()) && key.center().equals(board.center())) {
+            if ("SETTLED".equals(board.phase())) POKER.remove(key);
+            else POKER.put(key, new PokerTabletop(POKER.get(key), board, Util.getMillis()));
+        }
+    }
+
+    public static void unloadPoker(ResourceLocation dimension) {
+        POKER.keySet().removeIf(key -> key.dimension().equals(dimension));
+    }
+
+    public static void clearPoker() {
+        POKER.clear();
+    }
 
     public static Optional<ColorCardsTabletop> at(ResourceLocation dimension, BlockPos center) {
         return Optional.ofNullable(TABLES.get(new Location(dimension, center))).map(TabletopPlayback::latest);
@@ -136,10 +163,12 @@ public final class ClientTabletops {
     public static void unload(ResourceLocation dimension) {
         // 换维度不换连接，服务端的序号仍在递增。
         TABLES.keySet().removeIf(location -> location.dimension().equals(dimension));
+        unloadPoker(dimension);
     }
 
     public static void disconnect() {
         TABLES.clear();
+        clearPoker();
         connection = null;
         lastSequence = 0;
     }

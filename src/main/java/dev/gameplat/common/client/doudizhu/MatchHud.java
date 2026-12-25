@@ -6,9 +6,9 @@ import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
 import dev.gameplat.engine.games.doudizhu.round.Action;
 import dev.gameplat.engine.games.doudizhu.round.Phase;
-import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
 import dev.gameplat.engine.games.doudizhu.rules.PlayRules;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -25,43 +25,66 @@ final class MatchHud {
         return Component.translatable("gui.pekora_game_plat.doudizhu." + key.toLowerCase(Locale.ROOT), args);
     }
 
-    static void draw(GuiGraphics g, Font font, DoudizhuView view, MatchInput input, boolean waiting) {
-        var box = new MatchLayout(g.guiWidth(), g.guiHeight());
+    static void draw(GuiGraphics g, Font font, DoudizhuView view, MatchInput input, MatchLayout layout,
+                     int mouseX, int mouseY) {
         var board = view.board();
-        status(g, font, board, view.self());
-        int bottomX = Math.max(198, box.width() / 2 - 34);
+        if (input.menu()) mouseX = mouseY = -1;
+        SeatRing.draw(g, font, view, mouseX, mouseY);
+        int center = Math.max(186, layout.width() / 2);
+        UiFrame.COCOA.draw(g, center - 48, 5, 96, 56);
         for (int i = 0; i < 3; i++) {
-            int x = bottomX + 23 * i;
+            int x = center - 35 + 24 * i;
             if (i < board.bottom().size()) {
-                card(g, font, board.bottom().get(i), new Box(x, 7, 21, 31), false);
+                card(g, font, board.bottom().get(i), new Box(x, 10, 22, 33));
             } else {
-                g.fill(x, 7, x + 21, 38, 0xFF416684);
-                g.renderOutline(x, 7, 21, 31, UiText.CREAM);
+                var back = PokerSurfaces.back();
+                if (back.isPresent()) g.blit(back.get(), x, 10, 0, 0, 22, 33, 22, 33);
+                else g.fill(x, 10, x + 22, 43, 0xFF416684);
             }
         }
-        if (waiting) {
-            var hint = text("inspect");
-            g.drawString(font, hint, box.width() - font.width(hint) - 7, 46, UiText.CREAM);
+        var phase = board.paused() ? text("paused") : text("phase." + board.phase());
+        var multiplier = " ×" + board.multiplier();
+        g.drawCenteredString(font, UiText.fit(font, phase.getString(), 84 - font.width(multiplier))
+                + multiplier, center, 47, UiText.HONEY);
+        if (layout.waiting()) {
+            var hint = input.canInspect(view) ? text("preselect", DoudizhuClient.inspectLabel()) : text("inspect");
+            g.drawCenteredString(font, UiText.fit(font, hint.getString(), 165), layout.width() - 86, 69, UiText.CREAM);
         } else if (view.actions().contains(Action.PASS) && !input.menu()) {
-            var target = board.target();
+            var target = board.target().stream().sorted(PokerCard.HAND_ORDER).toList();
             PlayRules.classify(target).ifPresent(pattern ->
                     g.drawCenteredString(font, text("target", text("kind." + pattern.kind().name())),
-                            box.width() / 2, box.height() - 134, UiText.CREAM));
+                            layout.width() / 2, layout.target(target.size(), 0).y() - 12, UiText.CREAM));
             for (int i = 0; i < target.size(); i++) {
-                card(g, font, target.get(i), box.target(target.size(), i), false);
+                card(g, font, target.get(i), layout.target(target.size(), i));
             }
         }
-        for (int i = 0; i < view.hand().size(); i++) {
-            var card = view.hand().get(i);
-            boolean selected = input.selected(card);
-            card(g, font, card, box.hand(view.hand().size(), i, selected, waiting), selected);
-        }
+        hand(g, font, view, input, layout, mouseX, mouseY);
         if (!view.actions().isEmpty() && !board.paused()) {
             int seconds = board.seconds();
-            int left = box.width() / 2 - 114, top = box.height() - 7;
+            int left = layout.width() / 2 - 114, top = layout.height() - 7;
             int length = Math.min(228, seconds * 228 / limitSeconds(view));
             g.fill(left, top, left + 228, top + 4, 0xDA3F2F22);
             g.fill(left, top, left + length, top + 4, seconds <= 5 ? 0xFFF9724A : UiText.HONEY);
+        }
+    }
+
+    private static void hand(GuiGraphics g, Font font, DoudizhuView view, MatchInput input, MatchLayout layout,
+                             int mouseX, int mouseY) {
+        var cards = view.hand();
+        var hovered = !layout.waiting() && input.selectable(view)
+                ? layout.hit(cards, input, mouseX, mouseY).orElse(null) : null;
+        for (int i = 0; i < cards.size(); i++) {
+            var card = cards.get(i);
+            boolean selected = input.selected(card);
+            Box b = layout.hand(cards.size(), i, selected);
+            if (card.equals(hovered)) b = new Box(b.x(), b.y() - 3, b.w(), b.h());
+            card(g, font, card, b);
+            if (selected) {
+                g.renderOutline(b.x(), b.y(), b.w(), b.h(), UiText.HONEY);
+                var bar = layout.selectionBar(b);
+                g.fill(bar.x(), bar.y(), bar.x() + bar.w(), bar.y() + bar.h(), UiText.HONEY);
+            }
+            if (input.dragging(i)) g.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), 0x667CDBF0);
         }
     }
 
@@ -69,28 +92,6 @@ final class MatchHud {
     static int limitSeconds(DoudizhuView view) {
         var phase = Phase.valueOf(view.board().phase());
         return Math.max(1, phase.decisionSeconds(view.hand().size() == PokerDeal.MAX_HAND_SIZE));
-    }
-
-    private static void status(GuiGraphics g, Font font, DoudizhuBoard board, int self) {
-        UiFrame.COCOA.draw(g, 5, 5, 186, 65);
-        var phase = board.paused() ? text("paused") : text("phase." + board.phase());
-        g.drawString(font, phase, 13, 12, UiText.HONEY, false);
-        g.drawString(font, "×" + board.multiplier(), 114, 12, UiText.HONEY, false);
-        boolean deciding = board.seats().stream().anyMatch(s -> s.id() == self && s.acting());
-        if (!board.paused() && board.seconds() > 0 && !deciding) {
-            g.drawString(font, board.seconds() + "s", 154, 12, board.seconds() <= 5 ? 0xFFFF9666 : UiText.CREAM, false);
-        }
-        int y = 26;
-        for (var seat : board.seats()) {
-            int ink = seat.acting() ? 0xFF99F5E5 : UiText.CREAM;
-            if (seat.acting()) g.fill(10, y - 2, 185, y + 10, 0x554B877D);
-            String name = seat.id() == self ? text("self").getString() : name(seat);
-            g.drawString(font, UiText.fit(font, name, 57), 13, y, ink, false);
-            g.drawString(font, role(board, seat.id()), 74, y, ink, false);
-            g.drawString(font, Integer.toString(seat.count()), 122, y, ink, false);
-            g.drawString(font, UiText.fit(font, state(board, seat).getString(), 44), 140, y, ink, false);
-            y += 13;
-        }
     }
 
     static String name(DoudizhuBoard.Seat seat) {
@@ -104,13 +105,12 @@ final class MatchHud {
 
     static Component state(DoudizhuBoard board, DoudizhuBoard.Seat seat) {
         if (!"SEATED".equals(seat.presence())) return text(seat.presence());
-        if (seat.passed()) return text("pass");
         if (seat.doubled() > 0) return Component.literal("×" + seat.doubled());
         if ("DOUBLE".equals(board.phase())) return seat.chosen() ? text("chosen") : Component.empty();
         return seat.bid().isBlank() ? Component.empty() : text(seat.bid());
     }
 
-    private static void card(GuiGraphics g, Font font, PokerCard card, Box box, boolean selected) {
+    private static void card(GuiGraphics g, Font font, PokerCard card, Box box) {
         var face = PokerFace.resolve(card);
         int x = box.x(), y = box.y(), w = box.w(), h = box.h();
         if (face.texture().isPresent()) {
@@ -119,21 +119,13 @@ final class MatchHud {
             g.fill(x, y, x + w, y + h, 0xFFFFFAE9);
             g.renderOutline(x, y, w, h, 0xFF8A663E);
             // 20 张牌在最窄 320 单位窗口仍有 14 单位角标。点数与花色分行显示。
-            String label = face.label().getString();
-            boolean joker = card.rank().isJoker();
-            if (joker && label.isBlank()) label = card.rank().name();
-            int split = joker ? label.offsetByCodePoints(0, 1) : label.length() - 1;
-            String top = label.substring(0, split);
-            String bottom = joker && label.length() != 2 ? "J" : label.substring(split);
-            g.drawString(font, top, x + 2, y + 3, face.ink(), false);
+            var corner = face.corner(card);
+            String bottom = corner.bottom();
+            g.drawString(font, corner.top(), x + 2, y + 3, face.ink(), false);
             g.drawString(font, bottom, x + 2, y + 14, face.ink(), false);
             if (w >= 32) {
                 g.drawString(font, bottom, x + w - 4 - font.width(bottom), y + h - 13, face.ink(), false);
             }
-        }
-        if (selected) {
-            g.renderOutline(x, y, w, h, UiText.HONEY);
-            g.fill(x, y + h - 4, x + w, y + h, UiText.HONEY);
         }
     }
 }

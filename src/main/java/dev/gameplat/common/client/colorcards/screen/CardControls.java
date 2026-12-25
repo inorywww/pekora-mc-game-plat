@@ -4,9 +4,10 @@ import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.input.CardPressGuard;
-import dev.gameplat.common.client.colorcards.input.CardShortcut;
+import dev.gameplat.common.client.colorcards.input.DiscardAim;
 import dev.gameplat.common.client.colorcards.input.HeldInputs;
-import dev.gameplat.common.client.colorcards.input.TableRecenter;
+import dev.gameplat.common.client.input.CardShortcut;
+import dev.gameplat.common.client.input.TableRecenter;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -78,7 +79,8 @@ final class CardControls {
             input.releaseCursor(minecraft);
             return false;
         }
-        recenter.update(minecraft, snapshot);
+        recenter.update(minecraft, snapshot.tableId(), snapshot.roundId(),
+                () -> DiscardAim.target(minecraft, snapshot));
         if (place) pointer.place(minecraft.getWindow(), screen.width, screen.height, snapshot, manage.confirming());
         return true;
     }
@@ -137,7 +139,8 @@ final class CardControls {
 
     private boolean shortcut(CardShortcut shortcut, int code) {
         if (shortcut == CardShortcut.RECENTER) {
-            ClientColorCards.current().ifPresent(snapshot -> recenter.start(minecraft, snapshot));
+            ClientColorCards.current().ifPresent(snapshot -> recenter.start(minecraft, snapshot.tableId(), snapshot.roundId(),
+                    () -> DiscardAim.target(minecraft, snapshot)));
             return true;
         }
         if (shortcut == CardShortcut.INSPECT) {
@@ -164,7 +167,7 @@ final class CardControls {
     void tick() {
         input.tick(minecraft);
         // 其他界面或模组可能消费松开事件，不能让临时查看一直占用指针。
-        if (inspectKey != null && !HeldInputs.stillHeld(minecraft.getWindow().getWindow(), inspectKey)) {
+        if (inspectKey != null && !CardShortcut.stillHeld(minecraft.getWindow().getWindow(), inspectKey)) {
             inspectKey = null;
         }
         syncInput();

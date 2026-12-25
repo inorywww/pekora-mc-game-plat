@@ -28,7 +28,7 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class DoudizhuNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.tryBuild(GamePlat.MOD_ID, "doudizhu"), () -> VERSION, VERSION::equals, VERSION::equals);
     private static final Map<ServerGamePacketListenerImpl, DoudizhuView> LAST = new WeakHashMap<>();

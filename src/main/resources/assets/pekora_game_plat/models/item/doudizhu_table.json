@@ -1,3 +1,13 @@
 {
-  "parent": "pekora_game_plat:block/doudizhu_table"
+  "parent": "pekora_game_plat:block/doudizhu_table",
+  "textures": {
+    "surface": "pekora_game_plat:item/doudizhu_table"
+  },
+  "display": {
+    "gui": {
+      "rotation": [38, 225, 0],
+      "translation": [0, -1, 0],
+      "scale": [0.25, 0.25, 0.25]
+    }
+  }
 }

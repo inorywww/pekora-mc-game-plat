@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.input;
 
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
+import dev.gameplat.common.client.input.TableAim;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -13,7 +14,7 @@ public class TableAimTest {
     public void allFacingsAndSeatsAimAtTopUsingWorldCoordinates() {
         var center = new BlockPos(-42, 211, 305);
         for (var facing : Direction.Plane.HORIZONTAL) {
-            var top = TableAim.top(center, facing, 17);
+            var top = DiscardAim.top(center, facing, 17);
             assertEquals(-41.5, top.x, 1e-6);
             assertEquals(305.5, top.z, 1e-6);
             assertEquals(211 + 15.0 / 16 + 1.0 / 512 + PileProfile.of(17).height(), top.y, 1e-6);

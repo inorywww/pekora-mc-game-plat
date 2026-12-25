@@ -13,6 +13,10 @@ public final class Settlement {
     public enum Spring { NONE, SPRING, COUNTER_SPRING }
 
     public record Share(int uncapped) {
+        public static Share of(int common, int landlord, int farmer) {
+            return new Share(common * landlord * farmer);
+        }
+
         public int capped() {
             return Math.min(uncapped, SHARE_CAP);
         }
@@ -51,10 +55,9 @@ public final class Settlement {
         var sharesByFarmer = new HashMap<Integer, Share>();
         var changes = new HashMap<Integer, Integer>();
         int landlordChange = 0;
-        int base = commonMultiplier() * personalMultiplier(landlord);
         for (int farmer : playCounts.keySet()) {
             if (farmer == landlord) continue;
-            var share = new Share(base * personalMultiplier(farmer));
+            var share = Share.of(commonMultiplier(), personalMultiplier(landlord), personalMultiplier(farmer));
             sharesByFarmer.put(farmer, share);
             // 两份分别封顶后再相加，不能提前截断公共倍数或地主合计。
             int change = landlordWon() ? -share.capped() : share.capped();
