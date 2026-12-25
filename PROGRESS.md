@@ -14,7 +14,8 @@
 | 阶段 4～6 · 四色牌 | 通过，转入维护 | [按阶段查验收](docs/games/color_cards/README.md#计划与验收) |
 | 实服反馈 | 5/5 组，24/24 项 | [调优版回归](docs/games/color_cards/history/feedback.md#过渡时间调优)，实际节奏待确认 |
 | 阶段 7 · 朋友联机 | 精简后 0/3 组 | [A～C 实测](docs/compatibility/stage7.md)，原 10/30 项已验收，12 项合并、8 项暂缓 |
-| 阶段 8 · 斗地主 | 设计 6/6，开发 5/6 组 | [六组计划](docs/games/doudizhu/plan.md#开发与验收) 24/25 项。[第六组](docs/games/doudizhu/stage8.md#第六组-表现战绩与交付)通过双桌联调、两种胜局、重启核账和干净构建。[三人试玩](TASKS.md#阶段-8--斗地主) 2/3，8.4.2 待最终人工验收 |
+| 阶段 8 · 斗地主 | 设计 6/6，开发 5/6 组 | [六组计划](docs/games/doudizhu/plan.md#开发与验收) 24/25 项。[第六组](docs/games/doudizhu/stage8.md#第六组-表现战绩与交付)通过双桌联调、两种胜局、重启核账和干净构建。[第五次双机试玩](docs/games/doudizhu/stage8.md#第五次双机试玩)已结束，8.4.2 待复验 |
+| 阶段 8 · 试玩优化 | 设计 8/8，开发 4/4 组 | [8-R 专项](docs/games/doudizhu/feedback.md) 12/12 项。[两轮三端双桌联调](docs/games/doudizhu/stage8.md#8-r-第四组-中央出牌与整体验证)、925 项干净回归和单 JAR 检查通过。[候选 `bcfb2e030600`](docs/games/doudizhu/stage8.md#8-r-候选与复验边界)双机试玩已结束，[追加调整](docs/games/doudizhu/stage8.md#第四次试玩反馈调整) 2/2 已完成，顶部牌面和按钮通过 930 项干净回归。[第五次试玩](docs/games/doudizhu/stage8.md#第五次双机试玩)候选 `74fdeb790d61` 已三人开局并关服保存。[审查后交付](docs/games/doudizhu/stage8.md#第五次试玩后审查与交付) `75239c172cec` 已通过 932 项干净回归 |
 
 **2026-12-25**　斗地主采用[麦田丰收](docs/games/doudizhu/assets.md)，取消出牌推荐和独立旁观模式，保留手动拖选辅助与公开桌面。已拆分公共平台与各游戏文档。[文档总览](docs/README.md)列出规则、开发计划和历史记录入口。已核对原计划编号、文档链接和临时目录同步，文档整理不增加游戏验收计数。
 

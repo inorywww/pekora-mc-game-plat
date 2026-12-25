@@ -1,18 +1,17 @@
-package dev.gameplat.common.client.colorcards.ring;
+package dev.gameplat.common.client.ring;
 
 import org.junit.Test;
+
 import static org.junit.Assert.*;
 
 public class RingTimerTest {
     @Test
     public void colorsUseAbsoluteTimeAcrossWindowLengths() {
-        for (float fraction : new float[]{.1f, .5f, 1f}) {
-            for (int ms : new int[]{30000, 10001, 10000, 5001}) {
-                assertEquals(0xFFFFC337, new TurnProgress(2, ms, fraction).tint());
-            }
-            for (int ms : new int[]{5000, 4999, 0}) {
-                assertEquals(0xFFFF6033, new TurnProgress(2, ms, fraction).tint());
-            }
+        for (int ms : new int[]{60000, 30000, 10001, 10000, 5001}) {
+            assertEquals(0xFFFFC337, RingTimer.tint(ms));
+        }
+        for (int ms : new int[]{5000, 4999, 0}) {
+            assertEquals(0xFFFF6033, RingTimer.tint(ms));
         }
     }
 

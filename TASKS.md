@@ -2,11 +2,20 @@
 
 ## 当前步骤与交接
 
-**当前分支**　`feature/doudizhu`。本轮授权审查第六组、修复问题并推送到同名远端分支，基线为第五组 `4952d77`。主 Agent 复核 8.3.15～8.4.2 的实现、资源、测试与文档，保留第三次试玩待验收。`main` 仍为 `cb8a8fc`，不合并、不发布。
+**当前分支**　`feature/doudizhu`。第五次双机试玩已关闭。用户授权审查通过后提交并推送本分支、交付最新 JAR。保持面板服不变。
 
 ## 阶段 8 · 斗地主
 
-**当前步骤**　[设计](docs/games/doudizhu/README.md) 6/6、35/35 已确认。开发 5/6 组、24/25 项通过，试玩已进行 2/3。首个未完成项为 [8.4.2](docs/games/doudizhu/plan.md#第六组-表现战绩与交付)。[第四组回归和三人联调](docs/games/doudizhu/stage8.md#第四组-三人联机可玩)已完成。首次试玩反馈为本人出牌过快，已延长三个出牌时限并通过复测。8.1、8.2 父项通过，8.3、8.4 仍待后续验收。
+**当前步骤**　[8-R 专项](docs/games/doudizhu/feedback.md) 4/4 组、12/12 项和[第四次反馈](docs/games/doudizhu/stage8.md#第四次试玩反馈调整) 2/2 已通过自动验证。[第五次试玩](docs/games/doudizhu/stage8.md#第五次双机试玩)三人开局，未确认结算。Mac 端三个进程已退出，全部维度已保存。[推送前审查](docs/games/doudizhu/stage8.md#第五次试玩后审查与交付)修复王炸译文及四色牌收起后的计时条。定向 94 项、干净构建 932 项与 JAR 校验通过。交付版 `75239c172cec`，原 8.4.2 和修复后实机体验待复验。
+
+| 优化组 | 范围 | 对应反馈 | 已通过 |
+| --- | --- | --- | ---: |
+| [G1](docs/games/doudizhu/feedback.md#第一组-输入与离座) | 两款游戏 Esc 与恢复、斗地主管理入口 | 8-R.8、8-R.5 | 3/3 |
+| [G2](docs/games/doudizhu/feedback.md#第二组-时限与亮底) | 操作时限、过渡、存档、亮底 | 8-R.6、8-R.3 | 3/3 |
+| [G3](docs/games/doudizhu/feedback.md#第三组-房间与圆环) | 房间三席、圆环、去掉常驻标牌 | 8-R.2、8-R.1、8-R.7 | 3/3 |
+| [G4](docs/games/doudizhu/feedback.md#第四组-中央出牌与整体验证) | 中央出牌、移除重复目标、整体验证 | 8-R.4、全组联动 | 3/3 |
+
+**原计划**　[设计](docs/games/doudizhu/README.md) 6/6、35/35 已确认。开发 5/6 组、24/25 项通过，已进行五次试玩。[8.4.2](docs/games/doudizhu/plan.md#第六组-表现战绩与交付)仍待人工复验，8.3、8.4 和阶段 8 暂不勾选。
 
 | 组 | 验收范围 | 子项通过 | 试玩 |
 | --- | --- | ---: | --- |
@@ -15,15 +24,11 @@
 | [三](docs/games/doudizhu/plan.md#第三组-纯规则整局) | 叫抢、整局、计分、随机模拟 | 4/4 | 自动通过 |
 | [四](docs/games/doudizhu/plan.md#第四组-三人联机可玩) | 三端启动、存档、隐私、基础界面与重开 | 6/6 | 已试玩，时限待复验 |
 | [五](docs/games/doudizhu/plan.md#第五组-正式交互与美术) | 正式桌牌、拖选、圆环、手牌 | 4/4 | 已试玩，手牌修复待复验 |
-| [六](docs/games/doudizhu/plan.md#第六组-表现战绩与交付) | 动效、音效、战绩、双桌回归、交付 | 4/5 | 自动通过，待第三次试玩 |
+| [六](docs/games/doudizhu/plan.md#第六组-表现战绩与交付) | 动效、音效、战绩、双桌回归、交付 | 4/5 | 自动通过，待双机集中复验 |
 
-**试玩现场**　[第二次三人手动试玩](docs/games/doudizhu/stage8.md#第五组数字牌简化与第二次试玩)已结束。16:02 三个客户端均已退出，16:03 独立服用 `stop` 停止，确认所有维度已保存，25566 端口已释放。原世界 `run/trio/server/world`，手动桌心 (8,−60,8)。首次领出、重新领出和跟牌分别改为 45、30 和 25 秒，待人工复验手感。
+**第三次试玩现场**　Mac 独立服与 TableA、Windows TableB 和 TableC 使用同版开发工程。保留原桌 (8,−60,8)，新桌 (8,−60,16) 有两次开局、一笔结算记录。Mac 本轮实例已关闭并保存。后续先核对原局状态，避免覆盖存局。
 
-**第六组本地验证**　主 Agent 集成公开动效事件、同步、榜单、双桌测试与交付检查，seating 负责三维动画，cards 负责音效与资源，panel 负责独立账本及计分落盘。斗地主协议 v3 需要两端同时更新。[第六组记录](docs/games/doudizhu/stage8.md#第六组-表现战绩与交付)包含 128 项专项、两种胜局、重启核账、889 项干净回归和单一 JAR 验证。[推送前审查](docs/games/doudizhu/stage8.md#第六组推送前审查)已补上首笔入账校验，两种胜局均已在全新世界复测。自动化实例全部退出，手动试玩按用户要求暂不启动。
-
-**续接要点**　[第五组推送前审查](docs/games/doudizhu/stage8.md#第五组推送前审查)已修复拖选误删点数，850 项干净回归通过。第六组候选 SHA-256 前缀 `070ef6dd64fd`，见[构建与人工验收](docs/games/doudizhu/stage8.md#第六组构建与人工验收)。按[三人试玩步骤](docs/common/development.md#本机三人联机测试)用同一候选完成地主、农民各胜一局，记录两局计分、榜单和重启核账。复验 [等待手牌](docs/games/doudizhu/stage8.md#第五组等待手牌修复)、左 Alt 预选、出牌时限、特效与音量。未通过前保留 8.3、8.4 和阶段 8 未勾选。
-
-**规划核对**　已对照 8-A～8-F、四色牌接入点和本机联机入口。此前用独立 Python 算式核对 768 组计分组合，仅作设计参考。已核对 4 个父项、25 个子项和 3 次试玩。文档链接检查、git diff HEAD --check 和 JDK 17 下的 python3 -B scripts/lan/test_sync.py 临时目录同步通过。规划期间未运行游戏测试。
+**验收续接**　[第四次双机试玩](docs/games/doudizhu/stage8.md#第四次双机试玩)和[第五次双机试玩](docs/games/doudizhu/stage8.md#第五次双机试玩)的世界分别保留在 `run/trio/manual-8r-bcfb2e030600`、`run/trio/manual-8r-74fdeb790d61` 的 `server17/world`。不要覆盖。下次按[集中复验](docs/games/doudizhu/feedback.md#集中复验)核对版本、存局和战绩。
 
 ## 并行验收
 

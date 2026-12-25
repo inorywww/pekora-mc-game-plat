@@ -55,18 +55,22 @@ public class PokerSoundsTest {
     public void combosReplacePlacementOnceAndPassingOrClearingStaysSilent() {
         for (String hand : List.of("hearts_3", "hearts_3 clubs_4 clubs_5 clubs_6 diamonds_7",
                 QUAD + " hearts_3 hearts_4")) {
-            var sound = play(hand, Spring.NONE, 600);
+            var sound = play(hand, Spring.NONE, 1000);
             assertEquals(PLACE, sound.poll(START + 120).orElseThrow());
             assertTrue(sound.poll(START + 160).isEmpty());
         }
         for (String hand : List.of(PLANE, PLANE + " clubs_7 clubs_9",
                 PLANE + " clubs_6 hearts_6 clubs_7 hearts_7")) {
-            var sound = play(hand, Spring.NONE, 600);
+            var sound = play(hand, Spring.NONE, 1000);
             assertTrue(sound.poll(START + 120).isEmpty());
-            assertEquals(AIRPLANE, sound.poll(START + 140).orElseThrow());
-            assertTrue(sound.poll(START + 180).isEmpty());
+            assertTrue(sound.poll(START + 209).isEmpty());
+            assertEquals(AIRPLANE, sound.poll(START + 210).orElseThrow());
+            assertTrue(sound.poll(START + 211).isEmpty());
         }
-        for (var kind : List.of(Kind.PLAY, Kind.CLEAR, Kind.REVEAL, Kind.BID, Kind.LANDLORD, Kind.DOUBLES)) {
+        var reveal = new PokerSounds(new PokerMotion(Kind.REVEAL, 2, PokerCard.deck().subList(0, 3),
+                Spring.NONE, START, 3000));
+        for (int i = 0; i <= 3000; i += 50) assertTrue(reveal.poll(START + i).isEmpty());
+        for (var kind : List.of(Kind.PLAY, Kind.CLEAR, Kind.BID, Kind.LANDLORD, Kind.DOUBLES)) {
             var sound = new PokerSounds(new PokerMotion(kind, 2, List.of(), Spring.NONE, START, 2000));
             for (int i = 0; i < 2000; i += 50) assertTrue(sound.poll(START + i).isEmpty());
         }
@@ -104,9 +108,10 @@ public class PokerSoundsTest {
             assertFalse(cue.enabled(1, 1, id -> false));
             assertTrue(cue.enabled(.1f, .1f, cue.id::equals));
         }
-        var bomb = play(QUAD, Spring.NONE, 1500);
-        assertFalse(bomb.poll(START + 630).orElseThrow().enabled(0, 1, id -> true));
-        assertTrue(bomb.poll(START + 640).isEmpty());
+        var bomb = play(QUAD, Spring.NONE, 2000);
+        assertTrue(bomb.poll(START + 839).isEmpty());
+        assertFalse(bomb.poll(START + 840).orElseThrow().enabled(0, 1, id -> true));
+        assertTrue(bomb.poll(START + 850).isEmpty());
     }
 
     private static DoudizhuView view(int self, long round, long window, int seconds, int count, boolean acting) {
@@ -124,8 +129,8 @@ public class PokerSoundsTest {
     @Test
     public void onlyTheActingPlayerGetsAnOpeningAndOneFiveSecondWarning() {
         var waiting = view(0, 1, 1, 8, 3, false);
-        var active = view(0, 1, 2, 8, 3, true);
-        var refreshed = view(0, 1, 3, 7, 3, true);
+        var active = view(0, 1, 2, 40, 3, true);
+        var refreshed = view(0, 1, 3, 6, 3, true);
         var low = view(0, 1, 4, 5, 3, true);
         assertEquals(TURN, personal(waiting, active).orElseThrow());
         assertTrue(personal(active, refreshed).isEmpty());

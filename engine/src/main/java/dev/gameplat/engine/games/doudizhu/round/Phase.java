@@ -12,10 +12,10 @@ public enum Phase {
     /** 发起决策、读档校验和客户端进度条共用同一时限。展示不占用操作时间。 */
     public int decisionSeconds(boolean openingLead) {
         return switch (this) {
-            case CALL -> 10;
-            case ROB, DOUBLE -> 8;
-            case LEAD -> openingLead ? 45 : 30;
-            case FOLLOW -> 25;
+            case CALL -> 18;
+            case ROB, DOUBLE -> 16;
+            case LEAD -> openingLead ? 60 : 45;
+            case FOLLOW -> 40;
             default -> 0;
         };
     }

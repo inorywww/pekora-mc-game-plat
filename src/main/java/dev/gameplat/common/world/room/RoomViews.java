@@ -44,10 +44,11 @@ public final class RoomViews {
         // 对局进行中，若是本局已绑定的离座参与者右键桌面，按本人绑定自动归位而非进入旁观。
         var session = table.activeSeats();
         if (Doudizhu.GAME.equals(table.game()) && session.isPresent()) {
-            if (!player.isPassenger() && session.get().seatOf(player.getUUID()).isPresent()) {
-                CHAIRS.tryReturnToMatchSeat(player, table);
-            } else {
-                PokerPanels.inspect(player, table);
+            boolean bound = session.get().seatOf(player.getUUID()).isPresent();
+            switch (PokerPanels.click(bound, player.isPassenger(), player.isShiftKeyDown())) {
+                case RETURN -> CHAIRS.tryReturnToMatchSeat(player, table);
+                case RESTORE, REQUEST_ACCESS -> PokerPanels.inspect(player, table);
+                case IGNORE -> { }
             }
             return;
         }
@@ -85,6 +86,8 @@ public final class RoomViews {
         WATCHING.remove(player);
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
         if (ColorCards.GAME.equals(table.game())) MatchPanels.inspect(player, table);
+        // 同一刻内起身再归位可能没有中间的退订包，也要显式恢复收起的操作。
+        if (Doudizhu.GAME.equals(table.game())) PokerPanels.inspect(player, table);
     }
 
     public static boolean seatReplacement(ServerPlayer player, TableBlockEntity table, int chairIndex) {

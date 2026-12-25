@@ -90,6 +90,39 @@ public class DoudizhuNbtTest {
     }
 
     @Test
+    public void legacyRevealResumesWithoutExtraTimeOrDealingTheBottomTwice() throws Exception {
+        var game = start(5);
+        var round = game.round();
+        round.advance(1_500);
+        int caller = members.stream().mapToInt(Member::seatId).filter(id -> !round.actions(id).isEmpty())
+                .findFirst().orElseThrow();
+        assertTrue(round.act(caller, round.window(), Action.CALL));
+        while (round.phase() != Phase.REVEAL) round.advance(round.remainingMillis());
+
+        var saved = DoudizhuNbt.write(game);
+        assertEquals(3_000, saved.getLong("RemainingMs"));
+        corrupt(saved, tag -> tag.putLong("RemainingMs", 3_001));
+        for (long remaining : List.of(1L, 1_235L, 2_000L, 3_000L)) {
+            var tag = saved.copy();
+            tag.putLong("RemainingMs", remaining);
+            var loaded = DoudizhuNbt.read(table, tag, () -> fail("settled during load"), () -> {});
+            assertTrue(loaded.paused());
+            for (var member : members) assertTrue(loaded.updatePresence(member.playerId(), Presence.SEATED));
+            assertFalse(loaded.paused());
+            var resumed = loaded.round();
+            assertEquals(remaining, resumed.remainingMillis());
+            resumed.advance(remaining - 1);
+            assertEquals(Phase.REVEAL, resumed.phase());
+            resumed.advance(1);
+            assertEquals(Phase.DOUBLE, resumed.phase());
+            assertEquals(16_000, resumed.remainingMillis());
+            assertEquals(20, resumed.hand(caller).size());
+            assertEquals(round.hand(caller), resumed.hand(caller));
+            assertEquals(round.bottom(), resumed.bottom());
+        }
+    }
+
+    @Test
     public void partiallyChosenDoublesStaySecretAndCannotBeChangedByReplacement() throws Exception {
         var game = start(5);
         var round = game.round();
@@ -107,7 +140,7 @@ public class DoudizhuNbtTest {
         assertTrue(restored.takeOverSeat(9, substitute, "Sub", true));
         assertEquals(Set.of(9, 0), restored.round().chosenSeats());
         assertTrue(restored.round().doubles().isEmpty());
-        assertEquals(6_100, restored.round().remainingMillis());
+        assertEquals(14_100, restored.round().remainingMillis());
         assertTrue(restored.updatePresence(members.get(1).playerId(), Presence.SEATED));
         assertTrue(restored.paused());
         assertTrue(restored.updatePresence(members.get(2).playerId(), Presence.SEATED));

@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.ring;
 
+import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
@@ -62,7 +63,7 @@ public class RingSeatsTest {
             var paused = view(session, D);
             assertEquals("0/3", paused.attendance());
             order(paused, expected.get(facing).toArray(Integer[]::new));
-            assertTrue(RingLayout.arrange(paused, 320, 240).slots().stream().noneMatch(RingLayout.Slot::local));
+            assertTrue(paused.layout(320, 240).slots().stream().noneMatch(RingLayout.Slot::local));
         }
     }
 

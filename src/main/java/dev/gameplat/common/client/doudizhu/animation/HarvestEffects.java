@@ -9,13 +9,14 @@ import net.minecraft.client.ParticleStatus;
 
 import static dev.gameplat.common.client.doudizhu.animation.TableAnimation.*;
 
-/** 所有装饰都画在出牌席的局部坐标中。不生成粒子实体，不在世界或桌子上存放特效。 */
+/** 原点在桌心，负 Y 朝观察者。牌组动效跟随牌面方向，桌缘花麦保持物理方位。 */
 public final class HarvestEffects {
     private static final int GOLD = 0xFFFFB62F;
     private static final int LIGHT = 0xFFFFE58C;
     private static final int RED = 0xFFCF432D;
     private static final int INK = 0xFF3B3542;
     private static final int GREEN = 0xFF6D9643;
+    private static final float ROW_EDGE = .19f;
     private final PoseStack pose;
     private final VertexConsumer buffer;
     private final int light;
@@ -34,7 +35,7 @@ public final class HarvestEffects {
         };
     }
 
-    public void draw(TableAnimation frame, DoudizhuBoard board, int chair) {
+    public void draw(TableAnimation frame, DoudizhuBoard board, int viewerChair) {
         var pattern = frame.pattern();
         if (pattern == null) return;
         float t = frame.time();
@@ -46,23 +47,23 @@ public final class HarvestEffects {
             case ROCKET -> burst(t, true);
         }
         if (frame.spring() != Spring.NONE && t > .25f) {
-            spring(t, frame.spring(), board, chair);
+            spring(t, frame.spring(), board, viewerChair);
         }
     }
 
     private void wave(float t, int groups, boolean pairs) {
         int count = pairs ? groups * 2 : groups;
-        float spacing = Math.min(.184f, 1.10f / (count - 1));
+        float step = spacing(count);
         for (int i = 0; i < count; i++) {
             int group = pairs ? i / 2 : i;
             float height = arc((t - .18f - .48f * group / (groups - 1)) / .34f);
             if (height <= 0) continue;
-            float x = (i - (count - 1) * .5f) * spacing;
+            float x = (i - (count - 1) * .5f) * step;
             if (pairs) {
-                diamond(x, -.649f, .052f, .041f * height, GOLD);
-                diamond(x, -.649f, .055f, .019f * height, 0xFFFFFFDD);
+                diamond(x, ROW_EDGE + .025f, .052f, .041f * height, GOLD);
+                diamond(x, ROW_EDGE + .025f, .055f, .019f * height, 0xFFFFFFDD);
             } else {
-                stalk(x, -.683f, .044f, height * .72f, false);
+                stalk(x, ROW_EDGE, .044f, height * .72f, false);
             }
         }
     }
@@ -71,7 +72,7 @@ public final class HarvestEffects {
         float t = unit((time - .21f) / .76f);
         if (t <= 0 || t >= 1) return;
         float x = 1.9f * t - .95f;
-        float y = -.73f + .18f * arc(t);
+        float y = .18f * arc(t);
         float z = .11f + .22f * arc(t);
         for (int i = 1; i < 2 * density; i++) {
             float size = .025f * arc(t) * (1 - i / 7f);
@@ -105,8 +106,8 @@ public final class HarvestEffects {
             if (!rocket && t > .14f) {
                 float fuse = unit((t - .14f) / .28f);
                 float length = .19f * (1 - fuse);
-                strip(0, -.676f + length / 2, .046f, .018f, length, 0, INK);
-                star(0, -.676f + length, .05f, .042f + .016f * (float) Math.cos(25 * fuse));
+                strip(0, ROW_EDGE + length / 2, .046f, .018f, length, 0, INK);
+                star(0, ROW_EDGE + length, .05f, .042f + .016f * (float) Math.cos(25 * fuse));
             }
             return;
         }
@@ -117,7 +118,7 @@ public final class HarvestEffects {
             double angle = i * 2.4;
             float r = radius * (1 - (i % 3) * .10f);
             float x = r * (float) Math.cos(angle);
-            float y = -.82f + .5f * r * (float) Math.sin(angle);
+            float y = .5f * r * (float) Math.sin(angle);
             float z = .052f + (.23f + .04f * (i % 4)) * arc(p);
             if (i % 3 == 0) {
                 if (rocket) star(x, y, z, .061f * fade);
@@ -141,11 +142,11 @@ public final class HarvestEffects {
         diamond(x, y, z + .003f, size * .86f, LIGHT);
     }
 
-    private void spring(float t, Spring spring, DoudizhuBoard board, int actorChair) {
+    private void spring(float t, Spring spring, DoudizhuBoard board, int viewerChair) {
         int perSide = density * 2 + 1;
         for (int side = 0; side < 4; side++) {
             pose.pushPose();
-            pose.mulPose(Axis.ZP.rotationDegrees(-90 * (side - actorChair)));
+            pose.mulPose(Axis.ZP.rotationDegrees(-90 * (side - viewerChair)));
             for (int i = 0; i < perSide; i++) {
                 float across = 2f * i / (perSide - 1) - 1;
                 float delay = spring == Spring.SPRING ? .11f * Math.abs(across)

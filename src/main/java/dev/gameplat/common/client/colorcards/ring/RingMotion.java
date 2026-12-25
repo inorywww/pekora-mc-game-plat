@@ -1,32 +1,27 @@
 package dev.gameplat.common.client.colorcards.ring;
 
+import dev.gameplat.common.client.ring.RingFlow;
+
 import java.util.UUID;
 
 /** 角度按圈计，从底部顺时针为正。只追踪服务端给出的目标，不排队猜测中间席。 */
 final class RingMotion {
-    private static final int LAP_MS = 5500;
     private static final int MOVE_MS = 250;
     record Frame(double arrows, double highlight) {}
 
-    private UUID round;
-    private long last;
-    private boolean frozen;
-    private double arrows;
+    private final RingFlow flow = new RingFlow();
     private double start;
     private double target;
     private int elapsed;
 
     Frame sample(UUID roundId, int index, int count, boolean clockwise, boolean paused, long now) {
         double next = (double) index / count;
-        if (!roundId.equals(round)) {
-            round = roundId;
-            arrows = 0;
+        var step = flow.sample(roundId, clockwise, paused, now);
+        if (step.newRound()) {
             start = target = next;
             elapsed = MOVE_MS;
         } else {
-            long dt = frozen ? 0 : Math.max(0, now - last);
-            arrows = wrap(arrows + (clockwise ? dt : -dt) / (double) LAP_MS);
-            elapsed = (int) Math.min(MOVE_MS, elapsed + dt);
+            elapsed = (int) Math.min(MOVE_MS, elapsed + step.elapsed());
             if (next != target) {
                 double current = position();
                 target = next;
@@ -35,9 +30,7 @@ final class RingMotion {
                 elapsed = paused ? MOVE_MS : 0;
             }
         }
-        last = now;
-        frozen = paused;
-        return new Frame(arrows, position());
+        return new Frame(step.arrows(), position());
     }
 
     private double position() {

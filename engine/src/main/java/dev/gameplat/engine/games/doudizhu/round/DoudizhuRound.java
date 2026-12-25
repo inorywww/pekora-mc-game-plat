@@ -107,7 +107,7 @@ public final class DoudizhuRound {
     private void deal(PokerDeal deal, int first) {
         cards = new RoundCards(seats, deal);
         bidding = new Bidding(seats, first);
-        enter(Phase.DEAL, 1_500);
+        enter(Phase.DEAL, RoundTiming.DEAL_MS);
     }
 
     public Phase phase() { return phase; }
@@ -176,14 +176,9 @@ public final class DoudizhuRound {
         if (finished) {
             // 末手炸弹和出牌次数已入账。立即冻结唯一结果，结算展示取代所有后续响应。
             settlement = calculateResult(seat);
-            enter(Phase.FINISH, 1_500);
+            enter(Phase.FINISH, RoundTiming.FINISH_MS);
         } else {
-            long delay = switch (pattern.get().kind()) {
-                case BOMB -> 1_500;
-                case ROCKET -> 2_500;
-                default -> 600;
-            };
-            afterMove(delay);
+            afterMove(RoundTiming.playMillis(pattern.get().kind()));
         }
         return true;
     }
@@ -196,16 +191,16 @@ public final class DoudizhuRound {
     private void bid(Action action) {
         bidding.accept(action);
         if (bidding.finished() && candidate().isEmpty() && dealNumber == 1) {
-            enter(Phase.REDEAL, 2_000);
+            enter(Phase.REDEAL, RoundTiming.REDEAL_MS);
         } else {
-            enter(Phase.SHOW_BID, action == Action.CALL ? 800 : action == Action.ROB ? 1_000 : 600);
+            enter(Phase.SHOW_BID, RoundTiming.bidMillis(action));
         }
     }
 
     private void afterBid() {
         if (bidding.finished()) {
             landlord = OptionalInt.of(candidate().orElse(forcedSeat));
-            enter(Phase.LANDLORD, 1_000);
+            enter(Phase.LANDLORD, RoundTiming.LANDLORD_MS);
         } else if (firstCaller().isPresent()) {
             decide(Phase.ROB);
         } else {
@@ -222,21 +217,21 @@ public final class DoudizhuRound {
     private void revealDoubles() {
         doubles = revealedChoices();
         if (forced()) decide(Phase.LEAD);
-        else enter(Phase.SHOW_DOUBLES, 1_500);
+        else enter(Phase.SHOW_DOUBLES, RoundTiming.SHOW_DOUBLES_MS);
     }
 
     private void afterMove(long delay) {
         // 无解时把出牌或过牌的展示并入自动等待，不额外追加一次领出过渡。
-        if (turns.mustPass(cards)) enter(Phase.AUTO_PASS, 2_000);
+        if (turns.mustPass(cards)) enter(Phase.AUTO_PASS, RoundTiming.AUTO_PASS_MS);
         else enter(Phase.PLAY_PAUSE, delay);
     }
 
     private void pass(boolean automatic) {
         turns.pass();
         if (!automatic) {
-            afterMove(800);
+            afterMove(RoundTiming.PASS_MS);
         } else if (turns.mustPass(cards)) {
-            enter(Phase.AUTO_PASS, 1_000);
+            enter(Phase.AUTO_PASS, RoundTiming.SECOND_AUTO_PASS_MS);
         } else {
             openTurn();
         }
@@ -301,7 +296,7 @@ public final class DoudizhuRound {
             case LANDLORD -> {
                 cards.reveal(landlord.orElseThrow());
                 turns = new PlayState(seats, landlord.orElseThrow());
-                enter(Phase.REVEAL, 2_000);
+                enter(Phase.REVEAL, RoundTiming.REVEAL_MS);
             }
             case REVEAL -> {
                 if (forced()) revealDoubles();

@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.doudizhu;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.client.doudizhu.MatchLayout.Box;
@@ -11,7 +12,6 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.game.doudizhu.network.Management;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
-import dev.gameplat.engine.games.doudizhu.rules.PlayRules;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -35,6 +35,7 @@ public final class DoudizhuScreen extends Screen {
     private record Button(Box bounds, Runnable click) {}
 
     private final TableInput input = new TableInput();
+    private final PokerFocus focus = new PokerFocus();
     private final MatchInput match = DoudizhuClient.INPUT;
     private final SendAction action;
     private final Manage manage;
@@ -55,14 +56,28 @@ public final class DoudizhuScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
     @Override
     public void tick() {
-        if (!minecraft.isWindowActive()) match.cancelDrag();
-        input.tick(minecraft);
+        if (foreground()) input.tick(minecraft);
     }
-    @Override public void mouseMoved(double x, double y) { input.move(minecraft, width, height, x, y); }
+
+    private boolean foreground() {
+        if (minecraft.screen != this || !minecraft.isWindowActive() || minecraft.getOverlay() != null) {
+            focus.interrupt();
+            shown = null;
+            match.cancelDrag();
+            input.releaseCursor(minecraft);
+            return false;
+        }
+        focus.resume(Util.getMillis());
+        return true;
+    }
+
+    @Override public void mouseMoved(double x, double y) {
+        if (foreground()) input.move(minecraft, width, height, x, y);
+    }
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !input.looking()) {
+        if (foreground() && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !input.looking()) {
             DoudizhuClient.visible(minecraft).ifPresent(view ->
                     match.drag(view, new MatchLayout(width, height).dragIndex(view.hand().size(), x)));
         }
@@ -73,7 +88,7 @@ public final class DoudizhuScreen extends Screen {
     public boolean mouseReleased(double x, double y, int button) {
         input.release(minecraft, button);
         DoudizhuClient.releaseInspect(~button);
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (foreground() && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             DoudizhuClient.visible(minecraft).ifPresentOrElse(view -> {
                 match.releaseDrag(view);
                 warnUntil = match.splitsBomb(view) ? Util.getMillis() + 1300 : 0;
@@ -87,6 +102,7 @@ public final class DoudizhuScreen extends Screen {
         shown = null;
         match.cancelDrag();
         input.init(minecraft);
+        focus.escapeHeld(InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_ESCAPE));
     }
 
     @Override
@@ -101,6 +117,7 @@ public final class DoudizhuScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int x, int y, float partialTick) {
         buttons.clear();
+        if (!foreground()) return;
         shown = DoudizhuClient.visible(minecraft).filter(match::pointer).orElse(null);
         if (shown == null) return;
         mouseX = input.looking() ? -1 : x;
@@ -115,10 +132,12 @@ public final class DoudizhuScreen extends Screen {
             else menu(g, shown);
             return;
         }
-        button(g, new Box(width - 75, 6, 68, 20), text("menu"), UiButton.SECONDARY, true, match::openMenu);
+        if (shown.canClear() || shown.canYield()) {
+            buttons.add(new Button(MatchHud.gear(g, font, width, mouseX, mouseY), match::openMenu));
+        }
         decisions(g, shown);
         if (Util.getMillis() < warnUntil && match.splitsBomb(shown)) {
-            g.drawCenteredString(font, text("split"), width / 2, 84, 0xFFFF9C41);
+            g.drawCenteredString(font, text("split"), width / 2, new MatchLayout(width, height).action(1, 0).y() - 13, 0xFFFF9C41);
         }
     }
 
@@ -130,23 +149,16 @@ public final class DoudizhuScreen extends Screen {
             return;
         }
         var choices = MatchInput.choices(view);
-        int count = choices.size() + (choices.contains(Action.PLAY) ? 1 : 0);
-        int index = 0;
-        for (var choice : choices) {
+        for (int index = 0; index < choices.size(); index++) {
+            var choice = choices.get(index);
             boolean play = choice == Action.PLAY;
-            if (play) {
-                button(g, layout.action(count, index++), text("reset"), UiButton.SECONDARY,
-                        !match.selected().isEmpty(), match::clear);
-            }
-            var style = index == count - 1 ? UiButton.PRIMARY : UiButton.SECONDARY;
-            var bounds = layout.action(count, index++);
+            var style = index == choices.size() - 1 ? UiButton.PRIMARY : UiButton.SECONDARY;
+            var bounds = layout.action(choices.size(), index);
             boolean enabled = !play || match.canPlay(view);
             button(g, bounds, text(choice.name()), style, enabled,
                     () -> action.send(view, choice, play ? match.selected() : List.of()));
             if (!enabled && bounds.contains(mouseX, mouseY)) {
-                var hint = match.selected().isEmpty() ? "empty" :
-                        PlayRules.lead(view.hand(), match.selected()).isEmpty() ? "invalid" : "too_low";
-                g.renderTooltip(font, text(hint), mouseX, mouseY);
+                g.renderTooltip(font, text(match.disabledReason(view)), mouseX, mouseY);
             }
         }
     }
@@ -213,22 +225,31 @@ public final class DoudizhuScreen extends Screen {
     }
 
     private void back(DoudizhuView view) {
-        if (match.confirmation() != null) match.cancel();
-        else if (!view.points().isEmpty() || view.self() < 0) {
-            if (!view.points().isEmpty()) ClientRoom.returnToTable(view.board().tableId());
-            manage.send(view, CLOSE, -1);
-            DoudizhuClient.dismiss();
-            minecraft.setScreen(null);
-        } else if (match.menu()) match.closeMenu();
-        else if (!match.selected().isEmpty()) match.clear();
-        else if (match.inspecting() && view.actions().isEmpty()) DoudizhuClient.endInspect();
-        else minecraft.setScreen(new PauseScreen(true));
+        switch (match.back(view)) {
+            case DISMISS -> {
+                if (!view.points().isEmpty()) ClientRoom.returnToTable(view.board().tableId());
+                manage.send(view, CLOSE, -1);
+                DoudizhuClient.dismiss();
+                minecraft.setScreen(null);
+            }
+            case HANDLED -> {
+                if (!match.pointer(view)) minecraft.setScreen(null);
+            }
+            case VANILLA -> minecraft.setScreen(new PauseScreen(true));
+        }
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scan, int modifiers) {
+        if (key == GLFW.GLFW_KEY_ESCAPE) focus.escapeHeld(false);
+        return super.keyReleased(key, scan, modifiers);
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
+        if (!foreground()) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            DoudizhuClient.visible(minecraft).ifPresent(this::back);
+            if (focus.pressEscape()) DoudizhuClient.visible(minecraft).ifPresent(this::back);
             shown = null;
             return true;
         }
@@ -239,11 +260,12 @@ public final class DoudizhuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (!foreground() || !focus.acceptClick(Util.getMillis())) return true;
         if (CardShortcut.mouse(button) == CardShortcut.RECENTER && DoudizhuClient.recenter(minecraft)) return true;
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) match.cancelDrag();
         if (input.consume(minecraft, x, y, button)) return true;
         // 新决策到达但尚未绘制时，不能把上一个按钮的点击送到新决策或新的确认框。
-        if (shown == null || DoudizhuClient.visible(minecraft).filter(shown::equals).isEmpty()) return true;
+        if (shown == null || !match.pointer(shown) || DoudizhuClient.visible(minecraft).filter(shown::equals).isEmpty()) return true;
         var view = shown;
         shown = null;
         long now = Util.getMillis();

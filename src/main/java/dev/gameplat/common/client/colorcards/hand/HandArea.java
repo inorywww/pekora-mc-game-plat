@@ -36,6 +36,11 @@ public record HandArea(int width, int height, int rows, int baseY) {
         return height - 5;
     }
 
+    // 收起后原版快捷栏重新出现。跟随手牌缩放，把计时条移到托板上方。
+    public int foldedProgressY(HandTransform transform) {
+        return Math.max(4, Math.round(baseY * transform.scale() + transform.offsetY()) - 10);
+    }
+
     public record Wheel(int x, int y, int radius) {}
 
     public Wheel wheel() {

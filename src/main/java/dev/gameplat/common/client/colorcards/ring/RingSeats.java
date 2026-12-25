@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.ring;
 
+import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
@@ -13,6 +14,11 @@ import java.util.OptionalInt;
 public record RingSeats(List<SeatEntry> clockwise, boolean hasLocalSeat) {
     public RingSeats {
         clockwise = List.copyOf(clockwise);
+    }
+
+    RingLayout layout(int width, int height) {
+        return RingLayout.arrange(clockwise.stream().map(SeatEntry::seat).toList(), hasLocalSeat,
+                RingLayout.Order.CLOCKWISE, width, height);
     }
 
     /** 分母只含开局席位，已让出的空席仍须有人接替。 */

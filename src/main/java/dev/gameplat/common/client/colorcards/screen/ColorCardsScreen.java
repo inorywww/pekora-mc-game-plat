@@ -269,7 +269,7 @@ public final class ColorCardsScreen extends Screen {
             var snapshot = ClientColorCards.current();
             selection.sync(snapshot.orElse(null));
             switch (EscapeAction.resolve(manage.open(), snapshot.flatMap(ColorCardsSnapshot::settlement).isPresent(),
-                    selection.hasSelection())) {
+                    selection.hasSelection(), controls.mode() == CardInputMode.POINTER)) {
                 case CANCEL_MANAGE -> {
                     manage.cancel();
                     controls.selectionCleared(false);
@@ -279,6 +279,9 @@ public final class ColorCardsScreen extends Screen {
                 case CLEAR_SELECTION -> {
                     selection.clear();
                     controls.selectionCleared(false);
+                }
+                case FOLD_DECISION -> {
+                    if (ClientColorCards.fold()) minecraft.setScreen(null);
                 }
                 // 直接切换，避免中途抓回鼠标。菜单关闭后按最新快照重新决定前台。
                 case OPEN_MENU -> minecraft.setScreen(new PauseScreen(true));

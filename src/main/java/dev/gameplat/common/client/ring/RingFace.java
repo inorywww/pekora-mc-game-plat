@@ -1,0 +1,47 @@
+package dev.gameplat.common.client.ring;
+
+import dev.gameplat.common.client.ui.UiText;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+
+/** 两款游戏共用头像框、本人指示、席位状态遮罩和右下角余量。 */
+public final class RingFace {
+    private RingFace() {}
+
+    public static void frame(GuiGraphics g, RingLayout.Slot slot, int size) {
+        int x = slot.x() - size / 2, y = slot.y() - size / 2;
+        // 只占头像外一格，外侧两格留给行动高亮，内侧留给余牌提示。
+        g.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF92532C);
+        g.fill(x - 1, y - 1, x + size + 1, y, 0xFFFFD391);
+        g.fill(x - 1, y, x, y + size, 0xFFE6AA62);
+        if (slot.local()) {
+            int top = y + size + 6;
+            for (int i = 0; i < 4; i++) {
+                g.fill(slot.x() - i, top + i, slot.x() + i + 1, top + i + 1, 0xFFF7F0D8);
+            }
+        }
+    }
+
+    public static void status(GuiGraphics g, Font font, RingLayout.Slot slot, int size, Component label) {
+        int x = slot.x() - size / 2, y = slot.y() - size / 2;
+        g.fill(x, y, x + size, y + size, 0xD0474544);
+        float scale = Math.min(1f, (size + 6f) / Math.max(1, font.width(label)));
+        g.pose().pushPose();
+        g.pose().translate(slot.x(), slot.y() - 2, 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawCenteredString(font, label, 0, -font.lineHeight / 2, 0xFFF5F2E8);
+        g.pose().popPose();
+    }
+
+    public static void count(GuiGraphics g, Font font, RingLayout.Slot slot, int size, int count, int background) {
+        int x = slot.x() - size / 2, y = slot.y() - size / 2;
+        String label = Integer.toString(count);
+        // 锚定右下角，三位数向左展开，不挤动头像。
+        int right = x + size + 5, bottom = y + size + 5;
+        int width = font.width(label);
+        g.fill(right - width - 5, bottom - 10, right, bottom, 0xFF5A3219);
+        g.fill(right - width - 4, bottom - 9, right - 1, bottom - 1, background);
+        g.drawString(font, label, right - width - 3, bottom - 9, UiText.INK, false);
+    }
+}

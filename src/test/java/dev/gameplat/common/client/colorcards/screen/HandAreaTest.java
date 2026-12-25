@@ -1,11 +1,31 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.HandArea;
+import dev.gameplat.common.client.colorcards.hand.HandTransform;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
 
 public class HandAreaTest {
+    @Test
+    public void foldedProgressClearsTheHotbarAndHandThroughoutZoom() {
+        for (int height : new int[]{240, 360, 480, 1080}) {
+            for (int count : new int[]{1, 124}) {
+                for (boolean extra : new boolean[]{false, true}) {
+                    var area = HandArea.fit(640, height, count);
+                    var zoom = new HandTransform.Motion();
+                    zoom.sample(640, height, false, false, 0);
+                    for (int ms : new int[]{0, 50, 100, 200}) {
+                        var transform = zoom.sample(640, height, true, extra, ms);
+                        int y = area.foldedProgressY(transform);
+                        assertTrue(y > 14 && y + 3 < height - (extra ? 49 : 39));
+                        assertTrue(transform.localY(y + 3) < area.baseY() - 6);
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     public void reserveTopCardActionsPointerDotsAndTimerAtMultipleScales() {
         for (int height : new int[]{240, 270, 360, 428, 480, 540, 1080}) {

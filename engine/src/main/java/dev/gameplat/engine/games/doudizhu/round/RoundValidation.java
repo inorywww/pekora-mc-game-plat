@@ -196,23 +196,19 @@ final class RoundValidation {
 
     private static long limit(RoundSnapshot saved) {
         return switch (saved.phase()) {
-            case DEAL, SHOW_DOUBLES, FINISH -> 1_500;
+            case DEAL -> RoundTiming.DEAL_MS;
+            case SHOW_DOUBLES -> RoundTiming.SHOW_DOUBLES_MS;
+            case FINISH -> RoundTiming.FINISH_MS;
             case CALL, ROB, DOUBLE, LEAD, FOLLOW -> saved.phase().decisionSeconds(saved.played().isEmpty()) * 1_000L;
-            case SHOW_BID -> switch (saved.bids().get(saved.bids().size() - 1).action()) {
-                case CALL -> 800;
-                case ROB -> 1_000;
-                default -> 600;
-            };
-            case REDEAL, REVEAL, AUTO_PASS -> 2_000;
-            case LANDLORD -> 1_000;
+            case SHOW_BID -> RoundTiming.bidMillis(saved.bids().get(saved.bids().size() - 1).action());
+            case REDEAL -> RoundTiming.REDEAL_MS;
+            case REVEAL -> RoundTiming.REVEAL_MS;
+            case AUTO_PASS -> RoundTiming.AUTO_PASS_MS;
+            case LANDLORD -> RoundTiming.LANDLORD_MS;
             case PLAY_PAUSE -> {
                 var last = saved.turn().orElseThrow().lastMove().orElseThrow();
-                if (last.cards().isEmpty()) yield 800;
-                yield switch (PlayRules.classify(last.cards()).orElseThrow().kind()) {
-                    case BOMB -> 1_500;
-                    case ROCKET -> 2_500;
-                    default -> 600;
-                };
+                if (last.cards().isEmpty()) yield RoundTiming.PASS_MS;
+                yield RoundTiming.playMillis(PlayRules.classify(last.cards()).orElseThrow().kind());
             }
             case SETTLED -> 0;
         };

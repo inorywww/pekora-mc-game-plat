@@ -39,7 +39,7 @@ public class DoudizhuSessionTest {
         assertTrue(game.updatePresence(c, Presence.OFFLINE));
         assertTrue(game.paused());
         elapse(120_000);
-        assertEquals(8_300, game.round().remainingMillis());
+        assertEquals(16_300, game.round().remainingMillis());
         game.markOnline(b);
         assertEquals(Presence.AWAY, game.presence(9).orElseThrow());
         assertTrue(game.updatePresence(a, Presence.SEATED));
@@ -49,7 +49,7 @@ public class DoudizhuSessionTest {
         assertFalse(game.resume(UUID.randomUUID()));
         assertTrue(game.resume(a));
         assertFalse(game.resume(a));
-        elapse(8_299);
+        elapse(16_299);
         assertEquals(1, game.round().remainingMillis());
         elapse(1);
         assertEquals(Action.DECLINE_CALL, game.round().bids().get(0).action());
@@ -87,7 +87,7 @@ public class DoudizhuSessionTest {
         elapse(800);
         var robber = members.stream().filter(m -> round.actions(m.seatId()).contains(Action.ROB))
                 .findFirst().orElseThrow();
-        time.addAndGet(8_000);
+        time.addAndGet(16_000);
         assertFalse(game.act(robber.playerId(), round.window(), Action.ROB, List.of()));
         assertEquals(Action.DECLINE_ROB, round.bids().get(1).action());
     }

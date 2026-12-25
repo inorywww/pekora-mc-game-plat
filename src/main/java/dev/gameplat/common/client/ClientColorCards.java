@@ -1,6 +1,8 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.client.colorcards.hand.HandArrival;
+import dev.gameplat.common.client.colorcards.input.CardInputMode;
+import dev.gameplat.common.client.input.DecisionFold;
 import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
 import dev.gameplat.common.client.colorcards.screen.SpectatorNotice;
 import dev.gameplat.common.client.colorcards.input.SubmissionTracker;
@@ -25,6 +27,7 @@ import java.util.UUID;
 /** 客户端主线程持有的单桌四色牌视图缓存。结算允许各自关闭，开新局自动清旧结算。 */
 public final class ClientColorCards {
     private static final MatchDisplay DISPLAY = new MatchDisplay();
+    private static final DecisionFold FOLD = new DecisionFold();
 
     public static MatchDisplay display() {
         return DISPLAY;
@@ -72,6 +75,20 @@ public final class ClientColorCards {
         return expanded;
     }
 
+    public static boolean fold() {
+        return FOLD.fold();
+    }
+
+    public static boolean folded() {
+        return FOLD.folded();
+    }
+
+    public static CardInputMode.Surface surface(UUID viewer, boolean mounted, boolean managing, boolean inspecting) {
+        var surface = CardInputMode.surface(current.orElse(null), viewer, mounted, expanded, managing, inspecting);
+        // 离座及丢失权限的 NONE 优先，收起只释放指针，不关闭手牌订阅。
+        return folded() && surface == CardInputMode.Surface.SCREEN ? CardInputMode.Surface.HUD : surface;
+    }
+
     /** 各自关闭当前局结算界面回房间，不等待其他人，下一局开始自动覆盖。 */
     public static void dismissSettlement() {
         current.filter(s -> s.settlement().isPresent()).ifPresent(s -> DISMISSED.put(s.tableId(), s.roundId()));
@@ -96,7 +113,7 @@ public final class ClientColorCards {
 
     private static long begin(UUID tableId, Token token) {
         var snapshot = current.orElse(null);
-        if (!expanded || snapshot == null || !snapshot.tableId().equals(tableId)
+        if (!expanded || folded() || snapshot == null || !snapshot.tableId().equals(tableId)
                 || !snapshot.roundId().equals(token.roundId())
                 || snapshot.table().filter(t -> !t.paused() && t.remainingMillis() > 0
                         && t.actingSeat() == token.seat()).isEmpty()
@@ -200,6 +217,7 @@ public final class ClientColorCards {
         clearNotice();
         submissions.sync(next.orElse(null), nowMillis);
         if (next.isEmpty()) {
+            FOLD.clear();
             DISPLAY.sync(null, false);
             current = Optional.empty();
             expanded = false;
@@ -232,6 +250,9 @@ public final class ClientColorCards {
         }
         boolean sameSeat = sameRound && snapshot.personal().isPresent() && current.orElseThrow().personal()
                 .filter(p -> p.seat() == snapshot.personal().orElseThrow().seat()).isPresent();
+        if (expanded) CardInputMode.syncFold(FOLD, snapshot);
+        else FOLD.clear();
+        if (panel == Panel.OPEN) FOLD.restore();
         DISPLAY.sync(snapshot, sameSeat);
         current = next;
         receivedAt = nowMillis;

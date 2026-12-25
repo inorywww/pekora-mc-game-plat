@@ -55,10 +55,10 @@ public class BiddingTest {
             assertTrue(round.landlord().isEmpty());
             assertTrue(round.bottom().isEmpty());
             if (caller.isEmpty()) {
-                phase(round, Phase.CALL, 10_000);
+                phase(round, Phase.CALL, 18_000);
                 only(round, seat, CALLS);
             } else {
-                phase(round, Phase.ROB, 8_000);
+                phase(round, Phase.ROB, 16_000);
                 only(round, seat, ROBS);
             }
             Action bid = bids[index];
@@ -71,7 +71,7 @@ public class BiddingTest {
         assertEquals(multiplier, round.bidMultiplier());
         assertFalse(round.forced());
         reveal(round);
-        phase(round, Phase.DOUBLE, 8_000);
+        phase(round, Phase.DOUBLE, 16_000);
         assertEquals(multiplier, round.bidMultiplier());
         return round;
     }
@@ -83,7 +83,7 @@ public class BiddingTest {
         int b = SEATS.next(a);
         int c = SEATS.next(b);
         long original = round.window();
-        round.advance(9_999);
+        round.advance(17_999);
         assertFalse(round.act(b, original, CALL));
         assertFalse(round.act(a, original, ROB));
         assertFalse(round.act(a, original, DOUBLE));
@@ -103,8 +103,8 @@ public class BiddingTest {
         for (int seat : List.of(c, a)) {
             only(round, seat, ROBS);
             assertFalse(round.act(seat, original, ROB));
-            phase(round, Phase.ROB, 8_000);
-            round.advance(7_999);
+            phase(round, Phase.ROB, 16_000);
+            round.advance(15_999);
             only(round, seat, ROBS);
             round.advance(1);
             show(round, Phase.SHOW_BID, 600);
@@ -114,7 +114,7 @@ public class BiddingTest {
         assertEquals(2, round.bidMultiplier());
         // 一次长 tick 可以跨过连续展示，但不能扣新决策时间。
         round.advance(20_000);
-        phase(round, Phase.DOUBLE, 8_000);
+        phase(round, Phase.DOUBLE, 16_000);
     }
 
     @Test
@@ -149,7 +149,7 @@ public class BiddingTest {
         assertEquals(b, round.landlord().orElseThrow());
         assertEquals(8, round.bidMultiplier());
         reveal(round);
-        phase(round, Phase.DOUBLE, 8_000);
+        phase(round, Phase.DOUBLE, 16_000);
     }
 
     @Test
@@ -174,7 +174,7 @@ public class BiddingTest {
             assertEquals(1, round.bidMultiplier());
             assertEquals(Map.of(13, false, 4, false, 8, false), round.doubles());
             assertTrue(round.chosenSeats().isEmpty());
-            phase(round, Phase.LEAD, 45_000);
+            phase(round, Phase.LEAD, 60_000);
             only(round, landlord, Set.of(PLAY));
         }
         assertEquals(Set.copyOf(SEATS.counterclockwise()), starters);
@@ -184,9 +184,9 @@ public class BiddingTest {
     private static void timeOutAll(DoudizhuRound round, int first) {
         int seat = first;
         for (int i = 0; i < 3; i++) {
-            phase(round, Phase.CALL, 10_000);
+            phase(round, Phase.CALL, 18_000);
             only(round, seat, CALLS);
-            round.advance(9_999);
+            round.advance(17_999);
             only(round, seat, CALLS);
             round.advance(1);
             if (i < 2) show(round, Phase.SHOW_BID, 600);
@@ -210,7 +210,7 @@ public class BiddingTest {
             assertFalse(round.act(8, window, DECLINE_DOUBLE));
             assertEquals(Set.of(8), round.chosenSeats());
             assertTrue(round.doubles().isEmpty());
-            round.advance(7_999);
+            round.advance(15_999);
             assertTrue(round.act(4, window, DECLINE_DOUBLE));
             assertFalse(round.act(4, window, DOUBLE));
             assertEquals(Set.of(8, 4), round.chosenSeats());
@@ -224,7 +224,7 @@ public class BiddingTest {
             assertEquals(timeout ? Set.of(8, 4) : result.keySet(), round.chosenSeats());
             assertEquals(result, round.doubles());
             show(round, Phase.SHOW_DOUBLES, 1_500);
-            phase(round, Phase.LEAD, 45_000);
+            phase(round, Phase.LEAD, 60_000);
             assertEquals(result, round.doubles());
             only(round, round.landlord().orElseThrow(), Set.of(PLAY));
         }
@@ -235,7 +235,7 @@ public class BiddingTest {
         assertEquals(1, round.dealNumber());
         assertTrue(round.bottom().isEmpty());
         show(round, Phase.DEAL, 1_500);
-        phase(round, Phase.CALL, 10_000);
+        phase(round, Phase.CALL, 18_000);
         return round;
     }
 
@@ -264,7 +264,7 @@ public class BiddingTest {
         }
         assertEquals(Set.copyOf(PokerCard.deck()), cards);
         assertTrue(round.doubles().isEmpty());
-        show(round, Phase.REVEAL, 2_000);
+        show(round, Phase.REVEAL, 3_000);
         assertEquals(bottom, round.bottom());
     }
 

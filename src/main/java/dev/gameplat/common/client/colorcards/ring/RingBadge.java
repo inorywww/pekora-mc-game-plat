@@ -1,7 +1,8 @@
 package dev.gameplat.common.client.colorcards.ring;
 
 import dev.gameplat.common.client.colorcards.card.EffectIcons;
-import dev.gameplat.common.client.ui.UiText;
+import dev.gameplat.common.client.ring.RingFace;
+import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.client.gui.Font;
@@ -43,12 +44,6 @@ record RingBadge(int count, boolean lightning, boolean fresh) {
         int gold = fresh ? 0xFFFFF69C : 0xFFFFCA51;
         if (single()) g.renderOutline(x, y, size, size, gold);
         if (lightning) EffectIcons.drawSoda(g, x - 3, y - 3);
-        String label = Integer.toString(count);
-        // 锚定右下角，三位数向左展开，不挤动头像。
-        int right = x + size + 5, bottom = y + size + 5;
-        int width = font.width(label);
-        g.fill(right - width - 5, bottom - 10, right, bottom, 0xFF5A3219);
-        g.fill(right - width - 4, bottom - 9, right - 1, bottom - 1, single() ? gold : 0xFFFFF1D8);
-        g.drawString(font, label, right - width - 3, bottom - 9, UiText.INK, false);
+        RingFace.count(g, font, slot, size, count, single() ? gold : 0xFFFFF1D8);
     }
 }

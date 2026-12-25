@@ -86,9 +86,19 @@ public class DoudizhuTableResourcesTest {
                     labels.get("block." + MOD_ID + ".table_space").getAsString());
             for (String key : List.of("game.%s.doudizhu", "block.%s.doudizhu_table",
                     "gui.%s.doudizhu.small_joker", "gui.%s.doudizhu.big_joker",
-                    "gui.%s.room.swap_only", "gui.%s.room.unavailable")) {
+                    "gui.%s.room.unavailable")) {
                 assertFalse(key, labels.get(key.formatted(MOD_ID)).getAsString().isBlank());
             }
+        }
+    }
+
+    @Test
+    public void rocketStillHasASettlementLabelWithoutTheOldPatternHints() throws IOException {
+        for (String lang : List.of("zh_cn", "en_us")) {
+            var labels = json(ASSETS + "lang/" + lang);
+            String key = "gui." + MOD_ID + ".doudizhu.kind.rocket";
+            assertTrue(lang + " missing " + key, labels.has(key));
+            assertEquals(lang.equals("zh_cn") ? "王炸" : "Rocket", labels.get(key).getAsString());
         }
     }
 

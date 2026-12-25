@@ -34,7 +34,7 @@ public class DoudizhuClientTest {
                 List.of(PokerCard.fromId("hearts_5")), List.of());
     }
 
-    private static DoudizhuView view(String phase, int self, long window, long revision, Action... actions) {
+    static DoudizhuView view(String phase, int self, long window, long revision, Action... actions) {
         return new DoudizhuView(board(WORLD, phase), self, self < 0 ? List.of() : HAND, Set.of(actions),
                 window, revision, phase.equals("PAUSED"), self >= 0, true, self < 0 ? List.of(2) : List.of(),
                 phase.equals("SETTLED") ? Optional.of(new DoudizhuView.Result(
@@ -76,6 +76,12 @@ public class DoudizhuClientTest {
         input.toggle(waiting, HAND.get(0));
         assertTrue(input.selected().isEmpty());
         input.sync(waiting, waiting, true);
+        assertFalse(input.menu());
+        assertFalse(input.pointer(waiting));
+        input.inspect(true);
+        assertTrue(input.pointer(waiting));
+        input.openMenu();
+        input.inspect(false);
         assertTrue(input.menu());
         assertTrue(input.pointer(waiting));
         input.confirm(Management.CLEAR, -1);
@@ -154,14 +160,17 @@ public class DoudizhuClientTest {
             var view = view(pair.getKey(), 0, 1, 1, pair.getValue().toArray(Action[]::new));
             assertTrue(new MatchInput().pointer(view));
             assertEquals(pair.getValue(), MatchInput.choices(view));
-            assertEquals((int) Map.of("CALL", 10, "ROB", 8, "DOUBLE", 8, "LEAD", 45, "FOLLOW", 25)
+            assertEquals((int) Map.of("CALL", 18, "ROB", 16, "DOUBLE", 16, "LEAD", 60, "FOLLOW", 40)
                     .get(pair.getKey()), MatchHud.limitSeconds(view));
         }
+        var lead = new DoudizhuView(board(WORLD, "LEAD"), 0, HAND.subList(1, 20), Set.of(PLAY),
+                1, 1, false, true, true, List.of(), Optional.empty());
+        assertEquals(45, MatchHud.limitSeconds(lead));
         assertTrue(MatchInput.choices(view("PLAY_PAUSE", 0, 2, 1)).isEmpty());
     }
 
     @Test
-    public void fullHandAndLongTargetFitAndAllExposedEdgesAreClickable() {
+    public void fullHandFitsAndAllExposedEdgesAreClickable() {
         for (int width : List.of(320, 427, 640, 1920)) {
             var layout = new MatchLayout(width, 240);
             var input = new MatchInput();
@@ -173,12 +182,9 @@ public class DoudizhuClientTest {
                 input.toggle(view, HAND.get(i));
                 var up = layout.hand(20, i, true);
                 assertEquals(HAND.get(i), layout.hit(HAND, input, up.x() + 3, up.y()).orElseThrow());
-                assertTrue(up.y() > layout.action(3, 0).y() + 20);
-                var target = layout.target(20, i);
-                assertTrue(target.x() >= 0 && target.x() + target.w() <= width);
-                assertTrue(target.y() + target.h() < layout.action(3, 0).y());
+                assertTrue(up.y() > layout.action(1, 0).y() + 20);
             }
-            assertTrue(layout.hit(HAND, input, width / 2, layout.action(3, 1).y()).isEmpty());
+            assertTrue(layout.hit(HAND, input, width / 2, layout.action(1, 0).y()).isEmpty());
         }
     }
 
@@ -199,7 +205,7 @@ public class DoudizhuClientTest {
                         assertEquals(i, layout.dragIndex(count, card.x()));
                         assertEquals(i, layout.dragIndex(count, card.x() + card.w() * .38));
                         assertEquals(card.y() - 8, raised.y());
-                        assertTrue(raised.y() - 3 > layout.action(3, 0).y() + 20);
+                        assertTrue(raised.y() - 3 > layout.action(2, 0).y() + 20);
                         assertSelectionBelowCard(layout, raised, height - 8);
                     }
                 }
@@ -216,6 +222,8 @@ public class DoudizhuClientTest {
                 for (int hudHeight : List.of(0, 49, 59, 69)) {
                     var compact = MatchLayout.waiting(width, height, hudHeight);
                     assertTrue(compact.waiting());
+                    assertTrue(compact.timerY() + 4 <= compact.hand(20, 0, true).y());
+                    assertEquals(height - 7, expanded.timerY());
                     int bottom = height - Math.max(24, hudHeight);
                     for (int count : List.of(1, 2, 17, 20)) {
                         for (int i = 0; i < count; i++) {

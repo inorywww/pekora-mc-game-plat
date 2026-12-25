@@ -21,6 +21,22 @@ public class DoudizhuRoomTest {
     private final UUID b = UUID.randomUUID();
     private final UUID c = UUID.randomUUID();
 
+    @Test
+    public void boundPlayerRestoresOrReturnsAndNeverRequestsGuestManagement() {
+        for (boolean sneaking : new boolean[] {false, true}) {
+            assertEquals(PokerPanels.Click.RESTORE, PokerPanels.click(true, true, sneaking));
+            assertEquals(PokerPanels.Click.RETURN, PokerPanels.click(true, false, sneaking));
+        }
+    }
+
+    @Test
+    public void onlyExplicitOnFootInteractionRequestsAccessForAnOutsider() {
+        assertEquals(PokerPanels.Click.IGNORE, PokerPanels.click(false, false, false));
+        assertEquals(PokerPanels.Click.IGNORE, PokerPanels.click(false, true, false));
+        assertEquals(PokerPanels.Click.IGNORE, PokerPanels.click(false, true, true));
+        assertEquals(PokerPanels.Click.REQUEST_ACCESS, PokerPanels.click(false, false, true));
+    }
+
     private GameRoom readyRoom(GameDefinition game) {
         var room = new GameRoom(game, TableSeats.CAPACITY);
         room.join(host, 3);

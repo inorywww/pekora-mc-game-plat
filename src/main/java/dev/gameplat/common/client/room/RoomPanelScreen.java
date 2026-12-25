@@ -90,7 +90,7 @@ public final class RoomPanelScreen extends Screen {
         if (!input.consume(minecraft, x, y, button)) {
             // 本地不提前收起面板；以服务端确认后的 RoomUpdate 为准。
             ClientRoom.current().ifPresent(room -> {
-                var box = RoomPanelLayout.fit(width, height);
+                var box = RoomPanelLayout.fit(width, height, room);
                 if (RoomPanel.hasLeaderboard(room) && box.onLeaderboard(x, y)) {
                     rankingTable = room.tableId();
                     openedAt = Util.getMillis();

@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.ring;
 
+import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import org.junit.Test;
 
@@ -20,7 +21,7 @@ public class RingLayoutTest {
         for (int[] window : List.of(new int[]{320, 240}, new int[]{427, 240},
                 new int[]{640, 360}, new int[]{960, 540}, new int[]{1920, 1080})) {
             for (int n = 2; n <= 4; n++) {
-                var ring = RingLayout.arrange(seats(n, true), window[0], window[1]);
+                var ring = seats(n, true).layout(window[0], window[1]);
                 assertTrue(ring.bottom() < window[1] - 112);
                 int extent = ring.faceSize() / 2 + 6;
                 for (var slot : ring.slots()) {
@@ -38,11 +39,11 @@ public class RingLayoutTest {
 
     @Test
     public void bottomLeftTopRightStayInChairOrderWithOnlyOneLocalMarker() {
-        var ring = RingLayout.arrange(seats(4, true), 427, 240);
+        var ring = seats(4, true).layout(427, 240);
         int mid = ring.center(), r = ring.radius();
         assertEquals(List.of(new RingLayout.Slot(8, mid, mid + r, true),
                 new RingLayout.Slot(3, mid - r, mid, false), new RingLayout.Slot(6, mid, mid - r, false),
                 new RingLayout.Slot(1, mid + r, mid, false)), ring.slots());
-        assertFalse(RingLayout.arrange(seats(3, false), 427, 240).slots().stream().anyMatch(RingLayout.Slot::local));
+        assertFalse(seats(3, false).layout(427, 240).slots().stream().anyMatch(RingLayout.Slot::local));
     }
 }

@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-/** 未入座者仅在明确右键且有管理或替补权限时打开确认。没有斗地主旁观订阅。 */
+/** 在座者恢复当前操作。局外人须主动请求且经服务端授权，不建立旁观订阅。 */
 public final class PokerPanels {
     private record Target(WeakReference<TableBlockEntity> table, UUID round) {}
     private static final Map<ServerPlayer, Target> REQUESTED = new WeakHashMap<>();
@@ -17,6 +17,14 @@ public final class PokerPanels {
     private static final Map<ServerPlayer, UUID> DISMISSED = new WeakHashMap<>();
 
     private PokerPanels() {}
+
+    enum Click { RETURN, RESTORE, REQUEST_ACCESS, IGNORE }
+
+    static Click click(boolean bound, boolean mounted, boolean sneaking) {
+        if (bound) return mounted ? Click.RESTORE : Click.RETURN;
+        // 普通右键不应让路过的队友、管理员或有资格接替空席的人突然失去世界输入。
+        return !mounted && sneaking ? Click.REQUEST_ACCESS : Click.IGNORE;
+    }
 
     static void inspect(ServerPlayer player, TableBlockEntity table) {
         if (player.isSpectator() || !player.isAlive()) return;

@@ -15,8 +15,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
-import javax.annotation.Nullable;
-
 import static dev.gameplat.common.client.room.RoomPanelLayout.BUTTON_HEIGHT;
 import static dev.gameplat.common.client.room.RoomPanelLayout.PADDING;
 
@@ -56,7 +54,7 @@ public final class RoomPanel {
     private static void drawPanel(GuiGraphics g, RoomView room, int mouseX, int mouseY) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !room.dimension().equals(mc.player.level().dimension().location())) return;
-        var box = RoomPanelLayout.fit(g.guiWidth(), g.guiHeight());
+        var box = RoomPanelLayout.fit(g.guiWidth(), g.guiHeight(), room);
         g.pose().pushPose();
         g.pose().scale(box.scale(), box.scale(), 1);
         drawContents(mc, g, room, box, box.onButton(mouseX, mouseY));
@@ -82,14 +80,15 @@ public final class RoomPanel {
         g.drawString(mc.font, rules, x + PADDING, y + 26, UiText.MUTED, false);
         g.drawString(mc.font, count, countX, y + 26, UiText.RED, false);
 
+        var seats = new RoomRows(room);
         boolean host = false;
         for (int i = 0; i < box.rows(); i++) {
-            var occupant = occupant(room, i);
+            var occupant = seats.occupant(i);
             int row = box.rowTop(i);
             g.fill(x + PADDING, row, right - PADDING, row + 1, LINE);
             int middle = row + box.rowHeight() / 2;
             if (occupant == null) {
-                String key = emptySeatKey(room, i);
+                String key = seats.emptySeatKey(i);
                 g.fill(x + PADDING, middle - 6, x + PADDING + 12, middle + 6, 0x1F794628);
                 g.drawString(mc.font, key.equals("empty") ? "+" : "-", x + PADDING + 3, middle - 4, UiText.MUTED, false);
                 g.drawString(mc.font, label(key), x + PADDING + 17, middle - 4, UiText.MUTED, false);
@@ -101,19 +100,6 @@ public final class RoomPanel {
         }
         g.fill(x + PADDING, box.rowTop(box.rows()), right - PADDING, box.rowTop(box.rows()) + 1, LINE);
         drawAction(mc.font, g, box, room, host, hovered);
-    }
-
-    @Nullable
-    static RoomView.Member occupant(RoomView room, int index) {
-        for (var member : room.members()) {
-            if (member.chairIndex() == index) return member;
-        }
-        return null;
-    }
-
-    static String emptySeatKey(RoomView room, int index) {
-        if ((room.chairMask() & (1 << index)) == 0) return "missing";
-        return room.members().size() >= room.capacity() ? "swap_only" : "empty";
     }
 
     private static void drawMember(Minecraft mc, GuiGraphics g, RoomPanelLayout box, int middle,

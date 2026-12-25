@@ -177,19 +177,41 @@ public class MatchInputTest {
     }
 
     @Test
+    public void changedTargetRestoresFollowWithoutAWaitingFrame() {
+        var first = follow("678", "3");
+        input.sync(null, first, false);
+        input.back(first);
+        assertTrue(input.folded());
+        var changed = follow("678", "4");
+        input.sync(first, changed, false);
+        assertFalse(input.folded());
+        assertTrue(input.pointer(changed));
+    }
+
+    @Test
     public void localPreselectionRequiresHeldInspectAndAnActivePlayingPhase() {
-        for (String phase : List.of("DEAL", "CALL", "ROB", "REVEAL", "DOUBLE", "SHOW_DOUBLES", "FINISH")) {
+        for (String phase : List.of("DEAL", "CALL", "ROB", "REVEAL", "DOUBLE", "SHOW_DOUBLES")) {
             var view = view("3456", "", phase, 1);
             input.inspect(true);
-            assertFalse(input.canInspect(view));
+            assertTrue(input.canInspect(view));
+            assertFalse(input.canPreselect(view));
             assertFalse(input.selectable(view));
-            assertFalse(input.pointer(view));
+            assertTrue(input.pointer(view));
             drag(view, 0, 2);
             assertTrue(input.selected().isEmpty());
+            input.inspect(false);
+            assertFalse(input.pointer(view));
         }
+        var finish = new DoudizhuView(view("3456", "", "FINISH", 1).board(), 0, cards("3456"),
+                Set.of(), 1, 8, false, false, false, List.of(), Optional.empty());
+        input.inspect(true);
+        assertFalse(input.canInspect(finish));
+        assertFalse(input.selectable(finish));
+        assertFalse(input.pointer(finish));
         var waiting = view("3456", "", "LEAD", 4);
         input.inspect(false);
         assertTrue(input.canInspect(waiting));
+        assertTrue(input.canPreselect(waiting));
         assertFalse(input.selectable(waiting));
         input.inspect(true);
         assertTrue(input.inspecting());
@@ -206,6 +228,63 @@ public class MatchInputTest {
         assertFalse(input.canInspect(waiting));
         input.closeMenu();
         assertFalse(input.pointer(waiting));
+    }
+
+    @Test
+    public void leadCentersPlayAndFollowPutsPassAndPlayOnEitherSide() {
+        var lead = view("34567", "", "LEAD", 3, PLAY);
+        var follow = follow("34567", "5");
+        assertEquals(List.of(PLAY), MatchInput.choices(lead));
+        assertEquals(List.of(PASS, PLAY), MatchInput.choices(follow));
+        for (int width : List.of(320, 427, 640, 1920)) {
+            var layout = new MatchLayout(width, 240);
+            var play = layout.action(MatchInput.choices(lead).size(), 0);
+            assertEquals(width / 2, play.x() + play.w() / 2);
+            var left = layout.action(MatchInput.choices(follow).size(), 0);
+            var right = layout.action(MatchInput.choices(follow).size(), 1);
+            assertTrue(left.x() + left.w() < width / 2);
+            assertTrue(right.x() > width / 2);
+            assertEquals(width / 2 * 2, left.x() + right.x() + right.w());
+        }
+    }
+
+    @Test
+    public void followUsesTheRealTargetWithScaledPreselectionAndReversedDrag() {
+        for (int width : List.of(320, 427, 640, 1920)) {
+            var layout = new MatchLayout(width, Math.max(240, width * 9 / 16));
+            var waiting = view("34567", "5", "FOLLOW", 1);
+            var active = follow("34567", "5");
+            var state = new MatchInput();
+            assertEquals("empty", state.disabledReason(active));
+            state.inspect(true);
+            var low = layout.hand(5, 4, false);
+            state.toggle(waiting, layout.hit(waiting.hand(), state, low.x() + 1, low.y()).orElseThrow());
+            state.inspect(false);
+            state.sync(waiting, active, false);
+            assertFalse(state.canPlay(active));
+            assertEquals("too_low", state.disabledReason(active));
+            state.clear();
+            state.startDrag(active, 1);
+            state.drag(active, layout.dragIndex(5, low.x()));
+            state.drag(active, layout.dragIndex(5, layout.hand(5, 0, false).x()));
+            assertEquals(Set.copyOf(cards("67")), Set.copyOf(state.selected()));
+            assertFalse(state.canPlay(active));
+            assertEquals("invalid", state.disabledReason(active));
+            state.drag(active, 1);
+            state.releaseDrag(active);
+            assertEquals(cards("6"), state.selected());
+            assertTrue(state.canPlay(active));
+            var choices = MatchInput.choices(active);
+            assertEquals(List.of(PASS, PLAY), choices);
+            for (int i = 0; i < choices.size(); i++) {
+                var button = layout.action(choices.size(), i);
+                assertTrue(button.contains(button.x(), button.y()));
+                assertFalse(button.contains(button.x() + button.w(), button.y()));
+                assertTrue(button.x() >= 0 && button.x() + button.w() <= width);
+                assertTrue(button.y() + button.h() < layout.hand(5, 1, true, true).y());
+                assertTrue(layout.hit(active.hand(), state, button.x(), button.y() + 1).isEmpty());
+            }
+        }
     }
 
     @Test

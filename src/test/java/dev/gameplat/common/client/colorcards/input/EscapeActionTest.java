@@ -7,15 +7,15 @@ import static org.junit.Assert.assertEquals;
 public class EscapeActionTest {
     @Test
     public void cancelManagementBeforeLeavingOrClearingCards() {
-        assertEquals(EscapeAction.CANCEL_MANAGE, EscapeAction.resolve(true, false, true));
-        assertEquals(EscapeAction.CANCEL_MANAGE, EscapeAction.resolve(true, false, false));
-        assertEquals(EscapeAction.CLOSE_SETTLEMENT, EscapeAction.resolve(false, true, false));
-        assertEquals(EscapeAction.OPEN_MENU, EscapeAction.resolve(false, false, false));
+        assertEquals(EscapeAction.CANCEL_MANAGE, EscapeAction.resolve(true, false, true, true));
+        assertEquals(EscapeAction.CANCEL_MANAGE, EscapeAction.resolve(true, false, false, false));
+        assertEquals(EscapeAction.CLOSE_SETTLEMENT, EscapeAction.resolve(false, true, false, true));
     }
 
     @Test
-    public void seatedPlayerClearsSelectionBeforeOpeningVanillaMenu() {
-        assertEquals(EscapeAction.CLEAR_SELECTION, EscapeAction.resolve(false, false, true));
-        assertEquals(EscapeAction.OPEN_MENU, EscapeAction.resolve(false, false, false));
+    public void selectionThenFoldAndOnlyOpenVanillaMenuWhenNotDeciding() {
+        assertEquals(EscapeAction.CLEAR_SELECTION, EscapeAction.resolve(false, false, true, true));
+        assertEquals(EscapeAction.FOLD_DECISION, EscapeAction.resolve(false, false, false, true));
+        assertEquals(EscapeAction.OPEN_MENU, EscapeAction.resolve(false, false, false, false));
     }
 }

@@ -1,13 +1,19 @@
 package dev.gameplat.common.client.doudizhu;
 
 import dev.gameplat.common.client.PlayerPortrait;
+import dev.gameplat.common.client.ring.RingFace;
+import dev.gameplat.common.client.ring.RingFlow;
+import dev.gameplat.common.client.ring.RingLayout;
+import dev.gameplat.common.client.ring.RingTimer;
+import dev.gameplat.common.client.ring.RingTrack;
 import dev.gameplat.common.client.ui.UiFrame;
+import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.client.ui.UiTexture;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
-import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.forge.GamePlat;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,103 +21,132 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
 
 import static dev.gameplat.common.client.doudizhu.MatchHud.*;
 
 /** 自己在下方，下家在右上方。人数固定为三人，空椅不占圆环位置。 */
 final class SeatRing {
-    private static final int[] X = {69, 102, 35};
-    private static final int[] Y = {66, 25, 25};
-    private static final int ACTIVE = 0xFF99F5E5;
+    // 等待 HUD 和操作界面共用时钟。只缓存箭头位置，局号变化时自动归零。
+    private static final RingFlow FLOW = new RingFlow();
 
     private SeatRing() {}
 
-    static void draw(GuiGraphics g, Font font, DoudizhuView view, int mouseX, int mouseY, float pulse) {
-        var board = view.board();
-        var seats = SeatDisplay.relative(board, view.self());
-        UiFrame.COCOA.draw(g, 5, 5, 130, 91);
-        var tips = new ArrayList<Component>();
-        for (int i = 0; i < seats.size(); i++) {
-            var s = seats.get(i);
-            int x = X[i], y = Y[i];
-            int alert = switch (s.count()) {
-                case 1 -> 0xFFFF784A;
-                case 2 -> 0xFFFFDA86;
-                default -> 0xFFA76A3F;
-            };
-            boolean active = s.acting() && !board.paused();
-            circle(g, x, y, 15, active ? ACTIVE : 0xFF341C14);
-            circle(g, x, y, 13, alert);
-            portrait(g, font, s, x - 9, y - 9, 18);
-            badge(g, font, board, s, x - 22, y - 16);
-            int countColor = s.count() <= 2 ? alert : UiText.CREAM;
-            g.fill(x + 6, y + 2, x + 23, y + 13, 0xEB321F19);
-            g.drawCenteredString(font, Integer.toString(s.count()), x + 14, y + 3, countColor);
-            if (s.chosen() && s.doubled() < 0) {
-                g.drawString(font, "✔", x + 12, y - 10, ACTIVE);
-            }
-            String status = state(board, s).getString();
-            if (status.isEmpty()) status = s.id() == view.self() ? text("self").getString() : name(s);
-            g.drawCenteredString(font, UiText.fit(font, status, 54), x, y + 16, active ? ACTIVE : UiText.CREAM);
-            if (Math.abs(mouseX - x) <= 23 && Math.abs(mouseY - y) <= 15) {
-                tips.add(Component.literal(name(s) + " ").append(role(board, s.id())));
-                if (i == 0 && view.self() == board.landlord()) {
-                    for (var other : seats) {
-                        if (other.id() != view.self()) SeatDisplay.amount(board, other.id()).ifPresent(value ->
-                                tips.add(Component.literal(name(other) + "  " + amount(board, other.id(), value))));
-                    }
-                }
-            }
+    static void draw(GuiGraphics g, Font font, SeatDisplay display, int mouseX, int mouseY, float pulse) {
+        var board = display.board();
+        int self = display.seats().get(0).id();
+        var layout = display.layout();
+        var step = FLOW.sample(board.roundId(), false, board.paused(), Util.getMillis());
+        RingTrack.draw(g, layout, step.arrows(), false);
+        for (int i = 0; i < display.seats().size(); i++) {
+            drawSeat(g, font, display, display.seats().get(i), layout.slots().get(i));
         }
-        SeatDisplay.amount(board, view.self()).ifPresent(value -> {
-            g.pose().pushPose();
-            g.pose().translate(29, 62, 0);
-            g.pose().scale(pulse, pulse, 1);
-            g.drawCenteredString(font, "±" + value, 0, 0, UiText.HONEY);
-            g.pose().popPose();
-            if (SeatDisplay.atCap(board, view.self())) {
-                g.drawCenteredString(font, text("cap"), 29, 74, UiText.HONEY);
+        if (board.paused()) RingTrack.pause(g, font, layout.center(), display.attendance());
+        else display.centerAmount().ifPresent(value -> score(g, font, layout, value, pulse,
+                SeatDisplay.atCap(board, self)));
+        int hovered = display.hovered(mouseX, mouseY);
+        if (hovered >= 0) {
+            var seat = display.seats().get(hovered);
+            var tips = new ArrayList<Component>();
+            var label = Component.literal(name(seat));
+            if (seat.id() == self) label.append(" (").append(text("self")).append(")");
+            label.append(" ").append(role(board, seat.id()));
+            if (display.locked(seat)) label.append(" ").append(text("chosen"));
+            else if (seat.doubled() > 0 && !"DOUBLE".equals(board.phase())) label.append(" ×" + seat.doubled());
+            tips.add(label);
+            for (var other : display.breakdown(hovered)) {
+                SeatDisplay.amount(board, other.id()).ifPresent(value ->
+                        tips.add(Component.literal(name(other) + "  " + amount(board, other.id(), value))));
             }
-        });
-        if (board.seconds() > 0 && !board.paused() && view.actions().isEmpty()) {
-            g.drawCenteredString(font, board.seconds() + "s", 112, 64,
-                    board.seconds() <= 5 ? 0xFFFF9666 : UiText.CREAM);
+            g.renderComponentTooltip(font, tips, mouseX, mouseY);
         }
-        if (!tips.isEmpty()) g.renderComponentTooltip(font, tips, mouseX, mouseY);
+    }
+
+    private static void drawSeat(GuiGraphics g, Font font, SeatDisplay display, Seat seat, RingLayout.Slot slot) {
+        int size = display.layout().faceSize(), x = slot.x() - size / 2, y = slot.y() - size / 2;
+        if (display.active(seat)) RingTrack.highlight(g, slot.x(), slot.y(), size);
+        RingFace.frame(g, slot, size);
+        portrait(g, font, seat, x, y, size);
+        if (!"SEATED".equals(seat.presence())) RingFace.status(g, font, slot, size, text(seat.presence()));
+        float timer = display.outerTimer(seat);
+        if (timer > 0) {
+            RingTimer.drawOuter(g, display.layout(), slot, timer, display.board().seconds() * 1000L);
+        }
+        int alert = countColor(seat.count());
+        if (seat.count() == 1 || seat.count() == 2) g.renderOutline(x, y, size, size, alert);
+        RingFace.count(g, font, slot, size, seat.count(), alert);
+        // 身份在左上，已锁定在右上。加倍揭晓前只标是否选择。
+        badge(g, font, display.board(), seat, x - 7, y - (slot.local() ? 2 : 7), 12);
+        if (display.locked(seat) && !UiIcon.READY.draw(g, x + size - 4, y - 6, 10)) {
+            g.drawString(font, "✔", x + size - 4, y - 6, 0xFF99F5E5);
+        }
+    }
+
+    static int countColor(int count) {
+        return switch (count) {
+            case 1 -> 0xFFFF784A;
+            case 2 -> 0xFFFFDA86;
+            default -> 0xFFFFF1D8;
+        };
+    }
+
+    private static void score(GuiGraphics g, Font font, RingLayout layout, int value, float pulse, boolean capped) {
+        int mid = layout.center();
+        String label = "±" + value;
+        // 最小圆环也给两侧头像的余牌角标留出空隙。
+        float scale = Math.min(pulse, (layout.radius() - 2f) / Math.max(1, font.width(label)));
+        g.pose().pushPose();
+        g.pose().translate(mid, capped ? mid + 1 : mid - font.lineHeight / 2, 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawCenteredString(font, label, 0, 0, UiText.HONEY);
+        g.pose().popPose();
+        if (capped) g.drawCenteredString(font, text("cap"), mid, mid + 11, UiText.CREAM);
     }
 
     static String amount(DoudizhuBoard board, int id, int value) {
         return "±" + value + (SeatDisplay.atCap(board, id) ? " " + text("cap").getString() : "");
     }
 
-    private static void circle(GuiGraphics g, int cx, int cy, int r, int color) {
-        for (int dy = -r; dy <= r; dy++) {
-            int half = (int) Math.sqrt(r * r - dy * dy);
-            g.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, color);
-        }
+    static Optional<UUID> player(Seat seat, Function<String, UUID> lookup) {
+        if (seat.name().isBlank() || "VACANT".equals(seat.presence())) return Optional.empty();
+        return Optional.ofNullable(lookup.apply(seat.name()));
     }
 
     static void portrait(GuiGraphics g, Font font, Seat seat, int x, int y, int size) {
         var connection = Minecraft.getInstance().getConnection();
-        var info = connection == null || seat.name().isBlank() ? null : connection.getPlayerInfo(seat.name());
-        if (info != null) {
-            PlayerPortrait.draw(g, info.getProfile().getId(), x, y, size);
+        var player = player(seat, name -> {
+            var info = connection == null ? null : connection.getPlayerInfo(name);
+            return info == null ? null : info.getProfile().getId();
+        });
+        if (player.isPresent()) {
+            PlayerPortrait.draw(g, player.get(), x, y, size);
         } else {
             UiFrame.WOOD.draw(g, x, y, size, size);
             g.drawCenteredString(font, Integer.toString(seat.chair() + 1), x + size / 2, y + size / 2 - 4, UiText.CREAM);
         }
     }
 
+    static String roleIcon(DoudizhuBoard board, Seat seat) {
+        if (board.landlord() < 0) return "";
+        return board.landlord() == seat.id() ? "crown" : "wheat";
+    }
+
     static void badge(GuiGraphics g, Font font, DoudizhuBoard board, Seat seat, int x, int y) {
-        if (board.landlord() < 0) return;
-        String icon = board.landlord() == seat.id() ? "crown" : "wheat";
+        badge(g, font, board, seat, x, y, 16);
+    }
+
+    private static void badge(GuiGraphics g, Font font, DoudizhuBoard board, Seat seat, int x, int y, int size) {
+        String icon = roleIcon(board, seat);
+        if (icon.isEmpty()) return;
         var id = ResourceLocation.tryBuild(GamePlat.MOD_ID, "textures/gui/doudizhu/" + icon + ".png");
         var texture = UiTexture.resolve(key -> Minecraft.getInstance().getResourceManager().getResource(key).isPresent(), id);
-        if (texture.isPresent()) g.blit(texture.get(), x, y, 0, 0, 16, 16, 16, 16);
+        if (texture.isPresent()) g.blit(texture.get(), x, y, 0, 0, size, size, size, size);
         else {
             String label = role(board, seat.id()).getString();
             if (!label.isEmpty()) g.drawCenteredString(font, label.substring(0, label.offsetByCodePoints(0, 1)),
-                    x + 8, y + 3, UiText.HONEY);
+                    x + size / 2, y + (size - font.lineHeight) / 2, UiText.HONEY);
         }
     }
 }

@@ -71,7 +71,11 @@ public final class CardWorldInput {
         }
         switch (shortcut) {
             case NONE -> { return false; }
-            case INSPECT -> RoomClientEvents.openCards(mc, code);
+            case INSPECT -> {
+                // 收起时仍有本人决策，不能借用等待查看入口重新抓取鼠标。
+                if (ClientColorCards.folded()) return false;
+                RoomClientEvents.openCards(mc, code);
+            }
             case RECENTER -> {
                 var view = ClientColorCards.current().orElseThrow();
                 if (view.personal().isEmpty()) return false;

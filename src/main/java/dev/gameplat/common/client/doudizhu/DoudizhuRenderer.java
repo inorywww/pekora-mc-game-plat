@@ -31,7 +31,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
-/** 桌面只使用附近同步的公开牌和数量。个人视图只用于排除本桌本局的本人牌背。 */
+/** 桌面只使用附近同步的公开牌和数量。个人视图只决定本桌本局的观察方向和本人牌背隐藏。 */
 public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEntity> {
     private static final ResourceLocation CROWN = ResourceLocation.tryBuild(GamePlat.MOD_ID,
             "textures/gui/doudizhu/crown.png");
@@ -65,10 +65,12 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         pose.pushPose();
         orient(pose, front);
         pose.mulPose(Axis.XP.rotationDegrees(-90));
-        for (int i = 0; i < 3; i++) {
+        var bottom = bottomState(scene, frame);
+        int chair = frame.kind() == Kind.REVEAL ? landlordChair(board) : -1;
+        for (int i = 0; bottom != Bottom.NONE && i < 3; i++) {
             pose.pushPose();
-            frame.bottom(pose, i);
-            if (board.bottom().size() == 3) {
+            frame.bottom(pose, i, chair);
+            if (bottom == Bottom.FACES) {
                 publicCard(pose, buffers, surface, light, overlay, board.bottom().get(i), true);
                 if (frame.kind() == Kind.REVEAL) {
                     pose.mulPose(Axis.YP.rotationDegrees(180));
@@ -113,30 +115,39 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
                     }
                 }
             }
-            var line = Component.literal(MatchHud.name(seat) + " · " + seat.count());
-            if (!"SEATED".equals(seat.presence())) line.append(" ").append(MatchHud.text(seat.presence()));
-            else if (seat.doubled() > 0) line.append(" ×" + seat.doubled());
-            else if (!seat.bid().isBlank()) line.append(" ").append(MatchHud.text(seat.bid()));
-            badge(pose, buffers, light, overlay, line, -.49f, .78f, seat.acting() ? 0xFF19695F : 0xFF49382E);
             markers(pose, buffers, light, overlay, scene, seat, frame, now);
-            boolean clearing = frame.at(Kind.CLEAR, seat.id());
-            var cards = clearing ? frame.gathered() : scene.cards(seat.id());
-            boolean active = !clearing && scene.bright(seat);
-            for (int i = 0; i < cards.size(); i++) {
-                var slot = slot(cards.size(), i);
-                pose.pushPose();
-                frame.card(pose, seat.id(), cards.get(i), i, slot.x(), slot.y(), slot.lift());
-                publicCard(pose, buffers, surface, light, overlay, cards.get(i), active);
-                pose.popPose();
-            }
-            if (frame.at(Kind.PLAY, seat.id())) {
-                var ink = buffers.getBuffer(RenderType.entityCutoutNoCull(PokerSurfaces.WHITE));
-                new HarvestEffects(pose, ink, light, overlay, Minecraft.getInstance().options.particles().get())
-                        .draw(frame, board, seat.chair());
-            }
             pose.popPose();
         }
+        if (scene.center().isPresent() || frame.kind() == Kind.CLEAR) {
+            var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            int viewer = viewerChair(board, self, front, camera.x - (board.center().getX() + .5),
+                    camera.z - (board.center().getZ() + .5));
+            orient(pose, outward(front, viewer));
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            centerRow(pose, buffers, surface, light, overlay, scene, frame, viewer);
+        }
         pose.popPose();
+    }
+
+    private void centerRow(PoseStack pose, MultiBufferSource buffers, Function<ResourceLocation, VertexConsumer> surface,
+                           int light, int overlay, PokerTabletop scene, TableAnimation frame, int viewer) {
+        boolean clearing = frame.kind() == Kind.CLEAR;
+        var play = scene.center().orElse(null);
+        if (!clearing && play == null) return;
+        var cards = clearing ? frame.gathered() : play.cards();
+        int actor = clearing ? frame.seat() : play.seat();
+        int relative = clearing ? 0 : Math.floorMod(play.chair() - viewer, 4);
+        for (int i = 0; i < cards.size(); i++) {
+            pose.pushPose();
+            frame.card(pose, actor, cards.get(i), i, cards.size(), relative);
+            publicCard(pose, buffers, surface, light, overlay, cards.get(i), !clearing);
+            pose.popPose();
+        }
+        if (frame.at(Kind.PLAY, actor)) {
+            var ink = buffers.getBuffer(RenderType.entityCutoutNoCull(PokerSurfaces.WHITE));
+            new HarvestEffects(pose, ink, light, overlay, Minecraft.getInstance().options.particles().get())
+                    .draw(frame, scene.board(), viewer);
+        }
     }
 
     private void markers(PoseStack pose, MultiBufferSource buffers, int light, int overlay, PokerTabletop scene,
@@ -153,22 +164,33 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
             if (crown.isPresent()) {
                 PokerSurfaces.quad(pose.last(), buffers.getBuffer(RenderType.entityCutout(CROWN)),
                         light, overlay, .20f, .20f, 0xFFFFFFFF);
-            } else {
+            } else if (frame.at(Kind.BID, seat.id()) || frame.at(Kind.LANDLORD, seat.id())) {
+                // 缺图时也不让文字停留到下一次决策。
                 text(pose, buffers, light, MatchHud.role(board, seat.id()), .25f, .011f, 0xFFFFD151);
             }
             pose.popPose();
         }
+        feedback(scene, seat, frame, now).ifPresent(cue ->
+                bubble(pose, buffers, light, overlay, cue.label(), cue.time(), cue.pass()));
+    }
+
+    record Bubble(Component label, float time, boolean pass) {}
+
+    /** 席位只显示当前事件。旧叫抢和加倍结果仍在快照中，不能用它们单独触发绘制。 */
+    static Optional<Bubble> feedback(PokerTabletop scene, DoudizhuBoard.Seat seat, TableAnimation frame, long now) {
         if (scene.showPass(seat.id(), now)) {
-            bubble(pose, buffers, light, overlay, MatchHud.text("pass"), scene.passProgress(seat.id(), now), true);
-        } else if (frame.at(Kind.BID, seat.id()) && !seat.bid().isBlank()) {
-            var result = MatchHud.text(seat.bid());
-            if (bidding) result.append(" ×" + board.multiplier());
-            bubble(pose, buffers, light, overlay, result, frame.time(), false);
-        } else if (frame.at(Kind.LANDLORD, seat.id())) {
-            bubble(pose, buffers, light, overlay, MatchHud.text("landlord"), frame.time(), false);
-        } else if (frame.kind() == Kind.DOUBLES && seat.doubled() > 0) {
-            bubble(pose, buffers, light, overlay, Component.literal("×" + seat.doubled()), frame.time(), false);
+            return Optional.of(new Bubble(MatchHud.text("pass"), scene.passProgress(seat.id(), now), true));
         }
+        if (frame.at(Kind.BID, seat.id()) && !seat.bid().isBlank()) {
+            return Optional.of(new Bubble(MatchHud.text(seat.bid()), frame.time(), false));
+        }
+        if (frame.at(Kind.LANDLORD, seat.id())) {
+            return Optional.of(new Bubble(MatchHud.text("landlord"), frame.time(), false));
+        }
+        if (frame.kind() == Kind.DOUBLES && seat.doubled() > 0) {
+            return Optional.of(new Bubble(Component.literal("×" + seat.doubled()), frame.time(), false));
+        }
+        return Optional.empty();
     }
 
     private void bubble(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
@@ -176,7 +198,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         float scale = TableAnimation.pop(time);
         float width = Math.min(.60f, font.width(label) * .013f + .11f);
         pose.pushPose();
-        pose.translate(0, pass ? -.84 + .07 * time : -.91, .025 + .07 * time);
+        pose.translate(0, pass ? -1.08 + .025 * time : -.91, .025 + .07 * time);
         pose.scale(scale, scale, 1);
         var ink = buffers.getBuffer(RenderType.entityCutout(PokerSurfaces.WHITE));
         if (pass) {
@@ -192,6 +214,23 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         pose.translate(0, 0, .002);
         text(pose, buffers, light, label, width - .06f, .013f, pass ? 0xFF4E382D : PokerSurfaces.CREAM);
         pose.popPose();
+    }
+
+    enum Bottom { NONE, BACKS, FACES }
+
+    static Bottom bottomState(PokerTabletop scene, TableAnimation frame) {
+        // 暂停或重连时只按当前阶段静态展示。已飞入的底牌不能在等下个包时又回到桌心。
+        return switch (scene.board().phase()) {
+            case "DEAL", "CALL", "ROB", "SHOW_BID", "REDEAL", "LANDLORD" -> Bottom.BACKS;
+            case "REVEAL" -> scene.board().bottom().size() == 3 && (scene.motion().isEmpty()
+                    || frame.kind() == Kind.REVEAL && !frame.bottomArrived()) ? Bottom.FACES : Bottom.NONE;
+            default -> Bottom.NONE;
+        };
+    }
+
+    static int landlordChair(DoudizhuBoard board) {
+        return board.seats().stream().filter(s -> s.id() == board.landlord())
+                .mapToInt(DoudizhuBoard.Seat::chair).findFirst().orElse(-1);
     }
 
     static void orient(PoseStack pose, Direction outward) {
@@ -212,12 +251,20 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         return view.filter(v -> PokerTabletop.sameRound(board, v.board())).map(DoudizhuView::self).orElse(-1);
     }
 
-    record Slot(float x, float y, float lift) {}
-
-    static Slot slot(int count, int index) {
-        // 只压缩横向间隔。20 张时仍露出 64 像素中的 21 列，覆盖角标所需的前 20 列。
-        float step = Math.min(.184f, 1.10f / Math.max(1, count - 1));
-        return new Slot((index - (count - 1) * .5f) * step, -.82f, index * .0016f);
+    static int viewerChair(DoudizhuBoard board, int self, Direction front, double dx, double dz) {
+        // 已入座时转头不改变阅读方向，局外人按相机所在的桌边阅读。
+        for (var seat : board.seats()) if (seat.id() == self) return seat.chair();
+        int nearest = 0;
+        double best = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < 4; i++) {
+            var side = outward(front, i);
+            double projection = side.getStepX() * dx + side.getStepZ() * dz;
+            if (projection > best) {
+                nearest = i;
+                best = projection;
+            }
+        }
+        return nearest;
     }
 
     static List<Standing> fan(DoudizhuBoard.Seat seat, int self) {
@@ -260,18 +307,6 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         text(pose, buffers, light, Component.literal(corner.top()), .05f, .006f, face.ink());
         pose.translate(0, -.062, 0);
         text(pose, buffers, light, Component.literal(corner.bottom()), .05f, .006f, face.ink());
-        pose.popPose();
-    }
-
-    private void badge(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
-                       Component label, float y, float maxWidth, int fill) {
-        float width = Math.min(maxWidth, font.width(label) * .011f + .07f);
-        pose.pushPose();
-        pose.translate(0, y, 0);
-        var out = buffers.getBuffer(RenderType.entityCutout(PokerSurfaces.WHITE));
-        PokerSurfaces.quad(pose.last(), out, light, overlay, width, .138f, fill);
-        pose.translate(0, 0, .0015);
-        text(pose, buffers, light, label, width - .05f, .011f, PokerSurfaces.CREAM);
         pose.popPose();
     }
 

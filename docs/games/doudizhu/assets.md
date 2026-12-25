@@ -2,7 +2,11 @@
 
 [返回目录](README.md) · [操作与交互](interaction.md) · [通用桌椅](../../common/assets.md) · [出牌与过渡](rules.md#出牌与过渡)
 
+> 8-R 已接入[输入与离座](feedback.md#第一组-输入与离座)、[时限与亮底](feedback.md#第二组-时限与亮底)、[三行房间与圆环](feedback.md#第三组-房间与圆环)和[桌心出牌](feedback.md#第四组-中央出牌与整体验证)。[第四次试玩调整](feedback.md#第四次试玩反馈)待[双机集中复验](feedback.md#集中复验)。
+
 8-F 已确认，第一组使用临时资源，第五组接入[麦田丰收资源](#第五组-麦田丰收资源)。下图是本次生成的设计参考，只存放于文档目录，不随模组发布。
+
+**版本说明**　第四、五组记录保留当时的尺寸和绘制入口。8-R 当前显示以[交互分配](interaction.md#8-e1-桌面与跟牌目标)及下方 8-F 设计为准。
 
 **读图说明**　参考桌布、牌背、木色和构图。图中的「提示」按钮已取消，正式操作以[按钮表](interaction.md#8-e4-操作按钮与过牌)为准。手牌区参照茶馆与野餐方案的紧凑高度，大小王写全称。示意牌序和头像布局不作为规则或验收依据。
 
@@ -51,14 +55,14 @@ python3 -B -m doudizhu.generate --check --preview
 
 ### 第五组显示规格
 
-- [世界桌面](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java)单张约 0.17×0.255 格，底牌放大 1.18 倍，出牌组合单排最多 20 张，牌背扇形最多显示 10 张。当前目标保留原色，其余牌变暗。桌上标牌写实际数量。旁人从持牌侧只能看到米色隐藏面。
-- [手牌布局](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)按 GUI 尺寸将牌面从 32×48 调整到 48×72。20 张在 320×240 时各露出至少 14 单位。等待时按 2∶3 缩到 24×36～32×48，保留完整牌高。创造模式给快捷栏留 24 单位，生存模式按 Forge 本帧左右状态栏较高的一侧留空，最多占屏高的三分之一。预选牌抬起 3 单位。展开时悬停抬起 3 单位，选中抬起 8 单位，拖动时覆盖半透明青色。两种状态的选中金条都画在牌下，避开右下角标。跟牌目标 18×27，底牌 22×33。[手牌和进度条](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)复用同一套牌面和文字回退。
+- [世界桌面](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java)单张约 0.17×0.255 格，底牌放大 1.18 倍，出牌组合单排最多 20 张，牌背扇形最多显示 10 张。当时按席位分别显示出牌，现由[桌心牌组](#8-r-桌心与手牌)替代。当时的桌上标牌在 [8-R 第三组](#8-r-三席圆环与公开提示)移除。旁人从持牌侧只能看到米色隐藏面。
+- [手牌布局](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)按 GUI 尺寸将牌面从 32×48 调整到 48×72。20 张在 320×240 时各露出至少 14 单位。等待时按 2∶3 缩到 24×36～32×48，保留完整牌高。创造模式给快捷栏留 24 单位，生存模式按 Forge 本帧左右状态栏较高的一侧留空，最多占屏高的三分之一。预选牌抬起 3 单位。展开时悬停抬起 3 单位，选中抬起 8 单位，拖动时覆盖半透明青色。两种状态的选中金条都画在牌下，避开右下角标。8-R 已移除原有的 18×27 跟牌目标和 22×33 底牌。[手牌和进度条](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)复用同一套牌面和文字回退。
 - [三席圆环](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java)用原版在线皮肤、18 单位头像、席位角标、行动和余牌色环，缺少皮肤时显示座位号。[结算单](../../../src/main/java/dev/gameplat/common/client/doudizhu/ScoreSheet.java)为 292×194，胜方用金底和红绶带。描边、绶带、提示和倒计时由本项目代码绘制，面板与按钮沿用共用田园界面和回退。[操作说明](interaction.md)
 
 ## 8-F.1 桌椅与配色
 
 - 专属 3×3 小切角方桌，沿用现有桌面高度、碰撞、四条桌腿与四向座位。暖橡木略调浅，局部调整桌腿、角扣和物品图标，继续使用通用红白格坐垫桌游椅。
-- 浅蓝灰亚麻桌布，米白双排缝线，四角绣金色麦穗。桌心和三席出牌区留白，装饰不挡底牌和长组合。与四色牌的苹果桌分开维护，支持资源包替换。
+- 浅蓝灰亚麻桌布，米白双排缝线，四角绣金色麦穗。桌心留白，亮底和最后有效出牌分时使用，装饰不挡底牌和长组合。与四色牌的苹果桌分开维护，支持资源包替换。
 
 ## 8-F.2 扑克牌
 
@@ -77,15 +81,32 @@ python3 -B -m doudizhu.generate --check --preview
 | 手牌 | 20 张优先单排，露出全部角标。悬停略抬起，拖选临时高亮，已选上移并描金边。拆炸时短暂橙色提醒 |
 | 出牌 | 组合无效或压不住时禁用出牌，悬停解释原因。不推荐手牌，不另开组合预览 |
 
+### 8-R 三席圆环与公开提示
+
+- [SeatRing](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java) 与四色牌共用[透明轨道、方向箭头、头像框、余牌和外沿进度条](../../../src/main/java/dev/gameplat/common/client/ring)。头像为 16、20 或 24 GUI 单位，分别适配小、中、大窗口。`textures/gui/common/turn_track.png` 缺失时画点线，七枚箭头逆时针 5.5 秒一圈。本人在底部，暂停时以双竖线和归位人数替代个人分值。
+- 头像左上贴 12 单位皇冠或麦穗，沿用原有 16×16 贴图，缺图用身份首字。查不到玩家时用木框和椅号。秘密加倍锁定后右上显示 10 单位 `common/ready.png` 或勾号。悬停显示姓名及已公开信息。本人为地主时悬停自己头像可看两份幅度和各自封顶状态。
+- [DoudizhuRenderer](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java) 只在事件期间显示叫抢、定地主、过牌及加倍揭晓文字。保留候选皇冠、原版名牌和对手牌背，不再绘制姓名、张数、倍率常驻条。均使用项目原有授权贴图和程序绘制，换肤沿用既有路径与透明边界，不新增玩家皮肤或外部素材。
+
+### 8-R 桌心与手牌
+
+- [顶部公开牌](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)沿用项目自制的 64×96 扑克贴图和缺图角标，换肤与手牌共用资源。按 [MatchLayout](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java) 绘成 32×48～40×60 GUI 单位，在圆环和齿轮之间尽量居中，等待时保持大小。长牌组间距不足 14 单位时分两排，每张 26×39，第二排向下错开 24 单位，最窄窗口仍留至少 12 单位横向间距。顶部不参与点击，隐藏在管理菜单下。
+- [桌心牌组](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java)只显示最后有效一手，每张约 0.247×0.370 格。按实际椅位朝向本人，局外人按相机所在的桌边阅读。对手牌背及隐藏面沿用第五组。继续用项目原有的 64×96 整牌贴图，缺图时退回点数和花色。替换贴图时把角标限制在左侧 20 列内。
+- [牌组动画](../../../src/main/java/dev/gameplat/common/client/doudizhu/animation/TableAnimation.java)从实际出牌椅位向桌心滑动 200 毫秒，沿一排展开，20 张仍露出约 22 列。两家过牌或王炸后，重新领出时收拢旧牌 280 毫秒，不锁输入。麦穗、星点、纸飞机和爆炸跟随桌心区域，春天的桌缘装饰保持原方位。
+- [个人界面](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)保留手牌尺寸，按钮上方不放目标小牌和牌型文字。结算仍单列王炸，保留 `gui.pekora_game_plat.doudizhu.kind.rocket` 的中英文译文。按钮底边与手牌选中并悬停后的最高点相隔 4 个 GUI 单位，拆炸提醒放在按钮上方。均为项目原有代码和素材，无新增外部资源。
+
+### 8-R 临时收起与管理入口
+
+[MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) 复用[公共齿轮](../../../src/main/resources/assets/pekora_game_plat/textures/gui/common/gear.png)与田园面板，图标绘制为 12×12，右上按钮 20×20 GUI 单位，缺图时回退为 68×20 的管理文字按钮，绘制与点击共用边界。沿用[原美术与替换约定](../color_cards/assets/ui.md)。临时收起后，倒计时条移到缩小手牌上方，保留原版快捷栏。恢复提示由原版字体绘制，两款游戏共用语言键 `gui.pekora_game_plat.card.restore`。均为项目现有资源或自绘内容，无新增外部素材。
+
 ## 8-F.4 动画与特效
 
 - 开局洗牌交错，分批发向三席。叫抢用短暂木牌标记，抢地主时皇冠移动、倍数跳动，确定地主后依次翻底，插入手牌的三张短暂高亮。
-- 普通牌滑向对应出牌区，过牌显示「不要」气泡。加倍统一揭晓后数字回弹。新一轮领出时收拢旧牌，保留三张底牌。
+- 普通牌从实际出牌席滑向桌心，过牌显示「不要」气泡。加倍统一揭晓后数字回弹。亮底结束撤下底牌，新一轮领出时收拢旧牌。
 - 顺子掠过麦浪，连对依次亮起成对金点，飞机飞过一架折纸飞机，四带二轻抬主体四张。
 - 炸弹落桌后闪引线，局部烟团与碎纸散开。王炸双王跃起落桌，配红黑纸屑与金星。两者仅有视觉效果，不影响世界。春天从桌缘长出麦穗和花朵，反春天从农民方向向地主铺开。
-- 沿用规则时长，普通出牌 0.6 秒、炸弹 1.5 秒、王炸 2.5 秒。末手效果并入结算过渡，不累加等待。装饰允许淡出，不遮挡下一次操作或占用决策时间。无强制运镜、震屏和全屏闪光，减少粒子时仍能辨认结果。
+- 按[过渡表](rules.md#出牌与过渡)播放，亮底共 3 秒，牌面飞向地主的动画包含在内。末手效果并入结算过渡，不累加等待。装饰允许淡出，不遮挡下一次操作或占用决策时间。无强制运镜、震屏和全屏闪光，减少粒子时仍能辨认结果。
 
-[PokerMotion](../../../src/main/java/dev/gameplat/common/client/doudizhu/PokerMotion.java)比对公开快照，暂停、重连或同一事件的计时更新不会重新起播。发牌按四批显示，亮底按三张顺序翻开。末手和春天共用 1.5 秒。由 [TableAnimation 和 HarvestEffects](../../../src/main/java/dev/gameplat/common/client/doudizhu/animation) 在桌面局部坐标中直接画，手牌与倍数由 [MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) 和 [SeatRing](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java) 绘制。均为项目原创程序绘制，沿用项目授权，无外部模型或粒子贴图。换肤沿用上方牌面、牌背和身份贴图路径，几何与节奏由代码控制。低粒子设置减少装饰，静态牌面和结果仍保留。
+[PokerMotion](../../../src/main/java/dev/gameplat/common/client/doudizhu/PokerMotion.java)比对公开快照，暂停、重连或同一事件的计时更新不会重新起播。发牌按四批显示。暗底时顶部留空，亮底公开后顶部静态显示三张，阶段提示放在操作区。三张牌从第 0、300、600 毫秒起各翻转 450 毫秒，全部翻开后停留至第 2100 毫秒，再向地主实际椅位收拢。第 2700 毫秒一起归入排好序的手牌，高亮至第 3000 毫秒。亮底沿用静音设计。末手和春天共用 1.5 秒。由 [TableAnimation 和 HarvestEffects](../../../src/main/java/dev/gameplat/common/client/doudizhu/animation) 在桌面局部坐标中直接画，手牌与倍数由 [MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) 和 [SeatRing](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java) 绘制。均为项目原创程序绘制，沿用项目授权，无外部模型或粒子贴图。换肤沿用上方牌面、牌背和身份贴图路径，几何与节奏由代码控制。低粒子设置减少装饰，静态牌面和结果仍保留。
 
 ## 8-F.5 音效
 

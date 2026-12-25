@@ -60,21 +60,26 @@ public class TableAnimationTest {
 
     @Test
     public void allBottomCardsFlipInSequenceWithoutDippingThroughTheCloth() {
-        int previous = -1;
         for (int i = 0; i < 3; i++) {
             int firstFace = -1;
-            for (int elapsed = 0; elapsed < 2000; elapsed += 10) {
+            for (int elapsed = 0; elapsed < 2700; elapsed += 10) {
                 var pose = new PoseStack();
-                frame(Kind.REVEAL, elapsed, 2000, List.of()).bottom(pose, i);
+                frame(Kind.REVEAL, elapsed, 3000, List.of()).bottom(pose, i, 0);
                 var matrix = pose.last().pose();
                 if (firstFace < 0 && matrix.transformDirection(new Vector3f(0, 0, 1)).z > 0) firstFace = elapsed;
                 for (float side : new float[]{-.085f, .085f}) {
                     assertTrue(matrix.transformPosition(new Vector3f(side, 0, 0)).z >= -1e-6);
                 }
-                assertEquals((i - 1) * .216, center(pose).x, 1e-6);
+                if (elapsed <= 2100) {
+                    assertEquals((i - 1) * .216, center(pose).x, 1e-6);
+                    assertEquals(0, center(pose).y, 1e-6);
+                }
+                if (elapsed >= 1050 && elapsed <= 2100) {
+                    assertEquals(0, center(pose).z, 1e-6);
+                    assertEquals(1, matrix.transformDirection(new Vector3f(0, 0, 1)).z, 1e-6);
+                }
             }
-            assertTrue(firstFace > previous && firstFace < 1800);
-            previous = firstFace;
+            assertEquals(230 + i * 300, firstFace);
         }
     }
 
@@ -100,21 +105,21 @@ public class TableAnimationTest {
 
     private static Vector3f card(TableAnimation frame, int id, PokerCard card) {
         var pose = new PoseStack();
-        frame.card(pose, id, card, 0, .18f, -.82f, 0);
+        frame.card(pose, id, card, 0, 1, 0);
         return center(pose);
     }
 
     @Test
     public void slideAffectsOnlyActorAndFourAttachmentsStayDown() {
-        var play = frame(Kind.PLAY, 0, 600, List.of(HIGH));
-        assertTrue(card(play, 1, HIGH).y < -1);
-        assertEquals(-.82, card(play, 2, HIGH).y, 1e-6);
-        assertEquals(-.82, card(frame(Kind.PLAY, 200, 600, List.of(HIGH)), 1, HIGH).y, 1e-6);
+        var play = frame(Kind.PLAY, 0, 1000, List.of(HIGH));
+        assertTrue(card(play, 1, HIGH).y < -.8);
+        assertEquals(0, card(play, 2, HIGH).y, 1e-6);
+        assertEquals(0, card(frame(Kind.PLAY, 200, 1000, List.of(HIGH)), 1, HIGH).y, 1e-6);
         for (var extras : List.of(List.of(LOW, fromId("spades_3")),
                 List.of(LOW, fromId("spades_3"), fromId("hearts_9"), fromId("clubs_9")))) {
             var cards = new java.util.ArrayList<>(extras);
             cards.addAll(List.of(HIGH, fromId("hearts_k"), fromId("clubs_k"), fromId("diamonds_k")));
-            var raised = frame(Kind.PLAY, 370, 600, cards);
+            var raised = frame(Kind.PLAY, 620, 1000, cards);
             for (var c : cards) {
                 if (extras.contains(c)) assertEquals(0, card(raised, 1, c).z, 1e-6);
                 else assertTrue(card(raised, 1, c).z > .06);
@@ -135,16 +140,16 @@ public class TableAnimationTest {
     }
 
     @Test
-    public void clearPilesOnlyOldCardsAndNeverMovesTheBottom() {
+    public void clearPilesOnlyOldCards() {
         var cards = List.of(LOW, HIGH);
         var clear = frame(Kind.CLEAR, 245, 280, cards);
         assertEquals(List.of(HIGH, LOW), clear.gathered());
-        assertTrue(card(clear, 1, HIGH).x < .02);
-        assertEquals(.18, card(clear, 0, HIGH).x, 1e-6);
-        var pose = new PoseStack();
-        clear.bottom(pose, 0);
-        assertEquals(-.216, center(pose).x, 1e-6);
-        assertEquals(0, center(pose).z, 1e-6);
+        var gather = new PoseStack();
+        var idle = new PoseStack();
+        clear.card(gather, 1, HIGH, 1, 2, 0);
+        clear.card(idle, 0, HIGH, 1, 2, 0);
+        assertTrue(center(gather).x < .02);
+        assertEquals(TableAnimation.spacing(2) / 2, center(idle).x, 1e-6);
         assertTrue(frame(Kind.CLEAR, 280, 280, cards).gathered().isEmpty());
     }
 }

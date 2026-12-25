@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.input;
 
+import dev.gameplat.common.client.input.DecisionFold;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
@@ -28,6 +29,25 @@ public enum CardInputMode {
     }
 
     public enum Surface { NONE, HUD, SCREEN }
+
+    private record Step(UUID player, long window) {}
+
+    /** 同一公开计时窗口内刷新私人令牌不唤起鼠标。暂停时只有提前恢复可收起。 */
+    public static void syncFold(DecisionFold fold, ColorCardsSnapshot snapshot) {
+        var personal = snapshot.personal().orElse(null);
+        var table = snapshot.table().orElse(null);
+        if (personal != null && table != null && snapshot.settlement().isEmpty()) {
+            for (var seat : snapshot.seats()) {
+                if (seat.seat() != personal.seat() || seat.playerId().isEmpty()) continue;
+                var player = seat.playerId().get();
+                if (!needsPlayerInput(snapshot, player)) break;
+                fold.sync(snapshot.tableId(), snapshot.roundId(), personal.seat(),
+                        new Step(player, table.paused() ? 0 : table.timer().windowId()));
+                return;
+            }
+        }
+        fold.clear();
+    }
 
     /** 订阅只表示可以展示。本人离座或席位被替换时，连上一帧手牌也不能展示。 */
     public static Surface surface(@Nullable ColorCardsSnapshot snapshot, UUID viewer, boolean mounted,

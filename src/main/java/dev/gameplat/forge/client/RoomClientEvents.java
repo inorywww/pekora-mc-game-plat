@@ -5,7 +5,6 @@ import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.audio.CardAudio;
-import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
@@ -87,8 +86,8 @@ public final class RoomClientEvents {
         if (mc.screen != null && screen == null && !(mc.screen instanceof RoomPanelScreen)) return Surface.NONE;
         var view = ClientColorCards.current().orElse(null);
         if (view == null || !view.dimension().equals(mc.level.dimension().location())) return Surface.NONE;
-        return CardInputMode.surface(view, mc.player.getUUID(), MatchDisplay.mountedHere(mc, view),
-                true, screen != null && screen.managing(), screen != null && screen.inspecting());
+        return ClientColorCards.surface(mc.player.getUUID(), MatchDisplay.mountedHere(mc, view),
+                screen != null && screen.managing(), screen != null && screen.inspecting());
     }
 
     @SubscribeEvent

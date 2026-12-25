@@ -3,6 +3,7 @@ package dev.gameplat.common.client.doudizhu;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
 import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 
 import javax.annotation.Nullable;
@@ -12,12 +13,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static dev.gameplat.engine.games.doudizhu.round.RoundTiming.PASS_MS;
+
 /** 仅缓存已经公开的牌和本地短提示，不依赖私人操作面板。 */
 public final class PokerTabletop {
-    private static final long PASS_MILLIS = 800;
     private final DoudizhuBoard board;
     private final Map<Integer, Long> passUntil = new HashMap<>();
-    private final Map<Integer, List<PokerCard>> plays = new HashMap<>();
+    private final Optional<CenterPlay> center;
     private final int pendingPass;
     private final Optional<PokerMotion> motion;
     private final int previousCandidate;
@@ -30,19 +32,17 @@ public final class PokerTabletop {
                          Spring spring, long now) {
         this.board = board;
         boolean same = before != null && sameRound(before.board, board);
-        motion = PokerMotion.next(same ? before : null, board, newDeal, spring, now);
+        center = centerPlay(board);
+        motion = PokerMotion.next(same ? before : null, board, center, newDeal, spring, now);
         boolean continuing = same && !board.paused() && !before.board.paused();
         previousCandidate = !continuing ? -1 : motion.isPresent() && motion.get() == before.motion.orElse(null)
                 ? before.previousCandidate : before.board.candidate();
         for (var seat : board.seats()) {
-            if (!seat.cards().isEmpty()) {
-                plays.put(seat.id(), seat.cards().stream().sorted(PokerCard.HAND_ORDER).toList());
-            }
             if (!continuing || !seat.cards().isEmpty()) continue;
             var old = before.board.seats().stream().filter(s -> s.id() == seat.id()).findFirst().orElse(null);
             // 倒计时包不能反复点亮。上次也是过牌时，仅在该席再次结束跟牌决策后重播。
             if (seat.passed() && old != null && (!old.passed() || old.acting() && !seat.acting())) {
-                passUntil.put(seat.id(), now + PASS_MILLIS);
+                passUntil.put(seat.id(), now + PASS_MS);
             } else if (before.showPass(seat.id(), now)) {
                 passUntil.put(seat.id(), before.passUntil.get(seat.id()));
             }
@@ -64,12 +64,12 @@ public final class PokerTabletop {
         if ("LEAD".equals(board.phase()) && before.board.seats().stream()
                 .anyMatch(s -> s.id() == actor.id() && s.cards().equals(before.board.target()))) {
             // 连续过牌后直接清场，领出者的顺时针邻座刚刚过牌。
-            neighbor(actor, 1).ifPresent(s -> passUntil.put(s.id(), now + PASS_MILLIS));
-            if (before.pendingPass >= 0) passUntil.put(before.pendingPass, now + PASS_MILLIS);
+            neighbor(actor, 1).ifPresent(s -> passUntil.put(s.id(), now + PASS_MS));
+            if (before.pendingPass >= 0) passUntil.put(before.pendingPass, now + PASS_MS);
         } else if (sameTarget && "FOLLOW".equals(board.phase()) && before.pendingPass >= 0) {
             // 同一目标仍在，已轮到后继席，才能确定上一席再次过牌。
             neighbor(actor, 1).filter(s -> s.id() == before.pendingPass && s.passed())
-                    .ifPresent(s -> passUntil.put(s.id(), now + PASS_MILLIS));
+                    .ifPresent(s -> passUntil.put(s.id(), now + PASS_MS));
         }
         return -1;
     }
@@ -89,7 +89,7 @@ public final class PokerTabletop {
 
     float passProgress(int seat, long now) {
         var end = passUntil.get(seat);
-        return end == null ? 1 : Math.max(0, Math.min(1, 1 - (end - now) / (float) PASS_MILLIS));
+        return end == null ? 1 : Math.max(0, Math.min(1, 1 - (end - now) / (float) PASS_MS));
     }
 
     public static boolean sameRound(DoudizhuBoard a, DoudizhuBoard b) {
@@ -101,15 +101,45 @@ public final class PokerTabletop {
         return now < passUntil.getOrDefault(seat, Long.MIN_VALUE);
     }
 
-    List<PokerCard> cards(int seat) {
-        return plays.getOrDefault(seat, List.of());
+    record CenterPlay(int seat, int chair, List<PokerCard> cards) {}
+
+    Optional<CenterPlay> center() { return center; }
+
+    static List<PokerCard> hudCards(DoudizhuBoard board, Optional<PokerTabletop> scene) {
+        return switch (board.phase()) {
+            case "REVEAL", "DOUBLE", "SHOW_DOUBLES" -> board.bottom();
+            // 重连时也能区分首手与重新领出，后者不能重新亮底。
+            case "LEAD" -> board.seats().stream().anyMatch(s ->
+                    s.id() == board.landlord() && s.count() == PokerDeal.MAX_HAND_SIZE)
+                    ? board.bottom() : List.of();
+            case "PLAY_PAUSE", "FOLLOW", "FINISH" -> {
+                // 两个同步包可能先后到达。只复用同一快照的桌心牌，否则从当前视图恢复。
+                var play = scene.filter(s -> s.board.equals(board)).map(PokerTabletop::center)
+                        .orElseGet(() -> centerPlay(board));
+                yield play.map(CenterPlay::cards).orElse(List.of());
+            }
+            default -> List.of();
+        };
     }
 
-    boolean bright(DoudizhuBoard.Seat seat) {
-        if (!board.target().isEmpty()) return seat.cards().equals(board.target());
-        // 王炸和末手立即撤去跟牌目标，展示期间仍以本手为主。
-        if ("FINISH".equals(board.phase())) return seat.count() == 0;
-        return board.seats().stream().noneMatch(s -> rocket(s.cards())) || rocket(seat.cards());
+    private static Optional<CenterPlay> centerPlay(DoudizhuBoard board) {
+        return lastPlay(board).map(s -> new CenterPlay(s.id(), s.chair(),
+                s.cards().stream().sorted(PokerCard.HAND_ORDER).toList()));
+    }
+
+    // 只从当前公开快照恢复，不依赖曾经在场。旧席位仍可能保留上一手记录。
+    private static Optional<Seat> lastPlay(DoudizhuBoard board) {
+        var played = board.seats().stream().filter(s -> !s.cards().isEmpty()).toList();
+        if ("FINISH".equals(board.phase())) return played.stream().filter(s -> s.count() == 0).findFirst();
+        boolean pause = "PLAY_PAUSE".equals(board.phase());
+        if (!pause && !"FOLLOW".equals(board.phase())) return Optional.empty();
+        if (!board.target().isEmpty()) {
+            return played.stream().filter(s -> s.cards().equals(board.target())).findFirst();
+        }
+        if (!pause) return Optional.empty();
+        // 两家过牌只剩领出者，王炸则会撤掉目标但可能还留着其他席的牌。
+        return played.size() == 1 ? Optional.of(played.get(0))
+                : played.stream().filter(s -> rocket(s.cards())).findFirst();
     }
 
     private static boolean rocket(List<PokerCard> cards) {

@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.doudizhu;
 
+import dev.gameplat.common.client.input.DecisionFold;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.game.doudizhu.network.Management;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
@@ -15,9 +16,12 @@ import static dev.gameplat.engine.games.doudizhu.round.Action.*;
 /** 预选与拖选只改本地状态。是否能出牌始终按当前决策和最新目标判断。 */
 final class MatchInput {
     record Confirmation(Management kind, int seat) {}
+    enum Back { HANDLED, DISMISS, VANILLA }
 
     private record Drag(int start, boolean erase, boolean preselect, List<PokerCard> before) {}
+    private record Step(String phase, List<PokerCard> target, boolean resume) {}
 
+    private final DecisionFold fold = new DecisionFold();
     private final List<PokerCard> selected = new ArrayList<>();
     private Drag drag;
     private int end;
@@ -33,7 +37,6 @@ final class MatchInput {
         if (!same || !before.hand().equals(next.hand()) || !playPhase(next)
                 || before.actions().contains(PLAY) && !next.actions().contains(PLAY)) {
             clear();
-            inspecting = false;
         } else if (before.actions().contains(PLAY) != next.actions().contains(PLAY)
                 || !before.board().target().equals(next.board().target())) {
             // 目标变化时保留已划范围，不能在松开旧拖动时按新目标自动缩减。
@@ -47,12 +50,39 @@ final class MatchInput {
         if (!same || next.board().paused() != before.board().paused() || !next.points().isEmpty()) {
             closeMenu();
         }
-        if (next != null && next.points().isEmpty() && (open || next.self() < 0)) openMenu();
+        // 倒计时、其他人的加倍选择和授权版本都可能在同一决策内变化。
+        if (next != null && next.self() >= 0 && next.points().isEmpty() && needsAction(next)) {
+            var board = next.board();
+            fold.sync(board.tableId(), board.roundId(), next.self(),
+                    new Step(board.phase(), board.target(), next.canResume()));
+            if (open) fold.restore();
+        } else {
+            fold.clear();
+        }
+        if (!same || !canInspect(next)) inspecting = false;
+        // 未入座者只有通过服务端授权才会收到管理视图。在座者右键只恢复已收起的操作。
+        if (next != null && next.self() < 0 && next.points().isEmpty()) openMenu();
+    }
+
+    private static boolean needsAction(DoudizhuView view) {
+        return !view.actions().isEmpty() || view.canResume();
     }
 
     boolean pointer(DoudizhuView view) {
-        return menu || !view.actions().isEmpty() || view.canResume() || !view.points().isEmpty()
-                || inspecting && canInspect(view);
+        return menu || !view.points().isEmpty() || needsAction(view) && !folded() || inspecting && canInspect(view);
+    }
+
+    boolean folded() { return fold.folded(); }
+
+    Back back(DoudizhuView view) {
+        if (confirmation != null) cancel();
+        else if (!view.points().isEmpty() || view.self() < 0) return Back.DISMISS;
+        else if (menu) closeMenu();
+        else if (drag != null) cancelDrag();
+        else if (!selected.isEmpty()) clear();
+        else if (inspecting) inspect(false);
+        else if (!fold.fold()) return Back.VANILLA;
+        return Back.HANDLED;
     }
 
     private static boolean playPhase(DoudizhuView view) {
@@ -71,11 +101,17 @@ final class MatchInput {
     boolean inspecting() { return inspecting; }
 
     boolean canInspect(DoudizhuView view) {
-        return !menu && view.actions().isEmpty() && playPhase(view);
+        return !menu && !needsAction(view) && view.self() >= 0 && view.points().isEmpty()
+                && (view.canYield() || view.canClear() || playPhase(view));
+    }
+
+    boolean canPreselect(DoudizhuView view) {
+        return canInspect(view) && playPhase(view);
     }
 
     boolean selectable(DoudizhuView view) {
-        return !menu && playPhase(view) && (view.actions().contains(PLAY) || inspecting && view.actions().isEmpty());
+        return !menu && !folded() && playPhase(view)
+                && (view.actions().contains(PLAY) || inspecting && view.actions().isEmpty());
     }
 
     List<PokerCard> selected() { return List.copyOf(selected); }
@@ -155,7 +191,13 @@ final class MatchInput {
         return PlayRules.classify(target).flatMap(p -> PlayRules.follow(view.hand(), selected, p)).isPresent();
     }
 
-    // 重选是纯本地动作，单独插在 PLAY 前。其余按钮只展示本席获准提交的意图。
+    // 仅在出牌按钮不可用时显示，区分牌型错误和无法跟上当前目标。
+    String disabledReason(DoudizhuView view) {
+        if (selected.isEmpty()) return "empty";
+        return PlayRules.lead(view.hand(), selected).isEmpty() ? "invalid" : "too_low";
+    }
+
+    // 只展示本席获准提交的动作，主按钮放在最右侧。
     static List<Action> choices(DoudizhuView view) {
         return List.of(DECLINE_CALL, CALL, DECLINE_ROB, ROB, DECLINE_DOUBLE, DOUBLE, PASS, PLAY)
                 .stream().filter(view.actions()::contains).toList();

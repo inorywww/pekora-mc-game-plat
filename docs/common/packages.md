@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `common/client/colorcards` | `card` 牌面和贴图、`hand` 手牌、`screen` 界面、`input` 输入 | R2 先归类已有文件，R7 再拆界面和输入。牌面供手牌及桌面共用，不能反向依赖界面。 |
 | `common/client/colorcards/tabletop` | `layout` 空间布局、`animation` 轨迹、`playback` 时序、`scene` 投影、`style` 危险等级样式、`effects` 特效、`render` 绘制 | R3～R6 先整理绘制和共享数据，再分离队列与投影。绘制消费场景，动画进度不决定游戏结果。 |
-| `common/client` | `room` 房间和榜单 | 榜单共用房间面板的布局、缩放和入口，R7 保留同包。公共状态缓存不散入各绘制类。 |
+| `common/client` | `room` 房间和榜单、[ring](../../src/main/java/dev/gameplat/common/client/ring) 共用圆环 | 房间行号仅作显示。两款游戏共用圆环布局、箭头时钟、轨道、头像框、余牌及计时绘制，各自提供座序、行动者和公开状态。共用层不依赖游戏快照。 |
 | `common/game/colorcards` | `session` 会话及权限、`persistence` 对局存档、`stats` 战绩、`sync` 同步、`view` 视图、`network/request` 请求、`network/update` 更新与编解码 | R8 权限暂随会话。网络内按请求、更新、编解码分类，同包协作紧密的消息与编解码器保留同包。 |
 | `common/world` | `table` 桌子、`seat` 座椅、`room` 房间订阅 | R9 保持物理椅位与游戏逻辑席位分离。桌面、桌边和椅子仍指向同一桌实例。 |
 | `engine/games/colorcards` | `card` 牌、`rules` 规则、`event` 事件、`view` 视图和结算、`save` 存档、`stats` 战绩 | R10～R11 保留 ColorCardsGame 入口。回合、决策和效果先按职责拆类，只有消除互相访问后再分为 round、decision、effect 子包。 |

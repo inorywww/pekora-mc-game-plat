@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import dev.gameplat.common.client.doudizhu.PokerMotion;
 import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.engine.games.doudizhu.round.RoundTiming;
 import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 import dev.gameplat.engine.games.doudizhu.rules.PlayKind;
 import dev.gameplat.engine.games.doudizhu.rules.PlayPattern;
@@ -18,7 +19,12 @@ import java.util.Optional;
 public record TableAnimation(@Nullable Kind kind, int seat, float time, float slide, @Nullable PlayPattern pattern,
                              List<PokerCard> gathered, Spring spring) {
     private static final TableAnimation STILL = new TableAnimation(null, -1, 1, 1, null, List.of(), Spring.NONE);
+    public static final float CARD_SCALE = 1.45f;
     public static final int BATCHES = 4;
+    private static final int REVEAL_FLIGHT_MS = 2_100;
+    private static final int REVEAL_ARRIVAL_MS = 2_700;
+    private static final int FLIP_GAP_MS = 300;
+    private static final int FLIP_MS = 450;
 
     public static TableAnimation sample(Optional<PokerMotion> motion, long now) {
         var m = motion.orElse(null);
@@ -73,26 +79,50 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
         pose.mulPose(Axis.ZP.rotationDegrees(13 * arc(t) - layer * 5));
     }
 
-    public void bottom(PoseStack pose, int index) {
-        float spread = kind == Kind.DEAL ? ease((time - .77f) / .21f) : 1;
-        float flip = kind == Kind.REVEAL ? ease((time - index * .24f) / .40f) : 1;
-        // 绕中轴翻转时最低角仍高于桌布。保留牌背到最后一刻，避免替换图片穿帮。
-        pose.translate((index - 1) * .216f * spread, 0, .004 * index * (1 - spread) + .11 * arc(flip));
-        if (flip < 1) pose.mulPose(Axis.YP.rotationDegrees(180 * (1 - flip)));
-        pose.scale(1.18f, 1.18f, 1);
+    private int revealMillis() {
+        return Math.round(time * RoundTiming.REVEAL_MS);
     }
 
-    /** 坐标位于对应席位的平铺牌面，局部负 Y 朝持牌人，正 Z 向上。 */
-    public void card(PoseStack pose, int id, PokerCard card, int index, float x, float y, float lift) {
+    public boolean bottomArrived() {
+        return kind == Kind.REVEAL && revealMillis() >= REVEAL_ARRIVAL_MS;
+    }
+
+    public void bottom(PoseStack pose, int index, int chair) {
+        float spread = kind == Kind.DEAL ? ease((time - .77f) / .21f) : 1;
+        float flip = kind == Kind.REVEAL ? ease((revealMillis() - index * FLIP_GAP_MS) / (float) FLIP_MS) : 1;
+        float flight = kind == Kind.REVEAL ? ease((revealMillis() - REVEAL_FLIGHT_MS)
+                / (float) (REVEAL_ARRIVAL_MS - REVEAL_FLIGHT_MS)) : 0;
+        // 桌心局部负 Y 朝 0 号椅。沿实际椅位收拢，保留牌面朝向和层间距。
+        float distance = flight * 1.08f;
+        float dx = chair == 1 ? -distance : chair == 3 ? distance : 0;
+        float dy = chair == 0 ? -distance : chair == 2 ? distance : 0;
+        spread *= 1 - flight;
+        pose.translate(dx + (index - 1) * .216f * spread, dy, .004 * index * (1 - spread)
+                + .11 * arc(flip) + .19 * arc(flight) + .10 * flight);
+        if (flip < 1) pose.mulPose(Axis.YP.rotationDegrees(180 * (1 - flip)));
+        float scale = 1.18f * (1 - .8f * flight);
+        pose.scale(scale, scale, 1);
+    }
+
+    // 20 张仍露出约 22 列角标像素，牌组两端不伸入左右手牌扇面。
+    public static float spacing(int count) {
+        return Math.min(.261f, 1.65f / Math.max(1, count - 1));
+    }
+
+    /** 牌面始终朝观察者，出牌方向按双方的实际椅位差换算。 */
+    public void card(PoseStack pose, int id, PokerCard card, int index, int count, int relativeChair) {
+        float x = (index - (count - 1) * .5f) * spacing(count);
+        float lift = index * .0016f;
         if (at(Kind.CLEAR, id)) {
             float stack = ease(time / .72f);
             float shrink = 1 - .99f * ease((time - .5f) * 2);
-            pose.translate(x * (1 - .94 * stack), y + .11 * stack, lift + .048 * arc(time));
-            pose.scale(shrink, shrink, 1);
+            pose.translate(x * (1 - .94 * stack), .11 * stack, lift + .048 * arc(time));
+            pose.scale(CARD_SCALE * shrink, CARD_SCALE * shrink, 1);
             return;
         }
         if (!at(Kind.PLAY, id) || pattern == null) {
-            pose.translate(x, y, lift);
+            pose.translate(x, 0, lift);
+            pose.scale(CARD_SCALE, CARD_SCALE, 1);
             return;
         }
         boolean rocket = pattern.kind() == PlayKind.ROCKET;
@@ -102,8 +132,12 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
             case FOUR_PAIRS, FOUR_SINGLES -> card.rank() == pattern.high() ? .064f * arc((time - .28f) / .68f) : 0;
             default -> 0;
         };
-        pose.translate(x * (.74 + .26 * slide + .76 * jump), y - .25 * (1 - slide),
+        float distance = .86f * (1 - slide);
+        float dx = relativeChair == 1 ? -distance : relativeChair == 3 ? distance : 0;
+        float dy = relativeChair == 0 ? -distance : relativeChair == 2 ? distance : 0;
+        pose.translate(dx + x * (.18 + .82 * slide + .76 * jump), dy,
                 lift + .045 * (1 - slide) + .32 * jump + fall + body);
+        pose.scale(CARD_SCALE, CARD_SCALE, 1);
         if (rocket) pose.mulPose(Axis.ZP.rotationDegrees((index == 0 ? 1 : -1) * 19 * jump));
     }
 

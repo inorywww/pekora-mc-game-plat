@@ -56,7 +56,7 @@ final class CardControls {
         var snapshot = ClientColorCards.current().orElse(null);
         if (snapshot != null && manage.sync(snapshot)) presses.selectionCleared(false);
         boolean foreground = minecraft.screen == screen && minecraft.isWindowActive()
-                && minecraft.getOverlay() == null && ClientColorCards.expanded()
+                && minecraft.getOverlay() == null && ClientColorCards.expanded() && !ClientColorCards.folded()
                 && snapshot != null && minecraft.level != null && minecraft.player != null
                 && minecraft.player.isAlive() && snapshot.dimension().equals(minecraft.level.dimension().location())
                 && (snapshot.personal().isEmpty() || MatchDisplay.mountedHere(minecraft, snapshot));

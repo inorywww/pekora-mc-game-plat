@@ -6,7 +6,7 @@
 
 [PROGRESS.md](PROGRESS.md) 记录实际进度和验收结果。本计划按相同编号列出执行步骤。按[分组约定](AGENTS.md#按组开发)默认一次一个功能组，未分组时一次一项，用户指定范围优先。组内针对性验证，组末统一回归、审查和更新[看板](TASKS.md)。对应任务及验收通过后才勾选父项，整阶段验收通过后再勾选进度表。产品决定见 [讨论清单](DISCUSSIONS.md)，技术边界见 [工程架构](docs/common/architecture.md)，操作体验见 [玩法设计](docs/common/gameplay.md)。各阶段在参考项目 MChjong 中可借鉴的代码见 [MChjong 可借鉴代码索引](docs/common/mchjong.md)，仅供借鉴，是否采用自行判断，拿不准时询问用户。
 
-四色牌转入维护，阶段 7 按[朋友自用验收](docs/compatibility/plan.md#朋友自用验收)收尾。[斗地主设计](docs/games/doudizhu/README.md)已确认。[阶段 8 六组计划](docs/games/doudizhu/plan.md#开发与验收)保留 8.1～8.4 原编号，第四组首次三人整局，第五组验收交互和美术，第六组完成综合回归。
+四色牌转入维护，阶段 7 按[朋友自用验收](docs/compatibility/plan.md#朋友自用验收)收尾。[斗地主设计](docs/games/doudizhu/README.md)已确认。[阶段 8 六组计划](docs/games/doudizhu/plan.md#开发与验收)保留 8.1～8.4 原编号，第四组首次三人整局，第五组验收交互和美术，第六组完成综合回归。第三次试玩后的[8-R 四组优化](docs/games/doudizhu/feedback.md)单独统计，已通过自动验证。[第四次反馈调整](docs/games/doudizhu/feedback.md#第四次试玩反馈)已完成，待复验 8.4.2。
 
 ## 如何安排工作
 

@@ -38,7 +38,7 @@
 
 ## 四色牌对局界面
 
-[头像圆环](../../../../src/main/java/dev/gameplat/common/client/colorcards/ring)使用半透明深棕色轨道，中央透明。RingLayout 按 GUI 尺寸采用 16、20 或 24 单位方形头像。RingPortrait 和房间共用 [PlayerPortrait](../../../../src/main/java/dev/gameplat/common/client/PlayerPortrait.java)，从原版连接读取当前玩家皮肤，缺图回退原版默认皮肤，空席不取皮肤。状态使用原版字体及语言文件中的 `status_away`、`status_offline` 和 `seat_vacant`，本人三角用矩形绘制。RingBadge 右下角数字向左扩展至三位，余牌数为浅底深字，报单加金色内框和金色数字底板，汽水图标在左上角。RingTrack 以深色轨道、7 个奶油白切向箭头和两层青白描边表现方向及行动席，暂停时绘制两道短竖线。TurnRing 统一分层，RingTimer 用 2 单位宽细条或方形外圈绘制进度，使用蜂蜜黄，剩余 5 秒起转橙红，与收起界面共用阈值。更换样式只改绘制层，不打包玩家皮肤或第三方资源。
+[头像圆环](../../../../src/main/java/dev/gameplat/common/client/colorcards/ring)使用半透明深棕色轨道，中央透明。与斗地主共用的 [RingLayout、RingFlow、RingTrack、RingFace 和 RingTimer](../../../../src/main/java/dev/gameplat/common/client/ring) 不读取具体游戏数据。RingLayout 按 GUI 尺寸采用 16、20 或 24 单位方形头像。RingPortrait 和房间共用 [PlayerPortrait](../../../../src/main/java/dev/gameplat/common/client/PlayerPortrait.java)，从原版连接读取当前玩家皮肤，缺图回退原版默认皮肤，空席不取皮肤。状态使用原版字体及语言文件中的 `status_away`、`status_offline` 和 `seat_vacant`，本人三角用矩形绘制。RingBadge 右下角数字向左扩展至三位，余牌数为浅底深字，报单加金色内框和金色数字底板，汽水图标在左上角。RingTrack 以深色轨道、7 个奶油白切向箭头和两层青白描边表现方向及行动席，暂停时绘制两道短竖线。TurnRing 统一分层，RingTimer 用 2 单位宽细条或方形外圈绘制进度，使用蜂蜜黄，剩余 5 秒起转橙红，与收起界面共用阈值。更换样式只改绘制层，不打包玩家皮肤或第三方资源。
 
 [screen 目录](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen)中，MatchPanel 绘制个人操作提示和按钮，HandPanel 绘制个人手牌，HandFace 沿用 CardFaceRenderer 将悬停牌置顶放大约 15%，等待时保持亮度，选中金边、多选才在左下显示序号，程序牌面重叠时仅保留左上牌值，悬停恢复完整牌面，禁用时叠加 35% 黑色遮罩，CardInspection 悬停功能牌 800 毫秒后用原版字体按最大 156 GUI 单位换行，深色底板上用蜂蜜黄标题和米白正文显示 `title_*` 与 `inspect_*` 文案，避让操作行和上排手牌，点击收起。ManagePanel 绘制管理按钮与确认框，SettlementPanel 绘制结算。ScreenStyle 集中处理按钮样式、颜色与文本，圆环显示当前行动者的进度条，按 [TurnProgress](../../../../src/main/java/dev/gameplat/common/client/colorcards/ring/TurnProgress.java) 从服务端快照平滑倒数，剩余 5 秒进入警示色，HandPageControls 在多页时绘制两侧 12 GUI 单位宽的翻页按钮和底部页点，当前页亮白、含已选牌的页点加金边，单页隐藏。沿用项目自绘矩形、原版字体和语言文件，无新增外部素材。
 
@@ -54,10 +54,12 @@
 
 [ColorCardsScreen](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsScreen.java) 的主动旁观视图复用公共圆环，环顾时不画常驻提示。查看时退出按钮使用 ColorCardsUiLayout 的底部居中区域、原版字体及 `btn_exit_spectating` 文案，主题替换沿用通用按钮的纯色回退。
 
+8-R 第一组在 [MatchDisplay](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/MatchDisplay.java) 的缩小手牌上方使用原版字体绘制恢复提示，保留圆环计时。两款游戏共用 `gui.pekora_game_plat.card.restore`，可在语言资源中替换，沿用项目授权，无新增贴图。
+
 [ManagePanel](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/ManagePanel.java) 在右上角距边缘 8 GUI 单位处绘制 20×20 齿轮按钮，按 ColorCardsUiLayout 的位置向下展开。主题替换保留齿轮命中区域、危险操作区分和确认文本换行。菜单和确认均用浅色底板，危险项用红字，危险确认用苹果红按钮。
 
-[RingTrack.pause](../../../../src/main/java/dev/gameplat/common/client/colorcards/ring/RingTrack.java) 在暂停时绘制居中双竖线和归位人数，使用 26×28 GUI 单位底衬。项目自绘，替换图标时保留下半部人数空间，无主题时沿用纯色图元和原版字体。
+[RingTrack.pause](../../../../src/main/java/dev/gameplat/common/client/ring/RingTrack.java) 在暂停时绘制居中双竖线和归位人数，使用 26×28 GUI 单位底衬。项目自绘，替换图标时保留下半部人数空间，无主题时沿用纯色图元和原版字体。
 
 [HandTransform](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandTransform.java) 在 HandPanel 内对手牌、底衬、翻页控件和离手残影统一缩放。等待时水平居中缩至 80%，上移 36 个 GUI 单位。生存状态有护甲、额外血量或氧气消耗时上移 46 个单位，均不超过窗口高度的 20%。底板本身还有约 5.6 个单位的下边距。查看或决策时用 200 毫秒展开。替换牌面保留原布局和输入逆变换，圆环及出牌按钮独立绘制。项目自绘，无外部资源，缺少主题时沿用程序牌面。
 
-尺寸以 GUI 单位计算。替换按钮背景时保留 ColorCardsUiLayout 的点击矩形。[手牌布局](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand)由 HandArea 和 CardHandLayout 提供边界。单牌 36×52，横向步进至少 18，双排间距按行首相隔 76 计算。页点中心距底部 11，计时条距底部 5。替换外观时保留实体 ID 与点击矩形，放大牌绘制在上层。手牌逐张查找贴图，缺图时继续由代码绘制。牌面资源沿用下节约定。
+尺寸以 GUI 单位计算。替换按钮背景时保留 ColorCardsUiLayout 的点击矩形。[手牌布局](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand)由 HandArea 和 CardHandLayout 提供边界。单牌 36×52，横向步进至少 18，双排间距按行首相隔 76 计算。页点中心距底部 11，展开时计时条距底部 5。Esc 临时收起后，`HandArea.foldedProgressY` 将本人计时条移到缩放后的第一排手牌上方 10 单位，恢复提示在计时条上方。对手与旁观者仍看头像外沿。替换外观时保留实体 ID 与点击矩形，放大牌绘制在上层。手牌逐张查找贴图，缺图时继续由代码绘制。牌面资源沿用下节约定。

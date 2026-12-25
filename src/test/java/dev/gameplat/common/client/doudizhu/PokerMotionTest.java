@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -63,7 +64,7 @@ public class PokerMotionTest {
     }
 
     @Test
-    public void biddingKeepsItsOriginAndBottomCardsJoinTheSortedHandInOrder() {
+    public void biddingKeepsItsOriginAndTheThreeBottomCardsJoinTheSortedHandTogether() {
         var bid = next(next(null, "ROB", 0), "SHOW_BID", 100);
         assertEquals(BID, bid.motion().orElseThrow().kind());
         assertEquals(7, bid.motion().get().seat());
@@ -72,15 +73,47 @@ public class PokerMotionTest {
         assertEquals(LANDLORD, lord.motion().orElseThrow().kind());
         var reveal = next(lord, "REVEAL", 2100);
         var view = view(reveal.board());
-        for (int i = 0; i <= 3; i++) {
-            var cards = MatchHud.visibleCards(view, TableAnimation.sample(reveal.motion(), 2100 + i * 500L));
-            assertEquals(17 + i, cards.size());
-            assertTrue(cards.containsAll(BOTTOM.subList(0, i)));
-            assertEquals(cards.stream().sorted(PokerCard.HAND_ORDER).toList(), cards);
+        var motion = reveal.motion().orElseThrow();
+        assertEquals(3000, motion.duration());
+        var original = HAND.stream().filter(card -> !BOTTOM.contains(card)).toList();
+        for (int offset : List.of(0, 449, 1050, 2099, 2100, 2699, 2700, 2999, 3000, 3100)) {
+            var refreshed = next(reveal, "REVEAL", 2100 + offset);
+            assertSame(motion, refreshed.motion().orElseThrow());
+            var frame = TableAnimation.sample(refreshed.motion(), 2100 + offset);
+            assertEquals(offset < 2700 ? original : HAND, MatchHud.visibleCards(view, frame));
+            assertEquals(offset >= 2700 && offset < 3000, frame.bottomArrived());
+            if (offset >= 2700) {
+                assertEquals(DoudizhuRenderer.Bottom.NONE, DoudizhuRenderer.bottomState(refreshed, frame));
+            }
         }
-        var doubles = next(next(reveal, "DOUBLE", 4100), "SHOW_DOUBLES", 5000);
+        var choice = next(reveal, "DOUBLE", 5100);
+        assertTrue(choice.motion().isEmpty());
+        var doubles = next(choice, "SHOW_DOUBLES", 6000);
         assertEquals(DOUBLES, doubles.motion().orElseThrow().kind());
-        assertTrue(MatchHud.pulse(TableAnimation.sample(doubles.motion(), 5350)) > 1);
+        assertTrue(MatchHud.pulse(TableAnimation.sample(doubles.motion(), 6350)) > 1);
+    }
+
+    @Test
+    public void restoreDuringRevealUsesTheWholeHandWithoutAnotherFlight() {
+        var reveal = next(next(null, "LANDLORD", 0), "REVEAL", 1000);
+        var paused = new PokerTabletop(reveal, board("REVEAL", List.of(), true), 2000);
+        for (var last : List.of(paused, next(paused, "REVEAL", 2100), next(null, "REVEAL", 2100))) {
+            assertTrue(last.motion().isEmpty());
+            assertEquals(HAND, MatchHud.visibleCards(view(last.board()), TableAnimation.sample(last.motion(), 2100)));
+        }
+    }
+
+    @Test
+    public void bombUsesTheLongerClockOnlyWhenPlayContinues() {
+        var turn = next(null, "LEAD", 0);
+        var quad = List.of("hearts_3", "diamonds_3", "clubs_3", "spades_3").stream().map(PokerCard::fromId).toList();
+        var durations = Map.of(quad.subList(0, 1), 1000, quad, 2000, ROCKET, 2500);
+        durations.forEach((hand, duration) -> {
+            var play = new PokerTabletop(turn, board("PLAY_PAUSE", hand, false), 500);
+            var end = new PokerTabletop(turn, board("FINISH", hand, false), 500);
+            assertEquals(duration.intValue(), play.motion().orElseThrow().duration());
+            assertEquals(1500, end.motion().orElseThrow().duration());
+        });
     }
 
     @Test

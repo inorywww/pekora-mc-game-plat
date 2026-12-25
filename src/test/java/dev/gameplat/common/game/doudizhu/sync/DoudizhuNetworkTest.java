@@ -120,6 +120,53 @@ public class DoudizhuNetworkTest {
     }
 
     @Test
+    public void onlyTheBottomBecomesPublicAtRevealAndDecisionsGetTheirFullClock() {
+        var round = session.round();
+        var hidden = round.snapshot();
+        round.advance(1500);
+        for (var action : List.of(Action.CALL, Action.DECLINE_ROB, Action.DECLINE_ROB)) {
+            var actor = MEMBERS.stream().filter(m -> round.actions(m.seatId()).contains(action)).findFirst().orElseThrow();
+            assertTrue(session.act(actor.playerId(), round.window(), action, List.of()));
+            round.advance(round.remainingMillis());
+        }
+        assertEquals(Phase.LANDLORD, round.phase());
+        round.advance(999);
+        for (var member : MEMBERS) {
+            var before = view(member.playerId(), true, false).orElseThrow();
+            assertTrue(before.board().bottom().isEmpty());
+            assertEquals(17, before.hand().size());
+            excludes(packet(before), hidden.bottom());
+        }
+        round.advance(1);
+        assertEquals(Phase.REVEAL, round.phase());
+        for (var member : MEMBERS) {
+            var v = view(member.playerId(), true, false).orElseThrow();
+            assertEquals(hidden.bottom(), v.board().bottom());
+            assertEquals(0, v.board().seconds());
+            assertTrue(v.actions().isEmpty());
+            boolean landlord = v.self() == v.board().landlord();
+            assertEquals(landlord ? 20 : 17, v.hand().size());
+            assertEquals(landlord, v.hand().containsAll(hidden.bottom()));
+            var wire = packet(v);
+            hidden.hands().forEach((seat, cards) -> {
+                if (seat != v.self()) excludes(wire, cards);
+            });
+        }
+        round.advance(2999);
+        assertEquals(Phase.REVEAL, round.phase());
+        round.advance(1);
+        for (var member : MEMBERS) {
+            var v = view(member.playerId(), true, false).orElseThrow();
+            assertEquals(16, v.board().seconds());
+            assertTrue(v.actions().contains(Action.DOUBLE));
+        }
+        round.advance(16_000);
+        round.advance(1500);
+        assertEquals(Phase.LEAD, round.phase());
+        assertEquals(60, DoudizhuViews.board(WORLD, POS, session).seconds());
+    }
+
+    @Test
     public void doublesStayPrivateUntilAllThreeLockAndNoActionsLeakAfterSettlement() {
         var r = session.round();
         r.advance(1500);

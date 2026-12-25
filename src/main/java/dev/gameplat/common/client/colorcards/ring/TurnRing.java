@@ -2,6 +2,8 @@ package dev.gameplat.common.client.colorcards.ring;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.ring.RingTimer;
+import dev.gameplat.common.client.ring.RingTrack;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
@@ -12,17 +14,26 @@ public final class TurnRing {
     private final RingMotion motion = new RingMotion();
 
     public void draw(GuiGraphics g, Font font, ColorCardsSnapshot snapshot, HandSelection.Preview play) {
+        draw(g, font, snapshot, play, g.guiHeight() - 5);
+    }
+
+    public void draw(GuiGraphics g, Font font, ColorCardsSnapshot snapshot, HandSelection.Preview play, int timerY) {
         var table = snapshot.table().orElseThrow();
         var seats = RingSeats.from(snapshot);
         var index = seats.indexOfSeat(table.actingSeat());
         if (index.isEmpty()) return;
-        var layout = RingLayout.arrange(seats, g.guiWidth(), g.guiHeight());
+        var layout = seats.layout(g.guiWidth(), g.guiHeight());
         long now = Util.getMillis();
         var frame = motion.sample(snapshot.roundId(), index.getAsInt(), layout.slots().size(),
                 table.clockwise(), table.paused(), now);
-        RingTrack.draw(g, layout, frame, table.clockwise());
+        RingTrack.draw(g, layout, frame.arrows(), table.clockwise());
         if (table.paused()) RingTrack.pause(g, font, layout.center(), seats.attendance());
-        if (TurnProgress.highlight(table)) RingTrack.highlight(g, layout, frame);
+        if (TurnProgress.highlight(table)) {
+            double angle = frame.highlight() * 2 * Math.PI;
+            int x = layout.center() - (int) Math.round(Math.sin(angle) * layout.radius());
+            int y = layout.center() + (int) Math.round(Math.cos(angle) * layout.radius());
+            RingTrack.highlight(g, x, y, layout.faceSize());
+        }
         // 预告框在余牌数下方，避免边框穿过两位数和三位数。
         RingPreview.from(snapshot, seats, play).ifPresent(effect -> effect.draw(g, font, layout));
         var progress = ClientColorCards.progress(now);
@@ -32,7 +43,9 @@ public final class TurnRing {
             var entry = seats.clockwise().get(i);
             RingPortrait.from(entry).draw(g, font, slot, layout.faceSize());
             if (progress.isPresent() && progress.get().seat() == slot.seat()) {
-                RingTimer.draw(g, layout, slot, progress.get());
+                var timer = progress.get();
+                if (slot.local()) RingTimer.drawBar(g, timerY, timer.fraction(), timer.remainingMillis());
+                else RingTimer.drawOuter(g, layout, slot, timer.fraction(), timer.remainingMillis());
             }
             var badge = RingBadge.from(entry, table, announcement);
             badge.draw(g, font, slot, layout.faceSize());
