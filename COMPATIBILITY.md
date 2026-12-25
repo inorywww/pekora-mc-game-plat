@@ -18,12 +18,12 @@
 ### 第三组输入复验范围
 
 - 原版键位已按 Forge 47.4.28 的本地代码和自动测试核对。待实机验证等待时使用物品、开箱、滚轮与数字键切槽、长按左右键跨回合、潜行离座及 Esc 进入菜单。
-- 《剑与王国》沿用实际键位。第五组结束后统一复查左 Alt 与 ApricityUI 共键、R 与其他模组共键、左 Ctrl 起身、聊天、背包、JEI 和地图遮挡，以及切窗后激活点击。早期 Windows 试玩结果仅适用于旧版输入路径。
+- 《剑与王国》沿用实际键位。阶段 7 A 组随整局复查左 Alt 与 ApricityUI 共键、R 与其他模组共键、左 Ctrl 起身、聊天、背包、JEI 和地图遮挡，以及切窗后激活点击。早期 Windows 试玩结果仅适用于旧版输入路径。
 
 ### 第四组旁观复验范围
 
 - 干净 Forge 47.4.20 下，本机独立服与三名客户端核对路过、右键进入与退出、距离退订、接替和旧操作者重连。实测结果和连接超时记录见[专项记录](PROGRESS.md#实服反馈专项记录)。
-- 统一试玩时再核对整合包的左 Alt 共键、旁观移动与开箱、按住使用键不重复切换、光影下从桌心与持牌者身后的牌面方向。旁观结果隐藏在容器下方，容器持续打开超过 3 秒再关闭应不再显示提示。
+- 阶段 7 A、B 组随朋友试玩核对整合包的左 Alt 共键、旁观移动与开箱、按住使用键不重复切换、光影下从桌心与持牌者身后的牌面方向。旁观结果隐藏在容器下方，容器持续打开超过 3 秒再关闭应不再显示提示。
 
 ## 版本与证据
 
@@ -38,14 +38,14 @@
 | 2026-12-23 | Mac，Forge 47.4.20，Java 17 客户端 | [干净环境记录](docs/compatibility/stage7.md#每次测试)。Java 17 专服入服与注册通过，Oracle Java 21.0.7 专服验证缺模组拒绝、双人整局、第三人接替与重启恢复。快速直连有过超时，重试成功。 |
 | 2026-12-23 | Windows，《剑与王国》隔离副本，Forge 47.4.20、Java 17.0.15 | [单人对照](docs/compatibility/stage7.md#windows-单人对照)完成。Control、Test 完整组合都在退出时卡住。Windows 同机双开验证到菜单。 |
 | 2026-12-23 | Mac 与 Windows，《剑与王国》仅排除 SeedGen，Forge 47.4.20、Java 17 | [双机首连、入座、断线重连、保存重载与再次加入](docs/compatibility/paired_test.md#双机首次连接与重连)通过。[联合试玩](docs/compatibility/stage7.md#双机联合试玩)完成首局、局中重连和原桌重开。左 Alt 首测失败，[修复后实机复验](docs/compatibility/stage7.md#左-alt-联合复验)通过。[罚摸与输入恢复](docs/compatibility/stage7.md#罚摸动画联合复验)通过，地图需先收起手牌。Windows 临时 8 GiB 参数两次正常退出，原参数稳定性待验。未改面板服。 |
-| 2026-12-23 | Mac，Forge 47.4.20、Jade 11.13.2 | [修复候选](docs/compatibility/stage7.md#jade-桌边名称)新建和重载时各 9 个中文标题正确。Windows 完整资源层待实测。 |
+| 2026-12-23 | Mac，Forge 47.4.20、Jade 11.13.2 | [修复候选](docs/compatibility/stage7.md#jade-桌边名称)新建和重载时各 9 个中文标题正确。[Windows 九格标题复验](docs/compatibility/stage7.md#windows-w1w5-回报)在排除 SeedGen 的副本通过。 |
 | 2026-12-23 | Mac，《剑与王国》Prism 独立副本，Forge 47.4.20、Java 17.0.21.1 | [加载与单人桌椅通过](docs/compatibility/stage7.md#mac-独立副本)。YSM 提示平台不支持，Photon 建立渲染管线失败后关闭。仍需 Windows 验证光影和角色模型。 |
 
 ## Windows 试玩与整合包联调
 
 **C5 环境调查完成。** [《剑与王国》两端调查](docs/compatibility/sword_and_kingdom.md)保留客户端原包标识、面板服配置、模组差异、已有异常和测试条件。两端均用 Forge 47.4.20。客户端使用 Java 17，面板运行环境显示 GraalVM Java 21。整合包 1.22.1 仅由服务端面板确认，已收到[玩家试玩反馈](DISCUSSIONS.md#实服反馈专项)，实装版本和面板服运行记录尚未核对，正式验收仍待完成。
 
-**C4 继续验证。** [阶段 6 试玩](README.md#阶段-6-的-windows-试玩)已覆盖开发副本。按[阶段 7 联调计划](DEVELOPMENT_PLAN.md#阶段-7--朋友联机与整合包验证)，在[干净 Forge 对照](docs/compatibility/stage7.md#干净-forge-复验步骤)之后继续测试 Windows 整合包副本和面板服，最后补测具体 Forge 版本。每套环境单独记录，按文件 SHA-256 对照构建。原包已有警告与新问题分开归档。
+**C4 继续验证。** [阶段 6 试玩](README.md#阶段-6-的-windows-试玩)和[干净 Forge 对照](docs/compatibility/stage7.md#干净-forge-复验步骤)已有记录。按[朋友自用验收](DEVELOPMENT_PLAN.md#朋友自用验收)集中核对《剑与王国》Forge 47.4.20。按 SHA-256 区分构建，分别记录实际面板服、整合包副本、原包异常及新增问题。其他 Forge 版本对照暂缓，未改变兼容目标或实测下限。
 
 ## 冲突记录与解决办法
 

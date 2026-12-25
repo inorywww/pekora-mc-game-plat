@@ -2,9 +2,11 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-[阶段 6](PROGRESS.md#阶段-6-归档)已通过 Windows 开发副本试玩。阶段 7 在干净 Forge 47.4.20 环境完成双人对局和第三人接替。仅排除 SeedGen 的《剑与王国》副本通过 [Windows Jade 九格检查](docs/compatibility/stage7.md#windows-w1w5-回报)和 [Mac 与 Windows 双机入座、重连、保存重载](docs/compatibility/paired_test.md#双机首次连接与重连)。[双机首局和原桌重开](docs/compatibility/stage7.md#双机联合试玩)已跑通，[左 Alt、改键和切窗](docs/compatibility/stage7.md#左-alt-联合复验)已通过 Windows 复验，[罚摸动画与输入恢复](docs/compatibility/stage7.md#罚摸动画联合复验)已通过 Windows 玩家复验。临时 8 GiB 参数两轮正常退出，原参数稳定性另验。完整组合仍有[保存退出异常](docs/compatibility/stage7.md#后续整合包处理)，面板服的正式验收仍待完成。
+**当前可玩内容**　[四色牌](docs/games/color_cards.md)支持 2～4 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。下一款游戏是[斗地主](DEVELOPMENT_PLAN.md#斗地主开工准备)，尚未开始开发。
 
-> 下方操作适用于[实服反馈候选 v15（等待手牌调整版）](docs/compatibility/stage7.md#等待手牌调整版)。新局 124 张牌，含 4 张汽水。旧局保持 122 张和 2 张汽水，原桌重开才换新牌组。升级前请[备份世界](COMPATIBILITY.md#四色牌存档与回退)，服务端和所有玩家须使用同一份 JAR。
+**版本与实测**　主分支 `main` 的工程版本为 `0.1.0-SNAPSHOT`，四色牌协议 v15。干净 Forge 47.4.20 已验证双人对局与第三人接替。仅排除 SeedGen 的《剑与王国》隔离副本已完成[双机首局和重开](docs/compatibility/stage7.md#双机联合试玩)，并复验[左 Alt](docs/compatibility/stage7.md#左-alt-联合复验)和[罚摸动画](docs/compatibility/stage7.md#罚摸动画联合复验)。完整组合仍有[保存退出异常](docs/compatibility/stage7.md#后续整合包处理)。最新[过渡时间调整](PROGRESS.md#过渡时间调优)已通过自动回归，实际节奏和面板服兼容性按[朋友自用清单](docs/compatibility/stage7.md#朋友自用实测清单)待验。
+
+> 更新时请核对 [JAR 的 SHA-256](#阶段-7-的候选-jar-交付)。协议和文件名相同的构建仍可能有不同的动画节奏。新局 124 张牌，含 4 张汽水。旧局保持 122 张和 2 张汽水，原桌重开才换新牌组。升级前请[备份世界](COMPATIBILITY.md#四色牌存档与回退)，服务端和所有玩家须使用同一份 JAR。
 
 ## 生存合成
 
@@ -54,12 +56,12 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多�
 
 四色牌支持 2～4 人，玩家按颜色、数字或功能匹配出牌。第一次试玩的标准是两名玩家能在独立服务器上完成一局，并在同一张桌子上再开一局。
 
-1. 放置桌子，两人分别入座并准备。
+1. 放置桌椅，两人分别入座。非房主点击「准备」，房主点击「开始游戏」。
 2. 服务端发牌。每个人只收到自己的手牌和对局公开信息。
 3. 玩家轮流出牌或摸牌，由服务端判断操作是否合法。
 4. 对局结束后显示结果，清理上一局的状态，再次准备。
 
-先用简单界面验证玩法，再加入立体牌堆、出牌动画和四色牌的田园像素风主题。可通过本地资源包逐项替换桌布、卡牌、界面和音效，后续游戏可以复用房间与座位逻辑。对局支持断线恢复和真人替补的设计已确定。
+桌面已有立体牌堆、出牌动画和田园像素风主题。可通过[本地资源包](ASSETS.md)逐项替换桌布、卡牌、界面和音效。
 
 计划按游戏划分内部模块，为棋盘、骰子等玩法保留扩展空间。同一 Minecraft 版本和加载器下，所有内置游戏随一个 JAR 发布。
 
@@ -72,7 +74,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多�
 | 游戏 | Minecraft Java 版 1.20.1 |
 | 开发基线 | [Forge 47.4.28](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.20.1.html) |
 | 工具 | JDK 17、Cursor、Forge MDK 自带的 Gradle Wrapper |
-| 测试计划 | [阶段 7 按环境分别记录](docs/compatibility/stage7.md)，从干净 Forge 到 Windows 整合包和朋友联机 |
+| 测试计划 | [阶段 7 朋友自用验收](DEVELOPMENT_PLAN.md#朋友自用验收)，集中验证《剑与王国》Forge 47.4.20，其他版本对照暂缓 |
 
 兼容目标为 Forge 47.2.x～47.4.x。开发使用 47.4.28，候选 JAR 已在干净的 47.4.20 上验证基础玩法。最低支持版本待确定，具体测试组合见[兼容性记录](COMPATIBILITY.md#版本与证据)。
 

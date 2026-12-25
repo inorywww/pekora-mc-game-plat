@@ -246,7 +246,8 @@
 - [x] C1 优先使用 Forge 标准接口，按需评估 Mixin。
 - [x] C2 第三方适配独立分包，可选依赖隔离加载。
 - [x] C3 新增快捷键支持改键，仅在对应场景生效。
-- [ ] C4 分阶段兼容测试。阶段 6 Windows 开发副本试玩、阶段 7 候选 JAR 接收和[干净 Forge 47.4.20 验证](PROGRESS.md#第二组--干净-forge-47420)已完成。[第三组](DEVELOPMENT_PLAN.md#第三组--windows-整合包输入与界面)已核对 Windows 单人加载、桌椅交互和双开菜单。[原包退出异常](docs/compatibility/stage7.md#后续整合包处理)待兼容组合复验。双人输入、面板联机和其余 Forge 版本待验。
+- [ ] C4 分阶段兼容测试。阶段 6 Windows 开发副本、阶段 7 候选接收和[干净 Forge 47.4.20 验证](PROGRESS.md#第二组--干净-forge-47420)已完成。整合包隔离副本已验证双机首局、左 Alt 和罚摸动画。[原包退出异常](docs/compatibility/stage7.md#后续整合包处理)保留。朋友自用三组待验。
+  - [x] 2026-12-25 确认[精简范围](DEVELOPMENT_PLAN.md#朋友自用验收)。集中验证 Forge 47.4.20 的实际整局、权限恢复及交付。专项对照和其他版本暂缓。四色牌转入维护，可并行讨论斗地主。
 - [x] C5 已[交叉核对实际模组与运行环境](docs/compatibility/sword_and_kingdom.md)。两端均为 Forge 47.4.20。服务端面板标注整合包 1.22.1，客户端发行号待补。
 - [x] C6 在[兼容性指南](COMPATIBILITY.md)维护策略、验证记录、冲突及解决办法。
 
