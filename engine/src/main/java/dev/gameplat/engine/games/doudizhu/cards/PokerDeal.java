@@ -13,6 +13,7 @@ import java.util.Random;
 /** 开局发牌结果，只供规则层使用。手牌按逻辑席位查询，暗底牌保持发牌顺序。 */
 public final class PokerDeal {
     public static final int HAND_SIZE = 17;
+    public static final int MAX_HAND_SIZE = HAND_SIZE + 3;
 
     private final Map<Integer, List<PokerCard>> hands = new HashMap<>();
     private final List<PokerCard> bottom;

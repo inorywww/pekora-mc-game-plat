@@ -2,7 +2,7 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～4 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已完成专属桌与扑克基础，尚不能开局。
+**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～4 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已完成专属桌基础和整局规则模拟，尚未接入 Minecraft 对局。
 
 **版本与实测**　主分支 `main` 的工程版本为 `0.1.0-SNAPSHOT`，四色牌协议 v15。干净 Forge 47.4.20 已验证双人对局与第三人接替。仅排除 SeedGen 的《剑与王国》隔离副本已完成[双机首局和重开](docs/compatibility/history/paired.md#双机联合试玩)，并复验[左 Alt](docs/compatibility/history/paired.md#左-alt-联合复验)和[罚摸动画](docs/compatibility/history/paired.md#罚摸动画联合复验)。完整组合仍有[保存退出异常](docs/compatibility/history/launch.md#后续整合包处理)。最新[过渡时间调整](docs/games/color_cards/history/feedback.md#过渡时间调优)已通过自动回归，实际节奏和面板服兼容性按[朋友自用清单](docs/compatibility/stage7.md#朋友自用实测清单)待验。
 

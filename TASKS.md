@@ -2,22 +2,26 @@
 
 ## 当前步骤与交接
 
-**当前分支**　`feature/doudizhu`，从 `main` 的 `cb8a8fc` 创建。用户已授权审查后提交并推送文档重组、设计和第一组实现到该功能分支，再继续第二组。后续开发不含再次推送授权。
+**当前分支**　`feature/doudizhu`，基线为第一组 `59614b0`，`main` 保持 `cb8a8fc`。本轮授权审查并提交、推送第二和第三组，再开发第四组。第四组不含提交或推送授权。
 
 ## 阶段 8 · 斗地主
 
-**当前步骤**　[设计](docs/games/doudizhu/README.md) 6/6、35/35 已确认。开发 1/6 组、3/25 项，三人试玩 0/3。[第一组自动验证与审查](docs/games/doudizhu/stage8.md#第一组-专属桌与扑克基础)已完成。下一次从[第二组 8.2.1](docs/games/doudizhu/plan.md#第二组-牌型与比较)开始，先统一牌型判定结果。
+**当前步骤**　[设计](docs/games/doudizhu/README.md) 6/6、35/35 已确认。开发 3/6 组、10/25 项，三人试玩 0/3。[第三组自动验证与审查](docs/games/doudizhu/stage8.md#第三组-纯规则整局)已完成，8.2 父项通过，8.1、8.3、8.4 仍待后续验收。下一项是[第四组 8.3.5](docs/games/doudizhu/plan.md#第四组-三人联机可玩)，补齐三客户端本机测试入口。第四组完成后首次三人试玩。
 
 | 组 | 验收范围 | 子项通过 | 试玩 |
 | --- | --- | ---: | --- |
 | [一](docs/games/doudizhu/plan.md#第一组-专属桌与扑克基础) | 游戏注册、专属桌、四选三、基础扑克 | 3/3 | 自动通过 |
-| [二](docs/games/doudizhu/plan.md#第二组-牌型与比较) | 牌型识别、大小比较、合法跟牌 | 0/3 | 自动 |
-| [三](docs/games/doudizhu/plan.md#第三组-纯规则整局) | 叫抢、整局、计分、随机模拟 | 0/4 | 自动 |
+| [二](docs/games/doudizhu/plan.md#第二组-牌型与比较) | 牌型识别、大小比较、合法跟牌 | 3/3 | 自动通过 |
+| [三](docs/games/doudizhu/plan.md#第三组-纯规则整局) | 叫抢、整局、计分、随机模拟 | 4/4 | 自动通过 |
 | [四](docs/games/doudizhu/plan.md#第四组-三人联机可玩) | 三端启动、存档、隐私、基础界面与重开 | 0/6 | 待首次整局 |
 | [五](docs/games/doudizhu/plan.md#第五组-正式交互与美术) | 正式桌牌、拖选、圆环、手牌 | 0/4 | 待操作试玩 |
 | [六](docs/games/doudizhu/plan.md#第六组-表现战绩与交付) | 动效、音效、战绩、双桌回归、交付 | 0/5 | 待最终验收 |
 
-**接手要点**　文档重组、概念图与第一组实现一起交接。主 Agent 负责注册、开局保护和集成，座位、面板与扑克并行完成。沿用 `DoudizhuSeats.counterclockwise()` 的逻辑席序、`PokerCard` 与 `PokerDeal`。牌力按点数比较，手牌展示用的花色顺序不参与比较。斗地主桌可准备，尚未接入正式对局。第四组再补三端启动，现有双人脚本不接受第三个客户端角色。8.1 父项等第五组正式资源验收。
+**接手要点**　用 `./scripts/gradle17 --offline :engine:test --tests '*doudizhu.*'` 复核 51 项引擎测试。第三组由主 Agent 负责状态机、时钟、出牌与集成，计分、叫抢测试、整局模拟并行完成，统一回归通过。
+
+- 当前桌子可以准备，开局尚未开放。先核对 `gradle/dev-pair.gradle` 和脚本，现有双人入口不支持 TableC。三端使用隔离身份和目录，只连本机测试服，保留双人流程和用户世界。
+- 服务端接入 [DoudizhuRound](engine/src/main/java/dev/gameplat/engine/games/doudizhu/round/DoudizhuRound.java) 时按逻辑席校验操作，另验桌、局及当前操作者。只向 `advance` 传入有效游戏时间，`window` 只在本局内有效。加倍阶段三人共用窗口。
+- 整局对象和当前阶段均属服务端数据。按接收者生成视图，保护暗底、他人手牌、加倍选择及自动过牌原因。结算为单局结果，永久战绩去重在第六组处理。
 
 **规划核对**　已对照 8-A～8-F、四色牌接入点和本机联机入口。此前用独立 Python 算式核对 768 组计分组合，仅作设计参考。已核对 4 个父项、25 个子项和 3 次试玩。文档链接检查、git diff HEAD --check 和 JDK 17 下的 python3 -B scripts/lan/test_sync.py 临时目录同步通过。规划期间未运行游戏测试。
 
