@@ -104,7 +104,7 @@ public class PersistenceAndSeatControlTest {
 
         // 4. 摸牌后恢复到下一席，不能重复摸牌。
         assertTrue(restoredPenalty.play(P2, penDec.token(), List.of("none/shield/1")).accepted());
-        restoredNow[0] += 1200;
+        restoredNow[0] += restoredPenalty.publicTurn().orElseThrow().transitionMillis();
         assertTrue(restoredPenalty.tick());
         var drawTok = restoredPenalty.view(P1).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(restoredPenalty.act(P1, drawTok, Action.DRAW).accepted());
@@ -368,11 +368,11 @@ public class PersistenceAndSeatControlTest {
         // P1 放闪电（未命中 P2），P2 出红 2 回到 P1（未命中 P1，闪电色仍为红），随后构造 P1 的旧 KEEP 并固定命中红的闪电种子。
         var t1 = lightningGame.view(P1).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(lightningGame.play(P1, t1, List.of("none/lightning/1")).accepted());
-        now += 1100;
+        now += lightningGame.publicTurn().orElseThrow().transitionMillis();
         assertTrue(lightningGame.tick());
         var t2 = lightningGame.view(P2).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(lightningGame.play(P2, t2, List.of("red/2/1")).accepted());
-        now += 1100;
+        now += lightningGame.publicTurn().orElseThrow().transitionMillis();
         assertTrue(lightningGame.tick());
         ColorCardsSave lightningBase = lightningGame.exportSnapshot();
         assertEquals(0, lightningBase.actingSeat());

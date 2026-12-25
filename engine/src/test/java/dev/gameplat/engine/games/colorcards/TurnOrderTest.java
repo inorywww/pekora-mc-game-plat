@@ -36,7 +36,7 @@ public class TurnOrderTest {
         assertEquals(PLAYED, play(round, A, REVERSE));
         assertTurn(round, C, 2);
         assertEquals(PLAYED, play(round, C, SKIP));
-        assertEquals(1300, round.remainingMillis());
+        assertEquals(2550, round.remainingMillis());
         time.finish(round);
         assertTurn(round, B, 4);
         assertEquals(PLAYED, play(round, B, "red/1/1"));

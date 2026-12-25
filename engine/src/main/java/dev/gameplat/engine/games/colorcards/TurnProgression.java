@@ -1,5 +1,6 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.games.colorcards.TurnPacing.Hold;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
@@ -17,13 +18,12 @@ final class TurnProgression {
         else enterSeat(false, count, 0);
     }
 
-    void applyPenalty(int seat, boolean manual, int lead, int prior) {
+    void applyPenalty(int seat, boolean manual, int lead, Hold prior) {
         int amount = state.penalty().amount();
         state.emit(new CardEffect.PenaltyAccepted(seat, amount));
         int flight = drawFlight(seat, amount, DrawObserver.Cause.ORDINARY);
         state.clearPenalty();
-        int hold = Math.max(TurnPacing.penalty(amount, manual), 500 + flight);
-        finishSeat(TurnPacing.merged(lead, prior, hold));
+        finishSeat(prior.then(TurnPacing.penalty(amount, manual, flight)).after(lead));
     }
 
     private int drawFlight(int seat, int amount, DrawObserver.Cause cause) {
@@ -36,12 +36,12 @@ final class TurnProgression {
         resumeTurn(0, 0, drawLightning(seat));
     }
 
-    private int drawLightning(int seat) {
+    private Hold drawLightning(int seat) {
         state.emit(new LightningEffect.Accepted(seat, state.lightning.power()));
         int flight = drawFlight(seat, state.lightning.power(), DrawObserver.Cause.LIGHTNING);
         // 摸完再回收汽水，避免本次罚摸抽回正在生效的牌。
         state.lightning.expire();
-        return 800 + flight;
+        return new Hold(800 + flight, false);
     }
 
     void afterShield() {
@@ -63,7 +63,11 @@ final class TurnProgression {
     private void enterSeat(boolean skipNext, int blocked, int lead) {
         state.turns.advance(skipNext);
         checkLightning();
-        resumeTurn(blocked, lead, state.lightning.power() > 0 ? TurnPacing.MISS : 0);
+        Hold check = TurnPacing.NONE;
+        if (state.lightning.power() > 0) {
+            check = state.lightning.hit() ? TurnPacing.SODA_CHECK : TurnPacing.SODA_MISS;
+        }
+        resumeTurn(blocked, lead, check);
     }
 
     private void checkLightning() {
@@ -77,15 +81,15 @@ final class TurnProgression {
     }
 
     void resumeTurn() {
-        resumeTurn(0, 0, 0);
+        resumeTurn(0, 0, TurnPacing.NONE);
     }
 
     // 同席只设一次过渡，已处理的判定和罚摸不在到期时重放。
-    private void resumeTurn(int blocked, int lead, int hold) {
+    private void resumeTurn(int blocked, int lead, Hold hold) {
         int seat = state.turns.current().seat();
         var options = state.responseOptions();
         if (options.source() == PenaltyResponse.LIGHTNING && !options.hasDefense()) {
-            hold = TurnPacing.merged(0, hold, drawLightning(seat));
+            hold = hold.then(drawLightning(seat));
             options = state.responseOptions();
             blocked = 0;
         }
@@ -96,16 +100,16 @@ final class TurnProgression {
             state.decisions.open(seat, DecisionTimeout.forResponse(options));
         } else if (state.turns.current().skipped()) {
             state.emit(new CardEffect.Skipped(state.turns.previousSeat(), seat));
-            finishSeat(TurnPacing.merged(lead, hold, TurnPacing.SKIP));
+            finishSeat(hold.then(TurnPacing.SKIP).after(lead));
         } else if (state.hasPlay(seat)) {
-            if (hold == 0) state.decisions.open(seat);
-            else state.decisions.transition(seat, DecisionTimeout.RESUME_TURN, Math.min(TurnPacing.MAX, lead + hold), 0);
+            if (hold.millis() == 0) state.decisions.open(seat);
+            else state.decisions.transition(seat, DecisionTimeout.RESUME_TURN, hold.after(lead), 0);
         } else if (state.zones.canDraw()) {
             int flight = drawFlight(seat, 1, DrawObserver.Cause.FORCED);
-            finishSeat(TurnPacing.merged(lead, hold, Math.max(TurnPacing.AUTO_DRAW, flight + 250)));
+            finishSeat(hold.then(TurnPacing.autoDraw(flight)).after(lead));
         } else {
             state.decisions.transition(seat, DecisionTimeout.BLOCKED,
-                    TurnPacing.merged(lead, hold, TurnPacing.AUTO_DRAW), state.turns.blockedCount(blocked, false));
+                    hold.then(TurnPacing.AUTO_DRAW).after(lead), state.turns.blockedCount(blocked, false));
         }
     }
 }

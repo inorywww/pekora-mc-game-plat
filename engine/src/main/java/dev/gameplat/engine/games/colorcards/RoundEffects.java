@@ -87,7 +87,7 @@ final class RoundEffects {
                 state.emit(new CardEffect.Shielded(seat, state.penalty().active() ? ShieldUse.ORDINARY : ShieldUse.ACTIVE));
                 boolean defended = state.penalty().active();
                 state.clearPenalty();
-                if (defended) flow.finishSeat(flight + TurnPacing.SHIELD);
+                if (defended) flow.finishSeat(TurnPacing.SHIELD.after(flight));
                 else flow.advance(false, flight);
             }
             case NUMBER, CLEAR_COLOR -> flow.advance(false, flight);

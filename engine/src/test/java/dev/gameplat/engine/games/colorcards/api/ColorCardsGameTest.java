@@ -175,7 +175,7 @@ public class ColorCardsGameTest {
         assertTrue(game.play(B, decision(game, B).token(), List.of("red/8/1")).accepted());
         assertTrue(game.play(A, decision(game, A).token(), List.of("red/0/2")).announceOne());
         assertTrue(game.view(B).personal().orElseThrow().decision().isEmpty());
-        now += 1200;
+        now += game.publicTurn().orElseThrow().transitionMillis();
         assertTrue(game.tick());
         var last = decision(game, A).token();
         assertTrue(game.play(A, last, List.of("red/6/1")).accepted());
@@ -220,21 +220,21 @@ public class ColorCardsGameTest {
         var play = game.playWithEvents(A, decision(game, A).token(), List.of("red/6/1", "green/6/2"));
         assertEquals(List.of(new Played(2, RED, CardKind.NUMBER, 6), new Played(2, GREEN, CardKind.NUMBER, 6),
                 new Drew(0, 1)), play.action().events());
-        verifyNextDraws(game, 1280);
+        verifyNextDraws(game, 2530);
 
         var wild = start("none/wild/1", "blue/7/1");
         wild.play(A, decision(wild, A).token(), List.of("none/wild/1"));
         var choice = wild.chooseColorWithEvents(A, decision(wild, A).token(), GREEN);
         assertEquals(List.of(new CardEffect.ColorChosen(2, GREEN), new Drew(0, 1)), choice.action().events());
-        verifyNextDraws(wild, 1300);
+        verifyNextDraws(wild, 2550);
     }
 
     private void verifyNextDraws(ColorCardsGame game, long first) {
         now += first;
         assertEquals(List.of(new Drew(2, 1)), game.tickWithEvents().action().events());
-        now += 900;
+        now += game.publicTurn().orElseThrow().transitionMillis();
         assertEquals(List.of(new Drew(0, 1)), game.tickWithEvents().action().events());
-        now += 900;
+        now += game.publicTurn().orElseThrow().transitionMillis();
         assertTrue(game.tick());
         assertTrue(game.view(A).personal().orElseThrow().decision().isPresent());
     }

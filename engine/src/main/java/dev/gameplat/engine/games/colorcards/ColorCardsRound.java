@@ -134,13 +134,13 @@ final class ColorCardsRound {
             case NORMAL -> {
                 if (state.zones.canDraw()) {
                     state.drawCards(seat, 1, DrawObserver.Cause.TIMEOUT);
-                    state.decisions.transition(seat, DecisionTimeout.ADVANCE, TurnPacing.AUTO_DRAW, 0);
+                    state.decisions.transition(seat, DecisionTimeout.ADVANCE, TurnPacing.AUTO_DRAW.after(0), 0);
                 } else flow.advance(false);
             }
             case KEEP -> throw new IllegalStateException("Legacy KEEP decision must be migrated on restore");
             case BONUS -> flow.advance(false);
             case COLOR -> effects.applyColor(state.random.timeoutColor(hand(seat)));
-            case ORDINARY, UNDEFENDED_ORDINARY -> flow.applyPenalty(seat, false, 0, 0);
+            case ORDINARY, UNDEFENDED_ORDINARY -> flow.applyPenalty(seat, false, 0, TurnPacing.NONE);
             case LIGHTNING, UNDEFENDED_LIGHTNING -> flow.applyLightning(seat);
         }
         return true;
@@ -216,7 +216,7 @@ final class ColorCardsRound {
         if (response() != PenaltyResponse.ORDINARY) return Result.REJECTED;
         if (state.decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) return Result.REJECTED;
 
-        flow.applyPenalty(request.seat(), true, 0, 0);
+        flow.applyPenalty(request.seat(), true, 0, TurnPacing.NONE);
         return Result.ACCEPTED;
     }
 

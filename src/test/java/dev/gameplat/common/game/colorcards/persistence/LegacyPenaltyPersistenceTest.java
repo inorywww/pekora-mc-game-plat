@@ -51,7 +51,7 @@ public class LegacyPenaltyPersistenceTest {
         assertTrue(session.tick());
         if (lightning) {
             assertTrue(session.play(A, token(session, A), List.of(BOLT)).accepted());
-            now += 1100;
+            now += session.tabletop().turn().orElseThrow().transitionMillis();
             assertTrue(session.tick());
             assertTrue(session.play(B, token(session, B), List.of(TWO)).accepted());
         }

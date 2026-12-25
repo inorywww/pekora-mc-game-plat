@@ -98,8 +98,8 @@ public class PublicTabletopStateTest {
         var first = join(session);
         assertEquals(NONE, first.piles().faceColor());
         assertEquals(new PublicTurn.Bolt(3, RED, false), first.turn().orElseThrow().bolt().orElseThrow());
-        assertEquals(1100, first.turn().orElseThrow().transitionMillis());
-        now += 1100;
+        assertEquals(2350, first.turn().orElseThrow().transitionMillis());
+        now += 2350;
         assertTrue(session.tick());
         play(session, B, "red/draw_two/1");
         play(session, A, "red/reverse/1");
@@ -111,8 +111,8 @@ public class PublicTabletopStateTest {
         assertEquals(Optional.of(B), target.operator());
         play(session, B, "none/shield/1");
         // 护盾抵消汽水，普通 +2 在同席结算，过渡到期后切回 A。
-        assertEquals(2100, join(session).turn().orElseThrow().transitionMillis());
-        now += 2100;
+        assertEquals(3000, join(session).turn().orElseThrow().transitionMillis());
+        now += 3000;
         assertTrue(session.tick());
         assertEquals(new PublicTurn(20, false, false, 0, Optional.empty()), join(session).turn().orElseThrow());
     }
@@ -167,7 +167,7 @@ public class PublicTabletopStateTest {
         play(session, A, "red/clear_color/1");
         play(session, B, "none/lightning/1");
         assertTrue(join(session).turn().orElseThrow().bolt().isPresent());
-        now += 1100;
+        now += 2350;
         assertTrue(session.tick());
         play(session, A, "green/6/1");
         var end = join(session);

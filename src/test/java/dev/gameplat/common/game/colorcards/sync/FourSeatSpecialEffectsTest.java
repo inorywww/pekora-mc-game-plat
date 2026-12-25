@@ -130,7 +130,7 @@ public class FourSeatSpecialEffectsTest {
 
         // 7) 逆时针轮到 D(椅3) 出绿 6 -> 轮到 C(椅2) 跳过/出牌略，先由 D 出绿 6、C 出护盾前让 A 施放闪电：
         // 当前逆时针顺序：A(0) -> D(3) -> C(2) -> B(1) -> A(0)。
-        now += 1200;
+        now += session.tabletop().turn().orElseThrow().transitionMillis();
         assertTrue(session.tick());
         play(session, D, "green/6/1");
         t = dispatch(session, tracker, playback, t + 1_000L);
@@ -178,7 +178,7 @@ public class FourSeatSpecialEffectsTest {
         t += 1_500L;
 
         // D 出绿 7 -> 雷球以威力 3 传给 C(椅2) 并命中双色判定环（GREEN == GREEN）。
-        now += 1100;
+        now += session.tabletop().turn().orElseThrow().transitionMillis();
         assertTrue(session.tick());
         play(session, D, "green/7/1");
         receiveNext(session, tracker, playback, t);

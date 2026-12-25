@@ -172,7 +172,7 @@ public class ColorCardsNetworkTest {
         assertFalse(watched.table().orElseThrow().timer().hasDecision());
         assertTrue(watched.personal().isEmpty());
         assertTrue(session.view(HOST).personal().orElseThrow().decision().isEmpty());
-        now += 1699;
+        now += 2949;
         assertFalse(session.tick());
         now++;
         assertTrue(session.tick());
@@ -438,7 +438,7 @@ public class ColorCardsNetworkTest {
 
         assertFalse(ColorCardsSync.dispatchAction(session, HOST,
                 ColorCardsActionRequest.simple(TABLE_ID, oldTok, Action.DRAW)));
-        now += 900;
+        now += session.tabletop().turn().orElseThrow().transitionMillis();
         assertTrue(session.tick());
         var snapAfter = ColorCardsSync.project(DIM, POS, session, HOST);
         var nextDec = snapAfter.personal().orElseThrow().decision().orElseThrow();

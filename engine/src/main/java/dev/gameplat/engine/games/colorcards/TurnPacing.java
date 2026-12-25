@@ -5,10 +5,24 @@ public final class TurnPacing {
     public static final int PLAY = 300;
     public static final int INTERVAL = 80;
     public static final int MAX = 3000;
-    static final int AUTO_DRAW = 900;
-    static final int SKIP = 1000;
-    static final int SHIELD = 900;
-    static final int MISS = 800;
+    static final Hold NONE = new Hold(0, false);
+    static final Hold AUTO_DRAW = new Hold(900, true);
+    static final Hold SKIP = new Hold(1000, true);
+    static final Hold SHIELD = new Hold(900, true);
+    static final Hold SODA_MISS = new Hold(800, true);
+    static final Hold SODA_CHECK = new Hold(800, false);
+
+    // 同席的动画先合并，再一次性加入结果停留。命中汽水和大额罚摸沿用原节奏。
+    record Hold(int millis, boolean extended) {
+        Hold then(Hold next) {
+            int overlap = Math.min(400, Math.min(millis, next.millis));
+            return new Hold(millis + next.millis - overlap, extended || next.extended);
+        }
+
+        int after(int lead) {
+            return Math.min(MAX, lead + millis + (extended ? 1250 : 250));
+        }
+    }
 
     private TurnPacing() {}
 
@@ -22,20 +36,19 @@ public final class TurnPacing {
         return count <= 4 ? 400 : count <= 8 ? 600 : 800;
     }
 
-    static int penalty(int amount, boolean manual) {
-        if (amount > 8) return 1700;
-        if (amount > 4) return 1500;
-        return manual ? 1100 : 1300;
+    static Hold penalty(int amount, boolean manual, int flight) {
+        int duration = manual ? 1100 : 1300;
+        if (amount > 4) duration = amount > 8 ? 1700 : 1500;
+        return new Hold(Math.max(duration, 500 + flight), amount <= 4);
+    }
+
+    static Hold autoDraw(int flight) {
+        return new Hold(Math.max(AUTO_DRAW.millis(), flight + 250), true);
     }
 
     // 洗牌时，前后两段各自起飞。只计实际摸到的牌，避免余牌不足时空等。
     static int flight(int stock, int received) {
         if (stock >= received) return drawFlight(received);
         return drawFlight(stock) + 400 + drawFlight(received - stock);
-    }
-
-    static int merged(int lead, int first, int second) {
-        int overlap = Math.min(400, Math.min(first, second));
-        return Math.min(MAX, lead + first + second - overlap);
     }
 }

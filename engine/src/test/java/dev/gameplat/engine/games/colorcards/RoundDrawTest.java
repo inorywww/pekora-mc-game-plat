@@ -50,13 +50,13 @@ public class RoundDrawTest {
         assertEquals(RoundFixture.A.seatId(), round.turn().seat());
         assertTrue(round.current().isEmpty());
         assertEquals(7, round.handSize(RoundFixture.B.seatId()));
-        time.now = 899;
+        time.now = 2149;
         assertFalse(round.tick());
         time.now++;
         assertTrue(round.tick());
         assertEquals(RoundFixture.B.seatId(), round.turn().seat());
         assertFalse(round.tick());
-        assertEquals(900, round.remainingMillis());
+        assertEquals(2150, round.remainingMillis());
         time.finish(round);
         assertEquals(3, round.turn().number());
         assertEquals(2, round.current().orElseThrow().number()); // 序号 1 由服务端准备期占用。
@@ -78,7 +78,7 @@ public class RoundDrawTest {
         var round = time.start(List.of(RoundFixture.A, RoundFixture.B), prefix,
                 "yellow/0/1", "red/4/1", "yellow/1/1");
         time.finish(round);
-        assertEquals(2700, time.now);
+        assertEquals(6450, time.now);
         assertFalse(round.stalemate());
         assertEquals(4, round.turn().number());
         assertEquals(0, round.current().orElseThrow().seat());

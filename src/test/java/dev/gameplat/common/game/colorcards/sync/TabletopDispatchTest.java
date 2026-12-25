@@ -150,8 +150,8 @@ public class TabletopDispatchTest {
         assertEquals(List.of(new PublicAction(List.of(new Drew(8, 1)))), packets.get(0).actions());
         var transition = packets.get(0).tabletop().orElseThrow().turn().orElseThrow();
         assertEquals(8, transition.seat());
-        assertEquals(900, transition.transitionMillis());
-        now += 900;
+        assertEquals(2150, transition.transitionMillis());
+        now += transition.transitionMillis();
         assertTrue(game.tick());
         new TabletopDispatch(WORLD, POS, game).observe(tracker);
         new TabletopDispatch(WORLD, POS.east(), other).observe(tracker);

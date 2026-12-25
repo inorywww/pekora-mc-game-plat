@@ -120,7 +120,7 @@ public class ColorCardsSessionTest {
         assertTrue(session.tick());
         assertEquals(8, session.view(HOST).personal().orElseThrow().hand().size());
         assertEquals(room.members().get(0).seatId(), session.view(WATCHER).table().orElseThrow().actingSeat());
-        now += 900;
+        now += session.tabletop().turn().orElseThrow().transitionMillis();
         assertTrue(session.tick());
         assertEquals(room.members().get(1).seatId(), session.view(WATCHER).table().orElseThrow().actingSeat());
 
@@ -176,12 +176,12 @@ public class ColorCardsSessionTest {
         timed.play(HOST, token(timed, HOST), List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1"));
         now += 60_000;
         assertTrue(timed.tick());
-        now += 900;
+        now += timed.tabletop().turn().orElseThrow().transitionMillis();
         assertTrue(timed.tick());
         assertTrue(timed.play(HOST, token(timed, HOST), List.of("red/5/1")).accepted());
         now += 60_000;
         assertTrue(timed.tick());
-        now += 900;
+        now += timed.tabletop().turn().orElseThrow().transitionMillis();
         assertTrue(timed.tick());
         assertEquals(1, data.totals().get(HOST).games());
         assertTrue(timed.play(HOST, token(timed, HOST), List.of("red/6/1")).accepted());

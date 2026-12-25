@@ -63,7 +63,7 @@ public class ImmediatePenaltySyncTest {
         now += 2000;
         assertTrue(session.tick());
         assertTrue(ColorCardsSync.dispatchAction(session, A, play(A, BOLT)));
-        now += 1100;
+        now += session.tabletop().turn().orElseThrow().transitionMillis();
         assertTrue(session.tick());
         return play(B, TWO);
     }
@@ -86,7 +86,7 @@ public class ImmediatePenaltySyncTest {
         assertEquals(List.of(new PublicAction(events)), packet.actions());
         var turn = packet.tabletop().orElseThrow().turn().orElseThrow();
         assertEquals(8, turn.seat());
-        assertEquals(2800, turn.transitionMillis());
+        assertEquals(3000, turn.transitionMillis());
         assertTrue(snapshot(A).personal().orElseThrow().decision().isEmpty());
         assertTrue(snapshot(B).personal().orElseThrow().decision().isEmpty());
         assertStale(request);

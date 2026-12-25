@@ -44,7 +44,7 @@ public class ConsecutivePenaltyTest {
         int stock = round.stockSize();
         assertEquals(PLAYED, round.collect(events, () -> play(round, B, TWO)));
         int target = D.seatId();
-        assertEquals(2800, round.remainingMillis());
+        assertEquals(3000, round.remainingMillis());
         assertEquals(7, round.handSize(C.seatId()));
         finish(round);
         assertEquals(List.of(
@@ -96,7 +96,7 @@ public class ConsecutivePenaltyTest {
         assertEquals(List.of(new PublicAction.Played(C.seatId(), NONE, CardKind.SHIELD, Card.NO_NUMBER),
                 new CardEffect.Shielded(C.seatId(), CardEffect.ShieldUse.ORDINARY)), events);
         assertEquals(9, round.handSize(C.seatId()));
-        assertEquals(1200, round.remainingMillis());
+        assertEquals(2450, round.remainingMillis());
         finish(round);
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         round.verifyOwnership();
@@ -115,7 +115,7 @@ public class ConsecutivePenaltyTest {
         assertEquals(List.of(new PublicAction.Played(C.seatId(), NONE, CardKind.SHIELD, Card.NO_NUMBER),
                 new CardEffect.Shielded(C.seatId(), CardEffect.ShieldUse.LIGHTNING),
                 new CardEffect.PenaltyAccepted(C.seatId(), 2), new PublicAction.Drew(C.seatId(), 2)), events);
-        assertEquals(2100, round.remainingMillis());
+        assertEquals(3000, round.remainingMillis());
         finish(round);
         assertEquals(hit.number() + 1, round.current().orElseThrow().number());
         assertEquals(A.seatId(), round.current().orElseThrow().seat());

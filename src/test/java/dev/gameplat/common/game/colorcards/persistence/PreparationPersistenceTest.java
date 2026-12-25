@@ -128,7 +128,7 @@ public class PreparationPersistenceTest {
         assertTrue(restored.tick());
         assertFalse(restored.tick());
         assertEquals(3, restored.view(null).table().orElseThrow().actingSeat());
-        now += 1000;
+        now += 2250;
         assertTrue(restored.tick());
         assertEquals(8, restored.view(null).table().orElseThrow().actingSeat());
         assertEquals(30000, restored.view(null).table().orElseThrow().remainingMillis());
@@ -201,7 +201,7 @@ public class PreparationPersistenceTest {
         assertTrue(session.act(B, token, ACCEPT_PENALTY).accepted());
         var paid = session.exportSave();
         assertEquals(9, paid.seats().get(1).hand().size());
-        assertEquals(1100, paid.openDecision().orElseThrow().durationMillis());
+        assertEquals(2350, paid.openDecision().orElseThrow().durationMillis());
         now += 200;
         session.updatePresence(B, Presence.OFFLINE);
         now += 300;
@@ -219,7 +219,7 @@ public class PreparationPersistenceTest {
         assertTrue(restored.view(B).personal().isEmpty());
         assertFalse(restored.act(B, token, ACCEPT_PENALTY).accepted());
         assertTrue(restored.view(other).personal().orElseThrow().decision().isEmpty());
-        now += 599;
+        now += 1849;
         assertFalse(restored.tick());
         now++;
         assertTrue(restored.tick());
@@ -228,6 +228,27 @@ public class PreparationPersistenceTest {
         assertEquals(paid.stock(), restored.exportSave().stock());
         assertEquals(9, restored.view(other).personal().orElseThrow().hand().size());
         assertTrue(restored.drainFrame().actions().isEmpty());
+    }
+
+    @Test
+    public void previouslySavedSkipKeepsItsOriginalDeadline() {
+        var session = start("red/skip/1");
+        now = 2000;
+        assertTrue(session.tick());
+        now += 400;
+        var tag = save(session);
+        // 上版跳过的总时长是 1 秒，读档时应只剩 600 ms。
+        var window = tag.getCompound(KEY_MATCH_SNAPSHOT).getCompound("OpenDecision");
+        window.putLong("DurationMs", 1000);
+        window.putLong("LimitMs", 1000);
+        var restored = load(tag).activeSession().orElseThrow();
+        restored.updatePresence(A, Presence.SEATED);
+        restored.updatePresence(B, Presence.SEATED);
+        now += 599;
+        assertFalse(restored.tick());
+        now++;
+        assertTrue(restored.tick());
+        assertEquals(30000, restored.view(A).table().orElseThrow().remainingMillis());
     }
 
     @Test

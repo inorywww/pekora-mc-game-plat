@@ -22,9 +22,9 @@ public class TurnPacingTest {
         play(round, A, "red/draw_two/1");
         assertEquals(B.seatId(), round.turn().seat());
         assertEquals(9, round.handSize(B.seatId()));
-        assertEquals(1600, round.remainingMillis());
+        assertEquals(2850, round.remainingMillis());
         assertFalse(round.publicTimer().hasDecision());
-        time.now = 1599;
+        time.now = 2849;
         assertFalse(round.tick());
         assertEquals(ColorCardsRound.Result.REJECTED, round.draw(A.playerId(), token));
         time.now++;
@@ -41,7 +41,7 @@ public class TurnPacingTest {
         play(round, A, "red/draw_two/1");
         var response = round.current().orElseThrow();
         assertEquals(ColorCardsRound.Result.ACCEPTED, round.acceptPenalty(B.playerId(), response));
-        assertEquals(1100, round.remainingMillis());
+        assertEquals(2350, round.remainingMillis());
         assertEquals(ColorCardsRound.Result.REJECTED, round.acceptPenalty(B.playerId(), response));
         time.finish(round);
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
@@ -50,12 +50,23 @@ public class TurnPacingTest {
 
     @Test
     public void largePenaltiesAndRecyclesUseActualFlightSegments() {
-        assertEquals(1300, TurnPacing.penalty(4, false));
-        assertEquals(1100, TurnPacing.penalty(4, true));
-        assertEquals(1500, TurnPacing.penalty(8, true));
-        assertEquals(1700, TurnPacing.penalty(12, false));
+        assertEquals(2550, TurnPacing.penalty(4, false, 400).after(0));
+        assertEquals(2350, TurnPacing.penalty(4, true, 400).after(0));
+        assertEquals(1750, TurnPacing.penalty(8, true, 600).after(0));
+        assertEquals(1950, TurnPacing.penalty(12, false, 800).after(0));
         assertEquals(1600, TurnPacing.flight(5, 12));
         assertEquals(0, TurnPacing.flight(0, 0));
-        assertEquals(3000, TurnPacing.merged(400, 2300, 1700));
+        assertEquals(3000, TurnPacing.penalty(4, false, TurnPacing.flight(2, 4)).after(400));
+    }
+
+    @Test
+    public void onlyOneExtendedHoldPerSeatAndNoExtraDelayForSodaHit() {
+        assertEquals(2150, TurnPacing.AUTO_DRAW.after(0));
+        assertEquals(2250, TurnPacing.SKIP.after(0));
+        assertEquals(2150, TurnPacing.SHIELD.after(0));
+        assertEquals(2050, TurnPacing.SODA_MISS.after(0));
+        assertEquals(2550, TurnPacing.SODA_MISS.then(TurnPacing.AUTO_DRAW).after(0));
+        assertEquals(1850, TurnPacing.SODA_CHECK.then(new TurnPacing.Hold(1200, false)).after(0));
+        assertEquals(3000, TurnPacing.SHIELD.then(TurnPacing.penalty(2, false, 400)).after(300));
     }
 }

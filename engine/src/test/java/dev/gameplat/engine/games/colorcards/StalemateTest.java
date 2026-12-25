@@ -137,7 +137,7 @@ public class StalemateTest {
         var restored = ColorCardsRound.restore(save, time).round();
         restored.updatePresence(A.seatId(), Presence.SEATED);
         restored.updatePresence(B.seatId(), Presence.SEATED);
-        assertEquals(590, restored.remainingMillis());
+        assertEquals(1840, restored.remainingMillis());
         time.finish(restored);
         assertEquals(A.seatId(), restored.current().orElseThrow().seat());
         assertFalse(restored.stalemate());

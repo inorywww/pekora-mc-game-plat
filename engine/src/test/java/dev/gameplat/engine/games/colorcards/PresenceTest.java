@@ -41,7 +41,7 @@ public class PresenceTest {
         now = 30000;
         round.updatePresence(A.seatId(), SEATED);
         assertTrue(round.tick());
-        now += 900;
+        now += round.remainingMillis();
         assertTrue(round.tick());
         assertEquals(B.seatId(), round.turn().seat());
     }
