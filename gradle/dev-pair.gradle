@@ -39,6 +39,7 @@ sourceSets.main.java.srcDir('src/pair/java')
 if (automated) {
     sourceSets.main.java.srcDir('src/pair/trioTest/java')
     launch.property 'pekora.trio.test', testId
+    launch.property 'pekora.trio.farmers', project.hasProperty('trioFarmers').toString()
     launch.property 'pekora.trio.role', role
 }
 tasks.named('jar') { exclude 'dev/gameplat/devpair/**' }

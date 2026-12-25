@@ -18,6 +18,7 @@ import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableSpaceBlock;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.ColorCardsNetwork;
+import dev.gameplat.forge.network.DoudizhuNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -127,7 +128,10 @@ public final class RoomClientEvents {
         if (!roomVisible && mc.screen instanceof RoomPanelScreen) mc.setScreen(null);
         if (roomVisible && mc.screen == null && mc.getOverlay() == null) {
             mc.setScreen(new RoomPanelScreen(RoomNetwork::sendAction, RoomNetwork::sendStopWatching,
-                    () -> ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin())));
+                    room -> {
+                        if (RoomPanel.isPoker(room)) DoudizhuNetwork.requestLeaderboard(ClientLeaderboard.beginPoker());
+                        else ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin());
+                    }));
         }
     }
 

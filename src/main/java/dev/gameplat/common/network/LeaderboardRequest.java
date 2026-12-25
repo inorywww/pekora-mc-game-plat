@@ -1,4 +1,4 @@
-package dev.gameplat.common.game.colorcards.network.request;
+package dev.gameplat.common.network;
 
 import net.minecraft.network.FriendlyByteBuf;
 

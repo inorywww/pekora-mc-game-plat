@@ -18,6 +18,10 @@
   "key.categories.pekora_game_plat": "Tabletop Games",
   "key.pekora_game_plat.inspect": "Hold to inspect hand",
   "key.pekora_game_plat.recenter": "Center view on discard pile",
+  "gui.pekora_game_plat.board.poker.open": "Net points",
+  "gui.pekora_game_plat.board.poker.title": "Doudizhu · Net points",
+  "gui.pekora_game_plat.board.poker.points": "Points",
+  "gui.pekora_game_plat.board.poker.summary": "Net %1$s   %2$s wins   %3$s losses",
   "gui.pekora_game_plat.board.open": "Leaderboard",
   "gui.pekora_game_plat.board.title": "Four Colors · Wins",
   "gui.pekora_game_plat.board.back": "Back",
@@ -220,5 +224,9 @@
   "gui.pekora_game_plat.color_cards.penalty_capped": "+%1$s MAX",
   "gui.pekora_game_plat.color_cards.lightning_power": "Soda +%1$s",
   "gui.pekora_game_plat.color_cards.lightning_capped": "Soda +%1$s MAX",
-  "gui.pekora_game_plat.color_cards.announce_one_world": "LAST CARD!"
+  "gui.pekora_game_plat.color_cards.announce_one_world": "LAST CARD!",
+  "subtitles.pekora_game_plat.doudizhu.airplane": "Paper plane swooshes",
+  "subtitles.pekora_game_plat.doudizhu.bomb": "Card bomb thumps",
+  "subtitles.pekora_game_plat.doudizhu.rocket": "Joker rocket bursts",
+  "subtitles.pekora_game_plat.doudizhu.spring": "Wheat rustles and flowers pop"
 }

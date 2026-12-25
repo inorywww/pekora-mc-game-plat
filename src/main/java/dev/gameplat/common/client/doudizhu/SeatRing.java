@@ -26,7 +26,7 @@ final class SeatRing {
 
     private SeatRing() {}
 
-    static void draw(GuiGraphics g, Font font, DoudizhuView view, int mouseX, int mouseY) {
+    static void draw(GuiGraphics g, Font font, DoudizhuView view, int mouseX, int mouseY, float pulse) {
         var board = view.board();
         var seats = SeatDisplay.relative(board, view.self());
         UiFrame.COCOA.draw(g, 5, 5, 130, 91);
@@ -64,7 +64,11 @@ final class SeatRing {
             }
         }
         SeatDisplay.amount(board, view.self()).ifPresent(value -> {
-            g.drawCenteredString(font, "±" + value, 29, 62, UiText.HONEY);
+            g.pose().pushPose();
+            g.pose().translate(29, 62, 0);
+            g.pose().scale(pulse, pulse, 1);
+            g.drawCenteredString(font, "±" + value, 0, 0, UiText.HONEY);
+            g.pose().popPose();
             if (SeatDisplay.atCap(board, view.self())) {
                 g.drawCenteredString(font, text("cap"), 29, 74, UiText.HONEY);
             }

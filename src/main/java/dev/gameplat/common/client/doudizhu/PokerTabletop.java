@@ -3,6 +3,7 @@ package dev.gameplat.common.client.doudizhu;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 
 import javax.annotation.Nullable;
 import java.util.Comparator;
@@ -18,10 +19,21 @@ public final class PokerTabletop {
     private final Map<Integer, Long> passUntil = new HashMap<>();
     private final Map<Integer, List<PokerCard>> plays = new HashMap<>();
     private final int pendingPass;
+    private final Optional<PokerMotion> motion;
+    private final int previousCandidate;
 
     public PokerTabletop(@Nullable PokerTabletop before, DoudizhuBoard board, long now) {
+        this(before, board, false, Spring.NONE, now);
+    }
+
+    public PokerTabletop(@Nullable PokerTabletop before, DoudizhuBoard board, boolean newDeal,
+                         Spring spring, long now) {
         this.board = board;
-        boolean continuing = before != null && sameRound(before.board, board);
+        boolean same = before != null && sameRound(before.board, board);
+        motion = PokerMotion.next(same ? before : null, board, newDeal, spring, now);
+        boolean continuing = same && !board.paused() && !before.board.paused();
+        previousCandidate = !continuing ? -1 : motion.isPresent() && motion.get() == before.motion.orElse(null)
+                ? before.previousCandidate : before.board.candidate();
         for (var seat : board.seats()) {
             if (!seat.cards().isEmpty()) {
                 plays.put(seat.id(), seat.cards().stream().sorted(PokerCard.HAND_ORDER).toList());
@@ -71,7 +83,16 @@ public final class PokerTabletop {
         return board;
     }
 
-    static boolean sameRound(DoudizhuBoard a, DoudizhuBoard b) {
+    public Optional<PokerMotion> motion() { return motion; }
+
+    int previousCandidate() { return previousCandidate; }
+
+    float passProgress(int seat, long now) {
+        var end = passUntil.get(seat);
+        return end == null ? 1 : Math.max(0, Math.min(1, 1 - (end - now) / (float) PASS_MILLIS));
+    }
+
+    public static boolean sameRound(DoudizhuBoard a, DoudizhuBoard b) {
         return a.dimension().equals(b.dimension()) && a.center().equals(b.center())
                 && a.tableId().equals(b.tableId()) && a.roundId().equals(b.roundId());
     }

@@ -72,5 +72,41 @@
         "name": "pekora_game_plat:color_cards/end"
       }
     ]
+  },
+  "doudizhu.airplane": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:doudizhu/airplane",
+        "attenuation_distance": 8
+      }
+    ],
+    "subtitle": "subtitles.pekora_game_plat.doudizhu.airplane"
+  },
+  "doudizhu.bomb": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:doudizhu/bomb",
+        "attenuation_distance": 8
+      }
+    ],
+    "subtitle": "subtitles.pekora_game_plat.doudizhu.bomb"
+  },
+  "doudizhu.rocket": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:doudizhu/rocket",
+        "attenuation_distance": 8
+      }
+    ],
+    "subtitle": "subtitles.pekora_game_plat.doudizhu.rocket"
+  },
+  "doudizhu.spring": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:doudizhu/spring",
+        "attenuation_distance": 8
+      }
+    ],
+    "subtitle": "subtitles.pekora_game_plat.doudizhu.spring"
   }
 }

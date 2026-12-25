@@ -5,6 +5,7 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.doudizhu.round.Phase;
+import dev.gameplat.engine.games.doudizhu.round.Settlement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 
@@ -41,8 +42,9 @@ public final class DoudizhuViews {
         // 只显示决策倒计时，不下发无解原因或自动过牌的内部阶段。
         var phase = round.phase() == Phase.AUTO_PASS ? Phase.PLAY_PAUSE : round.phase();
         int seconds = phase.isDecision() ? (int) ((round.remainingMillis() + 999) / 1000) : 0;
-        int multiplier = session.isSettled() ? round.settlement().orElseThrow().commonMultiplier()
-                : round.bidMultiplier() << round.bombs();
+        // 末手动画已公开春天，公共倍数随之翻倍。个人结果仍等展示结束后下发。
+        int multiplier = round.settlement().map(Settlement::commonMultiplier)
+                .orElse(round.bidMultiplier() << round.bombs());
         return new DoudizhuBoard(dimension, center, session.tableId(), session.roundId(), phase.name(),
                 session.paused(), seconds, round.landlord().orElse(-1), round.candidate().orElse(-1),
                 multiplier, round.bombs(), round.bottom(), round.targetCards(), List.copyOf(seats));

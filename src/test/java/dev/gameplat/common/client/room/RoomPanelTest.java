@@ -50,7 +50,8 @@ public class RoomPanelTest {
             assertEquals(UiIcon.CROWN, RoomPanel.statusIcon(RoomPanel.occupant(view, 3)));
             assertEquals("unavailable", RoomPanel.actionKey(view, true));
             assertFalse(RoomPanel.actionable(view.action()));
-            assertFalse(RoomPanel.hasLeaderboard(view));
+            assertTrue(RoomPanel.hasLeaderboard(view));
+            assertTrue(RoomPanel.isPoker(view));
         } finally {
             buffer.release();
         }

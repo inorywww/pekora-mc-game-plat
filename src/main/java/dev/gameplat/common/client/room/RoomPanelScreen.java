@@ -20,12 +20,12 @@ import java.util.function.Consumer;
 public final class RoomPanelScreen extends Screen {
     private final Consumer<RoomView> sendAction;
     private final Runnable stopWatching;
-    private boolean leaderboard;
+    private java.util.UUID rankingTable;
     private long openedAt = Util.getMillis();
     private final TableInput input = new TableInput();
-    private final Runnable requestLeaderboard;
+    private final Consumer<RoomView> requestLeaderboard;
 
-    public RoomPanelScreen(Consumer<RoomView> sendAction, Runnable stopWatching, Runnable requestLeaderboard) {
+    public RoomPanelScreen(Consumer<RoomView> sendAction, Runnable stopWatching, Consumer<RoomView> requestLeaderboard) {
         super(Component.empty());
         this.sendAction = sendAction;
         this.stopWatching = stopWatching;
@@ -50,15 +50,15 @@ public final class RoomPanelScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         float progress = UiMotion.progress(openedAt, Util.getMillis());
-        if (leaderboard) UiMotion.fade(graphics, progress, 0, () -> LeaderboardPanel.draw(graphics, mouseX, mouseY));
+        if (rankingTable != null) UiMotion.fade(graphics, progress, 0, () -> LeaderboardPanel.draw(graphics, mouseX, mouseY));
         else ClientRoom.current().ifPresent(view -> RoomPanel.draw(graphics, view,
                 input.looking() ? -1 : mouseX, input.looking() ? -1 : mouseY, progress));
     }
 
     @Override
     public void onClose() {
-        if (leaderboard) {
-            leaderboard = false;
+        if (rankingTable != null) {
+            rankingTable = null;
             openedAt = Util.getMillis();
             ClientLeaderboard.clear();
             return;
@@ -81,7 +81,7 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        if (leaderboard) {
+        if (rankingTable != null) {
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && LeaderboardLayout.fit(width, height).onBack(x, y)) {
                 onClose();
             }
@@ -92,9 +92,9 @@ public final class RoomPanelScreen extends Screen {
             ClientRoom.current().ifPresent(room -> {
                 var box = RoomPanelLayout.fit(width, height);
                 if (RoomPanel.hasLeaderboard(room) && box.onLeaderboard(x, y)) {
-                    leaderboard = true;
+                    rankingTable = room.tableId();
                     openedAt = Util.getMillis();
-                    requestLeaderboard.run();
+                    requestLeaderboard.accept(room);
                 } else if (box.onButton(x, y) && RoomPanel.actionable(room.action())) {
                     sendAction.accept(room);
                 }
@@ -117,7 +117,8 @@ public final class RoomPanelScreen extends Screen {
     @Override
     public void tick() {
         // 换桌时屏幕实例可能复用，旧榜单不能挡住另一款游戏的准备面板。
-        if (leaderboard && ClientRoom.current().filter(RoomPanel::hasLeaderboard).isEmpty()) {
+        if (rankingTable != null && ClientRoom.current().filter(room -> room.tableId().equals(rankingTable)
+                && RoomPanel.isPoker(room) == ClientLeaderboard.poker()).isEmpty()) {
             onClose();
         }
         input.tick(minecraft);
@@ -125,7 +126,7 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public void removed() {
-        if (leaderboard) ClientLeaderboard.clear();
+        if (rankingTable != null) ClientLeaderboard.clear();
         input.releaseCursor(minecraft);
     }
 }

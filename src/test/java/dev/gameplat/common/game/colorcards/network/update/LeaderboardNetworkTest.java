@@ -1,7 +1,7 @@
 package dev.gameplat.common.game.colorcards.network.update;
 
 import dev.gameplat.common.client.ClientLeaderboard;
-import dev.gameplat.common.game.colorcards.network.request.LeaderboardRequest;
+import dev.gameplat.common.network.LeaderboardRequest;
 import dev.gameplat.engine.games.colorcards.stats.ColorCardsLeaderboard;
 import dev.gameplat.engine.games.colorcards.stats.ColorCardsStats;
 import io.netty.buffer.Unpooled;

@@ -5,6 +5,7 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
 import dev.gameplat.common.game.doudizhu.sync.DoudizhuViews;
 import dev.gameplat.common.world.table.ActiveMatches;
+import dev.gameplat.engine.games.doudizhu.round.Settlement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -28,15 +29,23 @@ final class PokerTableSync {
 
     static void tick(MinecraftServer server, BiConsumer<ServerPlayer, DoudizhuTableUpdate> send) {
         var visible = new HashMap<ServerPlayer, Map<Key, DoudizhuBoard>>();
+        var updates = new HashMap<Key, DoudizhuTableUpdate>();
         for (var table : ActiveMatches.loadedTables()) {
             if (table.isRemoved() || !(table.getLevel() instanceof ServerLevel level)
                     || level.getServer() != server || table.latestDoudizhu().isEmpty()) continue;
             var key = new Key(level.dimension().location(), table.getBlockPos());
+            var session = table.latestDoudizhu().orElseThrow();
+            boolean newDeal = session.takeNewDeal();
             DoudizhuBoard board = null;
             for (var player : level.getChunkSource().chunkMap.getPlayers(new ChunkPos(key.center()), false)) {
                 if (!TabletopTracker.nearby(player.level().dimension().location(), player.position(),
                         key.dimension(), key.center())) continue;
-                if (board == null) board = DoudizhuViews.board(key.dimension(), key.center(), table.latestDoudizhu().get());
+                if (board == null) {
+                    board = DoudizhuViews.board(key.dimension(), key.center(), session);
+                    var spring = session.round().settlement().map(Settlement::spring).orElse(Settlement.Spring.NONE);
+                    updates.put(key, new DoudizhuTableUpdate(key.dimension(), key.center(), Optional.of(board),
+                            newDeal, spring));
+                }
                 visible.computeIfAbsent(player, ignored -> new HashMap<>()).put(key, board);
             }
         }
@@ -48,8 +57,7 @@ final class PokerTableSync {
                         new DoudizhuTableUpdate(key.dimension(), key.center(), Optional.empty()));
             }
             next.forEach((key, board) -> {
-                if (!board.equals(last.get(key))) send.accept(player,
-                        new DoudizhuTableUpdate(key.dimension(), key.center(), Optional.of(board)));
+                if (!board.equals(last.get(key))) send.accept(player, updates.get(key));
             });
             if (next.isEmpty()) LAST.remove(player.connection);
             else LAST.put(player.connection, next);

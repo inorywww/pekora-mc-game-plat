@@ -5,6 +5,8 @@ import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.DoudizhuNetwork;
+import dev.gameplat.common.client.doudizhu.audio.PokerAudio;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraftforge.api.distmarker.Dist;
@@ -24,6 +26,7 @@ public final class DoudizhuClientEvents {
     public static void update(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
+        PokerAudio.tick(mc, Util.getMillis());
         DoudizhuClient.checkFocus(mc);
         if (mc.screen != null && !(mc.screen instanceof DoudizhuScreen)
                 && !(mc.screen instanceof RoomPanelScreen)) return;

@@ -54,4 +54,4 @@
 ## 斗地主客户端接入
 
 - [共用输入](../../src/main/java/dev/gameplat/common/client/input)维护两款游戏的可改键查看、回正和角度插值。四色牌的 [DiscardAim](../../src/main/java/dev/gameplat/common/client/colorcards/input/DiscardAim.java) 定位弃牌顶面，斗地主核对同桌同局后定位桌心。按住查看键时，两款游戏分别判断可否选择。
-- [斗地主客户端](../../src/main/java/dev/gameplat/common/client/doudizhu)分为公开桌面、本人手牌输入和三席界面。第五组共 13 个源文件，绘制与命中共用包内布局、快照和牌面。保持辅助类型包内可见，避免为拆包扩大公开接口。公开牌背和牌面渲染不接收私牌列表。
+- [斗地主客户端](../../src/main/java/dev/gameplat/common/client/doudizhu)分为公开桌面、本人手牌输入和三席界面。第六组将世界动效和音效分别放在 `animation` 和 `audio`，由 `PokerMotion` 从公开桌面识别事件。绘制与命中共用包内布局、快照和牌面。保持辅助类型包内可见，避免为拆包扩大公开接口。公开牌背和牌面渲染不接收私牌列表。

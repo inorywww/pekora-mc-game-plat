@@ -1,6 +1,9 @@
 package dev.gameplat.common.client.doudizhu;
 
+import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.doudizhu.MatchLayout.Box;
+import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
+import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
@@ -10,11 +13,13 @@ import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
 import dev.gameplat.engine.games.doudizhu.round.Action;
 import dev.gameplat.engine.games.doudizhu.round.Phase;
 import dev.gameplat.engine.games.doudizhu.rules.PlayRules;
+import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
+import java.util.List;
 import java.util.Locale;
 
 /** 等待与决策共用同一份渲染。公开区域只读取桌面，手牌单独来自本人视图。 */
@@ -29,12 +34,18 @@ final class MatchHud {
                      int mouseX, int mouseY) {
         var board = view.board();
         if (input.menu()) mouseX = mouseY = -1;
-        SeatRing.draw(g, font, view, mouseX, mouseY);
+        // 只在同桌、同局、同阶段采样，迟到的桌面包不能挡住新的决策。
+        var motion = ClientTabletops.pokerAt(board.dimension(), board.center())
+                .filter(s -> PokerTabletop.sameRound(board, s.board()) && s.board().phase().equals(board.phase())
+                        && !board.paused()).flatMap(PokerTabletop::motion);
+        var frame = TableAnimation.sample(motion, Util.getMillis());
+        float pulse = pulse(frame);
+        SeatRing.draw(g, font, view, mouseX, mouseY, pulse);
         int center = Math.max(186, layout.width() / 2);
         UiFrame.COCOA.draw(g, center - 48, 5, 96, 56);
         for (int i = 0; i < 3; i++) {
             int x = center - 35 + 24 * i;
-            if (i < board.bottom().size()) {
+            if (i < board.bottom().size() && revealed(frame, i)) {
                 card(g, font, board.bottom().get(i), new Box(x, 10, 22, 33));
             } else {
                 var back = PokerSurfaces.back();
@@ -44,8 +55,12 @@ final class MatchHud {
         }
         var phase = board.paused() ? text("paused") : text("phase." + board.phase());
         var multiplier = " ×" + board.multiplier();
-        g.drawCenteredString(font, UiText.fit(font, phase.getString(), 84 - font.width(multiplier))
-                + multiplier, center, 47, UiText.HONEY);
+        g.pose().pushPose();
+        g.pose().translate(center, 47, 0);
+        g.pose().scale(pulse, pulse, 1);
+        g.drawCenteredString(font, UiText.fit(font, phase.getString(), (int) (84 / pulse) - font.width(multiplier))
+                + multiplier, 0, 0, UiText.HONEY);
+        g.pose().popPose();
         if (layout.waiting()) {
             var hint = input.canInspect(view) ? text("preselect", DoudizhuClient.inspectLabel()) : text("inspect");
             g.drawCenteredString(font, UiText.fit(font, hint.getString(), 165), layout.width() - 86, 69, UiText.CREAM);
@@ -58,7 +73,7 @@ final class MatchHud {
                 card(g, font, target.get(i), layout.target(target.size(), i));
             }
         }
-        hand(g, font, view, input, layout, mouseX, mouseY);
+        hand(g, font, view, input, layout, frame, mouseX, mouseY);
         if (!view.actions().isEmpty() && !board.paused()) {
             int seconds = board.seconds();
             int left = layout.width() / 2 - 114, top = layout.height() - 7;
@@ -69,8 +84,8 @@ final class MatchHud {
     }
 
     private static void hand(GuiGraphics g, Font font, DoudizhuView view, MatchInput input, MatchLayout layout,
-                             int mouseX, int mouseY) {
-        var cards = view.hand();
+                             TableAnimation frame, int mouseX, int mouseY) {
+        var cards = visibleCards(view, frame);
         var hovered = !layout.waiting() && input.selectable(view)
                 ? layout.hit(cards, input, mouseX, mouseY).orElse(null) : null;
         for (int i = 0; i < cards.size(); i++) {
@@ -79,6 +94,10 @@ final class MatchHud {
             Box b = layout.hand(cards.size(), i, selected);
             if (card.equals(hovered)) b = new Box(b.x(), b.y() - 3, b.w(), b.h());
             card(g, font, card, b);
+            if (frame.at(Kind.REVEAL, view.self()) && view.board().bottom().contains(card)) {
+                g.renderOutline(b.x(), b.y(), b.w(), b.h(), UiText.HONEY);
+                g.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), 0x44FFDC61);
+            }
             if (selected) {
                 g.renderOutline(b.x(), b.y(), b.w(), b.h(), UiText.HONEY);
                 var bar = layout.selectionBar(b);
@@ -86,6 +105,24 @@ final class MatchHud {
             }
             if (input.dragging(i)) g.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), 0x667CDBF0);
         }
+    }
+
+    static float pulse(TableAnimation frame) {
+        if (frame.kind() != Kind.DOUBLES && frame.kind() != Kind.BID
+                && (frame.pattern() == null || !frame.pattern().isBomb())) return 1;
+        return 1 + .15f * (float) Math.sin(Math.PI * Math.min(1, frame.time() * 2));
+    }
+
+    private static boolean revealed(TableAnimation frame, int index) {
+        return frame.kind() != Kind.REVEAL || frame.time() >= .20f + .24f * index;
+    }
+
+    static List<PokerCard> visibleCards(DoudizhuView view, TableAnimation frame) {
+        if (frame.kind() == Kind.DEAL) return view.hand().subList(0, frame.arrived(view.hand().size()));
+        if (!frame.at(Kind.REVEAL, view.self())) return view.hand();
+        var bottom = view.board().bottom();
+        return view.hand().stream().filter(card -> !bottom.contains(card)
+                || revealed(frame, bottom.indexOf(card))).toList();
     }
 
     // 仅决定进度条比例。20 张手牌只可能出现在地主尚未首次领出时。

@@ -9,13 +9,14 @@ import zlib
 
 import soundfile as sf
 
-from orchard import CUES, RATE, render
+import doudizhu
+import orchard
+from orchard import RATE
 
 ROOT = Path(__file__).resolve().parents[3]
 MOD = next(s.split("=", 1)[1] for s in (ROOT / "gradle.properties").read_text().splitlines()
            if s.startswith("mod_id="))
 ASSETS = ROOT / "src/main/resources/assets" / MOD
-DEST = ASSETS / "sounds/color_cards"
 WORLD = {"place", "draw", "shield", "soda"}
 
 
@@ -60,20 +61,25 @@ def verify(path, frames):
     print(f"{path.stem:10} {len(samples)*1000/RATE:6.1f} ms  {level:6.2f} dBFS")
 
 
-def export(check):
+def export(check, game="color_cards"):
+    bank = doudizhu if game == "doudizhu" else orchard
+    dest = ASSETS / "sounds" / game
     manifest = ASSETS / "sounds.json"
     sounds = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
     # 只管理本游戏的命名空间，为后续游戏保留其他资源键。
-    expected = {k: v for k, v in sounds.items() if not k.startswith("color_cards.")}
+    expected = {k: v for k, v in sounds.items() if not k.startswith(game + ".")}
     if not check:
-        DEST.mkdir(parents=True, exist_ok=True)
-    for name in CUES:
-        entry = {"name": f"{MOD}:color_cards/{name}"}
-        if name in WORLD:
+        dest.mkdir(parents=True, exist_ok=True)
+    for name in bank.CUES:
+        entry = {"name": f"{MOD}:{game}/{name}"}
+        if game == "doudizhu" or name in WORLD:
             entry["attenuation_distance"] = 8
-        expected[f"color_cards.{name}"] = {"sounds": [entry]}
-        samples = render(name)
-        path = DEST / (name + ".ogg")
+        event = {"sounds": [entry]}
+        if game == "doudizhu":
+            event["subtitle"] = f"subtitles.{MOD}.{game}.{name}"
+        expected[f"{game}.{name}"] = event
+        samples = bank.render(name)
+        path = dest / (name + ".ogg")
         data = encode(name, samples)
         if check:
             if path.read_bytes() != data:
@@ -81,10 +87,13 @@ def export(check):
         else:
             path.write_bytes(data)
         verify(path, len(samples))
-    if set(p.stem for p in DEST.glob("*.ogg")) != set(CUES):
+    if set(p.stem for p in dest.glob("*.ogg")) != set(bank.CUES):
         raise ValueError("音源目录含未登记条目")
     if not check:
-        manifest.write_text(json.dumps(expected, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+        # 重做其中一款时，保留其他游戏在清单中的原来位置。
+        ordered = {k: expected[k] for k in sounds if k in expected}
+        ordered.update(expected)
+        manifest.write_text(json.dumps(ordered, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     elif sounds != expected:
         raise ValueError("sounds.json 与音源清单不符")
 
@@ -92,4 +101,6 @@ def export(check):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
-    export(parser.parse_args().check)
+    parser.add_argument("--game", choices=("color_cards", "doudizhu"), default="color_cards")
+    args = parser.parse_args()
+    export(args.check, args.game)

@@ -6,7 +6,10 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.game.doudizhu.network.Management;
 import dev.gameplat.common.game.doudizhu.network.PokerCodec;
+import dev.gameplat.common.game.doudizhu.network.PokerLeaderboardUpdate;
+import dev.gameplat.common.game.doudizhu.stats.DoudizhuAccounting;
 import dev.gameplat.common.game.doudizhu.sync.DoudizhuSync;
+import dev.gameplat.common.network.LeaderboardRequest;
 import dev.gameplat.common.world.room.PokerPanels;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
@@ -28,7 +31,7 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class DoudizhuNetwork {
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.tryBuild(GamePlat.MOD_ID, "doudizhu"), () -> VERSION, VERSION::equals, VERSION::equals);
     private static final Map<ServerGamePacketListenerImpl, DoudizhuView> LAST = new WeakHashMap<>();
@@ -50,6 +53,31 @@ public final class DoudizhuNetwork {
                     var player = ctx.get().getSender();
                     if (player != null) DoudizhuSync.handle(player, msg);
                 }).add();
+        CHANNEL.messageBuilder(LeaderboardRequest.class, 3, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(LeaderboardRequest::encode).decoder(LeaderboardRequest::decode)
+                .consumerMainThread((request, ctx) -> {
+                    var player = ctx.get().getSender();
+                    if (player != null) sendLeaderboard(player, request.sequence());
+                }).add();
+        CHANNEL.messageBuilder(PokerLeaderboardUpdate.class, 4, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PokerLeaderboardUpdate::encode).decoder(PokerLeaderboardUpdate::decode)
+                .consumerMainThread((msg, ctx) -> ClientboundHandlers.current().pokerRanking().accept(msg)).add();
+    }
+
+    public static void requestLeaderboard(LeaderboardRequest request) {
+        CHANNEL.sendToServer(request);
+    }
+
+    private static void sendLeaderboard(ServerPlayer player, long sequence) {
+        PokerLeaderboardUpdate reply;
+        try {
+            var ranking = DoudizhuAccounting.forServer(player.serverLevel().getServer()).leaderboard();
+            reply = PokerLeaderboardUpdate.from(sequence, player.getUUID(), ranking);
+        } catch (RuntimeException ex) {
+            com.mojang.logging.LogUtils.getLogger().error("Cannot query Doudizhu leaderboard", ex);
+            reply = new PokerLeaderboardUpdate(sequence, java.util.Optional.empty());
+        }
+        sendTo(player, reply);
     }
 
     public static void send(DoudizhuView view, Action action, List<PokerCard> cards) {

@@ -28,6 +28,7 @@ public final class ClientNetworkRegistration {
                     ClientColorCards.receive(delivery, net.minecraft.Util.getMillis());
                 },
                 ClientLeaderboard::receive,
+                ClientLeaderboard::receivePoker,
                 (source, update) -> {
                     // 应用消息时再检查连接与维度，切换世界后不能把旧桌面带入新世界。
                     var level = Minecraft.getInstance().level;

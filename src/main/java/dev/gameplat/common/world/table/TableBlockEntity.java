@@ -2,10 +2,11 @@ package dev.gameplat.common.world.table;
 
 import com.mojang.logging.LogUtils;
 import dev.gameplat.common.game.SeatSession;
-import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
+import dev.gameplat.common.game.doudizhu.stats.DoudizhuAccounting;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.GameDefinition;
@@ -100,7 +101,20 @@ public final class TableBlockEntity extends BlockEntity {
         var currentRoom = room();
         matchHostId = currentRoom.host().orElse(null);
         storage.startDoudizhu(tableId(), currentRoom.members(), names, seed, this::onMatchSettled, this::setChanged);
+        trackDoudizhuResult();
         ActiveMatches.register(this);
+    }
+
+    private void trackDoudizhuResult() {
+        if (level instanceof ServerLevel serverLevel) {
+            storage.latestDoudizhu().ifPresent(session -> session.whenResultReady(result -> {
+                try {
+                    DoudizhuAccounting.forServer(serverLevel.getServer()).settle(result);
+                } catch (RuntimeException ex) {
+                    LOGGER.error("Failed to process doudizhu settlement {}", result.roundId(), ex);
+                }
+            }));
+        }
     }
 
     public Optional<ColorCardsSession> activeSession() {
@@ -159,7 +173,7 @@ public final class TableBlockEntity extends BlockEntity {
     }
 
     private void onMatchSettled() {
-        // 仅四色牌已有永久记账。两种游戏都在终局后按实际乘坐重建房间。
+        // 斗地主在末手时已记账。两种游戏都在终局展示后按实际乘坐重建房间。
         if (level instanceof ServerLevel serverLevel) {
             storage.latestSession().ifPresent(session -> {
                 try {
@@ -269,6 +283,7 @@ public final class TableBlockEntity extends BlockEntity {
                 tableId = UUID.randomUUID();
                 setChanged();
             }
+            trackDoudizhuResult();
             storage.activeSeats().ifPresent(session -> {
                 ActiveMatches.register(this);
                 // 已在线的玩家不会因区块加载再次触发登录事件。

@@ -2,6 +2,9 @@ package dev.gameplat.devpair.trio;
 
 import com.mojang.logging.LogUtils;
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.ClientLeaderboard;
+import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.doudizhu.DoudizhuClient;
 import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
 import dev.gameplat.common.client.doudizhu.PokerFace;
@@ -17,6 +20,7 @@ import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.DoudizhuNetwork;
+import dev.gameplat.forge.network.ColorCardsNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -53,6 +57,8 @@ public final class TrioClient {
     private static final String NAME = "Table" + ROLE.toUpperCase(Locale.ROOT);
     private static final Set<String> CAPTURED = new HashSet<>();
     private static int ticks;
+    private static boolean bothTables;
+    private static int query;
     private static boolean reloadStarted;
     private static boolean reloaded;
     private static String pending;
@@ -154,9 +160,38 @@ public final class TrioClient {
             rematch(mc, view, id);
             return;
         }
+        var dimension = board.dimension();
+        if (ClientColorCards.current().flatMap(s -> s.personal()).isPresent()
+                || ClientTabletops.at(dimension, CENTER).isPresent()
+                || ClientTabletops.pokerAt(dimension, COLORS).isPresent()) {
+            throw new IllegalStateException("Table or hand leaked across games");
+        }
+        if (!bothTables && ClientTabletops.at(dimension, COLORS).filter(c -> c.hands().size() == 2).isPresent()
+                && ClientTabletops.pokerAt(dimension, CENTER).filter(s -> s.board().roundId().equals(board.roundId())).isPresent()) {
+            bothTables = true;
+            LOG.info("[TRIO] BOTH_VISIBLE {} ownHand={} seats=3+2", NAME, view.hand().size());
+        }
+        // 两种胜局均不抢、不主动加倍。春天或反春天应从末手过渡开始计入公共倍数。
+        if (board.phase().equals("FINISH") && (board.multiplier() != (2 << board.bombs())
+                || view.result().isPresent())) {
+            throw new IllegalStateException("Wrong finish multiplier or early result");
+        }
+        if (mc.screen == null && view.actions().isEmpty()) {
+            ClientTabletops.pokerAt(dimension, CENTER).flatMap(scene -> scene.motion()).ifPresent(motion -> {
+                float progress = motion.progress(net.minecraft.Util.getMillis());
+                String phase = board.phase().equals("FINISH") ? "FINISH" : motion.kind().name();
+                if (Set.of("DEAL", "REVEAL", "PLAY", "FINISH").contains(phase) && progress >= .53f
+                        && progress < .9f && CAPTURED.add(phase)) {
+                    Screenshot.grab(mc.gameDirectory, phase + ".png", mc.getMainRenderTarget(),
+                            msg -> LOG.info("[TRIO] AMBIENT {} {}", NAME, phase));
+                }
+            });
+        }
         if (capture(mc, view)) return;
         if (!view.points().isEmpty()) {
             if (settled) return;
+            if (!bothTables) throw new IllegalStateException("Did not observe both tables");
+            if (!verifyRankings(view)) return;
             if (view.points().size() != 3 || view.points().values().stream().mapToInt(Integer::intValue).sum() != 0) {
                 throw new IllegalStateException("Invalid settlement");
             }
@@ -169,20 +204,52 @@ public final class TrioClient {
         }
         if (view.actions().isEmpty() || lastWindow == view.window()) return;
         lastWindow = view.window();
+        // 农民胜用例中地主先领最低单牌。仅当目标仍属地主时才由能接的农民压过。
+        boolean takeLead = FARMERS && board.target().size() == 1 && board.seats().stream()
+                .anyMatch(s -> s.id() == board.landlord() && s.cards().equals(board.target()))
+                && view.hand().get(0).rank().compareTo(board.target().get(0).rank()) > 0;
         Action action = switch (board.phase()) {
             case "CALL" -> Action.CALL;
             case "ROB" -> Action.DECLINE_ROB;
             case "DOUBLE" -> Action.DECLINE_DOUBLE;
             case "LEAD" -> Action.PLAY;
-            case "FOLLOW" -> Action.PASS;
+            case "FOLLOW" -> takeLead ? Action.PLAY : Action.PASS;
             default -> throw new IllegalStateException("Unexpected decision " + board.phase());
         };
         if (!view.actions().contains(action)) throw new IllegalStateException("Missing action " + action);
-        // 仅按本人同点牌领出，其余主动过。服务端仍须校验每次选择与过牌条件。
-        List<PokerCard> cards = action != Action.PLAY ? List.of() : view.hand().stream()
-                .filter(c -> c.rank() == view.hand().get(0).rank()).toList();
+        List<PokerCard> cards = List.of();
+        if (action == Action.PLAY) {
+            if (takeLead) cards = List.of(view.hand().get(0));
+            else if (FARMERS && board.landlord() == view.self()) cards = List.of(view.hand().get(view.hand().size() - 1));
+            else cards = view.hand().stream().filter(c -> c.rank() == view.hand().get(0).rank()).toList();
+        }
         LOG.info("[TRIO] ACT {} {} cards={} window={}", NAME, action, cards.size(), view.window());
         DoudizhuNetwork.send(view, action, cards);
+    }
+
+    private static boolean verifyRankings(DoudizhuView view) {
+        if (query == 0) {
+            DoudizhuNetwork.requestLeaderboard(ClientLeaderboard.beginPoker());
+            query++;
+            return false;
+        }
+        if (ClientLeaderboard.loading()) return false;
+        if (query == 1) {
+            var ranking = ClientLeaderboard.ranking().orElseThrow();
+            var own = ranking.personal().orElseThrow();
+            if (ranking.rows().size() != 3 || own.games() != 1 || !own.name().equals(NAME)
+                    || own.points() != view.points().get(view.self())) throw new IllegalStateException("Wrong personal score");
+            ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin());
+            query++;
+            return false;
+        }
+        var colors = ClientLeaderboard.current().orElseThrow();
+        if (ClientLeaderboard.ranking().isPresent() || colors.rows().size() != 2 || colors.personal().games() != 0) {
+            throw new IllegalStateException("Mixed scores");
+        }
+        LOG.info("[TRIO] BOTH_RANKINGS {} poker=3 colors=2", NAME);
+        ClientLeaderboard.clear();
+        return true;
     }
 
     // 只在标记过的本机自动化世界取图。多窗口中后台客户端不会自动取得指针。

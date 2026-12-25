@@ -13,8 +13,11 @@ import java.util.Map;
 /** 同机测试进程仅通过标记协调重连与停服节点，游戏操作和状态始终走真实网络。 */
 final class TrioRun {
     static final BlockPos CENTER = new BlockPos(8, 100, 8);
+    // 北侧玩家到副桌必须严格小于公共桌面同步半径 8 格。
+    static final BlockPos COLORS = CENTER.south(5);
     static final Map<String, Direction> SIDES = Map.of("TableA", Direction.WEST,
             "TableB", Direction.NORTH, "TableC", Direction.EAST);
+    static final boolean FARMERS = Boolean.getBoolean("pekora.trio.farmers");
     static final String ROLE = System.getProperty("pekora.trio.role", "");
     private static final String ID = System.getProperty("pekora.trio.test", "");
     private static final Path CWD = Path.of("").toAbsolutePath().normalize();

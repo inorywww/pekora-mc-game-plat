@@ -40,14 +40,19 @@ public final class PokerCodec {
         out.writeResourceLocation(update.dimension());
         out.writeBlockPos(update.center());
         out.writeBoolean(update.board().isPresent());
-        update.board().ifPresent(b -> board(out, b));
+        update.board().ifPresent(b -> {
+            board(out, b);
+            out.writeBoolean(update.newDeal());
+            out.writeEnum(update.spring());
+        });
     }
 
     public static DoudizhuTableUpdate readTable(FriendlyByteBuf in) {
         var dimension = in.readResourceLocation();
         var center = in.readBlockPos();
-        return new DoudizhuTableUpdate(dimension, center,
-                in.readBoolean() ? Optional.of(board(in, dimension, center)) : Optional.empty());
+        if (!in.readBoolean()) return new DoudizhuTableUpdate(dimension, center, Optional.empty());
+        return new DoudizhuTableUpdate(dimension, center, Optional.of(board(in, dimension, center)),
+                in.readBoolean(), in.readEnum(Settlement.Spring.class));
     }
 
     private static void board(FriendlyByteBuf out, DoudizhuBoard b) {

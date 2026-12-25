@@ -5,6 +5,7 @@ import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.doudizhu.PokerTabletop;
+import dev.gameplat.common.client.doudizhu.audio.PokerAudio;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
@@ -40,12 +41,18 @@ public final class ClientTabletops {
     public static void receivePoker(DoudizhuTableUpdate update) {
         var key = new Location(update.dimension(), update.center().immutable());
         var board = update.board().orElse(null);
-        if (board == null) {
+        if (board != null && (!key.dimension().equals(board.dimension()) || !key.center().equals(board.center()))) return;
+        if (board == null || "SETTLED".equals(board.phase())) {
             POKER.remove(key);
-        } else if (key.dimension().equals(board.dimension()) && key.center().equals(board.center())) {
-            if ("SETTLED".equals(board.phase())) POKER.remove(key);
-            else POKER.put(key, new PokerTabletop(POKER.get(key), board, Util.getMillis()));
+            PokerAudio.remove(key.dimension(), key.center());
+            return;
         }
+        var before = POKER.get(key);
+        var scene = new PokerTabletop(before, board, update.newDeal(), update.spring(), Util.getMillis());
+        POKER.put(key, scene);
+        // 同一个动画对象随刷新沿用，声音只交给播放层一次。
+        var motion = scene.motion().orElse(null);
+        PokerAudio.table(board, before != null && motion == before.motion().orElse(null) ? null : motion);
     }
 
     public static void unloadPoker(ResourceLocation dimension) {

@@ -18,6 +18,10 @@
   "key.categories.pekora_game_plat": "桌游",
   "key.pekora_game_plat.inspect": "按住查看手牌",
   "key.pekora_game_plat.recenter": "视角回正",
+  "gui.pekora_game_plat.board.poker.open": "净积分榜",
+  "gui.pekora_game_plat.board.poker.title": "斗地主 · 净积分榜",
+  "gui.pekora_game_plat.board.poker.points": "净积分",
+  "gui.pekora_game_plat.board.poker.summary": "净积分 %1$s   %2$s 胜   %3$s 负",
   "gui.pekora_game_plat.board.open": "胜场榜",
   "gui.pekora_game_plat.board.title": "四色牌 · 胜场榜",
   "gui.pekora_game_plat.board.back": "返回",
@@ -220,5 +224,9 @@
   "gui.pekora_game_plat.color_cards.penalty_capped": "+%1$s 封顶",
   "gui.pekora_game_plat.color_cards.lightning_power": "汽水 +%1$s",
   "gui.pekora_game_plat.color_cards.lightning_capped": "汽水 +%1$s 封顶",
-  "gui.pekora_game_plat.color_cards.announce_one_world": "报单！"
+  "gui.pekora_game_plat.color_cards.announce_one_world": "报单！",
+  "subtitles.pekora_game_plat.doudizhu.airplane": "纸飞机滑翔",
+  "subtitles.pekora_game_plat.doudizhu.bomb": "炸弹闷响",
+  "subtitles.pekora_game_plat.doudizhu.rocket": "王炸爆响",
+  "subtitles.pekora_game_plat.doudizhu.spring": "麦浪沙沙，花朵绽开"
 }

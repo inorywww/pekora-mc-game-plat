@@ -1,0 +1,126 @@
+package dev.gameplat.common.client.doudizhu;
+
+import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
+import dev.gameplat.common.game.doudizhu.network.PokerCodec;
+import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.Test;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static dev.gameplat.common.client.doudizhu.PokerMotion.Kind.*;
+import static org.junit.Assert.*;
+
+public class PokerMotionTest {
+    private static final UUID TABLE = new UUID(23, 1), ROUND = new UUID(23, 2);
+    private static final List<PokerCard> HAND = PokerCard.deck().stream().limit(20).sorted(PokerCard.HAND_ORDER).toList();
+    private static final List<PokerCard> BOTTOM = List.of(HAND.get(4), HAND.get(7), HAND.get(12));
+    private static final List<PokerCard> ROCKET = List.of(PokerCard.fromId("big_joker"), PokerCard.fromId("small_joker"));
+
+    private static DoudizhuBoard board(String phase, List<PokerCard> played, boolean paused) {
+        Seat first = new Seat(7, 3, "A", phase.equals("FINISH") ? 0 : 17, phase.equals("LEAD"), false,
+                1, phase.equals("SHOW_BID") ? "ROB" : "", played, false, "SEATED");
+        var other = new Seat(8, 1, "B", 17, false, false, 1, "", List.of(), false, "SEATED");
+        var third = new Seat(9, 0, "C", 17, false, false, 1, "", List.of(), false, "SEATED");
+        return new DoudizhuBoard(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO, TABLE, ROUND, phase,
+                paused, 0, 7, phase.equals("ROB") ? 8 : 7, 2, 0, BOTTOM, List.of(), List.of(first, other, third));
+    }
+
+    private static PokerTabletop next(PokerTabletop last, String phase, int time) {
+        return new PokerTabletop(last, board(phase, List.of(), false), time);
+    }
+
+    private static DoudizhuView view(DoudizhuBoard board) {
+        return new DoudizhuView(board, 7, HAND, Set.of(), 42, 3, false, true, true, List.of(), Optional.empty());
+    }
+
+    @Test
+    public void liveDealBatchesOnceButReconnectUsesWholeHandAndDecisionNeverWaits() {
+        var board = board("DEAL", List.of(), false);
+        var fresh = new PokerTabletop(null, board, true, Spring.NONE, 200);
+        assertEquals(DEAL, fresh.motion().orElseThrow().kind());
+        var refresh = new PokerTabletop(fresh, board, true, Spring.NONE, 400);
+        assertSame(fresh.motion().get(), refresh.motion().orElseThrow());
+        assertTrue(MatchHud.visibleCards(view(board), TableAnimation.sample(fresh.motion(), 300)).isEmpty());
+        var partial = MatchHud.visibleCards(view(board), TableAnimation.sample(refresh.motion(), 1100));
+        assertFalse(partial.isEmpty());
+        assertTrue(partial.size() < HAND.size());
+        assertTrue(next(refresh, "CALL", 1101).motion().isEmpty());
+        var joined = new PokerTabletop(null, board, 1100);
+        assertTrue(joined.motion().isEmpty());
+        assertEquals(HAND, MatchHud.visibleCards(view(board), TableAnimation.sample(joined.motion(), 1100)));
+    }
+
+    @Test
+    public void biddingKeepsItsOriginAndBottomCardsJoinTheSortedHandInOrder() {
+        var bid = next(next(null, "ROB", 0), "SHOW_BID", 100);
+        assertEquals(BID, bid.motion().orElseThrow().kind());
+        assertEquals(7, bid.motion().get().seat());
+        assertEquals(8, next(bid, "SHOW_BID", 700).previousCandidate());
+        var lord = next(bid, "LANDLORD", 1100);
+        assertEquals(LANDLORD, lord.motion().orElseThrow().kind());
+        var reveal = next(lord, "REVEAL", 2100);
+        var view = view(reveal.board());
+        for (int i = 0; i <= 3; i++) {
+            var cards = MatchHud.visibleCards(view, TableAnimation.sample(reveal.motion(), 2100 + i * 500L));
+            assertEquals(17 + i, cards.size());
+            assertTrue(cards.containsAll(BOTTOM.subList(0, i)));
+            assertEquals(cards.stream().sorted(PokerCard.HAND_ORDER).toList(), cards);
+        }
+        var doubles = next(next(reveal, "DOUBLE", 4100), "SHOW_DOUBLES", 5000);
+        assertEquals(DOUBLES, doubles.motion().orElseThrow().kind());
+        assertTrue(MatchHud.pulse(TableAnimation.sample(doubles.motion(), 5350)) > 1);
+    }
+
+    @Test
+    public void lastRocketAndCounterSpringUseOneFinishWindowAndDoNotReplay() {
+        var previous = next(null, "FOLLOW", 0);
+        var board = board("FINISH", ROCKET, false);
+        var out = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            var packet = new DoudizhuTableUpdate(board.dimension(), board.center(), Optional.of(board), false, Spring.COUNTER_SPRING);
+            PokerCodec.writeTable(packet, out);
+            var decoded = PokerCodec.readTable(out);
+            assertEquals(packet, decoded);
+            assertFalse(out.isReadable());
+            var scene = new PokerTabletop(previous, decoded.board().orElseThrow(), false, decoded.spring(), 200);
+            var motion = scene.motion().orElseThrow();
+            assertEquals(PLAY, motion.kind());
+            assertEquals(Spring.COUNTER_SPRING, motion.spring());
+            assertEquals(1500, motion.duration());
+            assertEquals(ROCKET, motion.cards());
+            assertTrue(motion.active(1699));
+            assertFalse(motion.active(1700));
+            assertSame(motion, new PokerTabletop(scene, board, 600).motion().orElseThrow());
+            assertTrue(new PokerTabletop(null, board, false, decoded.spring(), 600).motion().isEmpty());
+            var paused = new PokerTabletop(scene, board("FINISH", ROCKET, true), 900);
+            assertTrue(paused.motion().isEmpty());
+            assertTrue(new PokerTabletop(paused, board, 1000).motion().isEmpty());
+        } finally {
+            out.release();
+        }
+    }
+
+    @Test
+    public void rocketClearsAtTheLeaderWithoutReplayingOnNextTick() {
+        var lead = next(null, "LEAD", 0);
+        var play = new PokerTabletop(lead, board("PLAY_PAUSE", ROCKET, false), 1);
+        assertEquals(2500, play.motion().orElseThrow().duration());
+        var clear = next(play, "LEAD", 2501);
+        assertEquals(CLEAR, clear.motion().orElseThrow().kind());
+        assertEquals(7, clear.motion().get().seat());
+        assertEquals(ROCKET, clear.motion().get().cards());
+        assertTrue(next(clear, "LEAD", 3501).motion().isEmpty());
+    }
+}

@@ -210,3 +210,48 @@ python3 -B scripts/lan/test_sync.py
 - 对照远端基线 `2babe57`，核对公开与本人快照、v2 编解码、分值封顶、手牌预选与释放、四色牌共用输入、贴图生成、三端驱动、测试和文档。
 - 跟 34567 时拖过 345678 会把玩家选中的 3 删掉。先用 `MatchInputTest.assistDropsOnlyDuplicatesNeverAnExtraRankOrJoker` 复现，再限制为只略去重复点数的多余牌，保留异点、大小王和原有手选。另测连对、拆炸和多解。
 - `./scripts/gradle17 --offline :test --tests '*MatchInputTest' --tests '*DoudizhuClientTest' --tests '*CardWorldInput*' --tests '*CardShortcut*' --tests '*TableRecenter*' --tests '*TableAim*'` 通过 27 项。随后 `./scripts/gradle17 --offline clean build --rerun-tasks` 通过 850 项，根工程 556、引擎 294，无失败、错误或跳过。贴图脚本 `--check` 核对 61 张，`python3 -B scripts/assets/verify_jar.py` 通过。待在第六组人工试玩复验手牌与时限。
+
+## 第六组 表现战绩与交付
+
+以第五组推送后的 `4952d77` 为基线。开发环境为 Apple Silicon Mac、Java 17、Minecraft Java 1.20.1、Forge 47.4.28。以下为本地开发验证，人工试玩和阶段 7 另记。
+
+### 动效、声音和独立战绩
+
+- 8.3.15　[桌面和手牌动画](assets.md#8-f4-动画与特效)按公开桌面的变化播放。洗发牌由服务端标出新一轮，叫抢、亮底、加倍、出牌、过牌、收牌与组合特效使用原过渡时间。末手和春天共用结算前的 1.5 秒。重复快照保留原起点，暂停和恢复不补播。斗地主协议 v3 需要两端同时更新，四色牌 v15、房间 v6 与对局快照结构不变。
+- 8.3.16　[音效](assets.md#8-f5-音效)复用七种，新增四段。按批发牌，组合音替代普通落牌，末炸和春天分两拍。专项覆盖重复通知、跳帧、静音、缺音、断线、切桌及倒计时提醒。
+- 8.3.17　[独立战绩和净积分榜](scoring.md#接替结算与排名)在末手锁定胜负时记录当前操作者，手动、超时及重新加载复用同一局 ID。测试覆盖离线与接替归属、未完成清空、损坏账本保留、待补记录重试、负分、同分胜率、并列、前十以外的个人分数及切桌后的迟到回包。两款游戏共用文件写入逻辑，账本与统计口径独立。
+- `./scripts/gradle17 --offline :test --tests '*doudizhu.*' --tests '*Doudizhu*' --tests '*Leaderboard*' --tests '*RoomPanel*' --tests '*ColorCardsStats*' --tests '*Accounting*' :engine:test --tests '*doudizhu.stats.*' --tests '*colorcards.stats.*'` 最终通过 128 项，根工程 116、引擎 12。
+
+### 双桌三端自动联调
+
+按[本机三人联机测试](../../common/development.md#本机三人联机测试)启动独立服和三个简中客户端。每轮用新目录，暂停重启沿用原目录。第二张实体桌用自动化补足 ColorD、ColorE 两个逻辑席，使用四色牌真实房间、出牌校验和结算。三人均在斗地主桌，未验证五名真人同时入座。
+
+- `-PtrioTest=harvest1` 初次验证时，TableB 距第二桌中心恰好 8 格，处在公开同步范围之外，双桌可见断言失败。把测试桌间距从 6 格调到 5 格，保留产品的距离判定。
+- `-PtrioTest=harvest2` 地主胜，斗地主局 `1b99a285-537e-4eaa-8082-63b674f5bdc6`，TableB +4，TableA 和 TableC 各 −2，并列第二。四色牌局 `6270244b-953f-41c0-b83c-d26645653e37`，14 手，ColorE 胜。重开局 `c98bee7c-4e9f-4093-8381-0f62fd1c1a97` 在叫地主剩余 9100 毫秒时保存。
+- `-PtrioTest=harvest3 -PtrioFarmers` 农民反春天，斗地主局 `a65f7dcb-2d44-4b9d-aa87-de7ca2401c53`，TableA 和 TableB 各 +2，并列第一，TableC −4 排第三。四色牌局 `7a3d08f9-c023-4b05-9140-6c286e602e29`，14 手，ColorE 胜。重开局 `d1186955-84a7-47d5-85a7-7053f5b69857` 在叫地主剩余 8950 毫秒时保存。
+- 两轮都确认三端同时收到两桌公开状态、本人 17 张手牌、结算后两榜分别 3 人和 2 人。主动重送斗地主结算后场次仍为 1。原桌重开，C 单独断线归位，三人全下线暂停，`stop` 保存后重启。两榜快照相同，三人恢复原席与手牌。日志在 `run/trio/<角色>/automation-<用例>/logs/`，重启前后的对照在服务端用例目录的 `rankings`、`checkpoint`。
+- 看 `harvest3` 的 TableC `screenshots/FINISH.png` 时发现反春天动画仍显示 ×1，结算时才改成 ×2。用 `DoudizhuNetworkTest.springMultiplierIsPublicDuringFinishButPointsWaitForSettlement` 复现，预期 2，实际 1。改为末手锁定胜负后立即采用结算公共倍数，保留个人明细延后发送的限制。三端驱动也加入了末手倍数和隐私断言。
+
+**修复后复测**　用两套全新世界分别运行。以下两轮都在 TableC 的 `screenshots/FINISH.png` 中核对到公共倍数 ×2。三端均查到两款游戏的独立榜单。每轮四色牌均为 14 手、ColorE 胜，重送斗地主结算没有增记。重启后服务端均报 `BOTH_RESTORED` 和 `PASS`，三端均报 `RESUMED`、17 张原手牌和 `EXIT`，每轮三客户端和两次服务端进程均正常退出。
+
+| 复测参数 | 斗地主局 ID | 胜方与排名 | 重开后暂停的局 ID | 叫地主剩余 |
+| --- | --- | --- | --- | ---: |
+| `-PtrioTest=harvest4` | `271a3745-b8c9-4fd9-bf5a-fea66dbc2b84` | 地主春天，C +4，A、B 各 −2 并列第二 | `cc7c3911-5e5c-4650-abdf-9b56d29d38b3` | 9150 ms |
+| `-PtrioTest=harvest5 -PtrioFarmers` | `a83ea700-d313-41a0-90ef-801f9e813d73` | 农民反春天，A、C 各 +2 并列第一，B −4 排第三 | `c5128777-47e8-4f14-9815-d727a05e4737` | 9250 ms |
+
+检查了等待时 17 张牌的完整底边和末张右下角标。原版加入游戏聊天、未验证聊天提示可能短暂遮住部分界面，保留原版行为。桌面截图只验证所拍帧，实际操作、动画节奏及音量由第三次试玩确认。
+
+### 第六组构建与人工验收
+
+- 2026-12-25，Temurin 17.0.21.1、Forge 47.4.28。执行 `./scripts/gradle17 --offline clean build --rerun-tasks`，889 项通过，根工程 590、引擎 299，失败、错误和跳过均为 0。含四色牌旧存档、房间、出牌、旁观、接替、续局、排行榜和原桌重开相关回归。编译仍有既存弃用提示。
+- 在 `scripts/assets` 运行 `python3 -B -m doudizhu.generate --check` 核对 61 张图。在项目根目录用素材制作环境运行 `python3 -B scripts/assets/sounds/export.py --game doudizhu --check` 和不带 `--game doudizhu` 的同一命令，四段新音效及十段原音效通过解码、规格和电平检查。临时目录同步使用 `PATH="$(/usr/libexec/java_home -v 17)/bin:$PATH" python3 -B scripts/lan/test_sync.py`。仅指定 JAVA_HOME 时脚本从 PATH 调用了系统 JDK 21，已在单条命令中改用 JDK 17 验证，未修改全局配置。
+- `python3 -B scripts/assets/verify_jar.py` 和 `shasum -a 256 build/libs/*.jar` 核对唯一模组包 `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar`。1,512,455 字节，502 个类、198 份资源、230 对中英文键。逐项核对 54 张牌面、牌背和隐藏面均为 64×96，两个游戏的战绩、网络、音频资源齐全，无联调驱动。复查新增和已跟踪的源码、资源、测试、文档及链接，执行 `git diff HEAD --check`。
+- **SHA-256**　`070ef6dd64fd1a97508095111db624a2feac5bb81afffa3a14488daaff9802ff`。另存同散列本地副本 `.local/trio-six/pekora_game_plat-0.1.0-SNAPSHOT-070ef6dd64fd.jar`，未发布或同步到共享目录。
+- **8.4.2 待人工验收**　用户选择保留候选包，暂不启动第三次试玩。联调运行同版开发类，未在独立安装的候选 JAR、Windows、整合包或面板服上验证。第三次试玩在同一候选完成地主和农民各胜一局，分别对照结算、个人总分与排名，重启后确认每人场次只增加两次。复验动作时限、等待牌底边与预选、动效节奏和音量。未开始阶段 7 实服验收。
+
+### 第六组推送前审查
+
+- 以远端 `feature/doudizhu` 的 `4952d77` 为基线，复核动效起止和音效去重、公开与个人通道、战绩归属与落盘、两款游戏的榜单切换、四色牌共用读写逻辑、资源、测试及文档。
+- [双桌驱动](../../../src/pair/trioTest/java/dev/gameplat/devpair/trio/ParallelTables.java)原本会在重送结算后才查榜，可能用重送补上首次漏记。现在先查三人的实际榜单，按当前席位与单局结果分别核对净分、场次和胜负，确认四色牌 D 负、E 胜。记录 `INITIAL_SCORED` 后重送，要求两榜与重送前完全一致。重启时再对照同一份记录。此次修复仅涉及联调驱动和文档。
+- 按[三端联调流程](../../common/development.md#本机三人联机测试)复测。`-PtrioTest=harvest6` 地主春天，B +4、A 和 C 各 −2。`-PtrioTest=harvest7 -PtrioFarmers` 农民反春天，B 和 C 各 +2、A −4。两轮均确认首次入账、重送不增记、三端查榜、原桌重开、全员下线和重启恢复。另直接读取两个测试世界保存的战绩 NBT，逐项核对两款游戏的局 ID、操作者、胜负及积分，均只记入已结束的一局。三客户端和测试服均已退出。
+- 再次执行 `./scripts/gradle17 --offline clean build --rerun-tasks`，根工程 590 项、引擎 299 项均通过，无失败、错误或跳过。上方贴图、音效、JAR 校验通过。重新构建的 JAR 与保留候选 `070ef6dd64fd` 逐字节一致。8.4.2 的人工试玩仍待安排。

@@ -4,12 +4,17 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
+import dev.gameplat.common.client.doudizhu.animation.HarvestEffects;
+import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
+import dev.gameplat.common.client.ui.UiTexture;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.forge.GamePlat;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -28,6 +33,8 @@ import java.util.stream.IntStream;
 
 /** 桌面只使用附近同步的公开牌和数量。个人视图只用于排除本桌本局的本人牌背。 */
 public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEntity> {
+    private static final ResourceLocation CROWN = ResourceLocation.tryBuild(GamePlat.MOD_ID,
+            "textures/gui/doudizhu/crown.png");
     private static final int FAN_LIMIT = 10;
     private static final float FAN_SCALE = 1.3f;
     private static final List<List<Standing>> FANS = IntStream.rangeClosed(0, FAN_LIMIT)
@@ -49,6 +56,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         var front = table.getBlockState().getValue(TableBlock.FACING);
         int self = viewerSeat(board, DoudizhuClient.visible(Minecraft.getInstance()));
         long now = Util.getMillis();
+        var frame = TableAnimation.sample(scene.motion(), now);
         var back = PokerSurfaces.back();
         var hidden = PokerSurfaces.hidden();
         Function<ResourceLocation, VertexConsumer> surface = id -> buffers.getBuffer(RenderType.entityCutout(id));
@@ -59,46 +67,130 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         pose.mulPose(Axis.XP.rotationDegrees(-90));
         for (int i = 0; i < 3; i++) {
             pose.pushPose();
-            pose.translate((i - 1) * .216f, 0, 0);
-            pose.scale(1.18f, 1.18f, 1);
+            frame.bottom(pose, i);
             if (board.bottom().size() == 3) {
                 publicCard(pose, buffers, surface, light, overlay, board.bottom().get(i), true);
+                if (frame.kind() == Kind.REVEAL) {
+                    pose.mulPose(Axis.YP.rotationDegrees(180));
+                    PokerSurfaces.surface(pose.last(), surface, light, overlay, back, PokerSurfaces.BLUE, true);
+                }
             } else {
                 PokerSurfaces.surface(pose.last(), surface, light, overlay, back, PokerSurfaces.BLUE, true);
             }
             pose.popPose();
+        }
+        if (frame.kind() == Kind.DEAL) {
+            for (int i = 0; i < 8 - frame.arrived(8); i++) {
+                pose.pushPose();
+                frame.shuffle(pose, i);
+                PokerSurfaces.surface(pose.last(), surface, light, overlay, back, PokerSurfaces.BLUE, true);
+                pose.popPose();
+            }
         }
         pose.popPose();
 
         for (var seat : board.seats()) {
             pose.pushPose();
             orient(pose, outward(front, seat.chair()));
-            for (var card : fan(seat, self)) {
+            var hand = fan(seat, self);
+            if (frame.kind() == Kind.DEAL) hand = FANS.get(frame.arrived(hand.size()));
+            for (var card : hand) {
                 pose.pushPose();
                 card.apply(pose);
                 PokerSurfaces.standing(pose, surface, light, overlay, back, hidden);
                 pose.popPose();
             }
             pose.mulPose(Axis.XP.rotationDegrees(-90));
+            if (frame.kind() == Kind.DEAL) {
+                for (int batch = 0; batch < TableAnimation.BATCHES; batch++) {
+                    float t = frame.batch(batch);
+                    if (t <= 0 || t >= 1) continue;
+                    for (int i = 0; i < 3; i++) {
+                        pose.pushPose();
+                        frame.deal(pose, t, seat.chair(), i);
+                        PokerSurfaces.surface(pose.last(), surface, light, overlay, back, PokerSurfaces.BLUE, true);
+                        pose.popPose();
+                    }
+                }
+            }
             var line = Component.literal(MatchHud.name(seat) + " · " + seat.count());
             if (!"SEATED".equals(seat.presence())) line.append(" ").append(MatchHud.text(seat.presence()));
             else if (seat.doubled() > 0) line.append(" ×" + seat.doubled());
             else if (!seat.bid().isBlank()) line.append(" ").append(MatchHud.text(seat.bid()));
             badge(pose, buffers, light, overlay, line, -.49f, .78f, seat.acting() ? 0xFF19695F : 0xFF49382E);
-            if (scene.showPass(seat.id(), now)) {
-                badge(pose, buffers, light, overlay, MatchHud.text("pass"), -.82f, .4f, 0xFF655343);
-            }
-            var cards = scene.cards(seat.id());
-            boolean active = scene.bright(seat);
+            markers(pose, buffers, light, overlay, scene, seat, frame, now);
+            boolean clearing = frame.at(Kind.CLEAR, seat.id());
+            var cards = clearing ? frame.gathered() : scene.cards(seat.id());
+            boolean active = !clearing && scene.bright(seat);
             for (int i = 0; i < cards.size(); i++) {
                 var slot = slot(cards.size(), i);
                 pose.pushPose();
-                pose.translate(slot.x(), slot.y(), slot.lift());
+                frame.card(pose, seat.id(), cards.get(i), i, slot.x(), slot.y(), slot.lift());
                 publicCard(pose, buffers, surface, light, overlay, cards.get(i), active);
                 pose.popPose();
             }
+            if (frame.at(Kind.PLAY, seat.id())) {
+                var ink = buffers.getBuffer(RenderType.entityCutoutNoCull(PokerSurfaces.WHITE));
+                new HarvestEffects(pose, ink, light, overlay, Minecraft.getInstance().options.particles().get())
+                        .draw(frame, board, seat.chair());
+            }
             pose.popPose();
         }
+        pose.popPose();
+    }
+
+    private void markers(PoseStack pose, MultiBufferSource buffers, int light, int overlay, PokerTabletop scene,
+                         DoudizhuBoard.Seat seat, TableAnimation frame, long now) {
+        var board = scene.board();
+        boolean bidding = board.landlord() < 0 && board.candidate() == seat.id();
+        if (bidding || frame.at(Kind.LANDLORD, seat.id())) {
+            int from = board.seats().stream().filter(s -> s.id() == scene.previousCandidate())
+                    .mapToInt(DoudizhuBoard.Seat::chair).findFirst().orElse(-1);
+            pose.pushPose();
+            frame.crown(pose, from, seat.chair());
+            var crown = UiTexture.resolve(id -> Minecraft.getInstance().getResourceManager()
+                    .getResource(id).isPresent(), CROWN);
+            if (crown.isPresent()) {
+                PokerSurfaces.quad(pose.last(), buffers.getBuffer(RenderType.entityCutout(CROWN)),
+                        light, overlay, .20f, .20f, 0xFFFFFFFF);
+            } else {
+                text(pose, buffers, light, MatchHud.role(board, seat.id()), .25f, .011f, 0xFFFFD151);
+            }
+            pose.popPose();
+        }
+        if (scene.showPass(seat.id(), now)) {
+            bubble(pose, buffers, light, overlay, MatchHud.text("pass"), scene.passProgress(seat.id(), now), true);
+        } else if (frame.at(Kind.BID, seat.id()) && !seat.bid().isBlank()) {
+            var result = MatchHud.text(seat.bid());
+            if (bidding) result.append(" ×" + board.multiplier());
+            bubble(pose, buffers, light, overlay, result, frame.time(), false);
+        } else if (frame.at(Kind.LANDLORD, seat.id())) {
+            bubble(pose, buffers, light, overlay, MatchHud.text("landlord"), frame.time(), false);
+        } else if (frame.kind() == Kind.DOUBLES && seat.doubled() > 0) {
+            bubble(pose, buffers, light, overlay, Component.literal("×" + seat.doubled()), frame.time(), false);
+        }
+    }
+
+    private void bubble(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                        Component label, float time, boolean pass) {
+        float scale = TableAnimation.pop(time);
+        float width = Math.min(.60f, font.width(label) * .013f + .11f);
+        pose.pushPose();
+        pose.translate(0, pass ? -.84 + .07 * time : -.91, .025 + .07 * time);
+        pose.scale(scale, scale, 1);
+        var ink = buffers.getBuffer(RenderType.entityCutout(PokerSurfaces.WHITE));
+        if (pass) {
+            pose.pushPose();
+            pose.translate(0, -.068, -.002);
+            pose.mulPose(Axis.ZP.rotationDegrees(45));
+            PokerSurfaces.quad(pose.last(), ink, light, overlay, .070f, .070f, 0xFFF3DBA3);
+            pose.popPose();
+        }
+        PokerSurfaces.quad(pose.last(), ink, light, overlay, width, .164f, pass ? 0xFFF3DBA3 : 0xFF663722);
+        pose.translate(0, 0, .002);
+        PokerSurfaces.quad(pose.last(), ink, light, overlay, width - .024f, .135f, pass ? 0xFFFFF4D6 : 0xFFAC6336);
+        pose.translate(0, 0, .002);
+        text(pose, buffers, light, label, width - .06f, .013f, pass ? 0xFF4E382D : PokerSurfaces.CREAM);
         pose.popPose();
     }
 

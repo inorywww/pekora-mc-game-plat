@@ -4,6 +4,7 @@ import dev.gameplat.common.game.doudizhu.persistence.DoudizhuNbt;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.doudizhu.round.Action;
 import dev.gameplat.engine.games.doudizhu.round.Phase;
+import dev.gameplat.engine.games.doudizhu.rules.PlayRules;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
@@ -141,10 +142,16 @@ public class DoudizhuSessionTest {
 
     @Test
     public void terminalDisplayKeepsItsOperatorsAndCallsBackOnceAfterTheDelay() {
+        var posted = new AtomicInteger();
+        game.whenResultReady(result -> {
+            assertEquals(Phase.FINISH, result.round().phase());
+            posted.incrementAndGet();
+        });
         for (int step = 0; step < 500 && game.round().phase() != Phase.FINISH; step++) {
             elapse(game.round().remainingMillis());
         }
         assertEquals(Phase.FINISH, game.round().phase());
+        assertEquals(1, posted.get());
         assertTrue(game.isActive());
         assertFalse(game.yieldSeat(a));
         assertTrue(game.updatePresence(b, Presence.OFFLINE));
@@ -158,5 +165,28 @@ public class DoudizhuSessionTest {
         assertFalse(game.updatePresence(a, Presence.AWAY));
         elapse(60_000);
         assertEquals(1, settled.get());
+        assertEquals(1, posted.get());
+    }
+
+    @Test
+    public void manualLastCardPublishesBeforeEveryoneCanLeaveAndPauseTheDisplay() {
+        var posted = new AtomicInteger();
+        game.whenResultReady(result -> posted.incrementAndGet());
+        var round = game.round();
+        for (int step = 0; step < 500; step++) {
+            if (round.phase() == Phase.LEAD
+                    && PlayRules.classify(round.hand(round.landlord().orElseThrow())).isPresent()) break;
+            elapse(round.remainingMillis());
+        }
+        assertEquals(Phase.LEAD, round.phase());
+        int landlord = round.landlord().orElseThrow();
+        assertEquals(0, posted.get());
+        assertTrue(game.act(game.operator(landlord).orElseThrow(), round.window(), Action.PLAY, round.hand(landlord)));
+        assertEquals(1, posted.get());
+        for (var member : members) assertTrue(game.updatePresence(member.playerId(), Presence.OFFLINE));
+        assertTrue(game.paused());
+        elapse(60_000);
+        assertEquals(1, posted.get());
+        assertEquals(0, settled.get());
     }
 }

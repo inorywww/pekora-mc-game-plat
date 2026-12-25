@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /** 单桌服务端会话。逻辑席位在整局中固定，操作者和在座状态由服务端独立核对。 */
@@ -33,10 +34,12 @@ public final class DoudizhuSession implements SeatSession {
     private final Map<Integer, Presence> presence = new HashMap<>();
     private final Runnable onSettled;
     private final Runnable onDirty;
+    private Consumer<DoudizhuSession> onResult;
     private final LongSupplier clock;
     private long lastTick;
     private long manageRevision = ThreadLocalRandom.current().nextLong();
     private boolean paused;
+    private int announcedDeal;
 
     public static DoudizhuSession start(UUID tableId, List<Member> members, Map<UUID, String> names, long seed,
                                          Runnable onSettled, Runnable onDirty) {
@@ -75,11 +78,19 @@ public final class DoudizhuSession implements SeatSession {
         this.history = new HashMap<>(bindings.history());
         this.names = new HashMap<>(bindings.names());
         this.onSettled = Objects.requireNonNull(onSettled);
+        announcedDeal = restoring ? round.dealNumber() : 0;
         this.onDirty = Objects.requireNonNull(onDirty);
         this.clock = clock;
         lastTick = clock.getAsLong();
         paused = restoring && isActive();
         for (int seat : chairs.keySet()) presence.put(seat, restoring ? Presence.OFFLINE : Presence.SEATED);
+    }
+
+    /** 每桌每刻在分发前取一次。已加载的牌局、迟到的连接均只看静态快照。 */
+    public boolean takeNewDeal() {
+        if (announcedDeal == round.dealNumber()) return false;
+        announcedDeal = round.dealNumber();
+        return round.phase() == Phase.DEAL && !paused;
     }
 
     public UUID tableId() { return tableId; }
@@ -110,13 +121,29 @@ public final class DoudizhuSession implements SeatSession {
         return player == null ? "" : names.getOrDefault(player, player.toString().substring(0, 8));
     }
 
+    /** 末手已定胜负，不能等到终局展示结束才记账。读回展示中的旧局时立即补交。 */
+    public void whenResultReady(Consumer<DoudizhuSession> handler) {
+        onResult = Objects.requireNonNull(handler);
+        publishResult();
+    }
+
+    private void publishResult() {
+        if (onResult == null || round.settlement().isEmpty()) return;
+        var handler = onResult;
+        onResult = null;
+        handler.accept(this);
+    }
+
     public boolean act(UUID actor, long window, Action action, List<PokerCard> cards) {
         if (paused || !seated(actor) || cards == null || action == null) return false;
         tick();
         int seat = seatOf(actor).orElseThrow();
         boolean accepted = action == Action.PLAY ? round.play(seat, window, cards)
                 : cards.isEmpty() && round.act(seat, window, action);
-        if (accepted) onDirty.run();
+        if (accepted) {
+            publishResult();
+            onDirty.run();
+        }
         return accepted;
     }
 
@@ -129,6 +156,7 @@ public final class DoudizhuSession implements SeatSession {
         round.advance(now - lastTick);
         lastTick = now;
         boolean changed = round.window() != window;
+        if (changed) publishResult();
         if (isSettled()) onSettled.run();
         if (changed || remaining / 1000 != round.remainingMillis() / 1000) onDirty.run();
         return changed;

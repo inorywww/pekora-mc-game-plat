@@ -32,6 +32,7 @@ import static dev.gameplat.devpair.trio.TrioRun.*;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID, value = Dist.DEDICATED_SERVER)
 public final class TrioServer {
     private static final Logger LOG = LogUtils.getLogger();
+    private static final ParallelTables PARALLEL = new ParallelTables();
     private static boolean running;
     private static boolean restoring;
     private static boolean restartReady;
@@ -49,26 +50,29 @@ public final class TrioServer {
         level.setChunkForced(0, 0, true);
         level.getChunkAt(CENTER);
         restoring = has("checkpoint");
-        if (!restoring && level.isEmptyBlock(CENTER)) placeTable(level);
+        if (!restoring && level.isEmptyBlock(CENTER)) {
+            placeTable(level, CENTER, "doudizhu_table");
+            placeTable(level, COLORS, "color_cards_table");
+        }
         if (!(level.getBlockEntity(CENTER) instanceof TableBlockEntity table) || !Doudizhu.GAME.equals(table.game())) {
             throw new IllegalStateException("Missing trio test table");
         }
         running = true;
     }
 
-    private static void placeTable(ServerLevel level) {
-        for (var pos : BlockPos.betweenClosed(CENTER.offset(-4, -1, -4), CENTER.offset(4, -1, 4))) {
+    private static void placeTable(ServerLevel level, BlockPos center, String itemId) {
+        for (var pos : BlockPos.betweenClosed(center.offset(-4, -1, -4), center.offset(4, -1, 4))) {
             level.setBlockAndUpdate(pos.immutable(), Blocks.OAK_PLANKS.defaultBlockState());
         }
-        var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryBuild(GamePlat.MOD_ID, "doudizhu_table"));
+        var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryBuild(GamePlat.MOD_ID, itemId));
         if (!(item instanceof TableItem table) || !table.place(new DirectionalPlaceContext(
-                level, CENTER, Direction.SOUTH, new ItemStack(table), Direction.UP)).consumesAction()) {
+                level, center, Direction.SOUTH, new ItemStack(table), Direction.UP)).consumesAction()) {
             throw new IllegalStateException("Failed to place the 3x3 table");
         }
         var block = ForgeRegistries.BLOCKS.getValue(ResourceLocation.tryBuild(GamePlat.MOD_ID, "game_chair"));
         if (!(block instanceof GameChairBlock chair)) throw new IllegalStateException("Missing chair");
         for (Direction side : Direction.Plane.HORIZONTAL) {
-            level.setBlockAndUpdate(CENTER.relative(side, 2),
+            level.setBlockAndUpdate(center.relative(side, 2),
                     chair.defaultBlockState().setValue(GameChairBlock.FACING, side.getOpposite()));
         }
     }
@@ -107,6 +111,10 @@ public final class TrioServer {
                 if (session == null || !session.paused() || !read("checkpoint").equals(checkpoint(session))) {
                     throw new IllegalStateException("Reloaded round does not match the paused checkpoint");
                 }
+                if (!read("rankings").equals(ParallelTables.signature(event.getServer().overworld()))) {
+                    throw new IllegalStateException("Leaderboards changed after restart");
+                }
+                LOG.info("[TRIO] BOTH_RESTORED ranks unchanged");
                 mark("restored", session.roundId());
                 LOG.info("[TRIO] RESTORED_PAUSED {}", checkpoint(session));
             }
@@ -116,6 +124,7 @@ public final class TrioServer {
                 LOG.info("[TRIO] PASS all three clients resumed round={}", session.roundId());
             }
         } else if (session != null) {
+            PARALLEL.tick(event.getServer().overworld(), session);
             String id = session.roundId().toString();
             if (!has("first")) {
                 mark("first", id);

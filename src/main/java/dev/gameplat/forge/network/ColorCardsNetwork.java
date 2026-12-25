@@ -3,7 +3,7 @@ package dev.gameplat.forge.network;
 import dev.gameplat.common.game.colorcards.network.request.CardRefresh;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
-import dev.gameplat.common.game.colorcards.network.request.LeaderboardRequest;
+import dev.gameplat.common.network.LeaderboardRequest;
 import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;

@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.doudizhu;
 
 import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.doudizhu.audio.PokerAudio;
 import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.TableRecenter;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
@@ -29,6 +30,7 @@ public final class DoudizhuClient {
     public static Optional<DoudizhuView> current() { return current; }
 
     public static void accept(DoudizhuUpdate update) {
+        PokerAudio.personal(current.orElse(null), update.view().orElse(null));
         INPUT.sync(current.orElse(null), update.view().orElse(null), update.open());
         current = update.view();
         if (current.isEmpty()) {
@@ -47,11 +49,13 @@ public final class DoudizhuClient {
 
     public static void unload(ResourceLocation dimension) {
         ClientTabletops.unloadPoker(dimension);
+        PokerAudio.clear();
         if (current.filter(view -> view.board().dimension().equals(dimension)).isPresent()) dismiss();
     }
 
     public static void disconnect() {
         ClientTabletops.clearPoker();
+        PokerAudio.clear();
         dismiss();
     }
 

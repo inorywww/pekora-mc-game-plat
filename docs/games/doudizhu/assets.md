@@ -85,11 +85,32 @@ python3 -B -m doudizhu.generate --check --preview
 - 炸弹落桌后闪引线，局部烟团与碎纸散开。王炸双王跃起落桌，配红黑纸屑与金星。两者仅有视觉效果，不影响世界。春天从桌缘长出麦穗和花朵，反春天从农民方向向地主铺开。
 - 沿用规则时长，普通出牌 0.6 秒、炸弹 1.5 秒、王炸 2.5 秒。末手效果并入结算过渡，不累加等待。装饰允许淡出，不遮挡下一次操作或占用决策时间。无强制运镜、震屏和全屏闪光，减少粒子时仍能辨认结果。
 
+[PokerMotion](../../../src/main/java/dev/gameplat/common/client/doudizhu/PokerMotion.java)比对公开快照，暂停、重连或同一事件的计时更新不会重新起播。发牌按四批显示，亮底按三张顺序翻开。末手和春天共用 1.5 秒。由 [TableAnimation 和 HarvestEffects](../../../src/main/java/dev/gameplat/common/client/doudizhu/animation) 在桌面局部坐标中直接画，手牌与倍数由 [MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) 和 [SeatRing](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java) 绘制。均为项目原创程序绘制，沿用项目授权，无外部模型或粒子贴图。换肤沿用上方牌面、牌背和身份贴图路径，几何与节奏由代码控制。低粒子设置减少装饰，静态牌面和结果仍保留。
+
 ## 8-F.5 音效
 
-复用[四色牌音效](../color_cards/assets/feedback.md)中的发牌用纸牌声、落桌、轮到自己、最后 5 秒、余一张、胜利、普通结算共七项。发牌按批处理，组合出牌只响一次。
+第六组在[四色牌音效](../color_cards/assets/feedback.md)基础上增加四段桌面声。七种共用音效直接引用原有事件，没有复制音频。没有语音播报、选牌声、背景音乐或长循环。
 
-新增四项，分别为纸飞机滑翔、炸弹低沉短爆、王炸清脆爆破、春天与反春天共用的麦浪花开声。首版不加语音播报、选牌音效、背景音乐或长循环。
+| 原版音量分类 | 事件及基础音量 | 时机 |
+| --- | --- | --- |
+| 方块 | `color_cards.draw` 0.55、`color_cards.place` 0.50 | 发牌四批，每批三席共一声。普通组合落桌只响一次 |
+| 方块 | `doudizhu.airplane` 0.55、`doudizhu.bomb` 0.58、`doudizhu.rocket` 0.58 | 飞机掠过、炸弹低爆、王炸脆响分别替代普通落桌声，飞机带牌也适用 |
+| 方块 | `doudizhu.spring` 0.52 | 春天和反春天共用麦浪花开声，末手爆破仍在对应动画的爆点响起 |
+| 玩家 | `color_cards.turn` 0.48、`color_cards.warning` 0.48 | 本人获得决策权、倒计时从 5 秒以上进入最后 5 秒。换席和重新订阅先建立基线 |
+| 玩家 | `color_cards.announce` 0.45、`color_cards.win` 0.57、`color_cards.end` 0.50 | 参与者听见有人剩一张牌。结算时胜方听胜利声，负方听普通结束声 |
+
+[桌面声音](../../../src/main/java/dev/gameplat/common/client/doudizhu/audio/PokerAudio.java)从桌心发出，在 8 格内线性衰减。个人声只根据本人连续收到的视图播放。[触发时机](../../../src/main/java/dev/gameplat/common/client/doudizhu/audio/PokerSounds.java)跟随公开动画和服务端决策，不参与计时。静音、缺失事件和过期拍点直接跳过，保留画面，恢复后不补播。
+
+**换声与字幕**　[声音清单](../../../src/main/resources/assets/pekora_game_plat/sounds.json)以 `pekora_game_plat` 为命名空间。资源包可覆盖 `assets/pekora_game_plat/sounds/doudizhu/<名称>.ogg`，例如 `airplane.ogg`。同根目录的 `sounds/color_cards/` 存放共用声音，替换后两款游戏都会生效。更换路径时在资源包的 `sounds.json` 中为相应事件设 `"replace": true`，桌面声保留 `"attenuation_distance": 8`。四项新增事件的字幕由 `lang/zh_cn.json`、`lang/en_us.json` 中的 `subtitles.pekora_game_plat.doudizhu.<名称>` 提供。移除覆盖后按 F3 + T 恢复。
+
+**制作来源**　[四段 OGG](../../../src/main/resources/assets/pekora_game_plat/sounds/doudizhu)均由项目[麦田音效脚本](../../../scripts/assets/sounds/doudizhu.py)调用[田园合成器](../../../scripts/assets/sounds/orchard.py)按音名固定种子生成。纸翼用纸张拍击和扫频噪声，爆破用短脉冲与分层噪声，麦浪用摩擦声和细小弹响。沿用项目授权，未使用外部录音。成品为 44.1 kHz 单声道 OGG Vorbis，约 0.46～0.88 秒。游戏与构建无需音频制作依赖。
+
+按[田园音效制作说明](../color_cards/assets/feedback.md#田园音效设计)配置本机依赖后，在项目根目录执行以下命令，可复现并解码检查两套音效。去掉第一行末尾的 `--check` 只重新导出斗地主声音及清单中的对应事件。
+
+```sh
+PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py --game doudizhu --check
+PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py --check
+```
 
 ## 制作时核对
 

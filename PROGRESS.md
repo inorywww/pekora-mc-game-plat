@@ -14,7 +14,7 @@
 | 阶段 4～6 · 四色牌 | 通过，转入维护 | [按阶段查验收](docs/games/color_cards/README.md#计划与验收) |
 | 实服反馈 | 5/5 组，24/24 项 | [调优版回归](docs/games/color_cards/history/feedback.md#过渡时间调优)，实际节奏待确认 |
 | 阶段 7 · 朋友联机 | 精简后 0/3 组 | [A～C 实测](docs/compatibility/stage7.md)，原 10/30 项已验收，12 项合并、8 项暂缓 |
-| 阶段 8 · 斗地主 | 设计 6/6，开发 5/6 组 | [六组计划](docs/games/doudizhu/plan.md#开发与验收) 20/25 项，[正式交互和美术通过自动验证](docs/games/doudizhu/stage8.md#第五组-正式交互与美术)。[试玩](TASKS.md#阶段-8--斗地主) 2/3，[等待手牌裁切已修复](docs/games/doudizhu/stage8.md#第五组等待手牌修复)，显示效果和时限待复验 |
+| 阶段 8 · 斗地主 | 设计 6/6，开发 5/6 组 | [六组计划](docs/games/doudizhu/plan.md#开发与验收) 24/25 项。[第六组](docs/games/doudizhu/stage8.md#第六组-表现战绩与交付)通过双桌联调、两种胜局、重启核账和干净构建。[三人试玩](TASKS.md#阶段-8--斗地主) 2/3，8.4.2 待最终人工验收 |
 
 **2026-12-25**　斗地主采用[麦田丰收](docs/games/doudizhu/assets.md)，取消出牌推荐和独立旁观模式，保留手动拖选辅助与公开桌面。已拆分公共平台与各游戏文档。[文档总览](docs/README.md)列出规则、开发计划和历史记录入口。已核对原计划编号、文档链接和临时目录同步，文档整理不增加游戏验收计数。
 

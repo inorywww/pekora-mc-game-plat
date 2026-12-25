@@ -13,6 +13,7 @@ import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
 import dev.gameplat.engine.games.doudizhu.round.Phase;
+import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 import dev.gameplat.engine.room.GameRoom.Member;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -65,13 +66,30 @@ public class DoudizhuNetworkTest {
     }
 
     @Test
+    public void openingIsConsumedOncePerDealAndNeverRestoredFromStorage() {
+        assertTrue(session.takeNewDeal());
+        assertFalse(session.takeNewDeal());
+        var restored = DoudizhuSession.restore(session.tableId(), session.roundId(), session.bindings(),
+                session.round().snapshot(), () -> {}, () -> {});
+        for (var member : MEMBERS) restored.updatePresence(member.playerId(), Presence.SEATED);
+        assertFalse(restored.paused());
+        assertFalse(restored.takeNewDeal());
+        for (int i = 0; i < 12 && session.round().dealNumber() == 1; i++) {
+            session.round().advance(session.round().remainingMillis());
+        }
+        assertEquals(2, session.round().dealNumber());
+        assertTrue(session.takeNewDeal());
+        assertFalse(session.takeNewDeal());
+    }
+
+    @Test
     public void publicAndPrivateBytesExcludeAllOtherHandsAndDarkBottom() {
         var board = DoudizhuViews.board(WORLD, POS, session);
         var state = session.round().snapshot();
         assertTrue(board.bottom().isEmpty());
         var out = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            var update = new DoudizhuTableUpdate(WORLD, POS, Optional.of(board));
+            var update = new DoudizhuTableUpdate(WORLD, POS, Optional.of(board), true, Spring.NONE);
             PokerCodec.writeTable(update, out);
             byte[] bytes = new byte[out.readableBytes()];
             out.getBytes(0, bytes);
@@ -149,6 +167,23 @@ public class DoudizhuNetworkTest {
         assertFalse(end.canClear());
         assertTrue(view(GUEST, false, true).isEmpty());
         packet(end);
+    }
+
+    @Test
+    public void springMultiplierIsPublicDuringFinishButPointsWaitForSettlement() {
+        var round = session.round();
+        for (int i = 0; i < 500 && round.phase() != Phase.FINISH; i++) round.advance(round.remainingMillis());
+        assertEquals(Phase.FINISH, round.phase());
+        var result = round.settlement().orElseThrow();
+        assertEquals(Spring.SPRING, result.spring());
+        var finishing = view(A, true, false).orElseThrow();
+        assertEquals(result.commonMultiplier(), finishing.board().multiplier());
+        assertTrue(finishing.result().isEmpty());
+        packet(finishing);
+        round.advance(round.remainingMillis());
+        var settled = view(A, true, false).orElseThrow();
+        assertEquals(finishing.board().multiplier(), settled.board().multiplier());
+        assertEquals(result.points(), settled.points());
     }
 
     @Test
