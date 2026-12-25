@@ -1,10 +1,10 @@
 # 阶段 7 第三组并行准备
 
-Windows 已按 [W1～W5](windows_w1_w5.md) 复验 Jade 修复候选，见[实际结果](stage7.md#windows-w1w5-回报)。Mac 的坐标回归、静态核查和版本调查不替代[完整双人验收](stage7.md#双人执行清单)。
+Windows 已按 [W1～W5](windows_w1_w5.md) 复验 Jade 修复候选，见[实际结果](history/mods.md#windows-w1w5-回报)。Mac 的坐标回归、静态核查和版本调查不替代[完整双人验收](stage7.md#双人执行清单)。
 
 ## M1 缩放与命中
 
-[GuiScaleRegressionTest](../../src/test/java/dev/gameplat/common/client/GuiScaleRegressionTest.java) 初版 8 组参数、32 项。W3 后新增 854×480 和 1944×1268，现有 12 组参数、48 项。验证房间面板、重叠手牌、分页、按钮与环顾位移。测试模拟窗口密度和 GUI 尺寸，F2 画面尺寸本身不能证明实际 GUI 比例。另见 [Mac 运行时读数](stage7.md#ftb-teams-修复复验)。
+[GuiScaleRegressionTest](../../src/test/java/dev/gameplat/common/client/GuiScaleRegressionTest.java) 初版 8 组参数、32 项。W3 后新增 854×480 和 1944×1268，现有 12 组参数、48 项。验证房间面板、重叠手牌、分页、按钮与环顾位移。测试模拟窗口密度和 GUI 尺寸，F2 画面尺寸本身不能证明实际 GUI 比例。另见 [Mac 运行时读数](history/mods.md#ftb-teams-修复复验)。
 
 ## M2 输入冲突排查
 
@@ -25,13 +25,13 @@ Windows 已按 [W1～W5](windows_w1_w5.md) 复验 Jade 修复候选，见[实际
 
 | DH 发行版 | `WorldGeneratorInjector.worldGeneratorByLevelWrapper` | 结论 |
 | --- | --- | --- |
-| [3.4.1](https://modrinth.com/mod/distanthorizons/version/OyenP0BB) | `ConcurrentHashMap` | 类型不匹配。已有 [Windows 和 Mac 退出对照](stage7.md#保存退出对照) |
+| [3.4.1](https://modrinth.com/mod/distanthorizons/version/OyenP0BB) | `ConcurrentHashMap` | 类型不匹配。已有 [Windows 和 Mac 退出对照](history/launch.md#保存退出对照) |
 | [3.4.0](https://modrinth.com/mod/distanthorizons/version/2Y2KXD2Z) | `ConcurrentHashMap` | 仅回退一个版本仍不匹配，排除该方案 |
 | [3.3.3](https://modrinth.com/mod/distanthorizons/version/6UnEfsRQ) | `HashMap` | 只确认这一处类型吻合。未实测该组合退出，不能据此宣称兼容 |
 
 旧版核对方法为从公开发行文件按范围读取 ZIP 索引和目标类，核对类条目 CRC32 后用 JDK 17 `javap -p -s` 读取字段描述符。未安装或运行旧版。3.3.3 的索引中还缺少 `EDhApiTerrainVertexFormat`。Mac 的 Iris Additions 1.4.0 在 `Features` 中将远景模型支持的最低版本设为 3.4.0，`config/irisAdditionsSettings.toml` 中 `distantHorizonsModelsSupport` 已开启。降级会改变模型支持条件，并不代表启动必然崩溃。Windows 还需核对该选项。
 
-**本轮保持原版本。** 完整客户端先在合格的多人环境做加入、断线、重连和正常退出。单人用仅排除 SeedGen 的诊断副本。若后续有支持 3.4.x 的 SeedGen 或维护方提供匹配组合，先查访问器，再按[退出复测步骤](stage7.md#保存退出对照)验证两次保存重载、同桌与骑乘状态、Photon 远景及多人断开。保留独立备份和全新测试世界，避免用旧 DH 打开现有缓存或玩家世界。
+**本轮保持原版本。** 完整客户端先在合格的多人环境做加入、断线、重连和正常退出。单人用仅排除 SeedGen 的诊断副本。若后续有支持 3.4.x 的 SeedGen 或维护方提供匹配组合，先查访问器，再按[退出复测步骤](history/launch.md#保存退出对照)验证两次保存重载、同桌与骑乘状态、Photon 远景及多人断开。保留独立备份和全新测试世界，避免用旧 DH 打开现有缓存或玩家世界。
 
 ## M4 无需导出面板服的双人方案
 
@@ -47,11 +47,13 @@ Windows 已按 [W1～W5](windows_w1_w5.md) 复验 Jade 修复候选，见[实际
 
 1. 在 Windows 用现有两份隔离副本。A 运行带集成服的测试世界，B 做客机。由于完整组合已有退出故障，先用两份仅排除 SeedGen 的工作副本排查输入。保留完整副本供真实组合复验。先核实该实例的身份规则与隔离条件。按目标服离线模式验收时确认两个不同测试身份可同时加入并稳定重连，不复用登录会话。
 2. **先解决仅本机访问。** 在 Forge 47.4.20 对应的 1.20.1 客户端上用 `javap -p -c` 复核 `IntegratedServer.m_7386_`，它给 `ServerConnectionListener.m_9711_` 传空地址，并启动 `LanServerPinger` 发送组播。Forge 还需检查 IPv6 公告路径。检查本机 [LAN Server Properties 1.11.1](https://www.curseforge.com/minecraft/mc-mods/lan-server-properties/files/4776657) 的全部 17 个类，`Preferences` 有端口、认证、人数等选项，未找到同时限定回环绑定和禁止广播的控制。只填 `127.0.0.1` 直连无法约束主机。
-3. 后续可单独验证一个仅供测试的本机启动工具。要求在发布前限定 IPv4 回环且不启动广播，保留正常身份校验，任一限制无法生效时拒绝发布。先在干净环境检查实际 TCP、UDP、组播与退出后端口释放，再按[隔离检查](stage7.md#身份与隔离)检查工作副本。工具和记录均不进正式 JAR。当前没有验证通过的工具，不直接点「对局域网开放」。
+3. 后续可单独验证一个仅供测试的本机启动工具。要求在发布前限定 IPv4 回环且不启动广播，保留正常身份校验，任一限制无法生效时拒绝发布。先在干净环境检查实际 TCP、UDP、组播与退出后端口释放，再按[隔离检查](history/mods.md#身份与隔离)检查工作副本。工具和记录均不进正式 JAR。当前没有验证通过的工具，不直接点「对局域网开放」。
 4. 通过隔离检查后，A 从临时世界开局，B 加入、断开并用原身份重连，最后 B 退出，A 保存退出并重载。记录双进程峰值、按键、切窗、字体、手牌、结算和重开。诊断结果可发现问题，不能算作完整包验收。集成服无法证明专服单独重启、面板侧权限或原服脚本兼容。
 
 ### 其他条件
 
-- 如果已有同版独立发行包，可沿用[本机专服检查](stage7.md#身份与隔离)。[作者发布说明](https://www.bilibili.com/video/BV1ckFuz1Egz/)曾提到服务端来源。[BBSMC 1.22.1](https://bbsmc.net/modpack/snk/version/1.22.1)列有 MRPACK 和 ZIP，未核实有与当前客户端匹配的独立专服。面板标注与 Windows 原始 RAR 不能仅凭名称配对。本轮没有下载整合包。
-- W5 确认仅一个有效正版账号。两个独立正版账号只在另测双人在线认证时需要。离线玩法按[实际身份与隔离条件](stage7.md#身份与隔离)验收。
+- 如果已有同版独立发行包，可沿用[本机专服检查](history/mods.md#身份与隔离)。[作者发布说明](https://www.bilibili.com/video/BV1ckFuz1Egz/)曾提到服务端来源。[BBSMC 1.22.1](https://bbsmc.net/modpack/snk/version/1.22.1)列有 MRPACK 和 ZIP，未核实有与当前客户端匹配的独立专服。面板标注与 Windows 原始 RAR 不能仅凭名称配对。本轮没有下载整合包。
+- W5 确认仅一个有效正版账号。两个独立正版账号只在另测双人在线认证时需要。离线玩法按[实际身份与隔离条件](history/mods.md#身份与隔离)验收。
 - 若托管测试实例不可用且本机隔离未通过，保留联机待验。不要用正式面板服代测，也不降低现有服务器认证要求。
+
+[返回兼容性目录](README.md)

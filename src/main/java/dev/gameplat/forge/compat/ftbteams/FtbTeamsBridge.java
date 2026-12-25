@@ -8,7 +8,7 @@ import java.lang.reflect.Method;
 import java.util.UUID;
 
 /**
- * FTB Teams 可选服务端桥接（遵循 COMPATIBILITY.md C2）。
+ * FTB Teams 可选服务端桥接（遵循 docs/compatibility/README.md C2）。
  * 仅在确认安装 ftbteams 后加载；通过反射调用公开 API，未安装或 API 变化时安全回退为非同队。
  */
 public final class FtbTeamsBridge {

@@ -1,0 +1,7 @@
+{
+  "parent": "pekora_game_plat:block/color_cards_table",
+  "textures": {
+    "wood": "minecraft:block/oak_planks",
+    "surface": "minecraft:block/light_blue_wool"
+  }
+}

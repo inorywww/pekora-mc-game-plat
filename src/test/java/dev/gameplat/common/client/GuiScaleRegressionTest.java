@@ -56,7 +56,7 @@ public class GuiScaleRegressionTest {
 
     @Test
     public void roomButtonsUseTheDrawnPanelScaleExactlyOnce() {
-        var panel = RoomPanelLayout.fit(width, height, 4);
+        var panel = RoomPanelLayout.fit(width, height);
         int scale = panel.scale();
         int left = (panel.left() + RoomPanelLayout.PADDING) * scale;
         int right = (panel.right() - RoomPanelLayout.PADDING) * scale;

@@ -1,0 +1,20 @@
+# 公共平台
+
+[返回文档总览](../README.md)
+
+| 主题 | 内容 |
+| --- | --- |
+| [房间、座位与存档](gameplay.md) | 房主、准备、旁观、权限、接替、战绩和陪玩 |
+| [工程架构](architecture.md) | 模块分层、注册、操作校验、持久化和多版本策略 |
+| [源码分包](packages.md) | 专项重构后的职责与依赖方向 |
+| [共用素材](assets.md) | 桌椅、房间界面、制作规范与资源校验 |
+| [本地开发](development.md) | Gradle、测试、客户端、Windows 同步和 JAR 交付 |
+| [兼容性与联机](../compatibility/README.md) | 环境、回退、问题和实测记录 |
+| [设计讨论](../../DISCUSSIONS.md) | 原七项、开发流程与兼容性策略 |
+| [阶段 1～3](plan.md) | 工程、桌椅、房间的开发计划 |
+| [验收记录](verification.md) | 平台环境、阶段 1～3 验证 |
+| [MChjong 参考](mchjong.md) | 仅作源码参考，按阶段检索 |
+
+[所有游戏](../games/README.md) · [进度总览](../../PROGRESS.md)
+
+[平台早期变更](changes.md)

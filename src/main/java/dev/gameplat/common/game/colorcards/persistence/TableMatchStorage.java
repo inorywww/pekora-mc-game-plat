@@ -2,6 +2,8 @@ package dev.gameplat.common.game.colorcards.persistence;
 
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.engine.GameId;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
 import dev.gameplat.engine.room.GameRoom.Member;
@@ -22,10 +24,19 @@ import javax.annotation.Nullable;
 public final class TableMatchStorage {
     public static final String KEY_MATCH_SNAPSHOT = "MatchSnapshot";
 
+    private final GameId tableGame;
     @Nullable private ColorCardsSession session;
     @Nullable private Tag preservedCorruptTag;
     @Nullable private Reason corruptReason;
     @Nullable private String corruptDetail;
+
+    public TableMatchStorage() {
+        this(ColorCards.GAME.id());
+    }
+
+    public TableMatchStorage(GameId tableGame) {
+        this.tableGame = tableGame;
+    }
 
     public boolean hasActiveMatch() {
         return session != null && session.isActive();
@@ -58,6 +69,9 @@ public final class TableMatchStorage {
 
     public ColorCardsSession startNew(UUID tableId, List<Member> members, Map<UUID, String> names,
                                       long seed, Runnable onSettled, Runnable onDirty) {
+        if (!ColorCards.GAME.id().equals(tableGame)) {
+            throw new IllegalStateException("Cannot start color cards on " + tableGame.value());
+        }
         if (preservedCorruptTag != null) {
             throw new IllegalStateException("Cannot overwrite preserved corrupt match snapshot");
         }
@@ -83,6 +97,13 @@ public final class TableMatchStorage {
         clear();
         Tag value = tableTag.get(KEY_MATCH_SNAPSHOT);
         if (value == null) return;
+        // 两种桌共用方块实体 ID。即使误附有效的四色牌快照，也不能在其他桌型恢复。
+        if (!ColorCards.GAME.id().equals(tableGame)) {
+            preservedCorruptTag = value.copy();
+            corruptReason = Reason.UNSUPPORTED_VERSION;
+            corruptDetail = "No snapshot reader for " + tableGame.value();
+            return;
+        }
         if (!(value instanceof CompoundTag raw)) {
             preservedCorruptTag = value.copy();
             corruptReason = Reason.CORRUPTED;

@@ -1,0 +1,36 @@
+# 四色牌
+
+[返回目录](../README.md)
+
+**2～4 人个人战，已可游玩。** 阶段 4～6 和实服反馈专项已完成，后续以维护和朋友实测为主。
+
+[首次试玩](play.md) · [玩法与判定](rules.md) · [界面与操作](interaction.md) · [联机实测清单](../../compatibility/stage7.md)
+
+## 设计与实现
+
+- [决定与变更](decisions.md)保留 4A、5、6 及实服反馈专项的讨论编号。
+- [实现与数据同步](implementation.md)记录协议、旧存档、公开事件和私牌边界。
+- [测试与调优](history/feedback.md#过渡时间调优)区分自动回归与实际体验。
+
+## 素材与表现
+
+[桌面、牌面与换肤](assets/table.md) · [界面](assets/ui.md) · [音效与特效](assets/feedback.md) · [整局试玩清单](../../assets/color_cards/PLAYTEST.md)
+
+## 计划与验收
+
+历史记录按当时版本保留。编号对应原任务，旧规则和时间参数不代替现行玩法。
+
+| 阶段 | 开发计划 | 验收记录 |
+| --- | --- | --- |
+| 4 | [牌局引擎、联网、存档与结算](plans/stage-4.md) | [引擎与联机](history/stage-4.md) |
+| 5.0 | [摸牌新规与旧局迁移](plans/stage-5-0.md) | [摸牌与迁移](history/stage-5-0.md) |
+| 5.1 | [立体桌面](plans/stage-5-1.md) | [立体桌面](history/stage-5-1.md) |
+| 5.2 | [动作同步与动画](plans/stage-5-2.md) | [动画 1～16](history/stage-5-2a.md) · [动画 17～32](history/stage-5-2b.md) |
+| R | [专项重构](plans/refactor.md) | [专项重构](history/refactor.md) |
+| 5.3 | [智能输入](plans/stage-5-3.md) | [智能输入](history/stage-5-3.md) |
+| 5.4 | [对局界面](plans/stage-5-4.md) | [界面 1～19](history/stage-5-4a.md) · [界面 20～38](history/stage-5-4b.md) |
+| 5.5 | [界面状态与管理](plans/stage-5-5.md) | [管理与结算](history/stage-5-5.md) |
+| 6 | [田园主题美术](plans/stage-6.md) | [主题与整局](history/stage-6.md) |
+| F | [实服反馈与过渡调优](plans/feedback.md) | [实服反馈](history/feedback.md) |
+
+[阶段 7 整合包验证](../../compatibility/README.md) · [早期更新日志](history/changes.md)

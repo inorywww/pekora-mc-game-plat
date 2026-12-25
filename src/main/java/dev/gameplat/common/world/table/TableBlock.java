@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.engine.GameDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,16 +27,21 @@ import java.util.function.BiConsumer;
 import javax.annotation.Nullable;
 
 public final class TableBlock extends HorizontalDirectionalBlock implements EntityBlock {
+    private final GameDefinition game;
     private final BlockEntitySupplier<TableBlockEntity> factory;
-
     private final BiConsumer<ServerPlayer, TableBlockEntity> onInspect;
 
-    public TableBlock(Properties properties, BlockEntitySupplier<TableBlockEntity> factory,
+    public TableBlock(Properties properties, GameDefinition game, BlockEntitySupplier<TableBlockEntity> factory,
                       BiConsumer<ServerPlayer, TableBlockEntity> onInspect) {
         super(properties);
+        this.game = game;
         this.factory = factory;
         this.onInspect = onInspect;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+    }
+
+    public GameDefinition game() {
+        return game;
     }
 
     @Override

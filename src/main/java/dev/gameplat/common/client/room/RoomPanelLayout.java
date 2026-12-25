@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.room;
 
+import dev.gameplat.common.world.table.TableSeats;
 import net.minecraft.util.Mth;
 
 /** 全部尺寸使用缩放后的 GUI 单位，后续按钮命中与绘制共用这组边界。 */
@@ -8,7 +9,9 @@ public record RoomPanelLayout(int scale, int left, int top, int width, int rowHe
     public static final int PADDING = 8;
     public static final int BUTTON_HEIGHT = 20;
 
-    public static RoomPanelLayout fit(int screenWidth, int screenHeight, int rows) {
+    public static RoomPanelLayout fit(int screenWidth, int screenHeight) {
+        // 行号对应物理椅位。即使只允许三人入座，也要显示索引 3。
+        int rows = TableSeats.CAPACITY;
         // 高分辨率配合较小的原版 GUI 缩放时，整数倍绘制能保留像素字体边缘。
         int scale = Math.max(1, Math.min(screenWidth / 1000 + 1, screenHeight / 320));
         screenWidth /= scale;

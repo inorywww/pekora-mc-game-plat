@@ -7,7 +7,6 @@ import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.SeatEntity;
-import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -27,10 +26,15 @@ public final class RoomPanelScreen extends Screen {
     private final Runnable requestLeaderboard;
 
     public RoomPanelScreen(Consumer<RoomView> sendAction, Runnable stopWatching, Runnable requestLeaderboard) {
-        super(Component.translatable("game.pekora_game_plat.color_cards"));
+        super(Component.empty());
         this.sendAction = sendAction;
         this.stopWatching = stopWatching;
         this.requestLeaderboard = requestLeaderboard;
+    }
+
+    @Override
+    public Component getTitle() {
+        return ClientRoom.current().map(RoomPanel::title).orElseGet(Component::empty);
     }
 
     @Override
@@ -86,8 +90,8 @@ public final class RoomPanelScreen extends Screen {
         if (!input.consume(minecraft, x, y, button)) {
             // 本地不提前收起面板；以服务端确认后的 RoomUpdate 为准。
             ClientRoom.current().ifPresent(room -> {
-                var box = RoomPanelLayout.fit(width, height, room.capacity());
-                if (room.game().equals(ColorCards.GAME.id()) && box.onLeaderboard(x, y)) {
+                var box = RoomPanelLayout.fit(width, height);
+                if (RoomPanel.hasLeaderboard(room) && box.onLeaderboard(x, y)) {
                     leaderboard = true;
                     openedAt = Util.getMillis();
                     requestLeaderboard.run();
@@ -112,6 +116,10 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public void tick() {
+        // 换桌时屏幕实例可能复用，旧榜单不能挡住另一款游戏的准备面板。
+        if (leaderboard && ClientRoom.current().filter(RoomPanel::hasLeaderboard).isEmpty()) {
+            onClose();
+        }
         input.tick(minecraft);
     }
 

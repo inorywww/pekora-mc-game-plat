@@ -1,5 +1,7 @@
 package dev.gameplat.common.world.room;
 
+import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -9,6 +11,10 @@ import java.util.UUID;
 /** 空局号只订阅准备房间。开局、清档或原桌重开都需要重新选择旁观目标。 */
 record WatchTarget(UUID table, Optional<UUID> round) {
     enum Action { RETURN, STOP, OPEN }
+
+    static boolean supportsSpectators(GameDefinition game) {
+        return ColorCards.GAME.equals(game);
+    }
 
     Action click(WatchTarget previous, boolean participant) {
         if (participant) return Action.RETURN;

@@ -9,7 +9,7 @@ Mac 的 TableA 运行集成服，Windows 的 TableB 手动直连 Windows 本机�
 | T1 副本 | **通过**。Mac 337 个顶层 JAR、82 份 KubeJS 脚本。首次启动前后 419 项散列一致。Windows 确认 T1 完成、差异未变，候选及六个配对文件校验通过。已核对 TableB 公开证书 | 逐项差异清单未随本次回报附上 |
 | T2 回环 | **通过**。新建和重载均为普通离线模式，实测仅监听 `127.0.0.1:25567`，错误端口被拒绝，未发现 UDP 套接字或公告线程 | 无 |
 | T3 配对 | **通过**。两端本机各 5/5，跨机 TLS 1.3 正常配对。Windows 补测无客户端证书时收到明确拒绝，未收到就绪字节 | 无 |
-| T4 联机 | **通过**。双人首连、同名重连、同桌入座、保存退出、重载后再次加入及清理均已核对 | 局中重连见[联合试玩](stage7.md#双机联合试玩) |
+| T4 联机 | **通过**。双人首连、同名重连、同桌入座、保存退出、重载后再次加入及清理均已核对 | 局中重连见[联合试玩](history/paired.md#双机联合试玩) |
 
 ### 2026-12-23 Mac 复验
 
@@ -49,7 +49,7 @@ Mac 的 TableA 运行集成服，Windows 的 TableB 手动直连 Windows 本机�
 ## T1 准备与交换
 
 - 基于已停机的隔离基线制作新副本。不要复制身份、缓存、日志、原存档或链接。保留 Windows 的 Photon 和资源设置。Mac 用新的测试目录，勿覆盖旧 Prism 实例。
-- Windows 从原加密只读共享的 `Candidates\Receive.cmd /quiet` 接收候选。当前用[罚摸动画修复候选](stage7.md#罚摸动画修复候选)，同步更新 `PairTest/host.json`。首次联合试玩的旧版 Pekora 为 1,128,907 字节，SHA-256 为 `10faf5eaca77ecfbbfd21d1e4e43901a2c029726b8d4d25250c62c2d74750697`。游戏 JAR 没有打入联机工具。
+- Windows 从原加密只读共享的 `Candidates\Receive.cmd /quiet` 接收候选。当前用[罚摸动画修复候选](history/paired.md#罚摸动画修复候选)，同步更新 `PairTest/host.json`。首次联合试玩的旧版 Pekora 为 1,128,907 字节，SHA-256 为 `10faf5eaca77ecfbbfd21d1e4e43901a2c029726b8d4d25250c62c2d74750697`。游戏 JAR 没有打入联机工具。
 - 同一共享的 `PairTest/host.json` 为相对路径到 SHA-256 的映射。按内容比对顶层 JAR 和 KubeJS 下所有 JS 文件，保留重复文件计数。核实 LAN Server Properties 1.11.1、FTB Teams 和端口占用。差异先查原因，再决定是否调整测试副本。
 - Mac 没有可复用的受限 SSH 通道。本轮使用 JDK 17 的双向 TLS，不开启系统远程登录，不改防火墙或路由器。各自复制[身份工具](../../scripts/playtest/PairIdentity.java)到本机，在已有的个人私有目录下运行，末尾的目录名须尚不存在。
 
@@ -94,3 +94,5 @@ java --source 17 PairLink.java guest guest-id TableA.cer <Mac私网IPv4> <Window
 | 保存重载 | B 先退出，撤销连接，再让 A 保存退出。所有维度保存成功，端口释放。重载后 A 身份、桌子标识与椅子一致，再验证 B 仍可重连，最后正常关闭两端 |
 
 保留卡顿、连接失败、进程退出码和原包异常的差异。桌局隐私、断线续局、正式结算等另按 [7.2.7～7.2.9 清单](stage7.md#双人执行清单)验收。T1～T4 不增加阶段任务数。T5～T7 暂不做。
+
+[返回兼容性目录](README.md)

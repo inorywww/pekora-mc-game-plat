@@ -6,7 +6,7 @@ public record LeaderboardLayout(float scale, int left, int top) {
 
     public static LeaderboardLayout fit(int width, int height) {
         // 极小窗口容不下整张榜单时才缩小，返回按钮使用同一缩放逆变换。
-        float scale = RoomPanelLayout.fit(width, height, 4).scale();
+        float scale = RoomPanelLayout.fit(width, height).scale();
         if (width < WIDTH || height < HEIGHT) {
             scale = Math.min(Math.max(1, width - 6) / (float) WIDTH, Math.max(1, height - 6) / (float) HEIGHT);
         }

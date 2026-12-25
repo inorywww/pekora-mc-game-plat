@@ -1,0 +1,109 @@
+# Pekora Game Plat 美术资源与替换指南
+
+[返回目录](README.md)
+
+[四色牌三种操作状态](../games/color_cards/interaction.md#操作与界面)用于确认布局，SVG 源图与 PNG 预览只存放在文档目录，不作为游戏贴图。
+
+需要换桌布时看[桌面换肤示例](../games/color_cards/assets/table.md#桌面换肤示例)，制作准备界面时看[房间面板](#房间面板)。本文件维护资源位置、制作规格和验收方法。开发完成度与实测结果见[进度表](../../PROGRESS.md)。
+
+通用桌椅与房间面板在本页维护。卡牌贴图、动画和音效见[四色牌素材清单](../games/color_cards/README.md#素材与表现)。斗地主目前使用[临时资源](../games/doudizhu/assets.md#第一组临时资源)，正式麦田丰收主题留到第五组。
+
+## 田园桌椅设计
+
+[6-B 已确认](../games/color_cards/decisions.md#阶段-6--田园像素风美术)。小切角方桌配通用镂空靠背椅，暖色浅桦木，红白格坐垫。四根方腿分别支撑桌面，木质角扣固定奶油白亚麻桌布，红色双排缝线内侧点缀四枚小苹果。中央保持留白。每格 32×32 像素指纹理密度，整张贴图按实际 UV 排布定尺寸。
+
+桌椅按 Windows 首轮反馈定稿。三视图仅供造型参考，比例以游戏坐标为准。保留 3×3 占地、15/16 格牌面基准、10/16 格乘坐锚点与四向椅位。替换时核对碰撞、边缘行走、旧世界摆位及坐姿，检查角扣和刺绣与牌堆的间距。原型对照和复验步骤见[样稿对照](../assets/color_cards/PLAYTEST.md)。
+
+## 资源清单
+
+游戏资源根目录为 [src/main/resources/assets/pekora_game_plat/](../../src/main/resources/assets/pekora_game_plat)。下表的模型和材质可分别替换。保留命名空间、方块 ID 和物品 ID，避免影响旧世界。
+
+| 对象 | 项目文件 | 更换时注意 |
+| --- | --- | --- |
+| 四色牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/color_cards_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/color_cards_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/color_cards_table.json) | 小切角方桌。桌心绘制整张桌，木架和顶面分别换材质，正面绣绿叶。保留模型中的 `display`，复查手持和物品栏缩放 |
+| 斗地主牌桌（临时） | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/doudizhu_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/doudizhu_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/doudizhu_table.json) | 继承项目内四色牌桌几何和显示参数，使用原版橡木与淡蓝羊毛。按独立模型路径换肤。两桌外围共用 `table_space`，名称为「牌桌」 |
+| 斗地主牌面映射（临时） | [PokerFace](../../src/main/java/dev/gameplat/common/client/doudizhu/PokerFace.java) · `textures/gui/doudizhu/cards/<牌 ID>.png` | 54 个独立路径，缺图时返回花色、点数或双王译名及文字颜色。[来源与回退](../games/doudizhu/assets.md#第一组临时资源) |
+| 桌游椅 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/game_chair.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/game_chair.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/game_chair.json) | [通用椅源工程](../../artwork/common/furniture/game_chair.bbmodel)。镂空靠背和椅腿共用桌架木纹，红白格坐垫用 `game_chair_cushion.png`（32×32）。独立摆放和配桌使用同一模型 |
+| 桌面外围八格 | [占位模型](../../src/main/resources/assets/pekora_game_plat/models/block/table_space.json) · [状态](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json) | 保持不可见，模型只指定粒子材质。换木材时检查边缘破坏粒子，避免重复绘制桌面 |
+| 名称与提示 | [简体中文](../../src/main/resources/assets/pekora_game_plat/lang/zh_cn.json) · [英语](../../src/main/resources/assets/pekora_game_plat/lang/en_us.json) | 两份语言文件保持键名和占位参数一致。按钮文字单独翻译，避免烘焙进贴图 |
+
+### 模型坐标与碰撞
+
+每格 16 个模型单位。两种模型都以北为默认朝向，东、南、西分别绕 Y 轴旋转 90°、180°、270°。物品模型继承方块模型。修改外观后，同步观察物品栏、手持和世界内效果。
+
+| 参数 | 四色牌桌 | 桌游椅 |
+| --- | --- | --- |
+| 参考位置 | 桌心方块底面中心 `(8, 0, 8)` | 椅子方块底面中心 `(8, 0, 8)` |
+| 轮廓 | 占地 3×3 格，放置预留 3×3×2 格。五段桌面沿 X、Z 最大范围均为 −14～30，边长 44 单位，约 2.75 格 | 一格，椅面 X、Z 均为 1～15，默认靠背在南侧 |
+| 高度 | 桌面 Y=13～15，角扣顶部 Y=15.75。放置牌堆以 15/16 格为参考 | 椅面 Y=8～10，靠背顶 Y=16。乘坐锚点在椅面中心，高 10/16 格 |
+| 交互 | 四边正中距桌心两格为候选椅位，保留正面辨识标记 | 朝向代表落座后的视线方向，靠背在反面 |
+
+资源包不会改变服务端碰撞、乘坐和座位归属。修改几何尺寸前，核对 [CardTableShape](../../src/main/java/dev/gameplat/common/world/table/CardTableShape.java)、[ChairShape](../../src/main/java/dev/gameplat/common/world/seat/ChairShape.java)、[TableSeats](../../src/main/java/dev/gameplat/common/world/table/TableSeats.java) 和 [SeatEntity](../../src/main/java/dev/gameplat/common/world/seat/SeatEntity.java)。隐形座位实体无需额外制作模型。
+
+## 房间面板
+
+![方案 B，玩家坐在桌边，右侧半透明面板展示三个玩家、一个空位和准备按钮](../assets/room-panel-concept.png)
+
+上图为项目讨论中生成的布局参考图。以[玩法设计](gameplay.md#入座与准备界面)的尺寸与操作约定为准。示意图保留在文档目录，不作为游戏背景或正式贴图。
+
+- 面板靠右，目标宽度为屏幕的 20%～25%，半透明背景，不模糊世界。亚麻底板配原版字体，优先保证不同 GUI 缩放下文字清晰。
+- 顶部展示玩法、规则和人数。中部使用玩家皮肤头像、名称、房主及准备状态，空位单独表示。使用皇冠、绿勾、灰点区分状态，空间足够时并列文字，缺图优先显示文字。
+- 底部按身份展示准备、取消准备、开始游戏或等待提示。空间足够时下方显示 Esc 收起提示。旁观者只读。面板收起后，等待提示作为独立元素绘制。
+- 布局层提供按钮边界与头像位置，绘制和点击使用同一区域。换皮时保留这些区域。`RoomPanelLayout.onButton` 将鼠标坐标除以面板的整数缩放倍数后判断命中。
+
+### 房间面板替换入口
+
+| 对象 | 位置和约束 |
+| --- | --- |
+| 面板布局 | [RoomPanelLayout](../../src/main/java/dev/gameplat/common/client/room/RoomPanelLayout.java) 按缩放后的 GUI 宽度取约 23%，窄屏至少 110 个布局单位。高分辨率时再整数倍绘制。四人布局以 320×240 GUI 单位为最小检查尺寸 |
+| 面板底板与边框 | [RoomPanel](../../src/main/java/dev/gameplat/common/client/room/RoomPanel.java) 用亚麻底板、红缝线和细分隔线。内边距 8，标题区高 42，席位行高 21～34，底部操作区高 20。换皮时保持边框厚度，避免拉伸四角 |
+| 头像与文字 | 头像为 12 或 16 单位正方形，优先使用玩家皮肤，缺失时按 UUID 回退原版头像。名称超宽时保留状态列并截短名称。游戏名用 `game.pekora_game_plat.<游戏 ID>`，其他文字用 `gui.pekora_game_plat.room.*`。两种桌子都画四个方向，人数上限按玩法显示 |
+| 渲染入口 | [RoomPanelScreen](../../src/main/java/dev/gameplat/common/client/room/RoomPanelScreen.java) 仅在面板处于前台时读取客户端房间视图，HUD 不重复绘制。底板和按钮使用[共用贴图](../games/color_cards/assets/ui.md#界面贴图与回退) |
+| 已准备提示 | `RoomClientEvents.drawReadyHint` 调用 `RoomPanel.drawReadyHint`，左上角留 8 个 GUI 单位，深棕底米白字显示玩法、人数和已准备，文字随翻译变化 |
+| 开局校验反馈 | `RoomPanel.drawAction` 在原按钮区域绘制禁用的灰棕按钮，复用原版字体和 `gui.pekora_game_plat.room.start_accepted`，无需新增贴图 |
+
+## 田园素材制作与管理
+
+6-G 已确定制作方式。以下目录按需创建，已提供桌椅、整副牌、界面贴图与音效的生成和检查脚本。以本文为素材索引，玩家只需安装模组。
+
+| 用途 | 位置与管理方式 |
+| --- | --- |
+| 可编辑源文件 | 通用素材放在 `artwork/common/` 的 `furniture/`、`ui/`。四色牌放在 `artwork/color_cards/` 下，按需分为 `furniture/`、`cards/`、`ui/`、`effects/`、`sounds/`。保留可编辑工程并纳入 Git |
+| 选定概念图 | `docs/assets/color_cards/` 只收录确认采用的参考图。AI 概念图用于构图与风格参考 |
+| 制作与检查 | `scripts/assets/` 按用途分为 `furniture/`、`cards/`、`ui/`、`sounds/`。音效合成逻辑已从 v1 提取到 `sounds/orchard.py`，不依赖本机试听文件 |
+| 临时产物 | `.local/` 存放原始大图、试听合集、临时压缩包等，不进 Git 或 JAR |
+| 运行资源 | `src/main/resources/assets/pekora_game_plat/` 仅放游戏需要的导出文件，沿用稳定标识。源工程、参考图和生成脚本随项目管理，均不打进 JAR |
+
+通过 Blockbench MCP 编辑并保存桌椅的 `.bbmodel`，导出 Java 方块模型 JSON 和像素贴图。手绘与程序绘图结合，用 Python 共用色板、边框、字形和符号模板，批量生成[牌面、反向角标及牌背](../games/color_cards/assets/table.md#田园四色牌制作规格)。界面布局与动画由 Java 控制，图标使用 PNG。音效引用原版声音事件或导出原创 OGG Vorbis。
+
+各游戏沿用统一界面风格。通用椅、按钮、头像框、确认框、榜单、点击声和纸牌声按需复用。专属桌、牌面、特殊动作及对应特效和音效由各游戏维护。玩家可在本地用资源包覆盖模型、贴图、牌背、界面素材和声音。无需服务器配置或模组内主题菜单。换肤不改变点击区域、规则或存档。方向箭头、进度条、辅助符号等动态元素保留程序绘制。
+
+在 `scripts/assets/` 依次运行 `python3 -B -m furniture.export --check`、`python3 -B -m cards.deck --check`、`python3 -B -m ui.theme --check`，只读核对源工程、模型和导出文件。牌面目录中遗留的多余 PNG 也会报错。回到根目录运行 `./scripts/gradle17 --offline :test --tests "*Orchard*"`，检查模型引用、60 张基础牌面、12 张桌面显色变体与牌背的颜色和尺寸。测试会在内存中模拟缺图、宽度和高度错误。72×104 px 是内置牌图的制作规格，不限制玩家资源包的分辨率。
+
+发布前在源码仓库根目录检查。以下命令只用于开发验收，Windows 试玩副本无需安装素材制作工具。
+
+1. 按[音效制作说明](../games/color_cards/assets/feedback.md#田园音效设计)配置本地音频依赖后，运行 `python3 -B scripts/assets/sounds/export.py --check` 重建并解码核对内置 OGG。
+2. 运行 `./scripts/gradle17 --offline clean build --rerun-tasks`，检查根工程及引擎报告。在执行其他带临时源码的构建前，运行 `python3 -B scripts/assets/verify_jar.py`，校验正式类、资源、元数据和两种语言的参数。按当前工程约定，顶层类与源码文件同名，内部类计入所属源码。若更改源码集或打包规则，需一起调整校验。
+3. 修改校验逻辑后运行 `python3 -B scripts/assets/test_verify_jar.py`，用临时工程核对缺失类、额外测试类、资源差异、语言参数和方块名称。每个 `blockstates/` 文件对应的方块都需提供中英文名称，包括 Jade 可以指向但没有独立物品的 `table_space`。对照[同机结果](../assets/color_cards/PLAYTEST.md#mac-帧时间对照)核对体积，超过 5 MB 时先排查重复文件、误打包和过高分辨率。
+
+## 来源与交接
+
+| 素材 | 来源与使用范围 |
+| --- | --- |
+| 田园桌椅 | 项目原创 Blockbench 几何与 Python 像素纹理，无外部素材。进入 `scripts/assets/` 运行 `python3 -B -m furniture.table` 生成木纹和桌布，`python3 -B -m furniture.chair` 生成坐垫，`python3 -B -m furniture.export` 根据工程导出方块 JSON。更新纹理时同步替换工程内嵌副本，用 `python3 -B -m furniture.export --check` 只读核对模型和内嵌原图。移除覆盖包并重载可恢复默认素材 |
+| 原型桌椅 | 项目内 JSON 几何。橡木纹理由游戏内资源 ID 引用，无需把原版图片复制进 JAR |
+| 面板示意图 | 项目讨论中使用图像生成工具制作，供布局沟通使用 |
+| 玩家头像 | 设计采用游戏运行时的玩家皮肤。无需将玩家皮肤打包为静态素材 |
+
+新增或替换素材时，更新对应条目，记录用途、临时或正式性质、实际文件、制作规格、替换步骤和回退行为。外部素材另记作者、来源链接、许可、署名要求与允许分发的范围。源工程、设计稿和原始大图放在运行资源目录之外。
+
+## 替换验收清单
+
+阶段 4～5 已在程序绘制原型上通过单张覆盖与双端不同外观测试。以下清单用于阶段 6 定稿复验，结果记录在 [PROGRESS.md](../../PROGRESS.md)。
+
+- [ ] 四向摆放、桌边交互、椅面高度、坐姿与原定位一致，碰撞贴合新轮廓，旧存档可继续使用。
+- [ ] 检查物品栏、手持、掉落物及破坏粒子，确认无缺失纹理或重复模型。
+- [ ] 调整 GUI 缩放，检查中英文、长名称、按钮边界、悬停和实际点击位置。
+- [ ] 覆盖单张贴图并移除重载，恢复原有内置贴图或程序回退。
+- [ ] 两个客户端使用不同外观，出牌结果、选中区域和手牌隐私保持一致。
+- [ ] 检查最终 JAR，确认未包含设计稿和源工程，记录替换前后的包体积。

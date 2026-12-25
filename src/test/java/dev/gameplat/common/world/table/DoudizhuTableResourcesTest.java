@@ -1,0 +1,62 @@
+package dev.gameplat.common.world.table;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import org.junit.Test;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static dev.gameplat.forge.GamePlat.MOD_ID;
+import static org.junit.Assert.*;
+
+public class DoudizhuTableResourcesTest {
+    private static final String ASSETS = "/assets/" + MOD_ID + "/";
+    private static final String TABLE = Doudizhu.GAME.id().value() + "_table";
+
+    @Test
+    public void fourFacingsItemAndDropUseTheDedicatedTable() throws IOException {
+        String model = MOD_ID + ":block/" + TABLE;
+        var variants = json(ASSETS + "blockstates/" + TABLE).getAsJsonObject("variants");
+        int rotation = 0;
+        for (var side : List.of("north", "east", "south", "west")) {
+            var facing = variants.getAsJsonObject("facing=" + side);
+            assertEquals(model, facing.get("model").getAsString());
+            assertEquals(rotation, facing.has("y") ? facing.get("y").getAsInt() : 0);
+            rotation += 90;
+        }
+        assertEquals(model, json(ASSETS + "models/item/" + TABLE).get("parent").getAsString());
+        var block = json(ASSETS + "models/block/" + TABLE);
+        assertEquals(MOD_ID + ":block/color_cards_table", block.get("parent").getAsString());
+        assertEquals("minecraft:block/light_blue_wool", block.getAsJsonObject("textures").get("surface").getAsString());
+        var loot = json("/data/" + MOD_ID + "/loot_tables/blocks/" + TABLE);
+        var pool = loot.getAsJsonArray("pools").get(0).getAsJsonObject();
+        assertEquals(1, pool.get("rolls").getAsInt());
+        var item = pool.getAsJsonArray("entries").get(0).getAsJsonObject();
+        assertEquals(MOD_ID + ":" + TABLE, item.get("name").getAsString());
+    }
+
+    @Test
+    public void bothLanguagesNameTheGameTableJokersAndRoomStates() throws IOException {
+        for (String lang : List.of("zh_cn", "en_us")) {
+            var labels = json(ASSETS + "lang/" + lang);
+            assertEquals(lang.equals("zh_cn") ? "牌桌" : "Card Table",
+                    labels.get("block." + MOD_ID + ".table_space").getAsString());
+            for (String key : List.of("game.%s.doudizhu", "block.%s.doudizhu_table",
+                    "gui.%s.doudizhu.small_joker", "gui.%s.doudizhu.big_joker",
+                    "gui.%s.room.swap_only", "gui.%s.room.unavailable")) {
+                assertFalse(key, labels.get(key.formatted(MOD_ID)).getAsString().isBlank());
+            }
+        }
+    }
+
+    private static JsonObject json(String path) throws IOException {
+        try (var stream = DoudizhuTableResourcesTest.class.getResourceAsStream(path + ".json")) {
+            assertNotNull(path, stream);
+            return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+    }
+}

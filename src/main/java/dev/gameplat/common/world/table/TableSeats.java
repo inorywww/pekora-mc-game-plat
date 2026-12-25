@@ -8,9 +8,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /** 当前 3×3 桌型的物理椅位。游戏人数和行动顺序由各自的规则决定。 */
 public final class TableSeats {
+    /** 物理方向数，独立于玩法允许的最大人数。 */
     public static final int CAPACITY = 4;
     private static final int DISTANCE = TableSpaceBlock.RADIUS + 1;
 
@@ -48,12 +50,16 @@ public final class TableSeats {
     public static List<Seat> at(BlockGetter level, BlockPos center) {
         BlockState table = level.getBlockState(center);
         if (!(table.getBlock() instanceof TableBlock)) return List.of();
+        return at(center, table.getValue(TableBlock.FACING),
+                chair -> ownerOf(level, chair).filter(center::equals).isPresent());
+    }
 
+    static List<Seat> at(BlockPos center, Direction front, Predicate<BlockPos> belongsToTable) {
         List<Seat> seats = new ArrayList<>(CAPACITY);
-        Direction side = table.getValue(TableBlock.FACING);
+        Direction side = front;
         for (int index = 0; index < CAPACITY; index++) {
             BlockPos chair = center.relative(side, DISTANCE);
-            if (ownerOf(level, chair).filter(center::equals).isPresent()) {
+            if (belongsToTable.test(chair)) {
                 seats.add(new Seat(index, chair, side.getOpposite()));
             }
             side = side.getClockWise();

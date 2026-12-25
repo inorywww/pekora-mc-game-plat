@@ -1,0 +1,125 @@
+# 本地开发与跨设备试玩
+
+[返回目录](README.md)
+
+## 本地开发
+
+### 四色牌五组策略回归
+
+在含历史提交 `6c447d8` 的完整仓库运行 [`./scripts/colorcards/compare`](../../scripts/colorcards/compare)。需要 Bash、Git、tar 和 JDK 17，Mac 自动选择 17。脚本隔离编译旧引擎和当前工作区引擎，不切换分支，不依赖 `.local`、Gradle 构建产物或游戏客户端。独立于日常单元测试，模拟代码不进模组 JAR。
+
+每版按 [5.0.5 策略和种子](../games/color_cards/history/stage-5-0.md#阶段-50-记录) 跑 5 × 10,000 局，旧版 A 组核对历史基线。仅退出码为 0 时使用 `build/colorcards-comparison/legacy.json` 和 `current.json`，按 strategy、players 对比。超限、牌归属或手牌守恒异常、未全部决胜或历史基线不符均失败。改玩法后先分析差异，保留旧基线。
+
+### 常用命令
+
+在项目根目录使用 Cursor 的「终端 → 运行任务」选择 Pekora Game Plat 任务。macOS 上也可运行下列命令。脚本只为当前进程选择 JDK 17，不修改其他项目的环境。
+
+```sh
+./scripts/gradle17 --version
+./scripts/gradle17 :engine:test
+./scripts/gradle17 build
+./scripts/gradle17 runClient
+./scripts/gradle17 runServer
+```
+
+客户端和独立服务端分别在两个终端启动，工作目录为 `run/client` 和 `run/server`。首次运行需联网，首次启动服务端前需自行阅读并接受 [Minecraft EULA](https://www.minecraft.net/eula)。本机离线联调时，在 `run/server/server.properties` 同时设置 `server-ip=127.0.0.1` 和 `online-mode=false`，重启生效。配置文件不入库，新环境需单独设置。离线模式不验证账号，请勿对外开放或转发端口。在服务端控制台输入 `stop` 正常停服。
+
+Windows 在 JDK 17 环境用 `gradlew.bat` 替代脚本。发布时只取根目录 `build/libs` 下的模组 JAR，engine 子工程无需额外安装。
+
+### 阶段 6 的 Windows 试玩
+
+采用 SMB 方案 B。Mac 维护源码、素材、测试、文档和 Git。Windows 在本机副本编译运行并记录试玩问题。两台电脑可使用不同的 Codex 会话。日常试玩无需提交或推送。阶段 6 第一次看样稿，第二次按[整局试玩清单](../assets/color_cards/PLAYTEST.md#windows-整局试玩)验证一局和原桌重开，阶段 7 再接入实际整合包。
+
+**Mac 发布**
+
+1. 仅在可信局域网使用。Mac 上的 `.local/PekoraPlay/` 是专用文件共享目录，SMB 名称为 `PekoraPlay`，只读、禁访客、要求加密。用 `/usr/sbin/sharing -l` 核对路径和权限。在「系统设置 → 通用 → 共享 → 文件共享」查看地址及「选项」里的 Windows 文件共享账户。账户密码只在系统界面输入。关闭或迁移时只移除本项目共享，勿影响其他共享。
+2. 核对要分享的工作区改动，运行相关测试。工程根目录执行 `./scripts/lan/publish`，记下输出的 12 位版本号。同步由 Mac 主动发布触发，后续本地编辑不会自动改变已发布版本。工程同步使用共享根目录的 `Sync.cmd`、`Sync.java`、`snapshot.zip` 和 `latest.txt`。候选 JAR 单独放在 `Candidates/`。
+3. 快照收录当前源码、运行资源、文档、构建文件和必要脚本，含符合路径与类型清单的未提交文件。新资源扩展名要核对 `scripts/lan/publish`。不传 Git 历史、本机配置、构建缓存、运行目录、测试世界、凭据和试听目录。首次发布及脚本修改后可在 JDK 17 环境用 `python3 scripts/lan/test_sync.py` 做隔离检查。
+
+**Windows 首次使用**
+
+1. 使用 JDK 17，在准备运行脚本的环境核对 `java -version` 和 `javac -version`。如果有多个版本，可在单独的命令提示符窗口用 `set "JAVA_HOME=实际的 JDK 17 安装目录"` 并从同一窗口启动脚本。两份脚本均优先使用该变量。首次下载 Forge 和 Gradle 依赖需要联网。
+2. Mac 在线时在资源管理器地址栏输入 `\\Mac的局域网IP\PekoraPlay`。用被允许访问该目录的 Mac 账户登录。只从自己的可信共享运行 `Sync.cmd`。脚本校验 SHA-256，显示 `Ready` 和版本号后打开本地 `%LOCALAPPDATA%\PekoraPlay\game_plat`。无需克隆仓库。不要把此路径指向已有的开发项目。
+3. 运行本地 `Play.cmd`。选 1 启动普通客户端，选 2 构建并启动独立服与双客户端。首次运行若缺少本机 EULA 文件，阅读 [Minecraft EULA](https://www.minecraft.net/eula) 后自行选择。服端出现 `Done` 后在启动窗口按键打开 TableA，进入世界再按键打开 TableB。新建客户端选项默认为简体中文，已有选项按[语言说明](#开发客户端语言)核对。
+4. 结束时退出客户端，在测试服控制台输入 `stop`，等保存结束。发送版本号、复现步骤和截图给 Mac 端。可用 `type .pekora-version` 查看版本，首行前 12 位应与发布时一致。不同操作系统无需共享聊天记录。
+
+**本地牌面预览**　选 2 进入世界后，开局前在聊天栏输入 `/pekora_sample`。点选查看暖金边，Esc 关闭。用 `/pekora_sample 36` 和 `/pekora_sample 60` 观察重叠和分页，后者可查看全部 60 种基础牌面。预览只在本地双端开发模式启用，正常发行包不含此命令。见[对照与反馈步骤](../assets/color_cards/PLAYTEST.md)。
+
+**之后更新**　退出本地游戏、服务端及构建后再运行共享中的 `Sync.cmd`。相同版本可直接重开本地 `Play.cmd`。存档、语言设置、EULA、日志和 Gradle 缓存均留在本机。检测到源码改动、非托管目录或损坏的快照会停止，请保留现场并检查提示。此脚本不提供运行中的资源热更新。
+
+### 阶段 7 的候选 JAR 交付
+
+**Windows 接收**　打开之前连接的 `PekoraPlay` 共享，进入 `Candidates`，双击 `Receive.cmd`。使用已装的 JDK 17 和 Windows PowerShell，不需要运行 Gradle 或同步工程。只在确认来自自己 Mac 的共享中运行。
+
+1. 首次成功显示 `Received` 和本地文件位置，相同版本再次运行显示 `Already verified`。两次都核对 `Get-FileHash` 与 Mac 报告的 64 位 SHA-256，字母大小写可不同。通过终端调用时加 `/quiet` 可跳过暂停，退出码应为 0。
+2. 候选文件存入 `%LOCALAPPDATA%\PekoraPlay\phase7\received\<完整 SHA-256>\`，由该目录上一级的 `latest.txt` 标记最近成功版本。同名不同内容分目录保留。接收只建立[测试位置](../compatibility/stage7.md)并核验文件，不运行游戏，不写入任何 `mods/`。
+3. 失败时查看提示并保留原文件。共享更新中可稍后重试。若已有文件损坏，先确认并移走对应的损坏版本目录，再重新接收。只使用成功核验且与 Mac 报告一致的文件。
+
+**Mac 交付**　先按[素材与发布检查](assets.md#田园素材制作与管理)完成 JDK 17 干净构建、全量测试及 JAR 校验。检查当前提交和未提交差异，确认现有 `PekoraPlay` 共享路径、加密、只读及禁访客设置。在项目根目录运行以下交付脚本。
+
+```sh
+python3 -B scripts/lan/candidate/publish.py
+```
+
+脚本复核根工程 JAR，先写入完整版本目录，再更新 `Candidates/latest.txt`。同一内容重复交付保留首次来源。`artifact.properties` 记录文件名、大小、校验值、Git 提交、构建输入及工作区修改状态。候选 JAR 不包含接收程序。发给 Windows 的校验值以本次脚本输出为准。
+
+修改交付工具后，在 JDK 17 终端运行 `python3 -B -m unittest discover -s scripts/lan/candidate -v` 和 `python3 -B scripts/lan/test_sync.py`。两套用例均使用临时目录，真实 Windows 的 SMB 与 PowerShell 结果需单独记录。
+
+**手动排查**　在本地副本的三个 PowerShell 终端使用 JDK 17，按[本机双人联机测试](#本机双人联机测试)的顺序执行下列命令。
+
+```powershell
+.\gradlew.bat -Ppair=server runServer
+.\gradlew.bat -Ppair=a runClient
+.\gradlew.bat -Ppair=b runClient
+```
+
+测试服固定在 Windows 本机的 `127.0.0.1:25566`。局域网仅供文件传输，不开放离线服端口。试玩副本不额外安装模组 JAR。
+
+### 开发客户端语言
+
+项目试玩使用简体中文。普通开发、固定试玩、自动化和双人客户端分别读取 `run/client`、`run/play`、`run/automation`、`run/pair/a`、`run/pair/b` 下的 `options.txt`。本机配置不入库。新环境可在游戏的「选项 → 语言」中选择简体中文，或在关闭客户端后将对应文件的语言行设为 `lang:zh_cn`。发布模组跟随玩家的语言设置。
+
+### 本机双人联机测试
+
+先完成普通开发环境的依赖下载。在 Cursor 中依次运行「双人测试服（仅本机）」「双人测试客户端 A」「双人测试客户端 B」，或在三个终端分别运行：
+
+```sh
+./scripts/gradle17 --offline -Ppair=server runServer
+./scripts/gradle17 --offline -Ppair=a runClient
+./scripts/gradle17 --offline -Ppair=b runClient
+```
+
+等服务端显示 `Done` 再启动客户端，A 进入世界后再开 B。客户端以 `TableA`、`TableB` 自动连接 `127.0.0.1:25566`。双人测试客户端会在连接界面第 60 个游戏刻检查本机登录状态。若仍在握手且收包统计为零，会在原连接上请求读取一次，不自动重连。辅助类位于 `src/pair/java`，只随 `-Ppair` 编译，不打入发布包。若仍超时，确认服务端在运行后可手动直连同一地址。在服务端输入 `list` 应同时看到两人。结束时分别退出客户端，并在服务端输入 `stop`。每个角色只开一个实例，不能与 `-Pplay` 或 `-Pautomation` 混用。
+
+三个目录分别为 `run/pair/server`、`run/pair/a`、`run/pair/b`。首次启动测试服时，若本项目 `run/server/eula.txt` 已由本人接受，则复用该文件的副本；否则需自行阅读并确认。测试服使用独立的创造模式世界和本地开发身份，不验证正版账号，仅允许在本机使用，不要对外开放或转发端口。普通开发服和固定试玩世界不使用这套配置。
+
+### 固定试玩与热更新
+
+在 Cursor 的「终端 → 运行任务」中选择下表中的任务。已有的「启动开发客户端」仍打开普通开发目录。新任务默认离线，首次在新机器上使用前先完成普通客户端的依赖下载。
+
+| Pekora Game Plat 任务 | 终端命令 | 用途 |
+| --- | --- | --- |
+| 固定试玩（资源热更新） | `./scripts/gradle17 --offline -Pplay runClient` | 日常试玩，进入 `run/play/saves/Playground` |
+| 固定试玩（允许附加调试） | `./scripts/gradle17 --offline -Pplay -PdebugPlay runClient` | 同一份试玩世界，额外开启本机 Java 调试 |
+| 隔离测试客户端 | `./scripts/gradle17 --offline -Pautomation runClient` | 使用 `run/automation/saves/Automation`，自动化脚本另行指定 |
+
+两个试玩任务二选一。启动后保留游戏窗口和运行任务的终端。切回 Cursor 时，单人世界可能自动暂停，回到游戏继续即可。要重启时先保存退出，再关闭客户端。运行目录不进 Git。若目标世界不存在，会进入菜单，可在相应目录创建同名创造世界。
+
+- **模型、贴图和语言**　试玩启动时将资源目录链接到 `src/main/resources/assets`。保存后在游戏中按 **F3 + T**，Mac 可能要按 **fn + F3 + T**。无需再运行 Gradle。原版资源重载会短暂显示加载画面。
+- **数据包**　当 `src/main/resources/data` 已存在于启动时，试玩端也会链接它。有权限时可用 `/reload` 刷新配方等数据。首次新增整个资源根目录需重启。使用符号链接的平台需要创建链接的权限。
+- **Java 方法体**　用「允许附加调试」启动，再在 Cursor「运行和调试」选择「Pekora Game Plat · 附加到试玩客户端」。保存且编译通过后用 Java 调试器的 Hot Code Replace 操作应用修改。仅调试模式监听 `127.0.0.1:5005`。普通构建不会自动替换已加载的类。
+- **必须重启的情形**　新增字段或方法、变更注册、依赖、启动参数或初始化时缓存的状态。调试器拒绝替换或效果不符时也要重启。试玩端启动时复制编译结果，隔离测试端使用独立的存档、配置与日志。
+
+### 构建产物
+
+| 项目 | 当前值 |
+| --- | --- |
+| 版本 | Minecraft 1.20.1 · Forge 47.4.28 · Gradle 8.8 · ForgeGradle 6.0.42 · JDK 17 |
+| 产物 | `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` |
+
+在 Mac 上可用 `shasum -a 256 build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` 核对本次构建与测试服使用的文件是否一致。
+
+### 常见问题
+
+- 构建报 `NoSuchFileException` 并指向一个已不存在的 Gradle 目录：说明连上了旧的 Gradle 守护进程。运行 `./scripts/gradle17 --stop` 后重试。
+- 首次运行报 `zip END header not found` 或网络超时：通常是下载中断造成的，重试一次即可。

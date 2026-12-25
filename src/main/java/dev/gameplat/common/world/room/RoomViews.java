@@ -8,6 +8,8 @@ import dev.gameplat.common.world.seat.ChairInteraction;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableSeats;
+import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -57,6 +59,7 @@ public final class RoomViews {
             if (!(player.getVehicle() instanceof SeatEntity seat) || !seat.belongsTo(table)
                     || seat.getFirstPassenger() != player) return;
         } else {
+            if (!WatchTarget.supportsSpectators(table.game())) return;
             stopWatching(player);
             if (action == WatchTarget.Action.STOP) return;
             WATCHING.put(player, new Watch(new WeakReference<>(table), target));
@@ -117,7 +120,8 @@ public final class RoomViews {
     public static void handleStart(ServerPlayer player, StartRequest request) {
         if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)) return;
         var table = seat.table();
-        if (table == null || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()
+        if (table == null || !ColorCards.GAME.equals(table.game())
+                || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()
                 || !table.tableId().equals(request.tableId())) return;
         // 从实际乘坐重新投影，校验本桌全部物理席位，不能只按旧视图里的房主身份放行。
         var view = current(player);
@@ -180,6 +184,14 @@ public final class RoomViews {
         return watch != null && watch.target().round().isPresent();
     }
 
+    // 房间可以准备，直到对应会话接入前都不签发开局序号。
+    static RoomView.Action hostAction(GameDefinition game, GameRoom room, UUID player) {
+        if (!ColorCards.GAME.equals(game) || room.checkStart(player) != GameRoom.StartCheck.ALLOWED) {
+            return RoomView.Action.NONE;
+        }
+        return room.startAccepted() ? RoomView.Action.START_ACCEPTED : RoomView.Action.START;
+    }
+
     public static Optional<RoomView> current(ServerPlayer player) {
         var resolved = subscribedTable(player);
         if (resolved.isEmpty()) return Optional.empty();
@@ -210,9 +222,7 @@ public final class RoomViews {
             if (rider == player) {
                 seated = true;
                 if (!host) action = ready ? RoomView.Action.CANCEL_READY : RoomView.Action.READY;
-                else if (room.checkStart(id) == GameRoom.StartCheck.ALLOWED) {
-                    action = room.startAccepted() ? RoomView.Action.START_ACCEPTED : RoomView.Action.START;
-                }
+                else action = hostAction(table.game(), room, id);
             }
         }
         if (player.isPassenger() && !seated) return Optional.empty();

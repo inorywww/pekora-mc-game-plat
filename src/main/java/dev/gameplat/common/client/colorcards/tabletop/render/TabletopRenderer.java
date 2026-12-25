@@ -12,6 +12,7 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -35,7 +36,8 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
     public void render(TableBlockEntity table, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
         var level = table.getLevel();
-        if (level == null || table.isRemoved()) return;
+        // 同址换成另一种桌子时，旧桌面的移除包可能还在路上。
+        if (level == null || table.isRemoved() || !ColorCards.GAME.equals(table.game())) return;
         var cached = ClientTabletops.sceneAt(level.dimension().location(), table.getBlockPos());
         if (cached.isEmpty()) return;
 

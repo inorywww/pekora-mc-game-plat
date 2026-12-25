@@ -4,13 +4,17 @@ import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiIcon;
-import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.client.ui.UiMotion;
+import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.network.RoomView;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
+import javax.annotation.Nullable;
 
 import static dev.gameplat.common.client.room.RoomPanelLayout.BUTTON_HEIGHT;
 import static dev.gameplat.common.client.room.RoomPanelLayout.PADDING;
@@ -21,12 +25,21 @@ public final class RoomPanel {
 
     private RoomPanel() {}
 
+    static MutableComponent title(RoomView room) {
+        return Component.translatable("game.pekora_game_plat." + room.game().value());
+    }
+
+    static Component count(RoomView room) {
+        return Component.translatable("gui.pekora_game_plat.room.count", room.members().size(), room.capacity());
+    }
+
+    static boolean hasLeaderboard(RoomView room) {
+        return room.game().equals(ColorCards.GAME.id());
+    }
+
     public static void drawReadyHint(GuiGraphics g, RoomView room) {
         var font = Minecraft.getInstance().font;
-        var text = Component.translatable("game.pekora_game_plat." + room.game().value())
-                .append(" · ").append(Component.translatable("gui.pekora_game_plat.room.count",
-                        room.members().size(), room.capacity()))
-                .append(" · ").append(label("ready"));
+        var text = title(room).append(" · ").append(count(room)).append(" · ").append(label("ready"));
         UiFrame.COCOA.draw(g, PADDING, PADDING, font.width(text) + 12, font.lineHeight + 10);
         g.drawString(font, text, PADDING + 6, PADDING + 5, UiText.CREAM, false);
     }
@@ -38,7 +51,7 @@ public final class RoomPanel {
     private static void drawPanel(GuiGraphics g, RoomView room, int mouseX, int mouseY) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !room.dimension().equals(mc.player.level().dimension().location())) return;
-        var box = RoomPanelLayout.fit(g.guiWidth(), g.guiHeight(), room.capacity());
+        var box = RoomPanelLayout.fit(g.guiWidth(), g.guiHeight());
         g.pose().pushPose();
         g.pose().scale(box.scale(), box.scale(), 1);
         drawContents(mc, g, room, box, box.onButton(mouseX, mouseY));
@@ -47,7 +60,7 @@ public final class RoomPanel {
             var hint = label("collapse");
             g.drawString(mc.font, hint, box.right() - mc.font.width(hint) - 2, box.bottom() + 4, UiText.CREAM);
         }
-        if (room.game().equals(dev.gameplat.engine.games.colorcards.rules.ColorCards.GAME.id())) {
+        if (hasLeaderboard(room)) {
             LeaderboardPanel.drawOpen(g, mc.font, box, box.onLeaderboard(mouseX, mouseY));
         }
         g.pose().popPose();
@@ -57,9 +70,8 @@ public final class RoomPanel {
         int x = box.left(), y = box.top(), right = box.right();
         UiFrame.LINEN.draw(g, x, y, box.width(), box.bottom() - y);
         UiFrame.stitches(g, x, y + 6, box.width());
-        UiText.title(g, mc.font, Component.translatable("game.pekora_game_plat." + room.game().value()),
-                x, y + 11, box.width());
-        var count = Component.translatable("gui.pekora_game_plat.room.count", room.members().size(), room.capacity());
+        UiText.title(g, mc.font, title(room), x, y + 11, box.width());
+        var count = count(room);
         int countX = right - PADDING - mc.font.width(count);
         var rules = UiText.fit(mc.font, label("rules").getString(), countX - x - PADDING - 3);
         g.drawString(mc.font, rules, x + PADDING, y + 26, UiText.MUTED, false);
@@ -67,18 +79,15 @@ public final class RoomPanel {
 
         boolean host = false;
         for (int i = 0; i < box.rows(); i++) {
-            RoomView.Member occupant = null;
-            for (var member : room.members()) {
-                if (member.chairIndex() == i) occupant = member;
-            }
+            var occupant = occupant(room, i);
             int row = box.rowTop(i);
             g.fill(x + PADDING, row, right - PADDING, row + 1, LINE);
             int middle = row + box.rowHeight() / 2;
             if (occupant == null) {
-                boolean placed = (room.chairMask() & (1 << i)) != 0;
+                String key = emptySeatKey(room, i);
                 g.fill(x + PADDING, middle - 6, x + PADDING + 12, middle + 6, 0x1F794628);
-                g.drawString(mc.font, placed ? "+" : "-", x + PADDING + 3, middle - 4, UiText.MUTED, false);
-                g.drawString(mc.font, label(placed ? "empty" : "missing"), x + PADDING + 17, middle - 4, UiText.MUTED, false);
+                g.drawString(mc.font, key.equals("empty") ? "+" : "-", x + PADDING + 3, middle - 4, UiText.MUTED, false);
+                g.drawString(mc.font, label(key), x + PADDING + 17, middle - 4, UiText.MUTED, false);
             } else {
                 boolean self = occupant.playerId().equals(mc.player.getUUID());
                 host |= self && occupant.host();
@@ -86,7 +95,20 @@ public final class RoomPanel {
             }
         }
         g.fill(x + PADDING, box.rowTop(box.rows()), right - PADDING, box.rowTop(box.rows()) + 1, LINE);
-        drawAction(mc.font, g, box, room.action(), host, hovered);
+        drawAction(mc.font, g, box, room, host, hovered);
+    }
+
+    @Nullable
+    static RoomView.Member occupant(RoomView room, int index) {
+        for (var member : room.members()) {
+            if (member.chairIndex() == index) return member;
+        }
+        return null;
+    }
+
+    static String emptySeatKey(RoomView room, int index) {
+        if ((room.chairMask() & (1 << index)) == 0) return "missing";
+        return room.members().size() >= room.capacity() ? "swap_only" : "empty";
     }
 
     private static void drawMember(Minecraft mc, GuiGraphics g, RoomPanelLayout box, int middle,
@@ -121,15 +143,26 @@ public final class RoomPanel {
         };
     }
 
-    private static void drawAction(Font font, GuiGraphics g, RoomPanelLayout box, RoomView.Action action, boolean host,
-                                   boolean hovered) {
-        String key = switch (action) {
+    static String actionKey(RoomView room, boolean host) {
+        return switch (room.action()) {
             case READY -> "prepare";
             case CANCEL_READY -> "cancel";
             case START -> "start";
             case START_ACCEPTED -> "start_accepted";
-            case NONE -> host ? "wait_players" : "watching";
+            case NONE -> {
+                if (!host) yield "watching";
+                // 满员且准备齐全，服务端仍未开放开局时，不再提示房主等待其他人。
+                boolean ready = room.members().size() == room.capacity()
+                        && room.members().stream().allMatch(m -> m.host() || m.ready());
+                yield ready ? "unavailable" : "wait_players";
+            }
         };
+    }
+
+    private static void drawAction(Font font, GuiGraphics g, RoomPanelLayout box, RoomView room, boolean host,
+                                   boolean hovered) {
+        var action = room.action();
+        String key = actionKey(room, host);
         int top = box.buttonTop();
         int left = box.left() + PADDING, right = box.right() - PADDING;
         var style = action == RoomView.Action.CANCEL_READY ? UiButton.SECONDARY : UiButton.PRIMARY;

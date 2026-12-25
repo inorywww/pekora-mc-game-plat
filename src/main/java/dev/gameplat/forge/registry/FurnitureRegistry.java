@@ -6,7 +6,9 @@ import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableItem;
 import dev.gameplat.common.world.table.TableSpaceBlock;
+import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
@@ -33,8 +35,8 @@ public final class FurnitureRegistry {
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, GamePlat.MOD_ID);
 
-    private static final RegistryObject<TableBlock> COLOR_CARDS_TABLE = BLOCKS.register("color_cards_table",
-            () -> new TableBlock(tableProperties(), FurnitureRegistry::createTableEntity, RoomViews::inspect));
+    private static final RegistryObject<TableBlock> COLOR_CARDS_TABLE = registerTable(ColorCards.GAME);
+    private static final RegistryObject<TableBlock> DOUDIZHU_TABLE = registerTable(Doudizhu.GAME);
     private static final RegistryObject<GameChairBlock> GAME_CHAIR = BLOCKS.register("game_chair",
             () -> new GameChairBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).noOcclusion(),
                     SeatRegistry.SEAT, RoomViews::sit));
@@ -44,10 +46,18 @@ public final class FurnitureRegistry {
 
     public static final RegistryObject<BlockEntityType<TableBlockEntity>> TABLE_ENTITY =
             BLOCK_ENTITIES.register("table", () -> BlockEntityType.Builder
-                    .of(FurnitureRegistry::createTableEntity, COLOR_CARDS_TABLE.get()).build(null));
+                    .of(FurnitureRegistry::createTableEntity, COLOR_CARDS_TABLE.get(), DOUDIZHU_TABLE.get()).build(null));
+
+    private static RegistryObject<TableBlock> registerTable(GameDefinition game) {
+        String id = game.id().value() + "_table";
+        var table = BLOCKS.register(id,
+                () -> new TableBlock(tableProperties(), game, FurnitureRegistry::createTableEntity, RoomViews::inspect));
+        ITEMS.register(id, () -> new TableItem(table.get(), TABLE_SPACE.get(), new Item.Properties()));
+        return table;
+    }
 
     private static TableBlockEntity createTableEntity(BlockPos pos, BlockState state) {
-        return new TableBlockEntity(TABLE_ENTITY.get(), pos, state, ColorCards.GAME);
+        return new TableBlockEntity(TABLE_ENTITY.get(), pos, state);
     }
 
     private static BlockBehaviour.Properties tableProperties() {
@@ -55,8 +65,6 @@ public final class FurnitureRegistry {
     }
 
     public static void register(IEventBus bus) {
-        ITEMS.register(COLOR_CARDS_TABLE.getId().getPath(),
-                () -> new TableItem(COLOR_CARDS_TABLE.get(), TABLE_SPACE.get(), new Item.Properties()));
         ITEMS.register(GAME_CHAIR.getId().getPath(), () -> new BlockItem(GAME_CHAIR.get(), new Item.Properties()));
         BLOCKS.register(bus);
         ITEMS.register(bus);
@@ -67,6 +75,7 @@ public final class FurnitureRegistry {
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(COLOR_CARDS_TABLE.get());
+            event.accept(DOUDIZHU_TABLE.get());
             event.accept(GAME_CHAIR.get());
         }
     }

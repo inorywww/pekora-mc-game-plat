@@ -59,7 +59,7 @@ public class ClientRoomTest {
     @Test
     public void leaderboardFitsSmallWindowAndScaledHitAreasStaySeparate() {
         for (int[] size : new int[][]{{320, 240}, {854, 480}, {1920, 1080}}) {
-            var room = RoomPanelLayout.fit(size[0], size[1], 4);
+            var room = RoomPanelLayout.fit(size[0], size[1]);
             int x = (room.left() + 10) * room.scale();
             int y = (room.top() - 12) * room.scale();
             assertTrue(y > 0);
@@ -184,7 +184,7 @@ public class ClientRoomTest {
     @Test
     public void scaledHitBoxMatchesButtonAndExcludesEdges() {
         for (int width : List.of(320, 854, 1920, 2560)) {
-            var box = RoomPanelLayout.fit(width, width * 3 / 4, 4);
+            var box = RoomPanelLayout.fit(width, width * 3 / 4);
             int left = (box.left() + RoomPanelLayout.PADDING) * box.scale();
             int top = box.buttonTop() * box.scale();
             int right = (box.right() - RoomPanelLayout.PADDING) * box.scale();

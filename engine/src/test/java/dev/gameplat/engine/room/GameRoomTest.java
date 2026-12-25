@@ -1,8 +1,9 @@
 package dev.gameplat.engine.room;
 
+import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import org.junit.Test;
 
 import java.util.List;
@@ -100,6 +101,35 @@ public class GameRoomTest {
         assertEquals(JOINED, room.join(B, 1));
         assertEquals(B, room.host().orElseThrow());
         assertEquals(0, room.members().get(0).seatId());
+    }
+
+    @Test
+    public void doudizhuFullRoomAllowsChairChangesButNeverAFourthMember() {
+        var lobby = new GameRoom(Doudizhu.GAME, 4);
+        assertEquals(JOINED, lobby.join(A, 3));
+        assertEquals(JOINED, lobby.join(B, 0));
+        assertFalse(lobby.setReady(A, true));
+        assertTrue(lobby.setReady(B, true));
+        assertEquals(GameRoom.StartCheck.INVALID_PLAYER_COUNT, lobby.checkStart(A));
+        assertEquals(JOINED, lobby.join(C, 1));
+        assertEquals(GameRoom.StartCheck.WAITING_FOR_PLAYERS, lobby.checkStart(A));
+        assertTrue(lobby.setReady(C, true));
+        assertEquals(GameRoom.StartCheck.ALLOWED, lobby.checkStart(A));
+        long revision = lobby.startRevision();
+        assertEquals(FULL, lobby.join(new UUID(0, 4), 2));
+        assertEquals(revision, lobby.startRevision());
+
+        assertTrue(lobby.changeChair(B, 2));
+        assertTrue(lobby.changeChair(A, 0));
+        assertEquals(List.of(new GameRoom.Member(A, 0, 0), new GameRoom.Member(B, 2, 1),
+                new GameRoom.Member(C, 1, 2)), lobby.members());
+        assertFalse(lobby.requestStart(A, revision));
+        assertEquals(GameRoom.StartCheck.ALLOWED, lobby.checkStart(A));
+        assertTrue(lobby.leave(A));
+        assertEquals(B, lobby.host().orElseThrow());
+        assertFalse(lobby.isReady(B));
+        assertTrue(lobby.isReady(C));
+        assertEquals(GameRoom.StartCheck.INVALID_PLAYER_COUNT, lobby.checkStart(B));
     }
 
     @Test

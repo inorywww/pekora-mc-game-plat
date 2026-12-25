@@ -5,6 +5,7 @@ import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.table.TableBlock;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,7 +22,9 @@ record TableAim(float yaw, float pitch) {
                 || !level.dimension().location().equals(snapshot.dimension())
                 || !level.getChunkSource().hasChunk(snapshot.center().getX() >> 4, snapshot.center().getZ() >> 4)) return Optional.empty();
         var state = level.getBlockState(snapshot.center());
-        if (!(state.getBlock() instanceof TableBlock)) return Optional.empty();
+        if (!(state.getBlock() instanceof TableBlock table) || !ColorCards.GAME.equals(table.game())) {
+            return Optional.empty();
+        }
         return ClientTabletops.at(snapshot.dimension(), snapshot.center())
                 .filter(t -> t.tableId().equals(snapshot.tableId()) && t.roundId().equals(snapshot.roundId()))
                 .map(t -> top(snapshot.center(), state.getValue(TableBlock.FACING), t.piles().discardSize()));

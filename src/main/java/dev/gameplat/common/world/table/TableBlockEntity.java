@@ -38,14 +38,15 @@ public final class TableBlockEntity extends BlockEntity {
     private UUID tableId;
     private final GameDefinition game;
     private GameRoom room;
-    private final TableMatchStorage storage = new TableMatchStorage();
+    private final TableMatchStorage storage;
     private final Set<TableMount> occupied = new HashSet<>();
     @Nullable private UUID matchHostId;
 
-    public TableBlockEntity(BlockEntityType<TableBlockEntity> type, BlockPos pos, BlockState state,
-                            GameDefinition game) {
+    public TableBlockEntity(BlockEntityType<TableBlockEntity> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
-        this.game = game;
+        // 新放置与区块重载共用同一实体类型，玩法只由桌心方块决定。
+        this.game = ((TableBlock) state.getBlock()).game();
+        this.storage = new TableMatchStorage(game.id());
     }
 
     @Override

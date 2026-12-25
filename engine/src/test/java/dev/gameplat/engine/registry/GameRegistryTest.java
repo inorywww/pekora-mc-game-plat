@@ -2,6 +2,7 @@ package dev.gameplat.engine.registry;
 
 import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.GameId;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
@@ -37,8 +38,9 @@ public class GameRegistryTest {
     }
 
     @Test
-    public void fixedPlayerCountsAreIndependentOfColorCards() {
-        GameDefinition game = new GameDefinition(new GameId("fixed"), 3, 3);
+    public void doudizhuRequiresExactlyThreePlayers() {
+        GameDefinition game = BuiltInGames.REGISTRY.find(new GameId("doudizhu")).orElseThrow();
+        assertSame(Doudizhu.GAME, game);
         assertFalse(game.supportsPlayerCount(2));
         assertTrue(game.supportsPlayerCount(3));
         assertFalse(game.supportsPlayerCount(4));
