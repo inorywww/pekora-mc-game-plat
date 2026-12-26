@@ -6,7 +6,7 @@
 
 [PROGRESS.md](PROGRESS.md) 记录实际进度和验收结果。本计划按相同编号列出执行步骤。按[分组约定](AGENTS.md#按组开发)默认一次一个功能组，未分组时一次一项，用户指定范围优先。组内针对性验证，组末统一回归、审查和更新[看板](TASKS.md)。对应任务及验收通过后才勾选父项，整阶段验收通过后再勾选进度表。产品决定见 [讨论清单](DISCUSSIONS.md)，技术边界见 [工程架构](docs/common/architecture.md)，操作体验见 [玩法设计](docs/common/gameplay.md)。各阶段在参考项目 MChjong 中可借鉴的代码见 [MChjong 可借鉴代码索引](docs/common/mchjong.md)，仅供借鉴，是否采用自行判断，拿不准时询问用户。
 
-四色牌转入维护，阶段 7 按[朋友自用验收](docs/compatibility/plan.md#朋友自用验收)独立推进。2026-12-26 [斗地主六组计划](docs/games/doudizhu/plan.md#开发与验收) 25/25 项通过，[8-R 四组优化](docs/games/doudizhu/feedback.md)单独计数。[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)已归档。[两款游戏计时专项](#两款游戏计时专项)待玩家体验反馈。[阶段 9 设计](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)已确认，[六组开发与验收](docs/common/ai_plan.md)尚未开始。
+四色牌转入维护，阶段 7 按[朋友自用验收](docs/compatibility/plan.md#朋友自用验收)独立推进。2026-12-26 [斗地主六组计划](docs/games/doudizhu/plan.md#开发与验收) 25/25 项通过，[8-R 四组优化](docs/games/doudizhu/feedback.md)单独计数。[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)已归档。[两款游戏计时专项](#两款游戏计时专项)已通过玩家验收。[阶段 9 设计](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)已确认，[六组开发与验收](docs/common/ai_plan.md)尚未开始。
 
 ## 如何安排工作
 
@@ -34,17 +34,17 @@
 
 ## 四色牌转盘专项
 
-2026-12-26 · [玩法 7/7、动画 2/2 已确认](docs/games/color_cards/decisions.md#转盘与汽水)。[三组详细任务](docs/games/color_cards/plans/wheel.md)自动验收 21/21 项，总计 21/22 项，玩家验收暂缓。W 独立计数。新开局与原桌重开使用转盘，旧局保留护盾。
+2026-12-26 · [玩法 7/7、动画 2/2 已确认](docs/games/color_cards/decisions.md#转盘与汽水)。[三组详细任务](docs/games/color_cards/plans/wheel.md)自动验收 21/21 项，总计 22/22 项，玩家验收通过。W 独立计数。新开局与原桌重开使用转盘，旧局保留护盾。
 
 - [x] W1 [规则与存档](docs/games/color_cards/history/wheel.md#第一组--规则与存档)（W-01～08）。区分两版护盾旧局和转盘新局，验证八个落点、末牌直接胜、3.5 秒转盘与后续 2 秒汽水，重载不重复发牌。
 - [x] W2 [联机与客户端表现](docs/games/color_cards/history/wheel.md#第二组--联机与客户端表现)（W-09～17）。按席位分批同步，切换新开局入口，完成操作权限、转盘牌面、旁观同步、桌面动画、手牌与音效。
-- [ ] W3 [综合回归和独立服联调](docs/games/color_cards/history/wheel.md#第三组--自动回归与独立服)（W-18～21）通过，W-22 同一构建的玩家整局验收暂缓。
+- [x] W3 [综合回归和独立服联调](docs/games/color_cards/history/wheel.md#第三组--自动回归与独立服)（W-18～21）通过，[W-22 玩家验收通过](docs/games/color_cards/history/wheel.md#玩家最终验收)。
 
 ## 两款游戏计时专项
 
 2026-12-26 · [五项设计](DISCUSSIONS.md#两款游戏的自动过牌)已确认，[共同规则](docs/common/gameplay.md#自动操作与公开展示)为验收依据。以下四组按 T1、T2 规则，T3 交互，T4 恢复与联机验收推进，独立于四色牌实服反馈、斗地主阶段 8 和阶段 9 的验收计数。保留原有真人决策时限与默认动作。
 
-**验收 7/8 项。** 四组代码与[自动回归、独立服联调](docs/common/verification.md#两款游戏计时专项)已完成。T4.2 仅待玩家反馈，试玩时对比点按钮立即执行和等满 3 秒自动执行，以及连续过牌和下一次操作的衔接。
+**验收 8/8 项。** 四组均已通过[自动回归、独立服联调和玩家验收](docs/common/verification.md#两款游戏计时专项)。
 
 ### T1 斗地主
 
@@ -64,7 +64,7 @@
 ### T4 恢复与联机验收
 
 - [x] T4.1 覆盖到期前后、点击与到期同刻、旧请求、断线、归位、换人、暂停、读档与拆桌。剩余时间续计，旧请求失效，不重复执行或结算。用旧存档副本核对两款游戏的过渡和已处理事件。
-- [ ] T4.2 两款游戏分别回归并在独立服用实际客户端复验。对照本人和对手视角，核对实际按钮、提前点击、连续无解、正常倒计时、整局与重开，记录玩家对等待及动画节奏的反馈。AI 接入后的交叉验证归[阶段 9](docs/games/roadmap.md#阶段-9--内置-ai-与车万女仆)。
+- [x] T4.2 两款游戏分别回归并在独立服用实际客户端复验。对照本人和对手视角，核对实际按钮、提前点击、连续无解、正常倒计时、整局与重开，记录玩家对等待及动画节奏的反馈。AI 接入后的交叉验证归[阶段 9](docs/games/roadmap.md#阶段-9--内置-ai-与车万女仆)。
 
 ## 阶段收尾
 

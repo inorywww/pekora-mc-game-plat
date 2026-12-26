@@ -5,7 +5,7 @@
 ## 各游戏讨论
 
 - [四色牌](docs/games/color_cards/decisions.md) · 4A 默认规则、阶段 5 交互、阶段 6 美术和实服反馈专项。
-- [x] [四色牌转盘与汽水](docs/games/color_cards/decisions.md#转盘与汽水) · 玩法 7/7、动画 2/2 已确认。四张转盘替换护盾，桌心转盘面向观察者，2 秒后停针发牌并显示结果 1.5 秒，有汽水再单独结算 2 秒。[三组开发计划](docs/games/color_cards/plans/wheel.md)已通过自动回归和独立服联调，玩家验收暂缓。
+- [x] [四色牌转盘与汽水](docs/games/color_cards/decisions.md#转盘与汽水) · 玩法 7/7、动画 2/2 已确认。四张转盘替换护盾，桌心转盘面向观察者，2 秒后停针发牌并显示结果 1.5 秒，有汽水再单独结算 2 秒。[三组开发计划](docs/games/color_cards/plans/wheel.md)已通过自动回归和独立服联调，玩家已确认验收通过。
 - [斗地主](docs/games/doudizhu/README.md) · 8-A～8-F 共 35 项全部确认。取消独立旁观模式，附近玩家仍能看见公开桌面。采用[麦田丰收主题](docs/games/doudizhu/assets.md)，[出牌操作](docs/games/doudizhu/interaction.md#8-e4-操作按钮与过牌)取消整手推荐，保留手动拖选辅助。
 - [x] [斗地主牌桌生存合成](docs/games/doudizhu/rules.md#生存合成) · 四色牌桌配方顶排中央的纸换为小麦，获得小麦解锁，沿用通用桌游椅。
 - [x] [第四次试玩反馈](docs/games/doudizhu/feedback.md#第四次试玩反馈) · 顶部从公开底牌切换至当前出牌，保留 3D 桌心，取消「重选」。

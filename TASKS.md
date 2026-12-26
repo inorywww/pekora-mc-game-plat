@@ -2,25 +2,11 @@
 
 ## 当前步骤与交接
 
-**当前分支**　`feature/doudizhu`，转盘专项基线 `f1477a2`，未合入 `main`。共享候选仍为 `f4212d0cbaa0`，不含后续计时及转盘改动。
-
-**本次范围**　按用户授权延长停针结果、审查转盘专项全部改动并推送当前分支。不分发、不修改面板服。
-
-## 四色牌转盘专项
-
-**转盘陪练**　[专用练习世界](docs/games/color_cards/history/wheel.md#转盘双人陪练) `wheelpractice01` 试玩结束。玩家操作 TableA，反馈转盘体验没什么问题。普通双人服和陪练服均已保存并停止，四个客户端均已退出。W-22 整局验收仍暂缓。
-
-**续接点**　[三组计划](docs/games/color_cards/plans/wheel.md)累计通过 21/22 项。[规则与存档](docs/games/color_cards/history/wheel.md#第一组--规则与存档)、[联机与客户端表现](docs/games/color_cards/history/wheel.md#第二组--联机与客户端表现)、[第三组自动验收与审查](docs/games/color_cards/history/wheel.md#第三组--自动回归与独立服)均完成。仅 W-22 玩家整局验收暂缓，第三组父项保持未勾选。接手先核对 `git status -sb -uall`、`git log -1 --oneline` 和 `git diff HEAD --stat`，含未跟踪文件。
-
-**本组结果**　主 Agent 统筹构建、独立服与驱动、回执修复和集成，分工复查规则存档、同步和渲染。旧局保留版本，新局与重开使用存档 v3，当前四色牌协议 v18 要求两端同步更新。三版各 5 万局策略对照、两款游戏隔离联调、修复后 1,042 项干净回归和 JAR 校验均通过。转盘版模拟平均回合增加 26.4%，未改已确认的牌量和概率。
-
-**当前步骤**　[转盘自适应实测](docs/games/color_cards/history/wheel.md#转盘自适应实测)和[结果展示延长复验](docs/games/color_cards/history/wheel.md#停针结果展示延长)完成。主 Agent 统筹协议、联调、全量审查和集成，分工核对引擎存档、客户端及网络同步。停针后展示 1.5 秒，旋转与两批飞牌速度不变。77 项针对性测试、三端五个场景、独立服重启、1,049 项干净回归及 JAR 校验通过。所有测试实例已关闭。W-22 仍需同一构建整局结算、原桌重开和玩家确认。
+**当前进度**　2026-12-26 玩家确认[转盘 W-22](docs/games/color_cards/history/wheel.md#玩家最终验收)与[计时 T4.2](docs/common/verification.md#两款游戏计时专项)通过，分别为 22/22 项和 8/8 项。转盘及计时代码基线 `e9af604`，四色牌协议 v18、斗地主 v3。共享候选仍为 `f4212d0cbaa0`，不含后续计时和转盘。未改面板服。
 
 ## 阶段 9 内置 AI 与车万女仆
 
 **续接点**　[9-A～9-E](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)设计 5/5 组已确认。[六组开发计划](docs/common/ai_plan.md)尚未开始，验收 0/26 项。收到开发指令后从[第一组](docs/common/ai_plan.md#第一组--公共控制与计时) 9.1.1 区分席位身份、操作者与世界实体，先保住全真人局和旧存档。第一组确定接口，第二组可并行做两款策略，第三组安排首次单人试玩。
-
-**计时专项**　[四组 7/8 项](DEVELOPMENT_PLAN.md#两款游戏计时专项)通过，T4.2 仅待玩家体验节奏反馈。[推送前干净构建与 974 项测试、此前三端和双端联调](docs/common/verification.md#两款游戏计时专项)均通过。复验用 `./scripts/gradle17 --offline clean build --continue`，联机见[隔离联调步骤](docs/common/development.md#两款游戏的自动操作联调)。各端须使用同一份新 JAR。
 
 **上阶段归档**　[斗地主六组计划](docs/games/doudizhu/plan.md#开发与验收) 25/25 项通过。历次试玩、存档位置和验证范围见[阶段 8 记录](docs/games/doudizhu/stage8.md#玩家最终验收)。
 

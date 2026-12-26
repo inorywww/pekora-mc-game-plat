@@ -22,7 +22,7 @@
 
 | 阶段 | 开发计划 | 验收记录 |
 | --- | --- | --- |
-| W | [转盘与汽水](plans/wheel.md) · 3 组 22 项 | [自动回归和独立服联调](history/wheel.md#第三组--自动回归与独立服)通过，累计 21/22 项。W-22 玩家验收暂缓 |
+| W | [转盘与汽水](plans/wheel.md) · 3 组 22 项 | [自动回归和独立服联调](history/wheel.md#第三组--自动回归与独立服)通过，[W-22 玩家验收通过](history/wheel.md#玩家最终验收)，共 22/22 项 |
 | 4 | [牌局引擎、联网、存档与结算](plans/stage-4.md) | [引擎与联机](history/stage-4.md) |
 | 5.0 | [摸牌新规与旧局迁移](plans/stage-5-0.md) | [摸牌与迁移](history/stage-5-0.md) |
 | 5.1 | [立体桌面](plans/stage-5-1.md) | [立体桌面](history/stage-5-1.md) |
