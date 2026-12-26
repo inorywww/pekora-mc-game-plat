@@ -1,5 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
+import dev.gameplat.common.client.computer.ComputerPortrait;
+import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.SettlementBox;
@@ -107,7 +109,15 @@ final class SettlementPanel {
             g.fill(box.portraitX(), middle - 1, box.portraitX() + size, middle + 1, UiText.MUTED);
             name = Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString();
         } else {
-            PlayerPortrait.draw(g, row.result().player(), box.portraitX(), middle - size / 2 - (winner ? winnerJump(elapsed) : 0), size);
+            int y = middle - size / 2 - (winner ? winnerJump(elapsed) : 0);
+            if (row.maid()) {
+                MaidPortrait.draw(g, font, box.portraitX(), y, size);
+                name = MaidPortrait.label(name);
+            } else if (ComputerPortrait.draw(g, name, box.portraitX(), y, size)) {
+                name = ComputerPortrait.settlementLabel(name);
+            } else {
+                PlayerPortrait.draw(g, row.result().player(), box.portraitX(), y, size);
+            }
         }
         int available = box.nameWidth(remainingWidth, outcomeWidth);
         name = UiText.fit(font, name, available);

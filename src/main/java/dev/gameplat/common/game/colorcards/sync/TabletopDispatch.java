@@ -2,6 +2,8 @@ package dev.gameplat.common.game.colorcards.sync;
 
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.WheelStarted;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.WheelStopped;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -13,7 +15,7 @@ public final class TabletopDispatch {
     private final ResourceLocation dimension;
     private final BlockPos center;
     private final ColorCardsSession session;
-    private final List<PublicAction> actions;
+    private List<PublicAction> actions;
     private final boolean opening;
     private ColorCardsTabletop view;
 
@@ -27,7 +29,15 @@ public final class TabletopDispatch {
     }
 
     public void observe(TabletopTracker tracker) {
-        if (view == null) view = session.tabletop();
+        if (view == null) {
+            view = session.tabletop();
+            // 若下次分发前电脑的转盘已全部结算，旧动画没有对应进度，只对齐最新桌面。
+            if (!actions.isEmpty() && view.turn().flatMap(turn -> turn.wheel()).isEmpty()
+                    && actions.stream().flatMap(a -> a.events().stream())
+                    .anyMatch(e -> e instanceof WheelStarted || e instanceof WheelStopped)) {
+                actions = List.of();
+            }
+        }
         tracker.observe(dimension, center, view, actions, opening);
     }
 }

@@ -14,18 +14,20 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** 只占用前台输入，不暂停世界。主动收起和被其他界面替换是两种不同操作。 */
 public final class RoomPanelScreen extends Screen {
-    private final Consumer<RoomView> sendAction;
+    private final BiConsumer<RoomView, Boolean> sendAction;
     private final Runnable stopWatching;
     private java.util.UUID rankingTable;
     private long openedAt = Util.getMillis();
     private final TableInput input = new TableInput();
     private final Consumer<RoomView> requestLeaderboard;
 
-    public RoomPanelScreen(Consumer<RoomView> sendAction, Runnable stopWatching, Consumer<RoomView> requestLeaderboard) {
+    public RoomPanelScreen(BiConsumer<RoomView, Boolean> sendAction, Runnable stopWatching,
+                           Consumer<RoomView> requestLeaderboard) {
         super(Component.empty());
         this.sendAction = sendAction;
         this.stopWatching = stopWatching;
@@ -95,8 +97,10 @@ public final class RoomPanelScreen extends Screen {
                     rankingTable = room.tableId();
                     openedAt = Util.getMillis();
                     requestLeaderboard.accept(room);
+                } else if (box.onFill(x, y)) {
+                    sendAction.accept(room, true);
                 } else if (box.onButton(x, y) && RoomPanel.actionable(room.action())) {
-                    sendAction.accept(room);
+                    sendAction.accept(room, false);
                 }
             });
         }

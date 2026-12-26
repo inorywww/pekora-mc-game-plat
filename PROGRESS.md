@@ -1,6 +1,6 @@
 # Pekora Game Plat 开发进度
 
-更新于 2026-12-26 · 核心设计 7/7 已确认。阶段 1～6 和阶段 8 已通过验收。阶段 7 朋友实测独立推进。两款游戏计时专项和四色牌转盘专项均已通过玩家验收。阶段 9 尚未开发。
+更新于 2026-12-27 · 核心设计 7/7 已确认。阶段 1～6 和阶段 8 已通过验收。阶段 7 朋友实测独立推进。两款游戏计时专项和四色牌转盘专项均已通过玩家验收。阶段 9 已完成第六组自动验证，普通电脑试玩通过，女仆联动已试玩，反馈调整后的两处界面待实机确认。
 
 要按步骤推进某一阶段，请查看 [详细开发计划](DEVELOPMENT_PLAN.md)。两份文档共用阶段编号。
 
@@ -18,9 +18,11 @@
 | 阶段 8 · 试玩优化 | 已通过，4/4 组 | [8-R 专项](docs/games/doudizhu/feedback.md) 12/12 项，[第四次反馈调整](docs/games/doudizhu/feedback.md#第四次试玩反馈) 2/2 项。计数独立于原六组 |
 | 两款游戏计时专项 | 4 组已通过，8/8 项 | [动作按钮与 3 秒进度条](docs/common/gameplay.md#自动操作与公开展示)已通过[推送前 974 项测试和此前独立服联调](docs/common/verification.md#两款游戏计时专项)。[T4.2](DEVELOPMENT_PLAN.md#两款游戏计时专项)玩家确认通过 |
 | 四色牌转盘专项 | 设计 9/9，验收 22/22 项 | [专项计划](docs/games/color_cards/plans/wheel.md)的 [综合回归、独立服联调和审查](docs/games/color_cards/history/wheel.md#第三组--自动回归与独立服)通过。[转盘自适应八组实测](docs/games/color_cards/history/wheel.md#转盘自适应实测)及[1.5 秒停针结果复验](docs/games/color_cards/history/wheel.md#停针结果展示延长)通过。[W-22 玩家确认通过](docs/games/color_cards/history/wheel.md#玩家最终验收) |
-| 阶段 9 · 内置 AI 与车万女仆 | 设计 5/5 组，开发 0/6 组 | [9-A～9-E](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)全部确认，[六组计划](docs/common/ai_plan.md)验收 0/26 项，首项 9.1.1 |
+| 阶段 9 · 内置 AI 与车万女仆 | 设计 5/5 组，开发至第 6/6 组 | [公共控制](docs/common/verification.md#阶段-9-第一组)、[两款策略](docs/common/verification.md#阶段-9-第二组)、[普通电脑开局](docs/common/verification.md#阶段-9-第三组)、[掉线托管与战绩归属](docs/common/verification.md#阶段-9-第四组)、[可选女仆联动](docs/common/verification.md#阶段-9-第五组)及[综合验收](docs/common/verification.md#阶段-9-第六组)通过自动验证。[六组计划](docs/common/ai_plan.md)已验收 25/26 项，[普通电脑试玩](docs/common/verification.md#阶段-9-玩家试玩)通过，9.4.4 待确认新版房间头像与结算名 |
 
-**2026-12-26**　[斗地主牌桌生存合成](docs/games/doudizhu/stage8.md#斗地主牌桌生存合成)随最终试玩确认。上次共享候选 `f4212d0cbaa0` 通过 933 项测试。计时专项之后本地转盘版已升至四色牌协议 v18，斗地主仍为 v3，未替换共享候选或面板服。
+**2026-12-26**　[斗地主牌桌生存合成](docs/games/doudizhu/stage8.md#斗地主牌桌生存合成)随最终试玩确认。上次共享候选 `f4212d0cbaa0` 通过 933 项测试。本地 `feature/ai` 房间协议 v8、四色牌 v20、斗地主 v5，联机需两端同时更新。未替换共享候选或面板服。
+
+**2026-12-26**　验收提交 `380fd2a` 随 `feature/doudizhu` 快进合入本地 `main`。从该提交建立 `feature/ai`。第一组仅用测试电脑验证，游戏内补齐入口在第三组。
 
 **2026-12-25**　斗地主采用[麦田丰收](docs/games/doudizhu/assets.md)，取消出牌推荐和独立旁观模式，保留手动拖选辅助与公开桌面。已拆分公共平台与各游戏文档。[文档总览](docs/README.md)列出规则、开发计划和历史记录入口。已核对原计划编号、文档链接和临时目录同步，文档整理不增加游戏验收计数。
 

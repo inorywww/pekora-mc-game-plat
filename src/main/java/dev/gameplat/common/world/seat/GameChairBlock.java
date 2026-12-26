@@ -59,7 +59,7 @@ public final class GameChairBlock extends HorizontalDirectionalBlock implements 
                 && (!next.is(this) || next.getValue(FACING) != state.getValue(FACING))) {
             // 即使桌心已被移除，也只清理这把椅子上的乘坐实体。
             for (SeatEntity seat : level.getEntitiesOfClass(SeatEntity.class, new AABB(pos))) {
-                seat.dismountAndDiscard();
+                seat.chairRemoved();
             }
         }
         super.onRemove(state, level, pos, next, moving);

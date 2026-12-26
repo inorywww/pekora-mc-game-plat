@@ -17,6 +17,11 @@ minecraft {
         configureEach {
             workingDirectory project.file("run/$name")
             property 'forge.logging.console.level', 'info'
+            if (project.hasProperty('withMaid')) {
+                // 女仆发行包的 Mixin 引用 SRG 名，开发运行时需要映射回官方方法名。
+                property 'mixin.env.remapRefMap', 'true'
+                property 'mixin.env.refMapRemappingFile', file('build/createSrgToMcp/output.srg').absolutePath
+            }
             mods {
                 "${mod_id}" {
                     source sourceSets.main
@@ -38,11 +43,20 @@ minecraft {
 apply from: 'gradle/dev-client.gradle'
 apply from: 'gradle/dev-pair.gradle'
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeModule('maven.modrinth', 'touhou-little-maid') }
+    }
+}
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation project(':engine')
+    // 1.5.3-forge+mc1.20.1。只编译扩展入口，正式包和默认开发运行均不携带女仆模组。
+    compileOnly fg.deobf('maven.modrinth:touhou-little-maid:g1SKoGQJ')
+    if (project.hasProperty('withMaid')) runtimeOnly fg.deobf('maven.modrinth:touhou-little-maid:g1SKoGQJ')
     testImplementation 'junit:junit:4.13.2'
 }
 

@@ -1,8 +1,18 @@
 package dev.gameplat.common.game.doudizhu.session;
 
+import dev.gameplat.common.game.DisconnectTracker;
 import dev.gameplat.common.game.SeatSession;
+import dev.gameplat.engine.control.ComputerAppearance;
+import dev.gameplat.engine.control.ComputerRoster;
+import dev.gameplat.engine.control.SeatControl;
+import dev.gameplat.engine.control.SeatControl.ComputerRole;
+import dev.gameplat.engine.control.SeatControl.Driver;
+import dev.gameplat.engine.control.SeatControls;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.doudizhu.DoudizhuSeats;
+import dev.gameplat.engine.games.doudizhu.ai.DoudizhuInput;
+import dev.gameplat.engine.games.doudizhu.ai.DoudizhuIntent;
+import dev.gameplat.engine.games.doudizhu.ai.DoudizhuStrategy;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
 import dev.gameplat.engine.games.doudizhu.round.DoudizhuRound;
@@ -16,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
@@ -23,10 +34,12 @@ import java.util.function.LongSupplier;
 
 /** 单桌服务端会话。逻辑席位在整局中固定，操作者和在座状态由服务端独立核对。 */
 public final class DoudizhuSession implements SeatSession {
-    private static final LongSupplier MILLIS = () -> System.nanoTime() / 1_000_000L;
+    private ComputerRoster computers;
     private final UUID tableId;
     private final UUID roundId;
     private final DoudizhuRound round;
+    private final SeatControls<DoudizhuInput, DoudizhuIntent> controls;
+    private final DisconnectTracker disconnects;
     private final Map<Integer, Integer> chairs;
     private final Map<Integer, UUID> operators;
     private final Map<UUID, Integer> history;
@@ -48,6 +61,12 @@ public final class DoudizhuSession implements SeatSession {
 
     static DoudizhuSession start(UUID tableId, List<Member> members, Map<UUID, String> names, long seed,
                                   LongSupplier clock, Runnable onSettled, Runnable onDirty) {
+        return start(tableId, members, names, ComputerRoster.EMPTY, seed, clock, onSettled, onDirty);
+    }
+
+    public static DoudizhuSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
+                                         ComputerRoster computers, long seed, LongSupplier clock,
+                                         Runnable onSettled, Runnable onDirty) {
         var round = DoudizhuRound.seeded(new DoudizhuSeats(members), seed);
         var chairs = new HashMap<Integer, Integer>();
         var operators = new HashMap<Integer, UUID>();
@@ -58,18 +77,29 @@ public final class DoudizhuSession implements SeatSession {
             history.put(member.playerId(), member.seatId());
         }
         return new DoudizhuSession(tableId, UUID.randomUUID(), new SeatBindings(chairs, operators, history, names),
-                round, false, clock, onSettled, onDirty);
+                round, computers, false, clock, onSettled, onDirty);
     }
 
     public static DoudizhuSession restore(UUID tableId, UUID roundId, SeatBindings bindings,
                                            RoundSnapshot snapshot, Runnable onSettled, Runnable onDirty) {
+        return restore(tableId, roundId, bindings, snapshot, MILLIS, onSettled, onDirty);
+    }
+
+    static DoudizhuSession restore(UUID tableId, UUID roundId, SeatBindings bindings,
+                                   RoundSnapshot snapshot, LongSupplier clock, Runnable onSettled, Runnable onDirty) {
+        return restore(tableId, roundId, bindings, snapshot, ComputerRoster.EMPTY, clock, onSettled, onDirty);
+    }
+
+    public static DoudizhuSession restore(UUID tableId, UUID roundId, SeatBindings bindings, RoundSnapshot snapshot,
+                                           ComputerRoster computers, LongSupplier clock, Runnable onSettled, Runnable onDirty) {
         var round = DoudizhuRound.restore(bindings.order(), snapshot);
         // 重载时不能复用旧连接的请求序号，也不根据上次保存的在线状态恢复操作权限。
-        return new DoudizhuSession(tableId, roundId, bindings, round, true, MILLIS, onSettled, onDirty);
+        return new DoudizhuSession(tableId, roundId, bindings, round, computers, true, clock, onSettled, onDirty);
     }
 
     private DoudizhuSession(UUID tableId, UUID roundId, SeatBindings bindings, DoudizhuRound round,
-                             boolean restoring, LongSupplier clock, Runnable onSettled, Runnable onDirty) {
+                             ComputerRoster computers, boolean restoring, LongSupplier clock, Runnable onSettled, Runnable onDirty) {
+        this.computers = computers;
         this.tableId = Objects.requireNonNull(tableId);
         this.roundId = Objects.requireNonNull(roundId);
         this.round = round;
@@ -83,7 +113,18 @@ public final class DoudizhuSession implements SeatSession {
         this.clock = clock;
         lastTick = clock.getAsLong();
         paused = restoring && isActive();
-        for (int seat : chairs.keySet()) presence.put(seat, restoring ? Presence.OFFLINE : Presence.SEATED);
+        for (int seat : chairs.keySet()) {
+            var initial = restoring && !computers.isComputer(seat) ? Presence.OFFLINE : Presence.SEATED;
+            if (restoring && computers.maids().containsKey(seat)) initial = Presence.AWAY;
+            presence.put(seat, initial);
+        }
+        controls = new SeatControls<>(tableId, roundId,
+                new DoudizhuControlPort(this, bindings.order().counterclockwise()));
+        // 仅累计规则实际推进过的时间。存档也以这一刻的剩余时限为准。
+        disconnects = new DisconnectTracker(() -> lastTick);
+        SeatSession.bindComputers(this, chairs.size());
+        if (round.settlement().isPresent()) controls.close();
+        disconnects.reconcile(this);
     }
 
     /** 每桌每刻在分发前取一次。已加载的牌局、迟到的连接均只看静态快照。 */
@@ -95,6 +136,32 @@ public final class DoudizhuSession implements SeatSession {
 
     public UUID tableId() { return tableId; }
     public UUID roundId() { return roundId; }
+    public ComputerRoster computers() { return computers; }
+    public SeatControls<DoudizhuInput, DoudizhuIntent> controls() { return controls; }
+    public DisconnectTracker disconnects() { return disconnects; }
+    public Set<Integer> seatIds() { return chairs.keySet(); }
+
+    @Override
+    public void managedChanged(int seat, boolean active) {
+        // 托管只改变操作者。保留其他席正在使用的加倍窗口和本席已提交的选择。
+        managementChanged();
+    }
+
+    @Override
+    public void maidAvailabilityChanged() {
+        managementChanged();
+    }
+
+    private void managementChanged() {
+        manageRevision++;
+        onDirty.run();
+    }
+
+    @Override
+    public boolean assignComputer(int seat, SeatControl control, ComputerRole role, long strategySeed) {
+        return controls.assign(seat, control, new DoudizhuStrategy(role, strategySeed));
+    }
+
     public DoudizhuRound round() { return round; }
     public boolean isActive() { return round.phase() != Phase.SETTLED; }
     public boolean isSettled() { return !isActive(); }
@@ -128,16 +195,23 @@ public final class DoudizhuSession implements SeatSession {
     }
 
     private void publishResult() {
-        if (onResult == null || round.settlement().isEmpty()) return;
+        if (round.settlement().isEmpty()) return;
+        controls.close();
+        if (onResult == null) return;
         var handler = onResult;
         onResult = null;
         handler.accept(this);
     }
 
     public boolean act(UUID actor, long window, Action action, List<PokerCard> cards) {
-        if (paused || !seated(actor) || cards == null || action == null) return false;
+        return submit(seatOf(actor).orElse(-1), actor, window, action, cards, Driver.PLAYER);
+    }
+
+    boolean submit(int seat, UUID actor, long window, Action action, List<PokerCard> cards, Driver driver) {
+        if (cards == null || action == null || !canSubmit(seat, actor, driver)) return false;
+        // 策略执行期间可能到期。只补推规则时钟，不在提交过程中再次调度电脑。
         tick();
-        int seat = seatOf(actor).orElseThrow();
+        if (round.window() != window || !canSubmit(seat, actor, driver)) return false;
         boolean accepted = action == Action.PLAY ? round.play(seat, window, cards)
                 : cards.isEmpty() && round.act(seat, window, action);
         if (accepted) {
@@ -145,6 +219,15 @@ public final class DoudizhuSession implements SeatSession {
             onDirty.run();
         }
         return accepted;
+    }
+
+    boolean canSubmit(int seat, UUID actor, Driver driver) {
+        if (paused) return false;
+        boolean seated = presence.get(seat) == Presence.SEATED;
+        if (driver == Driver.PLAYER) return seated && controls.allowsPlayer(seat, actor);
+        if (!seated && !isManaged(seat)) return false;
+        return controls.current(seat).filter(control -> control.driver() == driver
+                && control.participant().equals(actor)).isPresent();
     }
 
     public boolean tick() {
@@ -170,20 +253,41 @@ public final class DoudizhuSession implements SeatSession {
 
     public boolean updatePresence(UUID player, Presence state) {
         var seat = seatOf(player);
-        if (!isActive() || seat.isEmpty() || state == null || presence.get(seat.getAsInt()) == state) return false;
+        return seat.isPresent() && !computers.isComputer(seat.getAsInt()) && changePresence(seat.getAsInt(), state);
+    }
+
+    @Override
+    public boolean updateComputerPresence(int seat, boolean seated) {
+        return computers.isComputer(seat) && changePresence(seat, seated ? Presence.SEATED : Presence.AWAY);
+    }
+
+    @Override
+    public boolean replaceMaid(int seat, ComputerAppearance appearance) {
+        tick();
+        var next = SeatSession.replaceMaidDriver(this, seat, appearance);
+        if (next.isEmpty()) return false;
+        computers = next.get();
+        names.put(operators.get(seat), appearance.publicName());
+        presence.put(seat, Presence.SEATED);
+        return changedSeats();
+    }
+
+    private boolean changePresence(int seat, Presence state) {
+        if (!isActive() || state == null || presence.get(seat) == state) return false;
         tick();
         if (!isActive()) return false;
-        presence.put(seat.getAsInt(), state);
+        presence.put(seat, state);
         return changedSeats();
     }
 
     private boolean seated(UUID player) {
         var seat = seatOf(player);
-        return seat.isPresent() && presence.get(seat.getAsInt()) == Presence.SEATED;
+        return seat.isPresent() && presence.get(seat.getAsInt()) == Presence.SEATED
+                && controls.allowsPlayer(seat.getAsInt(), player);
     }
 
     public boolean resume(UUID player) {
-        if (!paused || !seated(player)) return false;
+        if (!paused || !seated(player) || needsMaidReplacement()) return false;
         paused = false;
         lastTick = clock.getAsLong();
         return changedSeats();
@@ -194,13 +298,14 @@ public final class DoudizhuSession implements SeatSession {
         tick();
         if (round.settlement().isPresent()) return false;
         int seat = history.get(actor);
+        controls.revoke(seat);
         operators.remove(seat);
         presence.put(seat, Presence.OFFLINE);
         return changedSeats();
     }
 
     public boolean canTakeOver(int seat, UUID candidate, boolean allowOfflineReplacement) {
-        if (round.settlement().isPresent() || candidate == null || !chairs.containsKey(seat)
+        if (computers.isComputer(seat) || round.settlement().isPresent() || candidate == null || !chairs.containsKey(seat)
                 || hasParticipant(candidate) || history.getOrDefault(candidate, seat) != seat) return false;
         return isVacant(seat) || allowOfflineReplacement && presence.get(seat) == Presence.OFFLINE;
     }
@@ -210,6 +315,7 @@ public final class DoudizhuSession implements SeatSession {
         if (!canTakeOver(seat, player, allowOfflineReplacement)) return false;
         tick();
         if (round.settlement().isPresent()) return false;
+        controls.revoke(seat);
         history.put(player, seat);
         operators.put(seat, player);
         if (name != null && !name.isBlank()) names.put(player, name);
@@ -218,13 +324,15 @@ public final class DoudizhuSession implements SeatSession {
     }
 
     private boolean changedSeats() {
-        if (!presence.containsValue(Presence.SEATED)) paused = true;
-        else if (paused && presence.values().stream().allMatch(p -> p == Presence.SEATED)) {
+        if (chairs.keySet().stream().noneMatch(id -> !computers.isComputer(id) && presence.get(id) == Presence.SEATED)) {
+            paused = true;
+        } else if (paused && presence.values().stream().allMatch(p -> p == Presence.SEATED)) {
             lastTick = clock.getAsLong();
             paused = false;
         }
         manageRevision++;
         round.renewWindow();
+        disconnects.reconcile(this);
         onDirty.run();
         return true;
     }

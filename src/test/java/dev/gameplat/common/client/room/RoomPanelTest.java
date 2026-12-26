@@ -31,6 +31,36 @@ public class RoomPanelTest {
     }
 
     @Test
+    public void twoMaidPokerRoomShowsBothReadyNamesWithoutInventingAHost() {
+        var first = new RoomView.Member(FIRST.playerId(), "小明", 1, false, true, true);
+        var second = new RoomView.Member(SECOND.playerId(), "小明", 3, false, true, true);
+        var sent = room(Doudizhu.GAME, 0b1111, NONE, first, second);
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            new RoomUpdate(Optional.of(sent), RoomUpdate.Panel.OPEN).encode(buffer);
+            var view = RoomUpdate.decode(buffer).view().orElseThrow();
+            assertEquals(sent, view);
+            assertEquals(0, buffer.readableBytes());
+            assertArrayEquals(new Object[]{2, 3}, ((TranslatableContents) RoomPanel.count(view).getContents()).getArgs());
+            var rows = new RoomRows(view);
+            assertEquals(second, rows.occupant(0));
+            assertEquals(first, rows.occupant(1));
+            assertNotEquals(rows.occupant(0).playerId(), rows.occupant(1).playerId());
+            assertEquals(UiIcon.READY, RoomPanel.statusIcon(rows.occupant(0)));
+            assertEquals(UiIcon.READY, RoomPanel.statusIcon(rows.occupant(1)));
+            assertEquals("empty", rows.emptySeatKey(2));
+            assertFalse(RoomPanel.actionable(view.action()));
+            assertFalse(view.canFill());
+        } finally {
+            buffer.release();
+        }
+        assertThrows(IllegalArgumentException.class, () ->
+                new RoomView.Member(FIRST.playerId(), "小明", 1, true, true, true));
+        assertThrows(IllegalArgumentException.class, () ->
+                new RoomView.Member(FIRST.playerId(), "小明", 1, false, false, true));
+    }
+
+    @Test
     public void fourthChairHostGoesFirstWithoutChangingTheNetworkView() {
         var sent = room(Doudizhu.GAME, 0b1111, NONE, FIRST, HOST, SECOND);
         var buffer = new FriendlyByteBuf(Unpooled.buffer());
@@ -156,7 +186,8 @@ public class RoomPanelTest {
                 assertFalse(box.onButton(left, top - 1));
                 assertFalse(box.onButton(left - 1, top));
                 assertTrue(box.onButton(left, top));
-                assertTrue(box.onButton(right - 1, bottom - 1));
+                assertEquals(!view.canFill(), box.onButton(right - 1, bottom - 1));
+                assertEquals(view.canFill(), box.onFill(right - 1, bottom - 1));
                 assertFalse(box.onButton(right, top));
                 assertFalse(box.onButton(left, bottom));
                 assertTrue(box.bottom() * box.scale() <= size[1] - 42);
@@ -165,6 +196,45 @@ public class RoomPanelTest {
                 assertTrue(box.onLeaderboard(left, ranking));
                 assertFalse(box.onLeaderboard(left, top));
                 assertFalse(box.onButton(left, ranking));
+            }
+        }
+    }
+
+    @Test
+    public void missingChairsPromptAndFullTablesNeverOfferFill() {
+        var missing = room(Doudizhu.GAME, 0b1001, NEED_CHAIRS, HOST);
+        assertEquals("need_chairs", RoomPanel.actionKey(missing, true));
+        assertFalse(RoomPanel.actionable(missing.action()));
+        assertFalse(missing.canFill());
+        assertFalse(room(ColorCards.GAME, 0b1001, START, HOST, FIRST).canFill());
+        assertFalse(room(Doudizhu.GAME, 0b1111, START, HOST, FIRST, SECOND).canFill());
+        assertFalse(room(ColorCards.GAME, 0b1111, NONE, HOST).canFill());
+    }
+
+    @Test
+    public void separateHostButtonsKeepBothLabelsAndIgnoreTheGapAtAllScales() {
+        for (int[] size : new int[][]{{320, 240}, {427, 240}, {854, 480}, {1920, 1080}, {3840, 2160}}) {
+            for (var view : List.of(room(ColorCards.GAME, 0b1111, START, HOST, FIRST),
+                    room(ColorCards.GAME, 0b1010, FILL_ONLY, HOST), room(Doudizhu.GAME, 0b1011, FILL_ONLY, HOST))) {
+                var box = RoomPanelLayout.fit(size[0], size[1], view);
+                assertTrue(box.split());
+                assertEquals("start", RoomPanel.actionKey(view, true));
+                assertEquals(view.action() == START, RoomPanel.actionable(view.action()));
+                assertTrue(box.buttonRight() - box.left() - RoomPanelLayout.PADDING >= 65);
+                assertTrue(box.right() - RoomPanelLayout.PADDING - box.fillLeft() >= 65);
+                int y = box.buttonTop() * box.scale();
+                int gap = box.buttonRight() * box.scale();
+                int fill = box.fillLeft() * box.scale();
+                assertTrue(box.onButton(gap - 1, y));
+                assertFalse(box.onButton(gap, y));
+                assertFalse(box.onFill(gap, y));
+                assertFalse(box.onFill(fill - 1, y));
+                assertTrue(box.onFill(fill, y));
+                assertFalse(box.onButton(fill, y));
+                assertFalse(box.onFill(fill, y - 1));
+                assertFalse(box.onFill(fill, y + RoomPanelLayout.BUTTON_HEIGHT * box.scale()));
+                assertFalse(box.onFill((box.right() - RoomPanelLayout.PADDING) * box.scale(), y));
+                assertFalse(box.onFill(fill, (box.top() - 12) * box.scale()));
             }
         }
     }

@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.client.PlayerPortrait;
+import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiIcon;
@@ -12,6 +13,7 @@ import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -57,7 +59,7 @@ public final class RoomPanel {
         var box = RoomPanelLayout.fit(g.guiWidth(), g.guiHeight(), room);
         g.pose().pushPose();
         g.pose().scale(box.scale(), box.scale(), 1);
-        drawContents(mc, g, room, box, box.onButton(mouseX, mouseY));
+        drawContents(mc, g, room, box, mouseX, mouseY);
         // 收起提示不占座位行，也不覆盖原版快捷栏。
         if (box.bottom() + 16 <= g.guiHeight() / box.scale() - 22) {
             var hint = label("collapse");
@@ -69,7 +71,8 @@ public final class RoomPanel {
         g.pose().popPose();
     }
 
-    private static void drawContents(Minecraft mc, GuiGraphics g, RoomView room, RoomPanelLayout box, boolean hovered) {
+    private static void drawContents(Minecraft mc, GuiGraphics g, RoomView room, RoomPanelLayout box,
+                                     int mouseX, int mouseY) {
         int x = box.left(), y = box.top(), right = box.right();
         UiFrame.LINEN.draw(g, x, y, box.width(), box.bottom() - y);
         UiFrame.stitches(g, x, y + 6, box.width());
@@ -93,20 +96,21 @@ public final class RoomPanel {
                 g.drawString(mc.font, key.equals("empty") ? "+" : "-", x + PADDING + 3, middle - 4, UiText.MUTED, false);
                 g.drawString(mc.font, label(key), x + PADDING + 17, middle - 4, UiText.MUTED, false);
             } else {
-                boolean self = occupant.playerId().equals(mc.player.getUUID());
+                boolean self = !occupant.maid() && occupant.playerId().equals(mc.player.getUUID());
                 host |= self && occupant.host();
-                drawMember(mc, g, box, middle, occupant, self);
+                drawMember(mc, g, box, middle, room.center(), occupant, self);
             }
         }
         g.fill(x + PADDING, box.rowTop(box.rows()), right - PADDING, box.rowTop(box.rows()) + 1, LINE);
-        drawAction(mc.font, g, box, room, host, hovered);
+        drawAction(mc.font, g, box, room, host, mouseX, mouseY);
     }
 
     private static void drawMember(Minecraft mc, GuiGraphics g, RoomPanelLayout box, int middle,
-                                   RoomView.Member member, boolean self) {
+                                   BlockPos center, RoomView.Member member, boolean self) {
         int left = box.left() + PADDING;
         int size = box.rowHeight() >= 28 ? 16 : 12;
-        PlayerPortrait.draw(g, member.playerId(), left, middle - size / 2, size);
+        if (member.maid()) MaidPortrait.drawRoom(g, mc.font, center, member.playerId(), left, middle - size / 2, size);
+        else PlayerPortrait.draw(g, member.playerId(), left, middle - size / 2, size);
         var status = label(member.host() ? "host" : member.ready() ? "ready" : "waiting");
         int edge = box.right() - PADDING;
         int nameX = left + size + 5;
@@ -130,7 +134,7 @@ public final class RoomPanel {
     static boolean actionable(RoomView.Action action) {
         return switch (action) {
             case READY, CANCEL_READY, START -> true;
-            case NONE, START_ACCEPTED -> false;
+            case NONE, START_ACCEPTED, FILL_ONLY, NEED_CHAIRS -> false;
         };
     }
 
@@ -138,7 +142,8 @@ public final class RoomPanel {
         return switch (room.action()) {
             case READY -> "prepare";
             case CANCEL_READY -> "cancel";
-            case START -> "start";
+            case START, FILL_ONLY -> "start";
+            case NEED_CHAIRS -> "need_chairs";
             case START_ACCEPTED -> "start_accepted";
             case NONE -> {
                 if (!host) yield "watching";
@@ -151,13 +156,19 @@ public final class RoomPanel {
     }
 
     private static void drawAction(Font font, GuiGraphics g, RoomPanelLayout box, RoomView room, boolean host,
-                                   boolean hovered) {
+                                   int mouseX, int mouseY) {
         var action = room.action();
         String key = actionKey(room, host);
         int top = box.buttonTop();
-        int left = box.left() + PADDING, right = box.right() - PADDING;
+        int left = box.left() + PADDING;
         var style = action == RoomView.Action.CANCEL_READY ? UiButton.SECONDARY : UiButton.PRIMARY;
-        style.draw(g, font, label(key), left, top, right - left, BUTTON_HEIGHT, actionable(action), hovered);
+        style.draw(g, font, label(key), left, top, box.buttonRight() - left, BUTTON_HEIGHT,
+                actionable(action), box.onButton(mouseX, mouseY));
+        if (box.split()) {
+            var fill = action == RoomView.Action.FILL_ONLY ? UiButton.PRIMARY : UiButton.SECONDARY;
+            fill.draw(g, font, label("fill_start"), box.fillLeft(), top,
+                    box.right() - PADDING - box.fillLeft(), BUTTON_HEIGHT, true, box.onFill(mouseX, mouseY));
+        }
     }
 
     private static Component label(String key) {

@@ -1,8 +1,10 @@
 package dev.gameplat.common.client.doudizhu;
 
+import dev.gameplat.common.client.computer.ComputerPortrait;
 import dev.gameplat.common.client.doudizhu.MatchLayout.Box;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiText;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 import net.minecraft.client.gui.Font;
@@ -13,6 +15,12 @@ import static dev.gameplat.common.client.doudizhu.MatchHud.*;
 /** 最终分数只取服务端结果。普通炸弹数不再包含单列的王炸。 */
 final class ScoreSheet {
     private ScoreSheet() {}
+
+    static String settlementName(DoudizhuBoard.Seat seat) {
+        if (seat.maid() || seat.name().isBlank()) return name(seat);
+        if (seat.managedPlayer().isPresent()) return seat.name();
+        return ComputerPortrait.settlementLabel(seat.name());
+    }
 
     static Box draw(GuiGraphics g, Font font, DoudizhuView view, int width, int height) {
         var board = view.board();
@@ -36,7 +44,7 @@ final class ScoreSheet {
             }
             SeatRing.portrait(g, font, seat, x + 20, row + 6, 20);
             SeatRing.badge(g, font, board, seat, x + 120, row + 8);
-            g.drawString(font, UiText.fit(font, name(seat), 72), x + 45, row + 12, UiText.INK, false);
+            g.drawString(font, UiText.fit(font, settlementName(seat), 72), x + 45, row + 12, UiText.INK, false);
             g.drawString(font, role(board, seat.id()), x + 138, row + 12, UiText.MUTED, false);
             g.drawString(font, "×" + seat.doubled(), x + 188, row + 12, UiText.INK, false);
             if (seat.id() != board.landlord() && SeatDisplay.atCap(board, seat.id())) {

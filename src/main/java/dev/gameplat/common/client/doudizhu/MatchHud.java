@@ -1,5 +1,7 @@
 package dev.gameplat.common.client.doudizhu;
 
+import dev.gameplat.common.client.computer.ComputerPortrait;
+import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.doudizhu.MatchLayout.Box;
 import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
@@ -140,7 +142,8 @@ final class MatchHud {
     }
 
     static String name(DoudizhuBoard.Seat seat) {
-        return seat.name().isBlank() ? text("seat", seat.chair() + 1).getString() : seat.name();
+        if (seat.maid()) return MaidPortrait.label(seat.name());
+        return seat.name().isBlank() ? text("seat", seat.chair() + 1).getString() : ComputerPortrait.label(seat.name());
     }
 
     static Component role(DoudizhuBoard board, int seat) {

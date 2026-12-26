@@ -10,6 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import org.junit.Test;
 
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 import static dev.gameplat.common.network.RoomView.Action.*;
@@ -20,6 +21,35 @@ public class DoudizhuRoomTest {
     private final UUID host = UUID.randomUUID();
     private final UUID b = UUID.randomUUID();
     private final UUID c = UUID.randomUUID();
+
+    @Test
+    public void maidsCountAsReadyOnlyAfterMatchingActualSeatAndIdentity() {
+        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME)) {
+            var room = new GameRoom(game, TableSeats.CAPACITY);
+            var maid = new RoomViews.Occupant(b, "小明", true);
+            var other = new RoomViews.Occupant(c, "小明", true);
+            var player = new RoomViews.Occupant(host, "Host", false);
+            assertTrue(RoomViews.confirmedMembers(room, Map.of(1, maid)).isEmpty());
+            room.joinMaid(b, 1, 15);
+            assertTrue(RoomViews.confirmedMembers(room, Map.of()).isEmpty());
+            assertTrue(RoomViews.confirmedMembers(room, Map.of(0, maid)).isEmpty());
+            assertTrue(RoomViews.confirmedMembers(room, Map.of(1, other)).isEmpty());
+            assertTrue(RoomViews.confirmedMembers(room, Map.of(1, new RoomViews.Occupant(b, "B", false))).isEmpty());
+            assertEquals(NONE, RoomViews.hostAction(game, room, b, 15));
+            room.join(host, 0);
+            assertEquals(game.equals(Doudizhu.GAME) ? FILL_ONLY : START, RoomViews.hostAction(game, room, host, 15));
+            room.joinMaid(c, 3, 15);
+            var members = RoomViews.confirmedMembers(room, Map.of(0, player, 1, maid, 3, other)).orElseThrow();
+            assertTrue(members.get(0).maid());
+            assertTrue(members.get(0).ready());
+            assertFalse(members.get(0).host());
+            assertTrue(members.get(1).host());
+            assertFalse(members.get(1).maid());
+            assertEquals(c, members.get(2).playerId());
+            assertEquals(START, RoomViews.hostAction(game, room, host, 15));
+            assertTrue(room.requestStart(host, room.startRevision(), members.size()));
+        }
+    }
 
     @Test
     public void boundPlayerRestoresOrReturnsAndNeverRequestsGuestManagement() {
@@ -51,16 +81,46 @@ public class DoudizhuRoomTest {
     @Test
     public void bothGamesOfferStartButOnlyColorCardsOffersSpectating() {
         var poker = readyRoom(Doudizhu.GAME);
-        assertEquals(START, RoomViews.hostAction(Doudizhu.GAME, poker, host));
-        assertEquals(NONE, RoomViews.hostAction(Doudizhu.GAME, poker, b));
+        assertEquals(START, RoomViews.hostAction(Doudizhu.GAME, poker, host, 0b1111));
+        assertEquals(NONE, RoomViews.hostAction(Doudizhu.GAME, poker, b, 0b1111));
         assertFalse(poker.startAccepted());
         assertFalse(WatchTarget.supportsSpectators(Doudizhu.GAME));
 
         var colors = readyRoom(ColorCards.GAME);
         assertTrue(WatchTarget.supportsSpectators(ColorCards.GAME));
-        assertEquals(START, RoomViews.hostAction(ColorCards.GAME, colors, host));
+        assertEquals(START, RoomViews.hostAction(ColorCards.GAME, colors, host, 0b1111));
         assertTrue(colors.requestStart(host, colors.startRevision()));
-        assertEquals(START_ACCEPTED, RoomViews.hostAction(ColorCards.GAME, colors, host));
+        assertEquals(START_ACCEPTED, RoomViews.hostAction(ColorCards.GAME, colors, host, 0b1111));
+    }
+
+    @Test
+    public void soloHostNeedsTwoChairsForColorsAndThreeForPoker() {
+        for (var game : new GameDefinition[]{ColorCards.GAME, Doudizhu.GAME}) {
+            var room = new GameRoom(game, TableSeats.CAPACITY);
+            room.join(host, 3);
+            for (int mask = 0b1000; mask <= 0b1111; mask++) {
+                var expected = Integer.bitCount(mask) < game.minPlayers() ? NEED_CHAIRS : FILL_ONLY;
+                assertEquals(expected, RoomViews.hostAction(game, room, host, mask));
+                assertEquals(NONE, RoomViews.hostAction(game, room, b, mask));
+            }
+            assertTrue(room.requestStart(host, room.startRevision(), game.minPlayers()));
+            assertEquals(START_ACCEPTED, RoomViews.hostAction(game, room, host, 0b1111));
+        }
+    }
+
+    @Test
+    public void bothStartModesWaitForEveryGuest() {
+        for (var game : new GameDefinition[]{ColorCards.GAME, Doudizhu.GAME}) {
+            var room = new GameRoom(game, TableSeats.CAPACITY);
+            room.join(host, 3);
+            room.join(b, 1);
+            assertEquals(NONE, RoomViews.hostAction(game, room, host, 0b1111));
+            room.setReady(b, true);
+            var expected = game.equals(ColorCards.GAME) ? START : FILL_ONLY;
+            assertEquals(expected, RoomViews.hostAction(game, room, host, 0b1111));
+            room.setReady(b, false);
+            assertEquals(NONE, RoomViews.hostAction(game, room, host, 0b1111));
+        }
     }
 
     @Test

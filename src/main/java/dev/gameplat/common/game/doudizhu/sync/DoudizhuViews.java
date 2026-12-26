@@ -32,11 +32,12 @@ public final class DoudizhuViews {
             var move = moves.get(id);
             var doubled = round.doubles().get(id);
             seats.add(new DoudizhuBoard.Seat(id, session.seatChairs().get(id),
-                    operator.map(session::playerName).orElse(""), round.hand(id).size(),
+                    operator.map(session::playerName).orElse(""), round.handSize(id),
                     !round.actions(id).isEmpty(), chosen.contains(id), doubled == null ? -1 : doubled ? 2 : 1,
                     bids.getOrDefault(id, ""), move == null ? List.of() : move.cards(),
                     move != null && move.cards().isEmpty(),
-                    operator.isEmpty() ? "VACANT" : session.presence(id).orElseThrow().name()));
+                    operator.isEmpty() ? "VACANT" : session.presence(id).orElseThrow().name(),
+                    session.isManaged(id) ? operator : Optional.empty(), session.computers().maids().containsKey(id)));
         }
         // 只显示决策倒计时，不下发无解原因或自动过牌的内部阶段。
         var phase = round.publicPhase();
@@ -56,16 +57,20 @@ public final class DoudizhuViews {
             return Optional.empty();
         }
         int self = session.seatOf(actor).orElse(-1);
-        boolean seated = mounted && self >= 0 && session.presence(self).orElse(null) == Presence.SEATED;
+        boolean seated = mounted && self >= 0 && session.presence(self).orElse(null) == Presence.SEATED
+                && session.controls().allowsPlayer(self, actor);
         if (mounted && !seated) return Optional.empty();
         var round = session.round();
         boolean mutable = round.settlement().isEmpty();
+        // 按真人绑定查队伍。断线托管仍有原玩家，女仆及电脑的参赛 UUID 不参与授权。
         boolean clear = mutable && (seated || op || session.seatChairs().keySet().stream()
+                .filter(id -> !session.computers().isComputer(id))
                 .anyMatch(id -> session.operator(id).filter(p -> team.test(actor, p)).isPresent()));
         var replacements = new ArrayList<Integer>();
         if (!seated) {
             if (self >= 0 || !mutable) return Optional.empty();
             for (var seat : board.seats()) {
+                if (session.computers().isComputer(seat.id())) continue;
                 if (session.canTakeOver(seat.id(), actor, session.operator(seat.id())
                         .filter(holder -> offlineTeam.test(actor, holder)).isPresent())) replacements.add(seat.id());
             }
@@ -75,6 +80,7 @@ public final class DoudizhuViews {
                 seated && !session.paused() ? round.actions(self) : Set.of(),
                 seated ? round.window() : 0L, session.manageRevision(), seated && session.paused(),
                 seated && mutable, clear, List.copyOf(replacements),
-                seated && session.isSettled() ? round.settlement().map(DoudizhuView.Result::from) : Optional.empty()));
+                seated && session.isSettled() ? round.settlement().map(DoudizhuView.Result::from) : Optional.empty(),
+                seated && session.needsMaidReplacement()));
     }
 }

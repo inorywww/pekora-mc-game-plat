@@ -32,8 +32,8 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
     static final class Protocol {
-        // 旧端只接受 1000 ms 的停针阶段，不能解码 1500 ms 的公开进度。
-        static final String VERSION = "18";
+        // v20 在公开席位增加女仆身份，个人视图增加提前恢复时的替补确认。
+        static final String VERSION = "20";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);

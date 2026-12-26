@@ -1,5 +1,7 @@
 package dev.gameplat.common.world.room;
 
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
@@ -14,6 +16,15 @@ public class WatchTargetTest {
     private final UUID table = UUID.randomUUID();
     private final Optional<UUID> round = Optional.of(UUID.randomUUID());
     private final WatchTarget target = new WatchTarget(table, round);
+
+    @Test public void onlyTheWaitingRoomCanBeViewedFromOutsideAtAPokerTable() {
+        var room = new WatchTarget(table, Optional.empty());
+        assertTrue(room.canWatch(ColorCards.GAME));
+        assertTrue(room.canWatch(Doudizhu.GAME));
+        assertFalse(room.matches(table, round, true));
+        assertFalse(target.canWatch(Doudizhu.GAME));
+        assertTrue(target.canWatch(ColorCards.GAME));
+    }
 
     @Test public void toggleSwitchAndReturnTakePrecedence() {
         assertEquals(OPEN, target.click(null, false));

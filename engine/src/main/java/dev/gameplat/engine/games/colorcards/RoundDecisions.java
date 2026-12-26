@@ -34,7 +34,7 @@ final class RoundDecisions {
     }
 
     RoundDecisions(UUID roundId, RoundSeats seats, CardZones zones, LongSupplier clockMillis) {
-        clock = new DecisionClock(clockMillis, seats.clockwise());
+        clock = new DecisionClock(clockMillis, seats);
         this.roundId = Objects.requireNonNull(roundId);
         this.seats = seats;
         this.zones = zones;
@@ -66,7 +66,7 @@ final class RoundDecisions {
                 throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                         "Settled round cannot have an open decision");
             }
-            var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(),
+            var clock = DecisionClock.restorePaused(clockMillis, seats,
                     seats.clockwise().get(0), 0, 0, 0);
             return new RoundDecisions(roundId, seats, zones, clock, sequence, null, null);
         }
@@ -97,18 +97,18 @@ final class RoundDecisions {
                 && open.limitMillis() != open.durationMillis()) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid time limit for " + timeoutKind.key);
         }
-        var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
+        var clock = DecisionClock.restorePaused(clockMillis, seats, open.seat(),
                 open.elapsedMillis(), open.limitMillis(), open.durationMillis());
         if (oldWheelDeal) {
             // 先按原 1 秒校验时钟，再保留剩余时间。停针时已发牌，恢复后只等收盘。
-            clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
+            clock = DecisionClock.restorePaused(clockMillis, seats, open.seat(),
                     timeoutKind.millis - clock.remaining(), timeoutKind.millis, timeoutKind.millis);
         } else if (timeoutKind.legacyPenalty()) {
             // 旧版 2 秒未执行响应折算到新窗口，保留剩余时间。已执行的旧过渡走原续接点。
             timeoutKind = timeoutKind == DecisionTimeout.UNDEFENDED_ORDINARY
                     ? DecisionTimeout.AUTO_ORDINARY : DecisionTimeout.AUTO_LIGHTNING;
             long elapsed = CardTiming.AUTO_ACTION_MS - clock.remaining();
-            clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
+            clock = DecisionClock.restorePaused(clockMillis, seats, open.seat(),
                     elapsed, timeoutKind.millis, timeoutKind.millis);
         }
         var window = new Window(roundId, open.number(), open.seat());
@@ -195,6 +195,10 @@ final class RoundDecisions {
 
     long publicRemainingMillis() {
         return current == null || transitioning() ? 0 : clock.remaining();
+    }
+
+    long elapsedMillis() {
+        return clock.elapsedMillis();
     }
 
     long remainingMillis() {
@@ -285,7 +289,7 @@ final class RoundDecisions {
         // 本人点击和到期处理共用同一扇窗口，截止点及之后只能由 tick 推进。
         if (current == null || preparing() || transitioning() || paused()
                 || remainingMillis() == 0 || !current.equals(request)
-                || !seated(current.seat()) || !seats.controls(actor, current.seat())) {
+                || !seats.canAct(actor, current.seat(), presence(current.seat()))) {
             return Optional.empty();
         }
         List<Card> hand = zones.hand(current.seat());

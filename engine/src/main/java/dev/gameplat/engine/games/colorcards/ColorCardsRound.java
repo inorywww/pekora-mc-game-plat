@@ -16,6 +16,7 @@ import dev.gameplat.engine.games.colorcards.view.PublicWheel.Stage;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -50,7 +51,12 @@ final class ColorCardsRound {
     }
 
     static Restored restore(ColorCardsSave save, LongSupplier clockMillis) throws SnapshotException {
-        var loaded = RoundPersistence.restore(save, clockMillis);
+        return restore(save, clockMillis, Set.of());
+    }
+
+    static Restored restore(ColorCardsSave save, LongSupplier clockMillis, Set<Integer> computers)
+            throws SnapshotException {
+        var loaded = RoundPersistence.restore(save, clockMillis, computers);
         return new Restored(save.roundId(), loaded.seats(), new ColorCardsRound(loaded.state()));
     }
 
@@ -137,6 +143,10 @@ final class ColorCardsRound {
 
     long remainingMillis() {
         return state.decisions.remainingMillis();
+    }
+
+    long elapsedMillis() {
+        return state.decisions.elapsedMillis();
     }
 
     /** 服务端每次更新最多结算当前窗口一次。迟到请求即使早于本次更新抵达也会被拒绝。 */

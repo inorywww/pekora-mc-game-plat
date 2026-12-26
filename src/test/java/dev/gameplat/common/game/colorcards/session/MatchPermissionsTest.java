@@ -1,6 +1,8 @@
 package dev.gameplat.common.game.colorcards.session;
 
 import dev.gameplat.common.compat.TeamAccess;
+import dev.gameplat.engine.control.ComputerAppearance;
+import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom;
@@ -98,6 +100,43 @@ public class MatchPermissionsTest {
                 (a, b) -> !mounted.get(), () -> { mounted.set(true); return true; }, () -> mounted.set(false)));
         assertFalse(mounted.get());
         assertEquals(seat, session.seatOf(P2).orElseThrow());
+    }
+
+    @Test
+    public void onlyHumanBindingsCanGrantClearAndTakeoverThroughTeams() {
+        UUID maid = UUID.randomUUID(), computer = UUID.randomUUID();
+        var members = List.of(new GameRoom.Member(P1, 0, 7), new GameRoom.Member(maid, 1, 8),
+                new GameRoom.Member(computer, 2, 12));
+        var session = ColorCardsSession.start(TABLE_ID, members, Map.of(P1, "甲", maid, "小白", computer, "电脑"),
+                new ComputerRoster(Map.of(12, ComputerAppearance.CAT), Map.of(8, maid)), 404L, () -> {}, () -> {});
+        var checked = new HashSet<UUID>();
+        BiPredicate<UUID, UUID> onlyCompanions = (actor, holder) -> {
+            checked.add(holder);
+            return !holder.equals(P1);
+        };
+        assertFalse(MatchPermissions.canClear(session, STRANGER, false, onlyCompanions));
+        assertFalse(MatchPermissions.canClear(session, maid, false, onlyCompanions));
+        assertFalse(MatchPermissions.canClear(session, computer, false, onlyCompanions));
+        assertTrue(MatchPermissions.takeoverableSeats(session, STRANGER, onlyCompanions).isEmpty());
+        assertFalse(MatchPermissions.tryTakeOver(session, 8, STRANGER, "丙", onlyCompanions,
+                () -> { throw new AssertionError("Must not mount"); }, () -> fail()));
+        assertEquals(Set.of(P1), checked);
+        assertTrue(MatchPermissions.canClear(session, STRANGER, true, (a, b) -> false));
+        assertTrue(MatchPermissions.canClear(session, STRANGER, false, (a, b) -> P1.equals(b)));
+    }
+
+    @Test
+    public void temporarilyManagedHumanStillGrantsClearToTheirTeam() throws Exception {
+        var clock = new java.util.concurrent.atomic.AtomicLong();
+        var session = WheelSessionFixture.start(3, 0, 1, clock::get, 2, 40);
+        UUID holder = WheelSessionFixture.B;
+        assertTrue(session.updatePresence(holder, Presence.OFFLINE));
+        clock.set(5000);
+        session.serverTick();
+        assertTrue(session.isManaged(session.seatOf(holder).orElseThrow()));
+        assertTrue(MatchPermissions.canClear(session, holder, false, (a, b) -> false));
+        assertTrue(MatchPermissions.canClear(session, STRANGER, false, (a, b) -> holder.equals(b)));
+        assertFalse(MatchPermissions.canClear(session, STRANGER, false, (a, b) -> false));
     }
 
     @After

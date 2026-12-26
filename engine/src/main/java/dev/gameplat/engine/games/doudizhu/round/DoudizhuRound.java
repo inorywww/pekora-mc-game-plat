@@ -135,6 +135,7 @@ public final class DoudizhuRound {
     /** 服务端私有数据，不能把整局对象当作面向接收者的视图。 */
     public List<PokerCard> hand(int seat) { return cards.hand(seat); }
     List<PokerCard> hiddenBottom() { return cards.hiddenBottom(); }
+    public int handSize(int seat) { return cards.hand(seat).size(); }
     public List<PokerCard> bottom() { return cards.bottom(); }
     public List<PokerCard> played() { return cards.played(); }
     public int bombs() { return turns == null ? 0 : turns.bombs(); }
@@ -242,8 +243,15 @@ public final class DoudizhuRound {
     }
 
     private void decide(Phase next) {
-        boolean opening = next == Phase.LEAD && cards.played().isEmpty();
-        enter(next, next.decisionSeconds(opening) * 1_000L);
+        enter(next, decisionMillis(next));
+    }
+
+    private long decisionMillis(Phase decision) {
+        return decision.decisionSeconds(decision == Phase.LEAD && !cards.hasPlayed()) * 1_000L;
+    }
+
+    public long elapsedDecisionMillis() {
+        return phase.isDecision() ? decisionMillis(phase) - remaining : 0;
     }
 
     private void enter(Phase next, long millis) {

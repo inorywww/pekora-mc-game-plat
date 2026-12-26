@@ -2,6 +2,7 @@ package dev.gameplat.common.client.doudizhu;
 
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
+import dev.gameplat.common.game.doudizhu.network.Management;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.cards.Rank;
 import dev.gameplat.engine.games.doudizhu.round.Action;
@@ -43,6 +44,28 @@ public class MatchInputTest {
                 List.of(), cards(target, held), List.of());
         return new DoudizhuView(board, 0, held, Set.of(actions), window, 8,
                 false, true, true, List.of(), Optional.empty());
+    }
+
+    @Test
+    public void resumeConfirmationExitsToPauseAndCancelsOnChangedMaidAvailability() {
+        var board = new DoudizhuBoard(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
+                new UUID(0, 1), new UUID(0, 2), "LEAD", true, 10, 1, 1, 1, 0, List.of(), List.of(), List.of());
+        var missing = new DoudizhuView(board, 0, cards("345"), Set.of(), 1, 12, true, false, false,
+                List.of(), Optional.empty(), true);
+        input.sync(null, missing, true);
+        input.confirm(Management.RESUME_WITH_REPLACEMENT, -1);
+        assertTrue(input.menu());
+        assertEquals(Management.RESUME_WITH_REPLACEMENT, input.confirmation().kind());
+        assertEquals(MatchInput.Back.HANDLED, input.back(missing));
+        assertFalse(input.menu());
+        assertNull(input.confirmation());
+        assertTrue(input.pointer(missing));
+        input.confirm(Management.RESUME_WITH_REPLACEMENT, -1);
+        var returned = new DoudizhuView(board, 0, missing.hand(), Set.of(), 1, 12, true, false, false,
+                List.of(), Optional.empty(), false);
+        input.sync(missing, returned, false);
+        assertFalse(input.menu());
+        assertNull(input.confirmation());
     }
 
     private static DoudizhuView follow(String hand, String target) {

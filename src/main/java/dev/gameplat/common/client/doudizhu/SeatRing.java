@@ -1,5 +1,7 @@
 package dev.gameplat.common.client.doudizhu;
 
+import dev.gameplat.common.client.computer.ComputerPortrait;
+import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.client.ring.RingFace;
 import dev.gameplat.common.client.ring.RingFlow;
@@ -69,7 +71,8 @@ final class SeatRing {
         if (display.active(seat)) RingTrack.highlight(g, slot.x(), slot.y(), size);
         RingFace.frame(g, slot, size);
         portrait(g, font, seat, x, y, size);
-        if (!"SEATED".equals(seat.presence())) RingFace.status(g, font, slot, size, text(seat.presence()));
+        if (seat.managedPlayer().isPresent()) RingFace.managed(g, font, display.layout(), slot);
+        else if (!"SEATED".equals(seat.presence())) RingFace.status(g, font, slot, size, text(seat.presence()));
         float timer = display.outerTimer(seat);
         if (timer > 0) {
             RingTimer.drawOuter(g, display.layout(), slot, timer, display.board().seconds() * 1000L);
@@ -110,11 +113,18 @@ final class SeatRing {
     }
 
     static Optional<UUID> player(Seat seat, Function<String, UUID> lookup) {
+        if (seat.maid()) return Optional.empty();
+        if (seat.managedPlayer().isPresent()) return seat.managedPlayer();
         if (seat.name().isBlank() || "VACANT".equals(seat.presence())) return Optional.empty();
         return Optional.ofNullable(lookup.apply(seat.name()));
     }
 
     static void portrait(GuiGraphics g, Font font, Seat seat, int x, int y, int size) {
+        if (seat.maid()) {
+            MaidPortrait.draw(g, font, x, y, size);
+            return;
+        }
+        if (seat.managedPlayer().isEmpty() && ComputerPortrait.draw(g, seat.name(), x, y, size)) return;
         var connection = Minecraft.getInstance().getConnection();
         var player = player(seat, name -> {
             var info = connection == null ? null : connection.getPlayerInfo(name);

@@ -7,6 +7,8 @@ import com.mojang.serialization.Dynamic;
 import dev.gameplat.common.game.doudizhu.persistence.DoudizhuNbt;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.world.table.TableMatchStorage;
+import dev.gameplat.engine.control.ComputerAppearance;
+import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.round.Phase;
@@ -26,6 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.Assert.*;
 
@@ -61,6 +64,71 @@ public class DoudizhuAccountingTest {
     }
 
     @Test
+    public void twoMaidsOrTheirSubstitutesFinishWithoutRecordingAnyoneIncludingTheirOwner() throws Exception {
+        var roster = new ComputerRoster(Map.of(), Map.of(9, B, 2, C));
+        for (boolean replace : List.of(false, true)) {
+            var now = new AtomicLong();
+            var dir = temp.newFolder().toPath();
+            var table = UUID.randomUUID();
+            var session = DoudizhuSession.start(table, MEMBERS, NAMES, roster, 20, now::get, () -> {}, () -> {});
+            session.whenResultReady(open(dir)::settle);
+            if (replace) {
+                assertTrue(session.replaceMaid(9, ComputerAppearance.WOLF));
+                assertTrue(session.replaceMaid(2, ComputerAppearance.CAT));
+            }
+            var round = session.round();
+            for (int i = 0; i < 2_000 && round.phase() != Phase.FINISH; i++) {
+                now.addAndGet(Math.min(round.remainingMillis(), 3_000));
+                session.serverTick();
+            }
+            assertEquals(3, round.settlement().orElseThrow().points().size());
+            var restored = DoudizhuNbt.read(table, DoudizhuNbt.write(session), now::get, () -> {}, () -> {});
+            restored.whenResultReady(open(dir)::settle);
+            assertFalse(restored.needsMaidReplacement());
+            assertTrue(restored.updatePresence(A, Presence.SEATED));
+            if (restored.paused()) assertTrue(restored.resume(A));
+            assertTrue(DoudizhuAccounting.freeze(restored).isEmpty());
+            assertTrue(open(dir).leaderboard().isEmpty());
+            assertFalse(Files.exists(dir.resolve(DoudizhuStatsData.FILE + ".dat")));
+            assertFalse(Files.exists(dir.resolve(DoudizhuStatsData.FILE + "_pending.dat")));
+        }
+    }
+
+    @Test
+    public void mixedLastMoveAndReloadDoNotPostAndNextHumanGameCanScore() throws Exception {
+        var directory = temp.newFolder().toPath();
+        var accounting = open(directory);
+        var storage = new TableMatchStorage(Doudizhu.GAME.id());
+        var table = UUID.randomUUID();
+        var mixed = new ComputerRoster(Map.of(130, ComputerAppearance.PIGLIN, 9, ComputerAppearance.WOLF));
+        for (var roster : List.of(mixed, ComputerRoster.EMPTY)) {
+            storage.startDoudizhu(table, MEMBERS, NAMES, roster, 20, () -> {}, () -> {});
+            var session = storage.latestDoudizhu().orElseThrow();
+            var round = session.round();
+            for (int i = 0; i < 500 && round.phase() != Phase.FINISH; i++) round.advance(round.remainingMillis());
+            assertEquals(3, round.settlement().orElseThrow().points().size());
+            assertEquals(roster.ranked(), DoudizhuAccounting.freeze(session).isPresent());
+            session.whenResultReady(accounting::settle);
+
+            var saved = new CompoundTag();
+            storage.save(saved);
+            storage.load(table, saved, () -> {}, () -> {});
+            var restored = storage.latestDoudizhu().orElseThrow();
+            assertEquals(roster, restored.computers());
+            var expected = round.settlement().orElseThrow();
+            var actual = restored.round().settlement().orElseThrow();
+            assertEquals(expected.points(), actual.points());
+            assertEquals(expected.commonMultiplier(), actual.commonMultiplier());
+            assertEquals(expected.finisher(), actual.finisher());
+            restored.whenResultReady(accounting::settle);
+            storage.clear();
+            assertEquals(roster.ranked() ? 3 : 0, accounting.leaderboard().size());
+            assertEquals(roster.ranked(), Files.exists(directory.resolve(DoudizhuStatsData.FILE + ".dat")));
+            assertFalse(Files.exists(directory.resolve(DoudizhuStatsData.FILE + "_pending.dat")));
+        }
+    }
+
+    @Test
     public void clearBeforeLastMoveNeverCreatesAnEntry() throws Exception {
         var directory = temp.newFolder().toPath();
         var accounting = open(directory);
@@ -74,6 +142,67 @@ public class DoudizhuAccountingTest {
         assertTrue(storage.latestDoudizhu().isEmpty());
         assertTrue(accounting.leaderboard().isEmpty());
         assertFalse(Files.exists(directory.resolve(DoudizhuStatsData.FILE + ".dat")));
+    }
+
+    @Test
+    public void realDisconnectThroughLastMoveCreditsOnlyFinalBindingsOnceInRankedGames() throws Exception {
+        var mixed = new ComputerRoster(Map.of(9, ComputerAppearance.WOLF));
+        for (var roster : List.of(ComputerRoster.EMPTY, mixed)) {
+            var dir = temp.newFolder().toPath();
+            var now = new AtomicLong();
+            var table = UUID.randomUUID();
+            var storage = new TableMatchStorage(Doudizhu.GAME.id());
+            storage.startDoudizhu(table, MEMBERS, NAMES, roster, 20, () -> {}, () -> {});
+            var start = new CompoundTag();
+            storage.save(start);
+            storage.load(table, start, now::get, () -> {}, () -> {});
+            var session = storage.latestDoudizhu().orElseThrow();
+            for (var member : MEMBERS) {
+                if (!roster.isComputer(member.seatId())) assertTrue(session.updatePresence(member.playerId(), Presence.SEATED));
+            }
+            session.whenResultReady(open(dir)::settle);
+            assertTrue(session.updatePresence(A, Presence.OFFLINE));
+            now.addAndGet(5_000);
+            session.serverTick();
+            assertTrue(session.isManaged(130));
+            assertTrue(session.takeOverSeat(130, D, "Dana", true));
+            if (roster.ranked()) assertTrue(session.yieldSeat(B));
+            assertTrue(session.updatePresence(C, Presence.OFFLINE));
+            now.addAndGet(5_000);
+            session.serverTick();
+            assertTrue(session.isManaged(2));
+            assertEquals(roster, session.computers());
+            var round = session.round();
+            for (int i = 0; i < 2_000 && round.phase() != Phase.FINISH; i++) {
+                now.addAndGet(Math.min(round.remainingMillis(), 3_000));
+                session.serverTick();
+            }
+            assertEquals(Phase.FINISH, round.phase());
+            var board = open(dir).leaderboard();
+            if (roster.ranked()) {
+                var points = round.settlement().orElseThrow().points();
+                var credited = Map.of(D, points.get(130), C, points.get(2));
+                assertEquals(credited, DoudizhuAccounting.freeze(session).orElseThrow().results());
+                assertEquals(2, board.size());
+                for (var entry : board) {
+                    assertEquals(1, entry.games());
+                    assertEquals(credited.get(entry.player()).longValue(), entry.points());
+                }
+            } else {
+                assertTrue(DoudizhuAccounting.freeze(session).isEmpty());
+                assertTrue(board.isEmpty());
+            }
+            var end = new CompoundTag();
+            storage.save(end);
+            storage.load(table, end, now::get, () -> {}, () -> {});
+            var restored = storage.latestDoudizhu().orElseThrow();
+            assertEquals(roster, restored.computers());
+            assertEquals(session.roundId(), restored.roundId());
+            restored.whenResultReady(open(dir)::settle);
+            open(dir).settle(session);
+            assertEquals(board, open(dir).leaderboard());
+            assertEquals(roster.ranked(), Files.exists(dir.resolve(DoudizhuStatsData.FILE + ".dat")));
+        }
     }
 
     @Test

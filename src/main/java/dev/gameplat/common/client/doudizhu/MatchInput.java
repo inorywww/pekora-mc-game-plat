@@ -44,8 +44,9 @@ final class MatchInput {
         }
         // 确认弹窗指向具体授权版本。倒计时变化不应取消，接替对象或权限变化则必须重新确认。
         if (!same || before.revision() != next.revision() || before.canYield() != next.canYield()
-                || before.canClear() != next.canClear() || !before.replacements().equals(next.replacements())) {
-            confirmation = null;
+                || before.canClear() != next.canClear() || !before.replacements().equals(next.replacements())
+                || before.canResume() != next.canResume() || before.needsMaidReplacement() != next.needsMaidReplacement()) {
+            cancel();
         }
         if (!same || next.board().paused() != before.board().paused() || !next.points().isEmpty()) {
             closeMenu();
@@ -121,9 +122,13 @@ final class MatchInput {
     void openMenu() { cancelDrag(); menu = true; }
     void closeMenu() { menu = false; confirmation = null; }
     @Nullable Confirmation confirmation() { return confirmation; }
-    void cancel() { confirmation = null; }
+    void cancel() {
+        if (confirmation != null && confirmation.kind() == Management.RESUME_WITH_REPLACEMENT) menu = false;
+        confirmation = null;
+    }
 
     void confirm(Management kind, int seat) {
+        if (kind == Management.RESUME_WITH_REPLACEMENT) openMenu();
         confirmation = new Confirmation(kind, seat);
     }
 

@@ -63,7 +63,51 @@
 
 两款游戏共用 [CardTiming](../../engine/src/main/java/dev/gameplat/engine/CardTiming.java)。私牌决定的自动操作只向本席提供一个合法动作，沿用正常提交与服务端校验。本人点击立即执行，未点击则 3 秒到期自动执行。按牌局、席位与当前决策核对，旧请求、重复提交或与到期同刻的点击都不得造成二次执行。斗地主的内部自动过牌对外映射为普通跟牌，四色牌公开原窗口的时长与进度。发包、显示和音效不能提前表明无人能跟或反制。
 
-服务端按需创建[准备房间](../../src/main/java/dev/gameplat/common/world/table/TableBlockEntity.java)，不将准备状态写入桌子存档。当前 [GameRoom](../../engine/src/main/java/dev/gameplat/engine/room/GameRoom.java) 以首位成员为房主，开局校验按真人乘坐处理。阶段 9 需支持[仅女仆在座的房间](gameplay.md#为首位真人留座)，按首位真人确定房主，允许房间已有成员但房主为空。只有通过真人房主的开局校验后才创建新对局。
+### 电脑席位如何行动
+
+[SeatControls](../../engine/src/main/java/dev/gameplat/engine/control/SeatControls.java) 按桌和局管理逻辑席号。每席沿用原参赛者绑定，另用 [SeatControl](../../engine/src/main/java/dev/gameplat/engine/control/SeatControl.java) 描述真人或电脑操作来源及可选的实体 UUID。未分配电脑时使用原真人权限。分配后，真人的操作、私牌、让座和恢复权限随之失效。退出、接替、拆桌、卸载或重载时，失效的决定不能提交。终局释放策略，保留最终操作来源供结算展示核对。
+
+[SeatSession.serverTick](../../src/main/java/dev/gameplat/common/game/SeatSession.java) 先推进原规则，再按有效决策的已用时间判断是否轮到电脑。等待期间不复制私牌。到点时，[四色牌](../../src/main/java/dev/gameplat/common/game/colorcards/session/ColorCardsControlPort.java)和[斗地主](../../src/main/java/dev/gameplat/common/game/doudizhu/session/DoudizhuControlPort.java)各自生成只读输入。策略能看到本席手牌、合法操作和公开信息，拿不到时钟、随机状态、提交令牌或其他席位手牌。策略仅返回动作和参数。会话检查当前绑定、决策编号和时限，再由原规则检查动作并结算。
+
+四色牌在会话中保留最近 32 次非空公开动作，读档后从空历史继续。斗地主沿用公开叫抢、已揭晓的底牌与加倍、已打出的牌和本轮各席最近动作。存档沿用原决策时钟，不写入策略函数、测试分配或待提交意图。普通电脑身份按[开局阵容](#普通电脑的开局与恢复)保存，真人断线另存[托管进度](#真人掉线与归座)。
+
+### 普通难度的本地策略
+
+会话按席位创建策略实例。每席的策略随机种子独立于发牌、汽水、转盘和其他席位。普通电脑、女仆与接替离场女仆的电脑使用 `REGULAR`。真人代打使用 `DISCONNECTED_PLAYER`。触发和撤销由会话处理，策略只决定如何选牌。
+
+- [四色牌](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/ai/ColorCardsStrategy.java)从允许的首牌扩展同点和同色顺子，依次判断能否收尾、拦截和减少余牌手数。识别双人反转的额外单牌，按当前可用的反制选项处理旧盾和普通罚摸。无解等待、转盘与自动汽水交给原时钟。代打共用这套策略。
+- [斗地主](../../engine/src/main/java/dev/gameplat/engine/games/doudizhu/ai/DoudizhuStrategy.java)用己方手牌估计手数、抢回牌权的能力及小散牌。叫抢考虑已公开的倍数，亮底后按阵营判断加倍。代打只放弃尚未提交的叫抢与主动加倍。领出和跟牌按点数生成候选，沿用 `PlayRules` 认牌。结合行动顺序、余牌数、明底和已打出的牌估计对方是否能接完。两名农民各自判断，不共享手牌。
+- 这些估计用于比较合法选择，不保证最优。提交仍走原规则。固定牌例与跨层整局验证见[第二组记录](verification.md#阶段-9-第二组)。
+
+### 普通电脑的开局与恢复
+
+房间协议 v8 增加成员女仆标识，沿用 v7 的 `StartRequest` 补位椅位掩码。零值沿用真人开局。补位时服务端逐位核对实椅、占用、房主、真人准备和当前开局序号。[MatchLineup](../../src/main/java/dev/gameplat/common/world/table/MatchLineup.java) 只向本局添加临时成员，不改准备房间。电脑从空闲逻辑席号中分配，外观从七种中不放回抽取。外观、策略和牌局随机互相独立。
+
+[ComputerRoster](../../engine/src/main/java/dev/gameplat/engine/control/ComputerRoster.java) 按逻辑席保存普通电脑外观或女仆实体 UUID。方块实体 `MatchSnapshot` 的 `FormatVersion` 在含女仆绑定时为四色牌 5、斗地主 3。仅有普通电脑的混合局仍为 4、2，所有女仆被替补后也按此写出。牌组版本、全真人写档格式及旧局读法不变。[ComputerNbt](../../src/main/java/dev/gameplat/common/game/ComputerNbt.java) 核对电脑数量、席号、参赛 UUID、外观和至少一个真人名额，异常时保留原档。还原控制器后仍等真人归座。电脑缺椅视作暂离，所有真人离座时暂停。结算按冻结的开局阵容过滤战绩，混合局不写主账本或待补队列。
+
+[TableComputers](../../src/main/java/dev/gameplat/common/world/table/TableComputers.java) 按实椅投影显示中的电脑。区块初始同步与后续更新只发送 `ComputerChairs` 中的椅位和外观，回房发空映射。两款游戏的头像和结算沿用公开姓名字段传递 `CPU` 加生物标识，客户端在局内保留前缀，结算时仅显示本地化物种名。权限、私牌和战绩均不依赖显示名。渲染见[普通电脑外观](assets.md#普通电脑外观)。
+
+### 女仆任务与乘坐
+
+[扩展入口](../../src/main/java/dev/gameplat/forge/compat/maid/TabletopExtension.java) 由车万女仆扫描加载，注册 `tabletop` 工作，沿用其服务端的主人校验。默认开发运行和发布包不携带女仆模组。[MaidWork](../../src/main/java/dev/gameplat/common/world/maid/MaidWork.java) 仅依赖原版生物类型，未注册时不识别任何生物。寻座每 8 刻重新检查一次，按[同维度 8 格规则](gameplay.md#车万女仆入座)筛选已加载桌心，走到椅背或侧面才尝试乘坐。到达时复核房间、实椅与真人留座上限。[座位渲染注册](../../src/main/java/dev/gameplat/forge/client/SeatRendererRegistration.java)仅在客户端检测到车万女仆后启用[头像绘制](assets.md#女仆身份标识)，复用房间成员 UUID 查找当前实体，无需同步皮肤。
+
+[TabletopFollow](../../src/main/java/dev/gameplat/forge/compat/maid/TabletopFollow.java) 在车万女仆构建陪玩工作时通过 Forge 的行为列表包装原有跟随和载具行为。寻座、等座或已经乘坐时阻止它们把女仆带到远处主人身边，保留寻座时的溺水自救。没有桌子目标时继续使用原跟随逻辑。换工作时由车万女仆重建行为列表，不改主人的跟随距离设置。
+
+[乘坐位置](../../src/main/java/dev/gameplat/common/world/seat/SeatEntity.java)按乘客类型区分。玩家沿用临时 `seat` 和原有高度。女仆使用可保存的 `maid_seat`，把原桌位置和 UUID 随载具及乘客保存，避免原版只保存根载具时丢失女仆。重载后校验原桌、椅位、任务及对局中的女仆 UUID。只恢复符合条件的乘坐，不持久化准备房间。载具或乘客区块卸载均不算确认离场。起身或更换工作时释放临时坐姿，保留原待命指令。
+
+服务器再次核对实际在座、原椅和管理序号后才接受提前替补，执行顺序见[陪玩离场与恢复](gameplay.md#陪玩离场与恢复)。替补时保留逻辑席和本局参赛标识，移除实体绑定，切换同级策略并撤销旧意图。迟到的原女仆不能重新占席。
+
+### 真人掉线与归座
+
+[DisconnectTracker](../../src/main/java/dev/gameplat/common/game/DisconnectTracker.java) 按当前真人的 UUID 和逻辑席分别累计掉线时间。四色牌复用规则取样的时刻，斗地主使用已推进的 `lastTick`。先处理到期，再对已满 5 秒的有效席位分配代打。暂停、保存与读档都沿用规则时钟，避免两次取样跨过同一截止点。缺椅时保留绑定，提醒补椅，阻止电脑行动，正常超时仍生效。
+
+托管席保留真实的 `OFFLINE` 或 `AWAY` 状态，不能算作在座真人。上线中断未满 5 秒的等待，已托管则须实际归座。正式接替仍在挂载后重新校验离线与同队条件。原玩家归座或换人时撤销策略并更新管理编号。斗地主胜负已定时只恢复归座权限，不重开出牌窗口。
+
+[DisconnectNbt](../../src/main/java/dev/gameplat/common/game/DisconnectNbt.java) 在 `MatchSnapshot` 中按需写入 `Disconnects`，仅含席位、当前绑定的真人 UUID、累计毫秒和是否已接管。旧档无此字段时按原规则暂停恢复。拒绝越界、重复、错绑或伪装成真人的普通电脑条目，保留坏档原文。读档时重新创建策略，原局的手牌和已经生效的选择不变。
+
+### 真人请求与同步
+
+服务端按需创建[准备房间](../../src/main/java/dev/gameplat/common/world/table/TableBlockEntity.java)，不将准备状态写入桌子存档。当前 [GameRoom](../../engine/src/main/java/dev/gameplat/engine/room/GameRoom.java) 支持[仅女仆在座的房间](gameplay.md#为首位真人留座)，按首位真人确定房主，允许房间已有成员但房主为空。只有通过真人房主的开局校验后才创建新对局。
 
 准备房间通过 `ReadyRequest` 和 `StartRequest` 上行、`RoomUpdate` 下行。服务端每刻结束时只检查玩家当前乘坐或主动查看的桌子。新入座或跨桌在取得席位和挂载成功后请求 OPEN，同桌换座不发送新的开合指令。入座者按乘坐实体确定桌子，旁观者右键查看，离桌心 8 格起停止同步。视图变化或明确要求打开、收起面板时发送更新，空更新清除旧视图。客户端退出时清空缓存。
 
@@ -89,7 +133,7 @@
 
 [第四组接入](../games/doudizhu/stage8.md#第四组-三人联机可玩)复用准备房间和真实乘坐校验。`SeatSession` 统一在线状态、归位和时钟入口，`TableMatchStorage` 位于 `common.world.table`，按桌型读写一份快照。斗地主沿用逻辑席，存档恢复和接替更新操作窗口。加倍三席共享窗口，单席提交只锁定本人。
 
-`doudizhu` v3 独立于房间 v6 和四色牌 v18。第五组将个人包的结算分数改为可选的结算明细，仅在本局结束后向参与者附带叫抢倍数、王炸、春天类型和三席净变化。第六组在公开桌面增加新发牌标识和春天类型，由客户端比对相邻快照播放一次动画与声音。净积分榜只返回前十和本人排名，不发送玩家 UUID。原对局快照结构不变。服务端按连接分别同步附近公开桌面和经授权的本人数据。客户端只提交意图，管理与替补确认重新检查权限。独立服不加载界面或渲染类。联机两端需要同时更新。
+`doudizhu` v5 独立于房间 v8 和四色牌 v20。两款游戏同步公开女仆标识和提前恢复确认状态。公开席位仅在托管时追加原玩家 UUID，保留实际在座状态。四色牌在原席位状态中增加 `MANAGED`。阶段 8 第五组将个人包的结算分数改为可选的结算明细，仅在本局结束后向参与者附带叫抢倍数、王炸、春天类型和三席净变化。阶段 8 第六组在公开桌面增加新发牌标识和春天类型，由客户端比对相邻快照播放一次动画与声音。净积分榜只返回前十和本人排名，不发送玩家 UUID。全真人对局沿用原存档版本。服务端按连接分别同步附近公开桌面和经授权的本人数据。客户端只提交意图，管理与替补确认重新检查权限。独立服不加载界面或渲染类。联机两端需要同时更新。
 
 ## 5. 存档与一致性
 
@@ -124,7 +168,7 @@
 - 卡牌和麻将沿用世界视角。个人 UI 基于当前可操作状态控制指针，处理优先级见 [玩法设计](gameplay.md)。
 - 棋盘的世界模型与俯视操作界面共享同一局面。客户端缩放、平移和选中状态只影响本地显示。服务端按棋子、格子和路径标识验证操作。
 - FTB Teams 提供同队判定，集中放在服务端适配入口。清档可参照任一当前参与者，离线接替参照目标席位操作者。缺失依赖、未组队或查询失败时按[兼容性指南](../compatibility/README.md#开发约定)回退。整合包的原版颜色队不授予管理权，建筑保护独立处理。
-- 阶段 9 将接入 AI 与 Touhou Little Maid。AI 只根据本席位视图和合法操作决策，与真人走同一校验路径。女仆是可选的实体联动，处理任务、寻座、绑定和恢复。未安装时仍应能使用普通电脑玩家。
+- 阶段 9 已接入[电脑控制与计时](#电脑席位如何行动)。[普通难度策略](#普通难度的本地策略)已通过自动验证。已支持普通电脑补位和真人掉线托管，[Touhou Little Maid 联动](#女仆任务与乘坐)通过本机自动验证。女仆是可选的实体联动，处理任务、寻座、绑定和恢复。未安装时仍应能使用普通电脑玩家。
 - [临时代打](gameplay.md#陪玩离场与恢复)保留真人绑定，只切换决策来源。女仆正式离场由普通电脑接替时更新绑定。两种情况都要核对行动窗口，归座、换人、暂停或过期后取消旧动作，同一决策不得重复执行。
 
 ## 7. 多版本与验证

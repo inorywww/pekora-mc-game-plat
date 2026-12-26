@@ -31,9 +31,18 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class DoudizhuNetwork {
-    private static final String VERSION = "3";
+    static final class Protocol {
+        // v5 在公开席位增加女仆身份，个人视图增加提前恢复时的替补确认。
+        static final String VERSION = "5";
+
+        static boolean accepts(String remote) {
+            return VERSION.equals(remote);
+        }
+    }
+
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryBuild(GamePlat.MOD_ID, "doudizhu"), () -> VERSION, VERSION::equals, VERSION::equals);
+            ResourceLocation.tryBuild(GamePlat.MOD_ID, "doudizhu"),
+            () -> Protocol.VERSION, Protocol::accepts, Protocol::accepts);
     private static final Map<ServerGamePacketListenerImpl, DoudizhuView> LAST = new WeakHashMap<>();
 
     private DoudizhuNetwork() {}

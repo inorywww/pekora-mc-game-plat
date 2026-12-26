@@ -67,6 +67,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
             out.writeUtf(seat.name(), 64);
             out.writeVarInt(seat.remaining());
             out.writeEnum(seat.status());
+            out.writeBoolean(seat.maid());
         }
 
         out.writeBoolean(view.table().isPresent());
@@ -136,6 +137,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         ManageCaps caps = view.manage();
         out.writeLong(caps.revision());
         out.writeBoolean(caps.canResume());
+        out.writeBoolean(caps.needsMaidReplacement());
         out.writeBoolean(caps.canYield());
         out.writeBoolean(caps.canClear());
         out.writeVarInt(caps.takeoverSeats().size());
@@ -164,7 +166,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
             String name = in.readUtf(64);
             int remaining = checkRange(in.readVarInt(), 0, MAX_CARDS, "remaining");
             SeatStatus status = in.readEnum(SeatStatus.class);
-            seats.add(new SeatEntry(seatId, playerId, name, remaining, status));
+            seats.add(new SeatEntry(seatId, playerId, name, remaining, status, in.readBoolean()));
         }
 
         Optional<Table> table = Optional.empty();
@@ -229,6 +231,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
 
         long revision = in.readLong();
         boolean canResume = in.readBoolean();
+        boolean replaceMaid = in.readBoolean();
         boolean canYield = in.readBoolean();
         boolean canClear = in.readBoolean();
         int takeoverCount = checkRange(in.readVarInt(), 0, MAX_SEATS, "takeoverCount");
@@ -236,7 +239,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         for (int i = 0; i < takeoverCount; i++) {
             takeoverSeats.add(in.readVarInt());
         }
-        var manage = new ManageCaps(canResume, canYield, canClear, takeoverSeats, revision);
+        var manage = new ManageCaps(canResume, canYield, canClear, takeoverSeats, revision, replaceMaid);
 
         return new ColorCardsUpdate(Optional.of(new ColorCardsSnapshot(dimension, center, tableId, roundId,
                 seats, table, personal, settlement, announceSeq, announcedPlayer, manage)), panel);

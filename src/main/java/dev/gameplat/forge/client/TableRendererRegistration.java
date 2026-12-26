@@ -1,6 +1,7 @@
 package dev.gameplat.forge.client;
 
 import dev.gameplat.common.client.colorcards.tabletop.render.TabletopRenderer;
+import dev.gameplat.common.client.computer.ComputerRenderer;
 import dev.gameplat.common.client.doudizhu.DoudizhuRenderer;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.forge.GamePlat;
@@ -19,7 +20,9 @@ public final class TableRendererRegistration {
         event.registerBlockEntityRenderer(FurnitureRegistry.TABLE_ENTITY.get(), context -> {
             var colors = new TabletopRenderer(context);
             var poker = new DoudizhuRenderer(context);
+            var computers = new ComputerRenderer(context);
             return (table, tick, pose, buffers, light, overlay) -> {
+                computers.render(table, tick, pose, buffers);
                 if (Doudizhu.GAME.equals(table.game())) poker.render(table, tick, pose, buffers, light, overlay);
                 else colors.render(table, tick, pose, buffers, light, overlay);
             };

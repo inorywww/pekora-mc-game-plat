@@ -8,6 +8,7 @@ import dev.gameplat.common.game.doudizhu.network.Management;
 import dev.gameplat.common.game.doudizhu.network.PokerCodec;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.world.table.TableMatchStorage;
+import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
@@ -37,8 +38,9 @@ public class DoudizhuNetworkTest {
     private static final UUID GUEST = UUID.randomUUID();
     private static final List<Member> MEMBERS = List.of(new Member(A, 3, 8), new Member(B, 1, 9), new Member(C, 0, 10));
     private static final Map<UUID, String> NAMES = Map.of(A, "甲", B, "乙", C, "丙");
-    private final DoudizhuSession session = DoudizhuSession.start(UUID.randomUUID(), MEMBERS, NAMES, 8321,
-            () -> {}, () -> {});
+    private long now;
+    private final DoudizhuSession session = DoudizhuSession.start(UUID.randomUUID(), MEMBERS, NAMES,
+            ComputerRoster.EMPTY, 8321, () -> now, () -> {}, () -> {});
 
     private Optional<DoudizhuView> view(UUID viewer, boolean seated, boolean teammate) {
         return DoudizhuViews.project(session, DoudizhuViews.board(WORLD, POS, session), viewer,
@@ -243,10 +245,53 @@ public class DoudizhuNetworkTest {
     }
 
     @Test
+    public void managedPortraitSurvivesReconnectButOnlySeatingReturnsTheHand() {
+        var hand = view(A, true, false).orElseThrow().hand();
+        assertTrue(session.updatePresence(A, Presence.OFFLINE));
+        now = 5_000;
+        session.serverTick();
+        var confirmation = view(GUEST, false, true).orElseThrow();
+        assertEquals(List.of(8), confirmation.replacements());
+        assertTrue(view(GUEST, false, false).isEmpty());
+        excludes(packet(confirmation), PokerCard.deck());
+        var out = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            PokerCodec.writeTable(new DoudizhuTableUpdate(WORLD, POS, Optional.of(confirmation.board())), out);
+            var board = PokerCodec.readTable(out).board().orElseThrow();
+            assertEquals(confirmation.board(), board);
+            assertFalse(out.isReadable());
+            var seat = board.seats().get(0);
+            assertEquals("甲", seat.name());
+            assertEquals("OFFLINE", seat.presence());
+            assertEquals(Optional.of(A), seat.managedPlayer());
+            assertTrue(board.seats().get(1).managedPlayer().isEmpty());
+        } finally {
+            out.release();
+        }
+        session.markOnline(A);
+        assertTrue(view(A, true, false).isEmpty());
+        assertTrue(view(A, false, false).isEmpty());
+        var stale = DoudizhuRequest.manage(confirmation, Management.TAKE_OVER, 8);
+        var blocked = view(GUEST, false, true).orElseThrow();
+        assertFalse(DoudizhuSync.matches(blocked, stale));
+        assertTrue(blocked.replacements().isEmpty());
+        assertEquals("AWAY", blocked.board().seats().get(0).presence());
+        assertEquals(Optional.of(A), blocked.board().seats().get(0).managedPlayer());
+        assertTrue(session.updatePresence(A, Presence.SEATED));
+        var back = view(A, true, false).orElseThrow();
+        assertTrue(back.board().seats().get(0).managedPlayer().isEmpty());
+        assertEquals(hand, back.hand());
+        packet(back);
+    }
+
+    @Test
     public void onlyAuthorisedReplacementCanReceiveCardsAndOldOperatorIsRevoked() {
         session.updatePresence(A, Presence.AWAY);
         assertTrue(view(GUEST, false, true).orElseThrow().replacements().isEmpty());
         session.updatePresence(A, Presence.OFFLINE);
+        now = 5_000;
+        session.serverTick();
+        assertTrue(session.isManaged(8));
         assertTrue(view(GUEST, false, false).isEmpty());
         var confirmation = view(GUEST, false, true).orElseThrow();
         assertEquals(List.of(8), confirmation.replacements());
@@ -257,6 +302,8 @@ public class DoudizhuNetworkTest {
         assertTrue(view(A, true, true).isEmpty());
         assertTrue(view(A, false, false).isEmpty());
         var guest = view(GUEST, true, false).orElseThrow();
+        assertTrue(guest.board().seats().get(0).managedPlayer().isEmpty());
+        assertEquals("丁", guest.board().seats().get(0).name());
         assertEquals(session.round().hand(8), guest.hand());
         assertFalse(DoudizhuSync.matches(guest, DoudizhuRequest.manage(confirmation, Management.CLEAR, -1)));
         packet(guest);

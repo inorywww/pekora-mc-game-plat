@@ -7,6 +7,7 @@ import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.game.doudizhu.stats.DoudizhuAccounting;
+import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
@@ -14,7 +15,10 @@ import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -32,6 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import javax.annotation.Nullable;
 
 /** 每张桌子只有桌心保存实例 ID 与当前对局快照。桌子重放时，即使坐标相同也属于新实例。 */
@@ -42,6 +47,7 @@ public final class TableBlockEntity extends BlockEntity {
     private final GameDefinition game;
     private GameRoom room;
     private final TableMatchStorage storage;
+    private final TableComputers computers = new TableComputers();
     private final Set<TableMount> occupied = new HashSet<>();
     @Nullable private UUID matchHostId;
 
@@ -55,6 +61,7 @@ public final class TableBlockEntity extends BlockEntity {
     @Override
     public AABB getRenderBoundingBox() {
         var bounds = tabletopBounds(worldPosition);
+        if (!computerChairs().isEmpty()) bounds = bounds.inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0);
         // 仅四色牌有高于飞牌的转盘。给宽视野下的指针留出空间，不改变碰撞和交互范围。
         return ColorCards.GAME.equals(game) ? bounds.expandTowards(0, 2, 0) : bounds;
     }
@@ -100,12 +107,31 @@ public final class TableBlockEntity extends BlockEntity {
         return storage.latestDoudizhu();
     }
 
-    public void startDoudizhu(Map<UUID, String> names, long seed) {
+    /** 保留固定牌序联调使用的纯真人入口，仍走正式开局与结算。 */
+    public ColorCardsSession startColorCards(Map<UUID, String> names, long seed) {
+        if (!ColorCards.GAME.equals(game)) throw new IllegalStateException("Expected color cards table");
+        int occupiedMask = 0;
+        for (var member : room().members()) occupiedMask |= 1 << member.chairIndex();
+        startMatch(names, seed, occupiedMask, false);
+        return activeSession().orElseThrow();
+    }
+
+    /** 已校验房主、准备、实椅和版本后，在同一服务端线程一次提交整桌阵容。 */
+    public void startMatch(Map<UUID, String> participantNames, long seed, int availableChairMask, boolean fill) {
         var currentRoom = room();
+        var lineup = MatchLineup.create(game, currentRoom.members(), participantNames, availableChairMask, fill,
+                ThreadLocalRandom.current(), currentRoom.maids());
+        if (ColorCards.GAME.equals(game)) {
+            storage.startNew(tableId(), lineup.members(), lineup.names(), lineup.computers(), seed,
+                    this::onMatchSettled, this::setChanged);
+        } else {
+            storage.startDoudizhu(tableId(), lineup.members(), lineup.names(), lineup.computers(), seed,
+                    this::onMatchSettled, this::setChanged);
+            trackDoudizhuResult();
+        }
         matchHostId = currentRoom.host().orElse(null);
-        storage.startDoudizhu(tableId(), currentRoom.members(), names, seed, this::onMatchSettled, this::setChanged);
-        trackDoudizhuResult();
         ActiveMatches.register(this);
+        refreshComputers(storage.activeSeats().orElseThrow());
     }
 
     private void trackDoudizhuResult() {
@@ -148,20 +174,11 @@ public final class TableBlockEntity extends BlockEntity {
                 : "message.pekora_game_plat.table.snapshot_corrupted");
     }
 
-    /** 仅在房主开局校验通过且不存在被保护的坏档时调用。 */
-    public ColorCardsSession startColorCards(Map<UUID, String> names, long seed) {
-        var currentRoom = room();
-        matchHostId = currentRoom.host().orElse(null);
-        ColorCardsSession started = storage.startNew(tableId(), currentRoom.members(), names, seed,
-                this::onMatchSettled, this::setChanged);
-        ActiveMatches.register(this);
-        return started;
-    }
-
     /** 经明确确认清空未完成对局或清理损坏快照。 */
     public void clearMatch() {
         storage.clear();
         ActiveMatches.unregister(this);
+        if (computers.clear()) syncComputers();
         rebuildRoomFromPhysicalSeats(matchHostId);
         matchHostId = null;
         setChanged();
@@ -172,6 +189,7 @@ public final class TableBlockEntity extends BlockEntity {
         storage.clear();
         matchHostId = null;
         ActiveMatches.unregister(this);
+        computers.clear();
         clearSeats(false);
     }
 
@@ -187,6 +205,7 @@ public final class TableBlockEntity extends BlockEntity {
             });
         }
         // 保留在已加载桌子索引中，附近玩家仍能收到终局顶牌。
+        if (computers.clear()) syncComputers();
         rebuildRoomFromPhysicalSeats(matchHostId);
         matchHostId = null;
         setChanged();
@@ -194,7 +213,7 @@ public final class TableBlockEntity extends BlockEntity {
 
     /**
      * 结算或清档后，按当前真实在座玩家重建准备房间：
-     * 原房主仍在座则保留房主，否则按椅位顺序（0～3）自动顺延房主，并清空所有准备状态。
+     * 原房主仍在座则保留房主，否则按椅位顺延至首位真人。真人重新准备，在座女仆自动准备。
      */
     private void rebuildRoomFromPhysicalSeats(@Nullable UUID preferredHost) {
         if (level == null || level.isClientSide || isRemoved()) {
@@ -202,7 +221,8 @@ public final class TableBlockEntity extends BlockEntity {
             return;
         }
         Map<BlockPos, Integer> chairIndexByPos = new HashMap<>();
-        for (var seat : TableSeats.at(level, worldPosition)) {
+        var chairs = TableMaids.chairs(level, worldPosition);
+        for (var seat : chairs) {
             chairIndexByPos.put(seat.chair(), seat.index());
         }
         List<SeatedOccupant> seated = new ArrayList<>();
@@ -215,6 +235,7 @@ public final class TableBlockEntity extends BlockEntity {
             }
         }
         room = rebuildRoom(game, seated, preferredHost);
+        TableMaids.rejoin(room, occupied, chairs, TableMaids.availableMask(this, chairs, null));
     }
 
     /** 纯逻辑重建准备房间，便于单元测试直接校验结算房主交接规则。 */
@@ -241,11 +262,100 @@ public final class TableBlockEntity extends BlockEntity {
     }
 
     public void serverTick() {
-        storage.activeSeats().ifPresent(SeatSession::tick);
+        if (!storage.hasActiveMatch() && room != null && !occupied.isEmpty()) {
+            TableMaids.reserveChair(this, room, occupied);
+        }
+        storage.activeSeats().filter(session -> session.tableId().equals(tableId))
+                .ifPresent(session -> {
+                    refreshComputers(session);
+                    session.serverTick();
+                });
+    }
+
+    public Map<Integer, ComputerAppearance> computerChairs() {
+        return computers.visible();
+    }
+
+    private void refreshComputers(SeatSession session) {
+        boolean wasMissing = computers.missing();
+        boolean changed = computers.refresh(session, level, worldPosition, occupied);
+        if (changed) syncComputers();
+        if (computers.missing() && (!wasMissing || changed)) {
+            for (var seat : occupied) {
+                if (seat.rider() != null) warnMissingChair(seat.rider());
+            }
+        }
+    }
+
+    /** 归座可能比本刻的牌桌更新更早，先检查实椅再判断是否全员到齐。 */
+    public void beforePlayerReturns(ServerPlayer player) {
+        storage.activeSeats().ifPresent(this::refreshComputers);
+        warnMissingChair(player);
+    }
+
+    private void warnMissingChair(ServerPlayer player) {
+        if (computers.missing()) {
+            player.displayClientMessage(Component.translatable(computers.missingMessage()), true);
+        }
+    }
+
+    private void syncComputers() {
+        var state = getBlockState();
+        level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag() {
+        return TableComputers.updateTag(computerChairs());
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        computers.receive(tag);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet) {
+        if (packet.getTag() != null) handleUpdateTag(packet.getTag());
     }
 
     public void track(TableMount seat) {
         occupied.add(seat);
+    }
+
+    public boolean acceptMaid(TableMount mount) {
+        return TableMaids.accept(this, mount);
+    }
+
+    @Nullable public String seatedMaidName(UUID maid, int chairIndex) {
+        return TableMaids.chairs(level, worldPosition).stream().filter(chair -> chair.index() == chairIndex)
+                .map(chair -> TableMaids.name(occupied, maid, chair.chair())).filter(java.util.Objects::nonNull)
+                .findFirst().orElse(null);
+    }
+
+    /** 处理恢复确认前重新检查实椅和实际乘坐，不能直接信任打开弹窗时的状态。 */
+    public void refreshMaidSeats() {
+        storage.activeSeats().ifPresent(this::refreshComputers);
+    }
+
+    public void releaseMaid(TableMount mount, UUID maid, boolean confirmed) {
+        if (!occupied.remove(mount)) return;
+        if (room != null) room.leave(maid);
+        storage.activeSeats().ifPresent(session -> {
+            int seat = session.seatOf(maid).orElse(-1);
+            if (!maid.equals(session.computers().maids().get(seat))) return;
+            int chair = session.chairOfSeat(seat).orElseThrow();
+            computers.forgetMaid(chair);
+            boolean present = confirmed && level.hasChunkAt(worldPosition)
+                    && TableMaids.chairs(level, worldPosition).stream().anyMatch(c -> c.index() == chair
+                    && c.chair().equals(mount.chairPosition()));
+            if (!present || !session.replaceMissingMaid(seat)) session.updateComputerPresence(seat, false);
+        });
     }
 
     public void release(TableMount seat, UUID playerId, boolean offline) {
@@ -259,11 +369,14 @@ public final class TableBlockEntity extends BlockEntity {
         for (TableMount seat : Set.copyOf(occupied)) {
             seat.detachFromTable(unloading);
         }
+        // onChunkUnloaded 之后还会调用 setRemoved，不能再弹出相邻区块的乘客。
+        if (unloading) occupied.clear();
     }
 
     @Override
     public void onChunkUnloaded() {
         // 卸载期间只清理临时乘坐实体与内存索引，保留持久化对局快照与坏档原文。
+        storage.activeSeats().ifPresent(session -> session.controls().close());
         ActiveMatches.unregister(this);
         clearSeats(true);
         super.onChunkUnloaded();
@@ -272,6 +385,7 @@ public final class TableBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         // 区块卸载也会调用 setRemoved；真正的拆桌清档由 TableBlock.onRemove -> clearMatchOnBreak 处理。
+        storage.activeSeats().ifPresent(session -> session.controls().close());
         ActiveMatches.unregister(this);
         clearSeats(false);
         super.setRemoved();
@@ -289,6 +403,7 @@ public final class TableBlockEntity extends BlockEntity {
             trackDoudizhuResult();
             storage.activeSeats().ifPresent(session -> {
                 ActiveMatches.register(this);
+                refreshComputers(session);
                 // 已在线的玩家不会因区块加载再次触发登录事件。
                 var players = level.getServer().getPlayerList();
                 for (var player : players.getPlayers()) session.markOnline(player.getUUID());
@@ -306,6 +421,7 @@ public final class TableBlockEntity extends BlockEntity {
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        computers.clear();
         if (tag.hasUUID(TABLE_ID)) {
             tableId = tag.getUUID(TABLE_ID);
         }

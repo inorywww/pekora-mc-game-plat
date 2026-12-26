@@ -17,16 +17,27 @@ public record ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UU
                                  List<SeatEntry> seats, Optional<ColorCardsView.Table> table,
                                  Optional<ColorCardsView.Personal> personal, Optional<Settlement> settlement,
                                  long announceSeq, Optional<UUID> announcedPlayer, ManageCaps manage) {
-    public enum SeatStatus { SEATED, AWAY, OFFLINE, VACANT }
+    /** MANAGED 只供头像展示，归座与接替权限仍由服务端按真实在线状态判定。 */
+    public enum SeatStatus { SEATED, AWAY, OFFLINE, VACANT, MANAGED }
 
-    public record SeatEntry(int seat, Optional<UUID> playerId, String name, int remaining, SeatStatus status) {
+    public record SeatEntry(int seat, Optional<UUID> playerId, String name, int remaining, SeatStatus status,
+                            boolean maid) {
+        public SeatEntry(int seat, Optional<UUID> playerId, String name, int remaining, SeatStatus status) {
+            this(seat, playerId, name, remaining, status, false);
+        }
+
         public SeatEntry(int seat, UUID playerId, String name, int remaining) {
             this(seat, Optional.ofNullable(playerId), name, remaining,
                     playerId == null ? SeatStatus.VACANT : SeatStatus.SEATED);
         }
     }
 
-    public record ManageCaps(boolean canResume, boolean canYield, boolean canClear, List<Integer> takeoverSeats, long revision) {
+    public record ManageCaps(boolean canResume, boolean canYield, boolean canClear, List<Integer> takeoverSeats,
+                             long revision, boolean needsMaidReplacement) {
+        public ManageCaps(boolean canResume, boolean canYield, boolean canClear, List<Integer> takeoverSeats, long revision) {
+            this(canResume, canYield, canClear, takeoverSeats, revision, false);
+        }
+
         public static final ManageCaps NONE = new ManageCaps(false, false, false, List.of(), 0);
 
         public ManageCaps {

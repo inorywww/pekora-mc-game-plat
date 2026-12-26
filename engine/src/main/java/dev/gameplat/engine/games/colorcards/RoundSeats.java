@@ -16,10 +16,17 @@ import java.util.UUID;
 /** 开局时固定顺时针顺序，手牌和决策仍使用原逻辑席位。同局内记录每个玩家曾绑定的席位以防跨席窥牌。 */
 final class RoundSeats {
     private final List<Integer> clockwise;
+    private final Set<Integer> computers;
+    private final Set<Integer> managed = new HashSet<>();
     private final Map<Integer, UUID> operators = new HashMap<>();
     private final Map<UUID, Integer> boundHistory = new HashMap<>();
 
     RoundSeats(List<Member> members) {
+        this(members, Set.of());
+    }
+
+    RoundSeats(List<Member> members, Set<Integer> computers) {
+        this.computers = Set.copyOf(computers);
         if (!ColorCards.GAME.supportsPlayerCount(members.size())) {
             throw new IllegalArgumentException("Invalid player count");
         }
@@ -36,17 +43,20 @@ final class RoundSeats {
             boundHistory.put(member.playerId(), member.seatId());
             previous = member.chairIndex();
         }
+        if (!validComputerSeats(operators, this.computers)) throw new IllegalArgumentException("Invalid computer seats");
         clockwise = sorted.stream().map(Member::seatId).toList();
     }
 
-    private RoundSeats(List<Integer> clockwise, Map<Integer, UUID> operators, Map<UUID, Integer> boundHistory) {
+    private RoundSeats(List<Integer> clockwise, Map<Integer, UUID> operators, Map<UUID, Integer> boundHistory,
+                       Set<Integer> computers) {
+        this.computers = Set.copyOf(computers);
         this.clockwise = List.copyOf(clockwise);
         this.operators.putAll(operators);
         this.boundHistory.putAll(boundHistory);
     }
 
     static RoundSeats restore(List<Integer> clockwise, Map<Integer, UUID> operators,
-                              Map<UUID, Integer> history) throws SnapshotException {
+                              Map<UUID, Integer> history, Set<Integer> computers) throws SnapshotException {
         if (!ColorCards.GAME.supportsPlayerCount(clockwise.size())) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                     "Invalid seat count: " + clockwise.size());
@@ -66,6 +76,9 @@ final class RoundSeats {
         if (operators.size() != clockwise.size()) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Seat/operator map mismatch");
         }
+        if (!validComputerSeats(operators, computers)) {
+            throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid computer seats");
+        }
         Map<UUID, Integer> mergedHistory = new HashMap<>();
         for (var entry : history.entrySet()) {
             if (entry.getKey() == null || entry.getValue() == null || !seenSeats.contains(entry.getValue())) {
@@ -83,7 +96,15 @@ final class RoundSeats {
             }
             mergedHistory.put(player, entry.getKey());
         }
-        return new RoundSeats(clockwise, operators, mergedHistory);
+        return new RoundSeats(clockwise, operators, mergedHistory, computers);
+    }
+
+    private static boolean validComputerSeats(Map<Integer, UUID> operators, Set<Integer> computers) {
+        return computers.size() < operators.size() && computers.stream().allMatch(seat -> operators.get(seat) != null);
+    }
+
+    Set<Integer> computers() {
+        return computers;
     }
 
     List<Integer> clockwise() {
@@ -124,9 +145,23 @@ final class RoundSeats {
         return player != null && player.equals(operators.get(seat));
     }
 
+    // 托管仅扩展行动权限，不能把离线者算成在座真人或改动开局阵容。
+    void setManaged(int seat, boolean active) {
+        if (active) {
+            if (player(seat) == null || computers.contains(seat)) throw new IllegalArgumentException("Not a human seat");
+            managed.add(seat);
+        } else {
+            managed.remove(seat);
+        }
+    }
+
+    boolean canAct(UUID participant, int seat, Presence presence) {
+        return controls(participant, seat) && (presence == Presence.SEATED || managed.contains(seat));
+    }
+
     /** 同一局内每个玩家只能绑定过一个席位，防止让座或被替补后再接替他席窥牌。 */
     boolean canBind(UUID player, int seat) {
-        if (player == null || !operators.containsKey(seat) || seatOf(player).isPresent()) return false;
+        if (player == null || !operators.containsKey(seat) || computers.contains(seat) || seatOf(player).isPresent()) return false;
         Integer previous = boundHistory.get(player);
         return previous == null || previous == seat;
     }

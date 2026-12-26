@@ -1,5 +1,7 @@
 package dev.gameplat.common.game.doudizhu.persistence;
 
+import dev.gameplat.common.game.ComputerNbt;
+import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.game.doudizhu.session.SeatBindings;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
@@ -21,17 +23,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 /** 桌心私有存档。包含暗底、秘密选择与历史绑定，不可直接用于客户端同步。 */
 public final class DoudizhuNbt {
     private static final int VERSION = 1;
+    private static final ComputerNbt COMPUTERS = new ComputerNbt(2, 3);
     private DoudizhuNbt() {}
 
     public static CompoundTag write(DoudizhuSession session) {
         var tag = new CompoundTag();
         var state = session.round().snapshot();
         var bindings = session.bindings();
-        tag.putInt("FormatVersion", VERSION);
+        COMPUTERS.write(tag, session, VERSION);
         tag.putString("GameId", Doudizhu.GAME.id().value());
         tag.putUUID("TableId", session.tableId());
         tag.putUUID("RoundId", session.roundId());
@@ -113,9 +117,15 @@ public final class DoudizhuNbt {
 
     public static DoudizhuSession read(UUID tableId, CompoundTag tag, Runnable onSettled, Runnable onDirty)
             throws SnapshotException {
+        return read(tableId, tag, SeatSession.MILLIS, onSettled, onDirty);
+    }
+
+    public static DoudizhuSession read(UUID tableId, CompoundTag tag, LongSupplier clock,
+                                       Runnable onSettled, Runnable onDirty) throws SnapshotException {
         try {
             if (!Doudizhu.GAME.id().value().equals(string(tag, "GameId"))) throw invalid("GameId");
-            if (integer(tag, "FormatVersion") != VERSION) {
+            int version = integer(tag, "FormatVersion");
+            if (version != VERSION && !COMPUTERS.mixed(version)) {
                 throw new SnapshotException(Reason.UNSUPPORTED_VERSION, "Unsupported doudizhu format");
             }
             if (!uuid(tag, "TableId").equals(tableId)) throw invalid("TableId");
@@ -150,7 +160,9 @@ public final class DoudizhuNbt {
                     integer(tag, "ForcedSeat"), integer(tag, "DealNumber"), Phase.valueOf(string(tag, "Phase")),
                     number(tag, "RemainingMs"), bids, choices, hands, cards(tag, "Bottom"), cards(tag, "Played"),
                     tag.contains("Turn") ? Optional.of(readTurn(compound(tag, "Turn"))) : Optional.empty());
-            return DoudizhuSession.restore(tableId, uuid(tag, "RoundId"), bindings, state, onSettled, onDirty);
+            var computers = COMPUTERS.read(tag, version, chairs.size(), operators);
+            return DoudizhuSession.restore(tableId, uuid(tag, "RoundId"), bindings, state, computers, clock,
+                    onSettled, onDirty);
         } catch (RuntimeException ex) {
             // 格式和规则约束的错误统一交给桌子保留原始 NBT，禁止部分恢复。
             throw new SnapshotException(Reason.CORRUPTED, "Invalid doudizhu snapshot: " + ex.getMessage());

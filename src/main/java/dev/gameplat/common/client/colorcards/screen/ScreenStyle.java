@@ -1,5 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
+import dev.gameplat.common.client.computer.ComputerPortrait;
+import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
@@ -74,10 +76,11 @@ final class ScreenStyle {
     static String seatDisplayName(ColorCardsSnapshot snapshot, int seat) {
         for (SeatEntry entry : snapshot.seats()) {
             if (entry.seat() == seat) {
+                if (entry.maid()) return MaidPortrait.label(entry.name());
                 return entry.status() == SeatStatus.VACANT
                         ? Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString()
                         + " " + (snapshot.seats().indexOf(entry) + 1)
-                        : entry.name();
+                        : ComputerPortrait.label(entry.name());
             }
         }
         return "#" + seat;

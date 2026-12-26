@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.game.DisconnectNbt;
 import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.common.game.colorcards.persistence.ColorCardsNbt;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
@@ -7,6 +8,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.doudizhu.persistence.DoudizhuNbt;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.engine.GameId;
+import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
@@ -82,13 +84,18 @@ public final class TableMatchStorage {
 
     public ColorCardsSession startNew(UUID tableId, List<Member> members, Map<UUID, String> names,
                                       long seed, Runnable onSettled, Runnable onDirty) {
+        return startNew(tableId, members, names, ComputerRoster.EMPTY, seed, onSettled, onDirty);
+    }
+
+    public ColorCardsSession startNew(UUID tableId, List<Member> members, Map<UUID, String> names,
+                                      ComputerRoster computers, long seed, Runnable onSettled, Runnable onDirty) {
         if (!ColorCards.GAME.id().equals(tableGame)) {
             throw new IllegalStateException("Cannot start color cards on " + tableGame.value());
         }
         if (hasActiveMatch() || preservedCorruptTag != null) {
             throw new IllegalStateException("Cannot overwrite active or protected match");
         }
-        var started = ColorCardsSession.start(tableId, members, names, seed, onSettled, onDirty);
+        var started = ColorCardsSession.start(tableId, members, names, computers, seed, onSettled, onDirty);
         session = started;
         onDirty.run();
         return started;
@@ -96,15 +103,22 @@ public final class TableMatchStorage {
 
     public void startDoudizhu(UUID tableId, List<Member> members, Map<UUID, String> names,
                               long seed, Runnable onSettled, Runnable onDirty) {
+        startDoudizhu(tableId, members, names, ComputerRoster.EMPTY, seed, onSettled, onDirty);
+    }
+
+    public void startDoudizhu(UUID tableId, List<Member> members, Map<UUID, String> names,
+                              ComputerRoster computers, long seed, Runnable onSettled, Runnable onDirty) {
         if (!Doudizhu.GAME.id().equals(tableGame) || hasActiveMatch() || hasBlockedCorruptSnapshot()) {
             throw new IllegalStateException("Cannot start doudizhu on this table");
         }
-        session = DoudizhuSession.start(tableId, members, names, seed, onSettled, onDirty);
+        session = DoudizhuSession.start(tableId, members, names, computers, seed, SeatSession.MILLIS, onSettled, onDirty);
         onDirty.run();
     }
 
     /** 拆桌或经明确确认清档时调用：清除活跃会话及保留的坏档原文。 */
     public void clear() {
+        // 重载可保留原桌号和局号，必须让旧会话中尚未提交的决定失效。
+        if (session != null) session.controls().close();
         session = null;
         preservedCorruptTag = null;
         corruptReason = null;
@@ -134,21 +148,19 @@ public final class TableMatchStorage {
             return;
         }
         try {
+            LongSupplier clock = clockMillis == null ? SeatSession.MILLIS : clockMillis;
+            SeatSession restored;
             if (Doudizhu.GAME.id().equals(tableGame)) {
-                var poker = DoudizhuNbt.read(tableId, raw, onSettled, onDirty);
-                if (poker.isActive()) session = poker;
-                return;
+                restored = DoudizhuNbt.read(tableId, raw, clock, onSettled, onDirty);
+            } else {
+                var decoded = ColorCardsNbt.read(raw);
+                restored = ColorCardsSession.restore(tableId, decoded.save(), decoded.seatChairs(),
+                        decoded.playerNames(), decoded.announceSeq(), decoded.announcedPlayer(), decoded.computers(),
+                        clock, onSettled, onDirty);
             }
-            var decoded = ColorCardsNbt.read(raw);
-            ColorCardsSession restored = clockMillis == null
-                    ? ColorCardsSession.restore(tableId, decoded.save(), decoded.seatChairs(),
-                            decoded.playerNames(), decoded.announceSeq(), decoded.announcedPlayer(),
-                            onSettled, onDirty)
-                    : ColorCardsSession.restore(tableId, decoded.save(), decoded.seatChairs(),
-                            decoded.playerNames(), decoded.announceSeq(), decoded.announcedPlayer(),
-                            clockMillis, onSettled, onDirty);
             // 仅保留活跃对局；历史已终局快照不阻塞新开局。
             if (restored.isActive()) {
+                DisconnectNbt.restore(raw, restored);
                 session = restored;
             }
         } catch (SnapshotException ex) {
@@ -164,8 +176,10 @@ public final class TableMatchStorage {
             return;
         }
         if (session != null && session.isActive()) {
-            if (session instanceof DoudizhuSession poker) tableTag.put(KEY_MATCH_SNAPSHOT, DoudizhuNbt.write(poker));
-            else if (session instanceof ColorCardsSession colors) tableTag.put(KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(colors));
+            var snapshot = session instanceof DoudizhuSession poker
+                    ? DoudizhuNbt.write(poker) : ColorCardsNbt.write((ColorCardsSession) session);
+            DisconnectNbt.write(snapshot, session);
+            tableTag.put(KEY_MATCH_SNAPSHOT, snapshot);
         }
     }
 }

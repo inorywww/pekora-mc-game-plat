@@ -26,6 +26,11 @@ final class RoundViews {
     }
 
     static ColorCardsView forPlayer(UUID id, RoundSeats seats, ColorCardsRound round, UUID viewer) {
+        var seat = seats.seatOf(viewer);
+        return forController(id, seats, round, seat.isPresent() && round.seated(seat.getAsInt()) ? viewer : null);
+    }
+
+    static ColorCardsView forController(UUID id, RoundSeats seats, ColorCardsRound round, UUID viewer) {
         var counts = publicSeats(seats, round);
         if (round.winner().isPresent() || round.stalemate()) {
             return new ColorCardsView(id, counts, Optional.empty(), Optional.empty(),
@@ -36,9 +41,9 @@ final class RoundViews {
         var table = new Table(round.top(), round.colors(), round.stockSize(), round.turn().seat(),
                 round.clockwise(), round.penaltyAmount(), round.lightningPower(), round.awaitingLightning(),
                 remaining, round.paused(), timer, round.publicWheel());
-        // 先核实绑定和在座状态，旁观路径只读取各席张数。
+        // 真人入口已核验在座状态。托管只对本席策略提供相同的决策信息。
         var personal = seats.clockwise().stream()
-                .filter(seat -> seats.controls(viewer, seat) && round.seated(seat))
+                .filter(seat -> seats.canAct(viewer, seat, round.presence(seat)))
                 .findFirst().map(seat -> {
                     List<Card> hand = round.hand(seat);
                     var decision = round.current()

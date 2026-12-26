@@ -1,5 +1,7 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.control.ThinkTime;
+import dev.gameplat.engine.control.TurnWindow;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
@@ -15,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -33,9 +36,16 @@ public final class ColorCardsGame {
     private final ColorCardsRound round;
 
     public static ColorCardsGame start(List<Member> members, long seed) {
-        RoundSeats seats = new RoundSeats(members);
-        return new ColorCardsGame(UUID.randomUUID(), seats, RoundRandom.seeded(seed, seats.clockwise()),
-                DecisionTimeout.MONOTONIC_MILLIS);
+        return start(members, seed, Set.of());
+    }
+
+    public static ColorCardsGame start(List<Member> members, long seed, Set<Integer> computerSeats) {
+        return start(members, seed, computerSeats, DecisionTimeout.MONOTONIC_MILLIS);
+    }
+
+    public static ColorCardsGame start(List<Member> members, long seed, Set<Integer> computerSeats, LongSupplier clock) {
+        RoundSeats seats = new RoundSeats(members, computerSeats);
+        return new ColorCardsGame(UUID.randomUUID(), seats, RoundRandom.seeded(seed, seats.clockwise()), clock);
     }
 
     public static ColorCardsGame start(List<Member> members, RoundRandom random, LongSupplier clockMillis) {
@@ -47,7 +57,12 @@ public final class ColorCardsGame {
     }
 
     public static ColorCardsGame restore(ColorCardsSave save, LongSupplier clockMillis) throws SnapshotException {
-        ColorCardsRound.Restored restored = ColorCardsRound.restore(save, clockMillis);
+        return restore(save, clockMillis, Set.of());
+    }
+
+    public static ColorCardsGame restore(ColorCardsSave save, LongSupplier clockMillis, Set<Integer> computerSeats)
+            throws SnapshotException {
+        ColorCardsRound.Restored restored = ColorCardsRound.restore(save, clockMillis, computerSeats);
         return new ColorCardsGame(restored.roundId(), restored.seats(), restored.round());
     }
 
@@ -91,6 +106,29 @@ public final class ColorCardsGame {
         return RoundViews.forPlayer(id, seats, round, viewer);
     }
 
+    public Optional<UUID> participant(int seat) {
+        return Optional.ofNullable(seats.player(seat));
+    }
+
+    public void setManaged(int seat, boolean active) {
+        seats.setManaged(seat, active);
+    }
+
+    /** 托管席仍按离线或暂离展示，只有策略入口可以读取它的手牌。 */
+    public ColorCardsView computerView(UUID participant) {
+        return RoundViews.forController(id, seats, round, participant);
+    }
+
+    /** 准备、过渡、无解自动动作都只由原时钟推进。 */
+    public Optional<TurnWindow> computerWindow(int seat, UUID participant) {
+        if (!seats.canAct(participant, seat, round.presence(seat))
+                || round.paused() || round.automatic()) return Optional.empty();
+        var delay = round.awaitingColor() ? ThinkTime.QUICK : ThinkTime.NORMAL;
+        // 离线宽限可能缩短截止点，已用时间不能用标称时长减去剩余时间推算。
+        return round.current().filter(w -> w.seat() == seat)
+                .map(w -> new TurnWindow(w.number(), round.elapsedMillis(), round.remainingMillis(), delay));
+    }
+
     public OptionalInt seatOf(UUID player) {
         return seats.seatOf(player);
     }
@@ -128,7 +166,7 @@ public final class ColorCardsGame {
         var seatOpt = seats.seatOf(actor);
         if (seatOpt.isEmpty()) return false;
         int seat = seatOpt.getAsInt();
-        if (!round.seated(seat)) return false;
+        if (!round.seated(seat) || seats.computers().contains(seat)) return false;
         seats.vacate(seat);
         round.onSeatVacated(seat);
         return true;

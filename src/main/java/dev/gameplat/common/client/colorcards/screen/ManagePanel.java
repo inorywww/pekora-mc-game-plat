@@ -48,8 +48,19 @@ final class ManagePanel {
     }
 
     void cancel() {
-        if (confirming()) pendingConfirm = null;
+        if (confirming() && pendingConfirm.kind() != ButtonKind.RESUME_MATCH) pendingConfirm = null;
         else close();
+    }
+
+    void resume(ColorCardsSnapshot snapshot, Button button) {
+        if (!snapshot.manage().canResume() || button.kind() != ButtonKind.RESUME_MATCH) return;
+        if (snapshot.manage().needsMaidReplacement()) {
+            // 来自手牌上方的独立入口，取消时直接回到暂停界面。
+            menu = new Menu(snapshot.tableId(), snapshot.roundId(), snapshot.manage());
+            pendingConfirm = button;
+        } else {
+            sendManage.accept(ColorCardsManageRequest.from(snapshot, ColorCardsManageRequest.Kind.RESUME, -1));
+        }
     }
 
     void close() {
@@ -64,7 +75,7 @@ final class ManagePanel {
             if (box.confirmButton().contains(mouseX, mouseY)) {
                 submitPendingConfirm(snapshot);
             } else if (box.cancelButton().contains(mouseX, mouseY)) {
-                pendingConfirm = null;
+                cancel();
             }
             return true;
         }
@@ -156,6 +167,7 @@ final class ManagePanel {
         UiFrame.stitches(g, box.left(), box.top() + 6, box.width());
         boolean danger = danger(pendingConfirm);
         Component prompt = switch (pendingConfirm.kind()) {
+            case RESUME_MATCH -> Component.translatable("gui.pekora_game_plat.confirm_replace_maid");
             case YIELD_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_yield");
             case CLEAR_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_clear");
             case TAKE_OVER_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_takeover",
@@ -188,6 +200,7 @@ final class ManagePanel {
         var current = pendingConfirm;
         close();
         var kind = switch (current.kind()) {
+            case RESUME_MATCH -> ColorCardsManageRequest.Kind.RESUME_WITH_REPLACEMENT;
             case YIELD_SEAT -> ColorCardsManageRequest.Kind.YIELD;
             case CLEAR_MATCH -> ColorCardsManageRequest.Kind.CLEAR;
             case TAKE_OVER_SEAT -> ColorCardsManageRequest.Kind.TAKE_OVER;

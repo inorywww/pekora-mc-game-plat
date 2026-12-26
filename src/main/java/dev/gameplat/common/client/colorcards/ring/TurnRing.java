@@ -43,7 +43,7 @@ public final class TurnRing {
         for (int i = 0; i < layout.slots().size(); i++) {
             var slot = layout.slots().get(i);
             var entry = seats.clockwise().get(i);
-            RingPortrait.from(entry).draw(g, font, slot, layout.faceSize());
+            RingPortrait.from(entry).draw(g, font, layout, slot);
             if (progress.isPresent() && progress.get().seat() == slot.seat()) {
                 var timer = progress.get().forViewer(snapshot);
                 if (slot.local()) RingTimer.drawBar(g, timerY, timer.fraction(), timer.remainingMillis());

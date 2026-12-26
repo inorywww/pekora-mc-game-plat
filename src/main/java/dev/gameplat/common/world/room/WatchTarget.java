@@ -2,6 +2,7 @@ package dev.gameplat.common.world.room;
 
 import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -14,6 +15,11 @@ record WatchTarget(UUID table, Optional<UUID> round) {
 
     static boolean supportsSpectators(GameDefinition game) {
         return ColorCards.GAME.equals(game);
+    }
+
+    boolean canWatch(GameDefinition game) {
+        // 两款都可以从桌旁查看准备房间。斗地主不订阅局中旁观。
+        return supportsSpectators(game) || round.isEmpty() && Doudizhu.GAME.equals(game);
     }
 
     Action click(WatchTarget previous, boolean participant) {

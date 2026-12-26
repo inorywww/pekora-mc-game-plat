@@ -10,6 +10,12 @@
 
 脚本分别加载历史 5.0.1、当前引擎的 v2 护盾牌组与 v3 转盘牌组。每版按 [5.0.5 策略和种子](../games/color_cards/history/stage-5-0.md#阶段-50-记录) 跑 5 × 10,000 局，旧版 A 组核对历史基线。仅退出码为 0 时使用 `build/colorcards-comparison/` 下的 `legacy.json`、`shield.json`、`current.json`，按 strategy、players 对比。对比转盘前后的回合数用后两份。`wheel0/2/4/8` 是各档停针次数，`wheel` 是转盘实际入手张数，`wheelSodaDraws` 已计入 `lightning`，不能重复相加。超限、牌归属或手牌守恒异常、未全部决胜或历史基线不符均失败。改玩法后先分析差异，保留旧基线。
 
+### 可选女仆联动
+
+默认启动不带车万女仆。首次构建用 `./scripts/gradle17 build` 联网解析 Modrinth 的 [Forge 1.20.1 版 1.5.3](https://modrinth.com/mod/R0bDWFAW/version/g1SKoGQJ) 编译依赖，缓存齐全后可加 `--offline`。Windows 在 Java 17 终端执行 `.\gradlew.bat build`。发布包不内嵌该模组。
+
+联调时在独立服务端和客户端启动命令上都加 `-PwithMaid`，例如 `./scripts/gradle17 --offline -PwithMaid -Ppair=server runServer` 和 `./scripts/gradle17 --offline -PwithMaid -Ppair=a runClient`。沿用[本机双人联机测试](#本机双人联机测试)的目录及回环限制。该开关会为开发环境配置 Mixin 名称映射，不要再往开发目录重复放同一模组。使用允许动物生成的隔离世界，避免从已有女仆的原存档直接移除模组。
+
 ### 常用命令
 
 在项目根目录使用 Cursor 的「终端 → 运行任务」选择 Pekora Game Plat 任务。macOS 上也可运行下列命令。脚本只为当前进程选择 JDK 17，不修改其他项目的环境。

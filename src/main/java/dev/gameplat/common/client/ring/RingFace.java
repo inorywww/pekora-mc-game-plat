@@ -34,6 +34,33 @@ public final class RingFace {
         g.pose().popPose();
     }
 
+    record Badge(int center, int top, int halfWidth, float scale) {}
+
+    static Badge managedBadge(RingLayout layout, RingLayout.Slot slot, int width, int lineHeight) {
+        int size = layout.faceSize();
+        float scale = Math.min(7f / lineHeight, (size + 4f) / Math.max(1, width));
+        int half = (int) Math.ceil(width * scale / 2) + 2;
+        // 旁观视角的底席也能托管，标牌放右侧，避免压住暂停人数。
+        if (slot.y() > layout.center()) {
+            return new Badge(slot.x() + size / 2 + 10 + half, slot.y() - 4, half, scale);
+        }
+        // 头像上方预留 15 格，最靠近头像的 7 格留给行动计时和身份角标。
+        return new Badge(slot.x(), slot.y() - size / 2 - 15, half, scale);
+    }
+
+    public static void managed(GuiGraphics g, Font font, RingLayout layout, RingLayout.Slot slot) {
+        var label = Component.translatable("gui.pekora_game_plat.managed");
+        int width = font.width(label);
+        var badge = managedBadge(layout, slot, width, font.lineHeight);
+        g.fill(badge.center() - badge.halfWidth(), badge.top(), badge.center() + badge.halfWidth(),
+                badge.top() + 8, UiText.HONEY);
+        g.pose().pushPose();
+        g.pose().translate(badge.center(), badge.top() + (8 - font.lineHeight * badge.scale()) / 2, 0);
+        g.pose().scale(badge.scale(), badge.scale(), 1);
+        g.drawString(font, label, -width / 2, 0, UiText.INK, false);
+        g.pose().popPose();
+    }
+
     public static void count(GuiGraphics g, Font font, RingLayout.Slot slot, int size, int count, int background) {
         int x = slot.x() - size / 2, y = slot.y() - size / 2;
         String label = Integer.toString(count);

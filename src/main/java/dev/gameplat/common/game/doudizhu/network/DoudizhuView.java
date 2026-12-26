@@ -12,7 +12,14 @@ import java.util.Set;
 /** 本人操作视图。管理或替补确认时 self 为 -1，不附带手牌和结算。 */
 public record DoudizhuView(DoudizhuBoard board, int self, List<PokerCard> hand, Set<Action> actions,
                            long window, long revision, boolean canResume, boolean canYield,
-                           boolean canClear, List<Integer> replacements, Optional<Result> result) {
+                           boolean canClear, List<Integer> replacements, Optional<Result> result,
+                           boolean needsMaidReplacement) {
+    public DoudizhuView(DoudizhuBoard board, int self, List<PokerCard> hand, Set<Action> actions,
+                         long window, long revision, boolean canResume, boolean canYield,
+                         boolean canClear, List<Integer> replacements, Optional<Result> result) {
+        this(board, self, hand, actions, window, revision, canResume, canYield, canClear, replacements, result, false);
+    }
+
     /** 仅本席能结合自己的授权动作与公开行动席识别自动等待，不另发自动标记。 */
     public boolean automaticPass() {
         if (self < 0 || window <= 0 || hand.isEmpty() || actions.size() != 1 || !actions.contains(Action.PASS) || board.paused()

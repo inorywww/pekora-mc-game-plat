@@ -32,7 +32,6 @@ import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
  */
 public final class ColorCardsScreen extends Screen {
     private final Consumer<ColorCardsActionRequest> sendAction;
-    private final Consumer<ColorCardsManageRequest> sendManage;
     private final Runnable stopWatching;
     private final CloverMotion clover = new CloverMotion();
     private final SettlementPanel settlement = new SettlementPanel();
@@ -47,7 +46,6 @@ public final class ColorCardsScreen extends Screen {
                             Runnable stopWatching, Integer inspectKey) {
         super(Component.translatable("game.pekora_game_plat.color_cards"));
         this.sendAction = sendAction;
-        this.sendManage = sendManage;
         this.manage = new ManagePanel(sendManage);
         this.controls = new CardControls(this, manage, inspectKey);
         this.stopWatching = stopWatching;
@@ -183,7 +181,11 @@ public final class ColorCardsScreen extends Screen {
 
         var pausedBtn = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
         if (controls.mode() == CardInputMode.POINTER && pausedBtn.isPresent() && pausedBtn.get().contains(mouseX, mouseY)) {
-            sendManage.accept(ColorCardsManageRequest.from(snapshot, ColorCardsManageRequest.Kind.RESUME, -1));
+            manage.resume(snapshot, pausedBtn.get());
+            if (manage.confirming()) {
+                controls.selectionCleared(true);
+                controls.syncInput();
+            }
             return true;
         }
 

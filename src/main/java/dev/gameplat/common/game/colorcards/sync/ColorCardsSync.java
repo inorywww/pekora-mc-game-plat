@@ -59,13 +59,16 @@ public final class ColorCardsSync {
         ColorCardsView view = session.view(mounted ? viewer : null);
         var seats = view.seats().stream()
                 .map(s -> new SeatEntry(s.seat(), Optional.ofNullable(s.player()),
-                        session.playerName(s.player()), s.remaining(), seatStatus(session, s.seat(), s.player())))
+                        session.playerName(s.player()), s.remaining(), seatStatus(session, s.seat(), s.player()),
+                        session.computers().maids().containsKey(s.seat())))
                 .toList();
+        boolean resume = mounted && MatchPermissions.canResume(session, viewer);
         var manage = new ManageCaps(
-                mounted && MatchPermissions.canResume(session, viewer),
+                resume,
                 mounted && MatchPermissions.canYield(session, viewer),
                 MatchPermissions.canClear(session, viewer, isOperator, areTeammates),
-                MatchPermissions.takeoverableSeats(session, viewer, areTeammates), session.manageRevision());
+                MatchPermissions.takeoverableSeats(session, viewer, areTeammates), session.manageRevision(),
+                resume && session.needsMaidReplacement());
         return new ColorCardsSnapshot(dimension, center, session.tableId(), view.roundId(),
                 seats, view.table(), view.personal(), view.settlement(),
                 session.announceSeq(), session.announcedPlayer(), manage);
@@ -75,8 +78,8 @@ public final class ColorCardsSync {
         if (player == null) return SeatStatus.VACANT;
         return switch (session.presence(seat).orElse(Presence.OFFLINE)) {
             case SEATED -> SeatStatus.SEATED;
-            case AWAY -> SeatStatus.AWAY;
-            case OFFLINE -> SeatStatus.OFFLINE;
+            case AWAY -> session.isManaged(seat) ? SeatStatus.MANAGED : SeatStatus.AWAY;
+            case OFFLINE -> session.isManaged(seat) ? SeatStatus.MANAGED : SeatStatus.OFFLINE;
         };
     }
 
@@ -109,6 +112,16 @@ public final class ColorCardsSync {
                 && session.roundId().equals(request.roundId()) && session.manageRevision() == request.revision();
     }
 
+    static boolean dispatchResume(ColorCardsSession session, UUID actor, ColorCardsManageRequest request) {
+        if (!currentManagement(session, request) || !MatchPermissions.canResume(session, actor)) return false;
+        // 缺席女仆已归座、再次离席或原椅被拆时，拒绝沿用旧的确认。
+        return switch (request.kind()) {
+            case RESUME -> !session.needsMaidReplacement() && session.resume(actor);
+            case RESUME_WITH_REPLACEMENT -> session.needsMaidReplacement() && session.resumeWithMaidReplacement(actor);
+            default -> false;
+        };
+    }
+
     /** 处理桌局管理请求（手动恢复、主动让座、清空对局、席位接替），全部由服务端重新校验权限。 */
     public static void handleManage(ServerPlayer player, ColorCardsManageRequest request) {
         if (player.isSpectator() || !player.isAlive()) return;
@@ -116,12 +129,12 @@ public final class ColorCardsSync {
         BiPredicate<UUID, UUID> teamCheck = (a, b) -> TeamAccess.areTeammates(server, a, b);
 
         switch (request.kind()) {
-            case RESUME -> {
+            case RESUME, RESUME_WITH_REPLACEMENT -> {
                 var table = seatedTable(player, request.tableId());
                 if (table == null) return;
-                table.activeSession()
-                        .filter(s -> currentManagement(s, request))
-                        .ifPresent(s -> s.resume(player.getUUID()));
+                table.refreshMaidSeats();
+                if (seatedTable(player, request.tableId()) != table) return;
+                table.activeSession().ifPresent(s -> dispatchResume(s, player.getUUID(), request));
             }
             case YIELD -> {
                 if (!(player.getVehicle() instanceof SeatEntity seat) || seat.isRemoved()

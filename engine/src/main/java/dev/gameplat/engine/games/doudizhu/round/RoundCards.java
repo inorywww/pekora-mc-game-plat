@@ -34,6 +34,7 @@ final class RoundCards {
         return hand;
     }
 
+    boolean hasPlayed() { return !played.isEmpty(); }
     List<PokerCard> played() { return List.copyOf(played); }
     List<PokerCard> bottom() { return revealed ? originalBottom : List.of(); }
     List<PokerCard> hiddenBottom() { return revealed ? List.of() : originalBottom; }

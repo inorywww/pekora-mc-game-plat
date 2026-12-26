@@ -36,6 +36,7 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。原创�
 工程已经建好，不要重新初始化。根工程负责 Forge 及 MC 公共代码，engine 是独立的 Java 子工程。命令、产物位置和常见问题见 [本地开发指南](docs/common/development.md#本地开发)。
 
 - Mac 一律通过 `./scripts/gradle17` 调用 Gradle，脚本只为当前进程选择 JDK 17。Windows 在 JDK 17 终端使用 `.\gradlew.bat`，先检查实际 JVM。
+- 车万女仆为运行时可选依赖。首次构建需缓存编译依赖，开发联动时两端使用 [`-PwithMaid`](docs/common/development.md#可选女仆联动)，默认运行继续验证未安装的路径。
 - 双设备采用只读 SMB 共享。先核对变更、测试及交付文件。[开发副本](docs/common/development.md#阶段-6-的-windows-试玩)沿用 Mac `./scripts/lan/publish`，Windows 关闭试玩进程后执行 `Sync.cmd`，从本地副本启动 `Play.cmd`。离线服仍限本机。
 - [阶段 7 候选 JAR](docs/common/development.md#阶段-7-的候选-jar-交付)使用 Mac 干净构建和 `python3 -B scripts/lan/candidate/publish.py`，Windows 运行 `Candidates\Receive.cmd`。报告并对照完整 SHA-256，工程快照编号单独记录。接收只放入隔离目录，不自动安装或重启。共享不包含提交或推送授权。
 - 首次生成映射时，不要同时执行构建和启动。
@@ -102,7 +103,7 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。原创�
 ## 手动体验验收
 
 - 由 Agent 选择适合玩家体验的阶段或小任务节点，在自动验证后主动询问用户是否愿意试玩。例如在桌椅交互可用时试摆、转向、贴边行走并检查失败提示。遇到更适合手动判断的问题也可提前提出。
-- 给出简短的启动方式、操作和预期效果，区分自动测试结果与用户反馈。未收到反馈不标为用户已验收，不把每个小任务都变成人工关卡。
+- 每次安排或启动试玩时，主动用中文简要列出本轮重点体验的内容、关键操作和预期效果，并说明启动方式。区分自动测试结果与用户反馈。未收到反馈不标为用户已验收，不把每个小任务都变成人工关卡。
 
 ## 每次交接
 

@@ -114,6 +114,10 @@ public class LegacyDeckTest {
         assertPreserved(tag, Reason.CORRUPTED);
         tag.remove("WheelSeed");
         tag.putInt("FormatVersion", 4);
+        assertPreserved(tag, Reason.CORRUPTED); // 混合局不能套用旧牌组，也不能缺少电脑阵容。
+        tag.putInt("FormatVersion", 5);
+        assertPreserved(tag, Reason.CORRUPTED); // 女仆局同样依赖转盘牌组和完整的阵容。
+        tag.putInt("FormatVersion", 6);
         assertPreserved(tag, Reason.UNSUPPORTED_VERSION);
         tag.putInt("FormatVersion", 2);
         stock.set(0, stock.get(1));

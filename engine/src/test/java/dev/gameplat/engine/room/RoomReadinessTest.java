@@ -18,6 +18,39 @@ public class RoomReadinessTest {
     private final GameRoom room = new GameRoom(ColorCards.GAME, 4);
 
     @Test
+    public void fillingSoloChecksSizeAndHostWithoutReservingAnyComputerSeats() {
+        room.join(A, 3);
+        var before = room.members();
+        long revision = room.startRevision();
+        assertFalse(room.requestStart(B, revision, 2));
+        assertFalse(room.requestStart(A, revision, 1));
+        assertFalse(room.requestStart(A, revision, 5));
+        assertFalse(room.startAccepted());
+        assertEquals(before, room.members());
+        assertTrue(room.requestStart(A, revision, 2));
+        assertFalse(room.requestStart(A, revision, 4));
+        assertEquals(before, room.members());
+    }
+
+    @Test
+    public void aFriendTakingTheLastSeatRevokesFillEvenAfterLeavingAgain() {
+        room.join(A, 0);
+        room.join(B, 1);
+        assertFalse(room.requestStart(A, room.startRevision(), 3));
+        room.setReady(B, true);
+        long request = room.startRevision();
+        room.join(C, 2);
+        assertEquals(INVALID_PLAYER_COUNT, room.checkStart(A, 2));
+        assertFalse(room.requestStart(A, request, 3));
+        room.leave(C);
+        assertFalse(room.requestStart(A, request, 3));
+        assertTrue(room.requestStart(A, room.startRevision(), 3));
+        assertFalse(room.requestStart(A, room.startRevision()));
+        assertTrue(room.isReady(B));
+        assertEquals(2, room.members().size());
+    }
+
+    @Test
     public void startRequestChecksAuthorityAndConsumesOneOpportunity() {
         room.join(A, 0);
         assertFalse(room.requestStart(A, room.startRevision()));

@@ -11,7 +11,7 @@ import java.util.UUID;
  */
 public record ColorCardsManageRequest(UUID tableId, UUID roundId, Kind kind, int targetSeat, long revision) {
     public enum Kind {
-        RESUME, YIELD, CLEAR, TAKE_OVER
+        RESUME, YIELD, CLEAR, TAKE_OVER, RESUME_WITH_REPLACEMENT
     }
 
     public static ColorCardsManageRequest from(ColorCardsSnapshot view, Kind kind, int targetSeat) {

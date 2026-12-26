@@ -13,7 +13,7 @@
 | [设计讨论](../../DISCUSSIONS.md) | 原七项、开发流程与兼容性策略 |
 | [阶段 1～3](plan.md) | 工程、桌椅、房间的开发计划 |
 | [验收记录](verification.md) | 平台环境、阶段 1～3 验证与[两款游戏计时专项](verification.md#两款游戏计时专项) |
-| [阶段 9 六组计划](ai_plan.md) | 公共控制、两款策略、普通电脑、托管、女仆与综合验收 |
+| [阶段 9 六组计划](ai_plan.md) | [公共控制与计时验收](verification.md#阶段-9-第一组)、[两款策略验收](verification.md#阶段-9-第二组)、[普通电脑开局与战绩](verification.md#阶段-9-第三组)、[掉线托管与归座](verification.md#阶段-9-第四组)、[可选女仆联动](verification.md#阶段-9-第五组)与[综合验收](verification.md#阶段-9-第六组) |
 | [MChjong 参考](mchjong.md) | 仅作源码参考，按阶段检索 |
 
 [所有游戏](../games/README.md) · [进度总览](../../PROGRESS.md)

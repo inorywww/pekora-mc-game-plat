@@ -6,23 +6,12 @@ import static org.junit.Assert.*;
 
 public class ColorCardsProtocolTest {
     @Test
-    public void bothEndsRequireSameWheelTiming() {
-        assertTrue(ColorCardsNetwork.Protocol.accepts("18"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("19"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("17"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("16"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("15"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("14"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("13"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("12"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("11"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("10"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("9"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("8"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("7"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("6"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("5"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("4"));
+    public void bothEndsRequireMaidReplacementSupport() {
+        assertTrue(ColorCardsNetwork.Protocol.accepts("20"));
+        assertFalse(ColorCardsNetwork.Protocol.accepts("21"));
+        for (int version = 1; version <= 19; version++) {
+            assertFalse(ColorCardsNetwork.Protocol.accepts(Integer.toString(version)));
+        }
         assertFalse(ColorCardsNetwork.Protocol.accepts("ABSENT"));
     }
 }

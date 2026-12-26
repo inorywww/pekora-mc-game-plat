@@ -79,6 +79,8 @@ public final class PokerCodec {
             cards(out, seat.cards());
             out.writeBoolean(seat.passed());
             out.writeUtf(seat.presence(), 16);
+            out.writeOptional(seat.managedPlayer(), FriendlyByteBuf::writeUUID);
+            out.writeBoolean(seat.maid());
         }
     }
 
@@ -95,7 +97,7 @@ public final class PokerCodec {
         for (int i = 0; i < 3; i++) {
             seats.add(new DoudizhuBoard.Seat(in.readVarInt(), in.readByte(), in.readUtf(64), in.readByte(),
                     in.readBoolean(), in.readBoolean(), in.readByte(), in.readUtf(24), cards(in),
-                    in.readBoolean(), in.readUtf(16)));
+                    in.readBoolean(), in.readUtf(16), in.readOptional(FriendlyByteBuf::readUUID), in.readBoolean()));
         }
         return new DoudizhuBoard(dimension, center, table, round, phase, paused, seconds, landlord,
                 candidate, multiplier, bombs, bottom, target, List.copyOf(seats));
@@ -116,6 +118,7 @@ public final class PokerCodec {
         out.writeLong(v.window());
         out.writeLong(v.revision());
         out.writeBoolean(v.canResume());
+        out.writeBoolean(v.needsMaidReplacement());
         out.writeBoolean(v.canYield());
         out.writeBoolean(v.canClear());
         out.writeVarInt(v.replacements().size());
@@ -142,7 +145,8 @@ public final class PokerCodec {
         var actions = new ArrayList<Action>();
         for (int n = size(in, Action.values().length); n > 0; n--) actions.add(in.readEnum(Action.class));
         long window = in.readLong(), revision = in.readLong();
-        boolean resume = in.readBoolean(), yieldSeat = in.readBoolean(), clear = in.readBoolean();
+        boolean resume = in.readBoolean(), replaceMaid = in.readBoolean();
+        boolean yieldSeat = in.readBoolean(), clear = in.readBoolean();
         var replacements = new ArrayList<Integer>();
         for (int n = size(in, 3); n > 0; n--) replacements.add(in.readVarInt());
         Optional<DoudizhuView.Result> result = Optional.empty();
@@ -158,6 +162,6 @@ public final class PokerCodec {
             result = Optional.of(new DoudizhuView.Result(points, bid, rocket, spring));
         }
         return new DoudizhuUpdate(Optional.of(new DoudizhuView(board, self, hand, Set.copyOf(actions),
-                window, revision, resume, yieldSeat, clear, List.copyOf(replacements), result)), open);
+                window, revision, resume, yieldSeat, clear, List.copyOf(replacements), result, replaceMaid)), open);
     }
 }

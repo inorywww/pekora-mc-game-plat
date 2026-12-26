@@ -41,10 +41,12 @@ public class RingSeatsTest {
         var here = new SeatEntry(8, A, "A", 3);
         var away = new SeatEntry(3, java.util.Optional.of(B), "B", 4, SeatStatus.AWAY);
         var offline = new SeatEntry(6, java.util.Optional.of(C), "C", 5, SeatStatus.OFFLINE);
+        var managed = new SeatEntry(6, java.util.Optional.of(C), "C", 5, SeatStatus.MANAGED);
         var vacant = new SeatEntry(2, null, "", 2);
         assertEquals("1/2", new RingSeats(List.of(here, away), true).attendance());
         assertEquals("0/3", new RingSeats(List.of(away, offline, vacant), false).attendance());
         assertEquals("1/4", new RingSeats(List.of(here, away, offline, vacant), true).attendance());
+        assertEquals("1/4", new RingSeats(List.of(here, away, managed, vacant), true).attendance());
         assertEquals("2/2", new RingSeats(List.of(here, new SeatEntry(3, D, "D", 4)), false).attendance());
     }
 

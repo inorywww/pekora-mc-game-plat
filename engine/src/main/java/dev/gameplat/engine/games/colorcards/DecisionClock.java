@@ -3,15 +3,16 @@ package dev.gameplat.engine.games.colorcards;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.LongSupplier;
 
 /** 只统计未暂停的时间，断线宽限和原始时限分别保留。 */
 final class DecisionClock {
     private static final long GRACE = 5_000;
     private final LongSupplier millis;
+    private final Set<Integer> computers;
     private final Map<Integer, Presence> presence = new HashMap<>();
     private int actor;
     private long started;
@@ -20,13 +21,14 @@ final class DecisionClock {
     private long pausedAt;
     private boolean paused;
 
-    DecisionClock(LongSupplier millis, List<Integer> seats) {
+    DecisionClock(LongSupplier millis, RoundSeats seats) {
         this.millis = Objects.requireNonNull(millis);
-        seats.forEach(seat -> presence.put(seat, Presence.SEATED));
+        computers = seats.computers();
+        seats.clockwise().forEach(seat -> presence.put(seat, Presence.SEATED));
     }
 
-    /** 读档恢复时全员初始为离线暂停态，冻结已消耗时间与上限，不丢失或重置剩余时间。 */
-    static DecisionClock restorePaused(LongSupplier millis, List<Integer> seats, int actor,
+    /** 读档恢复时真人初始为离线暂停态，冻结已消耗时间与上限，不丢失或重置剩余时间。 */
+    static DecisionClock restorePaused(LongSupplier millis, RoundSeats seats, int actor,
                                        long elapsedMillis, long limitMillis, long durationMillis)
             throws SnapshotException {
         if (durationMillis < 0 || elapsedMillis < 0 || limitMillis < elapsedMillis || limitMillis > durationMillis) {
@@ -35,7 +37,7 @@ final class DecisionClock {
                             + " duration=" + durationMillis);
         }
         DecisionClock clock = new DecisionClock(millis, seats);
-        seats.forEach(seat -> clock.presence.put(seat, Presence.OFFLINE));
+        clock.presence.replaceAll((seat, state) -> clock.computers.contains(seat) ? state : Presence.OFFLINE);
         long now = clock.millis.getAsLong();
         clock.actor = actor;
         clock.duration = durationMillis;
@@ -87,7 +89,8 @@ final class DecisionClock {
         if (!presence.containsKey(seat) || presence.get(seat) == state) return false;
         presence.put(seat, Objects.requireNonNull(state));
         long now = millis.getAsLong();
-        if (!paused && !presence.containsValue(Presence.SEATED)) {
+        // 电脑仍在椅子上，但不能让没有真人在座的牌局继续走时。
+        if (!paused && presence.keySet().stream().noneMatch(id -> seated(id) && !computers.contains(id))) {
             pausedAt = now;
             paused = true;
         }
@@ -101,7 +104,7 @@ final class DecisionClock {
     }
 
     boolean resumeBy(int seat) {
-        if (!paused || !seated(seat)) return false;
+        if (!paused || !seated(seat) || computers.contains(seat)) return false;
         resume(millis.getAsLong());
         return true;
     }

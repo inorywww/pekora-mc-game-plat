@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
@@ -26,7 +27,8 @@ final class RoundPersistence {
 
     record Loaded(RoundSeats seats, RoundState state) {}
 
-    static Loaded restore(ColorCardsSave save, LongSupplier clockMillis) throws SnapshotException {
+    static Loaded restore(ColorCardsSave save, LongSupplier clockMillis, Set<Integer> computers)
+            throws SnapshotException {
         if (save == null) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Snapshot is null");
         }
@@ -51,7 +53,7 @@ final class RoundPersistence {
             for (String cardId : seatState.hand()) hand.add(resolveCard(index, cardId));
             hands.put(seatState.seat(), hand);
         }
-        RoundSeats seats = RoundSeats.restore(clockwise, operators, save.seatHistory());
+        RoundSeats seats = RoundSeats.restore(clockwise, operators, save.seatHistory(), computers);
         RoundRandom random = RoundRandom.restored(seats.clockwise(),
                 save.shuffleSeed(), save.lightningSeed(), save.colorChoiceSeed(), save.wheelSeed(), deck);
 

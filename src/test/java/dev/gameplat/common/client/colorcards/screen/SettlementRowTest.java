@@ -36,7 +36,7 @@ public class SettlementRowTest {
             var snapshot = settled(entries.subList(0, count));
             var rows = SettlementRow.from(snapshot, C);
             assertEquals(count, rows.size());
-            assertEquals(new SettlementRow(entries.get(1), LONG_NAME, true), rows.get(0));
+            assertEquals(new SettlementRow(entries.get(1), LONG_NAME, true, false), rows.get(0));
             assertEquals(entries.get(0), rows.get(1).result());
             for (int i = 2; i < count; i++) assertEquals(entries.get(i), rows.get(i).result());
             assertEquals(1, rows.stream().filter(SettlementRow::local).count());

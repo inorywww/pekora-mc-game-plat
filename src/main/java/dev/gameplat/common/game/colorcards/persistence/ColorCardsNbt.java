@@ -1,6 +1,8 @@
 package dev.gameplat.common.game.colorcards.persistence;
 
+import dev.gameplat.common.game.ComputerNbt;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
+import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
@@ -32,6 +34,7 @@ import javax.annotation.Nullable;
  * 使用稳定格式版本、游戏 ID 与卡片/颜色键名，不依赖翻译文本或枚举序号。
  */
 public final class ColorCardsNbt {
+    private static final ComputerNbt COMPUTERS = new ComputerNbt(4, 5);
     public static final String KEY_FORMAT_VERSION = "FormatVersion";
     private static final String KEY_GAME_ID = "GameId";
     private static final String KEY_ROUND_ID = "RoundId";
@@ -84,7 +87,7 @@ public final class ColorCardsNbt {
     private static final String KEY_ANNOUNCED_PLAYER = "AnnouncedPlayer";
 
     public record Decoded(ColorCardsSave save, Map<Integer, Integer> seatChairs, Map<UUID, String> playerNames,
-                          long announceSeq, @Nullable UUID announcedPlayer) {}
+                          long announceSeq, @Nullable UUID announcedPlayer, ComputerRoster computers) {}
 
     private ColorCardsNbt() {}
 
@@ -92,7 +95,7 @@ public final class ColorCardsNbt {
         ColorCardsSave save = session.exportSave();
         Map<Integer, Integer> chairs = session.seatChairs();
         CompoundTag tag = new CompoundTag();
-        tag.putInt(KEY_FORMAT_VERSION, save.formatVersion());
+        COMPUTERS.write(tag, session, save.formatVersion());
         tag.putString(KEY_GAME_ID, ColorCards.GAME.id().value());
         tag.putUUID(KEY_ROUND_ID, save.roundId());
 
@@ -186,7 +189,9 @@ public final class ColorCardsNbt {
         if (tag == null || !tag.contains(KEY_FORMAT_VERSION, Tag.TAG_INT)) {
             throw new SnapshotException(Reason.CORRUPTED, "Missing FormatVersion");
         }
-        int version = tag.getInt(KEY_FORMAT_VERSION);
+        // v4 和 v5 只扩展宿主的参赛阵容，牌组、规则与时钟仍使用转盘版 v3。
+        int format = tag.getInt(KEY_FORMAT_VERSION);
+        int version = COMPUTERS.mixed(format) ? ColorCardsSave.versionForDeck(StandardDeck.WHEEL) : format;
         boolean wheelDeck = ColorCardsSave.deckForVersion(version) == StandardDeck.WHEEL;
         if (!wheelDeck && (tag.contains(KEY_WHEEL_SEED) || tag.contains(KEY_PENDING_WHEEL))) {
             throw new SnapshotException(Reason.CORRUPTED, "Wheel data in a shield snapshot");
@@ -204,6 +209,7 @@ public final class ColorCardsNbt {
         ListTag seatsTag = tag.getList(KEY_SEATS, Tag.TAG_COMPOUND);
         List<SeatState> seats = new ArrayList<>(seatsTag.size());
         Map<Integer, Integer> seatChairs = new HashMap<>(seatsTag.size());
+        Map<Integer, UUID> operators = new HashMap<>(seatsTag.size());
         Set<Integer> usedChairs = new HashSet<>(seatsTag.size());
         for (int i = 0; i < seatsTag.size(); i++) {
             CompoundTag s = seatsTag.getCompound(i);
@@ -216,6 +222,7 @@ public final class ColorCardsNbt {
                     ? Optional.of(s.getUUID(KEY_OPERATOR)) : Optional.empty();
             List<String> hand = requireStrings(s, KEY_HAND);
             seats.add(new SeatState(seatId, operator, hand));
+            operator.ifPresent(id -> operators.put(seatId, id));
             seatChairs.put(seatId, chair);
         }
 
@@ -234,7 +241,10 @@ public final class ColorCardsNbt {
             for (int i = 0; i < namesTag.size(); i++) {
                 CompoundTag n = namesTag.getCompound(i);
                 if (n.hasUUID(KEY_PLAYER) && n.contains(KEY_NAME, Tag.TAG_STRING)) {
-                    playerNames.put(n.getUUID(KEY_PLAYER), n.getString(KEY_NAME));
+                    String name = n.getString(KEY_NAME);
+                    // 与公开席位的 writeUtf 上限一致，避免坏档通过加载后在每次同步时断开客户端。
+                    if (name.length() > 64) throw new SnapshotException(Reason.CORRUPTED, "Player name too long");
+                    playerNames.put(n.getUUID(KEY_PLAYER), name);
                 }
             }
         }
@@ -301,7 +311,8 @@ public final class ColorCardsNbt {
                 currentColor, lightningColor, turnNumber, actingSeat, turnSkipped, clockwise, bonus,
                 penaltyAmount, lightningPower, lightningHit, pendingWild, drawnChoice, decisionSeq,
                 openDecision, shuffleSeed, lightningSeed, colorChoiceSeed, stalemate, winner, wheelSeed, pendingWheel);
-        return new Decoded(save, Map.copyOf(seatChairs), Map.copyOf(playerNames), announceSeq, announcedPlayer);
+        var computers = COMPUTERS.read(tag, format, seats.size(), operators);
+        return new Decoded(save, Map.copyOf(seatChairs), Map.copyOf(playerNames), announceSeq, announcedPlayer, computers);
     }
 
     private static void validateWheelFields(CompoundTag tag) throws SnapshotException {

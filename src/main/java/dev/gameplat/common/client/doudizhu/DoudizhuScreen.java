@@ -145,7 +145,10 @@ public final class DoudizhuScreen extends Screen {
         var layout = new MatchLayout(width, height);
         if (view.canResume()) {
             button(g, layout.action(1, 0), text("resume"), UiButton.PRIMARY, true,
-                    () -> manage.send(view, RESUME, -1));
+                    () -> {
+                        if (view.needsMaidReplacement()) match.confirm(RESUME_WITH_REPLACEMENT, -1);
+                        else manage.send(view, RESUME, -1);
+                    });
             return;
         }
         var choices = MatchInput.choices(view);
@@ -200,8 +203,11 @@ public final class DoudizhuScreen extends Screen {
     private void confirmation(GuiGraphics g, DoudizhuView view, MatchInput.Confirmation pending) {
         int x = width / 2 - 128, y = height / 2 - 54;
         UiFrame.LINEN.draw(g, x, y, 256, 108);
-        var question = pending.kind() == TAKE_OVER ? text("confirm_take_over", target(view, pending.seat()))
-                : text("confirm_" + pending.kind().name());
+        var question = switch (pending.kind()) {
+            case TAKE_OVER -> text("confirm_take_over", target(view, pending.seat()));
+            case RESUME_WITH_REPLACEMENT -> Component.translatable("gui.pekora_game_plat.confirm_replace_maid");
+            default -> text("confirm_" + pending.kind().name());
+        };
         g.drawWordWrap(font, question, x + 13, y + 14, 230, UiText.INK);
         if (pending.kind() == TAKE_OVER) {
             int id = pending.seat();
@@ -211,7 +217,8 @@ public final class DoudizhuScreen extends Screen {
             UiText.title(g, font, label, x, y + 57, 256);
         }
         button(g, new Box(x + 19, y + 76, 104, 20), text("cancel"), UiButton.SECONDARY, true, match::cancel);
-        button(g, new Box(x + 133, y + 76, 104, 20), text("confirm"), UiButton.DANGER, true, () -> {
+        var style = pending.kind() == RESUME_WITH_REPLACEMENT ? UiButton.PRIMARY : UiButton.DANGER;
+        button(g, new Box(x + 133, y + 76, 104, 20), text("confirm"), style, true, () -> {
             manage.send(view, pending.kind(), pending.seat());
             // 接替挂载可能被保护模组拒绝，等本人视图到达再切换界面。
             if (view.self() < 0) match.cancel();

@@ -28,6 +28,7 @@ public record RoomUpdate(Optional<RoomView> view, Panel panel) {
             out.writeVarInt(member.chairIndex());
             out.writeBoolean(member.host());
             out.writeBoolean(member.ready());
+            out.writeBoolean(member.maid());
         }
         out.writeEnum(room.action());
         out.writeLong(room.actionRevision());
@@ -49,7 +50,7 @@ public record RoomUpdate(Optional<RoomView> view, Panel panel) {
         var members = new ArrayList<RoomView.Member>(count);
         for (int i = 0; i < count; i++) {
             members.add(new RoomView.Member(in.readUUID(), in.readUtf(64), in.readVarInt(),
-                    in.readBoolean(), in.readBoolean()));
+                    in.readBoolean(), in.readBoolean(), in.readBoolean()));
         }
         var action = in.readEnum(RoomView.Action.class);
         return new RoomUpdate(Optional.of(new RoomView(dimension, center, tableId, game,

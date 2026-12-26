@@ -37,6 +37,8 @@ public final class ColorCardsAccounting {
     }
 
     public void settle(ColorCardsSession session) {
+        // 混合局只显示本局结果，既不触碰主账本，也不进入待补队列。
+        if (!session.computers().ranked()) return;
         session.view(null).settlement().ifPresent(result -> submit(result.toMatchRecord(), session.playerNames()));
     }
 

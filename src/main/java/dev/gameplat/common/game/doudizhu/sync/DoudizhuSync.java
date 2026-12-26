@@ -54,11 +54,26 @@ public final class DoudizhuSync {
                     : view.revision() == request.token());
     }
 
+    static boolean dispatchResume(DoudizhuSession session, UUID actor, DoudizhuView view, DoudizhuRequest request) {
+        if (!matches(view, request) || !view.canResume() || request.token() != session.manageRevision()
+                || !session.tableId().equals(request.tableId()) || !session.roundId().equals(request.roundId())
+                || session.seatOf(actor).orElse(-1) != view.self()) return false;
+        if (view.needsMaidReplacement() != session.needsMaidReplacement()) return false;
+        if (request.management() == Management.RESUME_WITH_REPLACEMENT) {
+            return view.needsMaidReplacement() && session.resumeWithMaidReplacement(actor);
+        }
+        return request.management() == Management.RESUME && !view.needsMaidReplacement() && session.resume(actor);
+    }
+
     public static void handle(ServerPlayer player, DoudizhuRequest request) {
         // 从真实坐骑或就近管理确认反查桌子，绝不根据客户端坐标加载区块。
         var resolved = PokerPanels.current(player);
         if (resolved.isEmpty()) return;
         var table = resolved.get();
+        if (request.management() == Management.RESUME || request.management() == Management.RESUME_WITH_REPLACEMENT) {
+            table.refreshMaidSeats();
+            if (PokerPanels.current(player).orElse(null) != table) return;
+        }
         var current = project(player, table);
         if (current.isEmpty() || !matches(current.get(), request)) return;
         var view = current.get();
@@ -74,9 +89,7 @@ public final class DoudizhuSync {
         }
         if (!session.isActive()) return;
         switch (request.management()) {
-            case RESUME -> {
-                if (view.canResume()) session.resume(actor);
-            }
+            case RESUME, RESUME_WITH_REPLACEMENT -> dispatchResume(session, actor, view, request);
             case YIELD -> {
                 if (view.canYield() && player.getVehicle() instanceof SeatEntity mount && session.yieldSeat(actor)) {
                     mount.dismountAndDiscard();

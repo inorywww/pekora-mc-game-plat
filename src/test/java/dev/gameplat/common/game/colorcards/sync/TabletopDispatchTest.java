@@ -8,6 +8,9 @@ import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
+import dev.gameplat.common.game.colorcards.session.WheelSessionFixture;
+import dev.gameplat.engine.control.SeatControl;
+import dev.gameplat.engine.games.colorcards.ai.ColorCardsIntent;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
@@ -70,6 +73,25 @@ public class TabletopDispatchTest {
             }
         });
         return packets;
+    }
+
+    @Test
+    public void delayedDispatchAfterComputerWheelAndSodaUsesFinalPublicSnapshot() throws Exception {
+        var session = WheelSessionFixture.start(3, 8, 3, () -> now, 5, 40);
+        var tracker = new TabletopTracker();
+        new TabletopDispatch(WORLD, POS, session).observe(tracker);
+        flush(tracker);
+        assertTrue(session.controls().assign(42, SeatControl.computer(WheelSessionFixture.A),
+                input -> new ColorCardsIntent.Play(List.of(WheelSessionFixture.WHEEL))));
+        for (int millis : List.of(3000, 5000, 6500, 7500, 8500)) {
+            now = millis;
+            assertTrue(session.serverTick());
+        }
+        new TabletopDispatch(WORLD, POS, session).observe(tracker);
+        var frame = flush(tracker).get(0);
+        assertTrue(frame.actions().isEmpty());
+        assertEquals(session.tabletop(), frame.tabletop().orElseThrow());
+        assertEquals(21, session.view(WheelSessionFixture.B).personal().orElseThrow().hand().size());
     }
 
     @Test

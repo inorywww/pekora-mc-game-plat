@@ -4,10 +4,12 @@ import dev.gameplat.common.client.ring.RingFlow;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.Assert.*;
@@ -24,6 +26,19 @@ public class SeatRingTest {
         return new DoudizhuBoard(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
                 new UUID(1, 4), ROUND, phase, paused, 8, landlord, -1, 16, 1,
                 List.of(), List.of(), List.of(seats));
+    }
+
+    @Test
+    public void scoreSheetKeepsMaidAndVacantLabelsWhenSimplifyingComputerNames() {
+        var computer = new Seat(13, 3, "CPU CAT", 1, false, true, 1, "", List.of(), false, "SEATED");
+        var maid = new Seat(13, 3, "CPU CAT", 1, false, true, 1, "", List.of(), false, "SEATED",
+                Optional.empty(), true);
+        var empty = new Seat(13, 3, "", 1, false, true, 1, "", List.of(), false, "SEATED");
+        var species = Component.translatable("entity.minecraft.cat").getString();
+        assertEquals(species, ScoreSheet.settlementName(computer));
+        assertEquals("CPU " + species, MatchHud.name(computer));
+        assertEquals(MatchHud.name(maid), ScoreSheet.settlementName(maid));
+        assertEquals(MatchHud.name(empty), ScoreSheet.settlementName(empty));
     }
 
     @Test
@@ -125,6 +140,15 @@ public class SeatRingTest {
         assertTrue(SeatRing.player(seat, name -> null).isEmpty());
         var id = new UUID(7, 8);
         assertEquals(id, SeatRing.player(seat, name -> name.equals("P13") ? id : null).orElseThrow());
+        for (var presence : List.of("OFFLINE", "AWAY")) {
+            var managed = new Seat(13, 3, "P13", 1, false, true, 1, "", List.of(), false, presence, Optional.of(id));
+            assertEquals(id, SeatRing.player(managed, name -> null).orElseThrow());
+            assertEquals(id, SeatRing.player(managed, name -> UUID.randomUUID()).orElseThrow());
+            assertEquals("P13", MatchHud.name(managed));
+            assertEquals("P13", ScoreSheet.settlementName(managed));
+        }
+        var maid = new Seat(13, 3, "P13", 1, false, true, 1, "", List.of(), false, "SEATED", Optional.empty(), true);
+        assertTrue(SeatRing.player(maid, name -> id).isEmpty());
         var empty = seat(13, 3, 1, false, 1, "VACANT");
         assertTrue(SeatRing.player(empty, name -> id).isEmpty());
     }

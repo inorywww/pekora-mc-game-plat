@@ -22,9 +22,18 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class RoomNetwork {
-    private static final String VERSION = "6";
+    static final class Protocol {
+        // v8 公开女仆身份，不下发主人信息。
+        static final String VERSION = "8";
+
+        static boolean accepts(String remote) {
+            return VERSION.equals(remote);
+        }
+    }
+
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryBuild(GamePlat.MOD_ID, "room"), () -> VERSION, VERSION::equals, VERSION::equals);
+            ResourceLocation.tryBuild(GamePlat.MOD_ID, "room"),
+            () -> Protocol.VERSION, Protocol::accepts, Protocol::accepts);
     private static final Map<ServerPlayer, RoomView> LAST = new WeakHashMap<>();
 
     private RoomNetwork() {}
@@ -63,10 +72,18 @@ public final class RoomNetwork {
     }
 
     public static void sendAction(RoomView view) {
+        sendAction(view, false);
+    }
+
+    public static void sendAction(RoomView view, boolean fill) {
+        if (fill) {
+            StartRequest.from(view, true).ifPresent(CHANNEL::sendToServer);
+            return;
+        }
         switch (view.action()) {
             case READY, CANCEL_READY -> ReadyRequest.from(view).ifPresent(CHANNEL::sendToServer);
             case START -> StartRequest.from(view).ifPresent(CHANNEL::sendToServer);
-            case NONE, START_ACCEPTED -> { }
+            case NONE, START_ACCEPTED, FILL_ONLY, NEED_CHAIRS -> { }
         }
     }
 

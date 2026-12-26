@@ -161,8 +161,35 @@ public class ClientRoomTest {
             var buffer = new FriendlyByteBuf(Unpooled.buffer());
             try {
                 request.orElseThrow().encode(buffer);
-                assertEquals(new StartRequest(table, 42), StartRequest.decode(buffer));
+                assertEquals(new StartRequest(table, 42, 0), StartRequest.decode(buffer));
                 assertEquals(0, buffer.readableBytes());
+            } finally {
+                buffer.release();
+            }
+        }
+    }
+
+    @Test
+    public void fillUsesOnlyCurrentHostPermissionsAndTheExactObservedChairPositions() {
+        for (var action : RoomView.Action.values()) {
+            var room = view(table, 0b1010, action);
+            receive(Optional.of(room), Panel.OPEN);
+            var request = StartRequest.from(ClientRoom.current().orElseThrow(), true);
+            if (action != RoomView.Action.START && action != RoomView.Action.FILL_ONLY) {
+                assertTrue(request.isEmpty());
+                continue;
+            }
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                request.orElseThrow().encode(buffer);
+                var received = StartRequest.decode(buffer);
+                assertEquals(new StartRequest(table, 42, 0b1010), received);
+                assertTrue(received.fill());
+                assertEquals(0, buffer.readableBytes());
+                assertNotEquals(request, StartRequest.from(room));
+                assertNotEquals(request, StartRequest.from(view(table, 0b1100, action), true));
+                assertNotEquals(request, StartRequest.from(view(table, 0b1111, action), true));
+                assertNotEquals(request, StartRequest.from(view(UUID.randomUUID(), 0b1010, action), true));
             } finally {
                 buffer.release();
             }

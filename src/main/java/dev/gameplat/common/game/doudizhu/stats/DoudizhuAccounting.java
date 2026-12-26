@@ -45,6 +45,8 @@ public final class DoudizhuAccounting {
 
     // 一局只结算一次，重发不换局 ID。离线仍保留操作者，空席不能追溯旧绑定。
     public static Optional<MatchRecord<Integer>> freeze(DoudizhuSession session) {
+        // 末手和重载都可能触发冻结，统一按开局阵容过滤。
+        if (!session.computers().ranked()) return Optional.empty();
         return session.round().settlement().map(result -> {
             var points = new HashMap<UUID, Integer>();
             result.points().forEach((seat, change) ->

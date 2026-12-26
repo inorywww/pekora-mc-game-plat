@@ -49,9 +49,9 @@
 
 上图为项目讨论中生成的布局参考图。以[玩法设计](gameplay.md#入座与准备界面)的尺寸与操作约定为准。示意图保留在文档目录，不作为游戏背景或正式贴图。
 
-- 面板靠右，目标宽度为屏幕的 20%～25%，半透明背景，不模糊世界。亚麻底板配原版字体，优先保证不同 GUI 缩放下文字清晰。
+- 面板靠右，目标宽度为屏幕的 20%～25%（双按钮并排时宽度至少 150 GUI 单位），半透明背景，不模糊世界。亚麻底板配原版字体，优先保证不同 GUI 缩放下文字清晰。
 - 顶部展示玩法、规则和人数。中部使用玩家皮肤头像、名称、房主及准备状态，空位单独表示。使用皇冠、绿勾、灰点区分状态，空间足够时并列文字，缺图优先显示文字。
-- 底部按身份展示准备、取消准备、开始游戏或等待提示。空间足够时下方显示 Esc 收起提示。旁观者只读。面板收起后，等待提示作为独立元素绘制。
+- 底部按身份展示准备、取消准备、开始游戏或等待提示。可补位时房主额外看到「补齐并开局」，两按钮复用现有按钮与字体，间隔 4 GUI 单位。空间足够时下方显示 Esc 收起提示。旁观者只读。面板收起后，等待提示作为独立元素绘制。
 - 布局层提供按钮边界与头像位置，绘制和点击使用同一区域。换皮时保留这些区域。`RoomPanelLayout.onButton` 将鼠标坐标除以面板的整数缩放倍数后判断命中。
 
 ### 房间面板替换入口
@@ -64,6 +64,26 @@
 | 渲染入口 | [RoomPanelScreen](../../src/main/java/dev/gameplat/common/client/room/RoomPanelScreen.java) 仅在面板处于前台时读取客户端房间视图，HUD 不重复绘制。底板和按钮使用[共用贴图](../games/color_cards/assets/ui.md#界面贴图与回退) |
 | 已准备提示 | `RoomClientEvents.drawReadyHint` 调用 `RoomPanel.drawReadyHint`，左上角留 8 个 GUI 单位，深棕底米白字显示玩法、人数和已准备，文字随翻译变化 |
 | 开局校验反馈 | `RoomPanel.drawAction` 在原按钮区域绘制禁用的灰棕按钮，复用原版字体和 `gui.pekora_game_plat.room.start_accepted`，无需新增贴图 |
+
+## 普通电脑外观
+
+- [桌边渲染](../../src/main/java/dev/gameplat/common/client/computer/ComputerRenderer.java)复用桌心方块实体的渲染周期，按物理椅位和朝向放置。[坐姿](../../src/main/java/dev/gameplat/common/client/computer/ComputerModel.java)以椅面高 10/16 格为支点，按世界时间和椅位做轻微待机动作。模型从本机 Minecraft 1.20.1 的 `ModelLayers` 单独烘焙，不创建世界实体。
+- [头像与材质](../../src/main/java/dev/gameplat/common/client/computer/ComputerPortrait.java)直接使用客户端游戏资源。头像环和结算取头部正面区域，村民、猪灵、僵尸按 64×64，骷髅、猫、狼、苦力怕按 64×32 的原版 UV 缩放。两款游戏的结算行只显示本地化物种名，局内保留电脑前缀。模组不重新分发原版资源，无新增第三方文件。
+- 资源包沿用 `assets/minecraft/textures/entity/` 下的 `villager/villager.png`、`villager/type/plains.png`、`piglin/piglin.png`、`zombie/zombie.png`、`skeleton/skeleton.png`、`cat/tabby.png`、`wolf/wolf.png`、`creeper/creeper.png`。保留比例与 UV，可等比放大。替换也会影响对应原版生物，移除覆盖文件并按 F3 + T 恢复原版。缺椅或未知外观不绘制该席模型。实测见[阶段 9 第三组](verification.md#阶段-9-第三组)。
+
+## 女仆身份标识
+
+工作图标由 [TabletopExtension](../../src/main/java/dev/gameplat/forge/compat/maid/TabletopExtension.java) 复用四色牌桌物品，模型沿用现有资源包，注册缺失时返回空图标。世界里的女仆外观、坐姿动画及贴图由玩家安装的模组负责。[SeatEntity](../../src/main/java/dev/gameplat/common/world/seat/SeatEntity.java) 将女仆的模型原点放在椅面下 1/16 格，真人高度保持原值。本项目不收录其模型、贴图或音效。
+
+准备房间由 [MaidRoomPortrait](../../src/main/java/dev/gameplat/forge/client/MaidRoomPortrait.java) 按成员 UUID 查找桌旁已加载的车万女仆，取当前基岩模型的头部与贴图。[PortraitFrame](../../src/main/java/dev/gameplat/common/client/computer/PortraitFrame.java) 将正脸放入 12×12 或 16×16 的头像框，随面板缩放并裁掉越界发饰。换装沿用车万女仆的模型包，不在桌游模组中缓存或分发。
+
+实体或模型不可用、没有头部、使用 GeckoLib 或 YSM 模型时，房间回退到文字标识。两款游戏的头像环与结算继续使用项目自绘的 [MaidPortrait](../../src/main/java/dev/gameplat/common/client/computer/MaidPortrait.java)。酒红底 `#80485E`，奶油色字居中，按头像尺寸留 2 像素余量缩放。名称和标识可在语言文件中替换 `gui.pekora_game_plat.maid_name`、`gui.pekora_game_plat.maid`。改绘制时保留文字身份，缺少额外模型时也能显示。恢复默认资源包即可还原译文。
+
+## 真人托管标牌
+
+[RingFace.managed](../../src/main/java/dev/gameplat/common/client/ring/RingFace.java) 在两款游戏的真人头像上方绘制高 8 个 GUI 单位的浅金底标牌，留出 7 个单位给计时和角标。底席的标牌移至右侧，避开暂停人数。原名和头像身份不变，皮肤不可用时按原玩家 UUID 显示默认皮肤。托管不生成生物模型。
+
+标牌沿用项目自绘配色和游戏字体，无新增外部素材。资源包可在 `assets/pekora_game_plat/lang/zh_cn.json` 或 `en_us.json` 覆盖 `gui.pekora_game_plat.managed`，文字过宽时自动缩小。移除覆盖并按 F3 + T 恢复「托管」或「Auto」。[布局与收包测试](verification.md#阶段-9-第四组)和实际目测分开记录。
 
 ## 田园素材制作与管理
 

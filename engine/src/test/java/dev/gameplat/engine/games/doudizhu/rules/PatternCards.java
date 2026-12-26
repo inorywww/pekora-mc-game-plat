@@ -9,14 +9,14 @@ import java.util.List;
 import static dev.gameplat.engine.games.doudizhu.cards.Rank.*;
 import static org.junit.Assert.*;
 
-final class PatternCards {
+public final class PatternCards {
     private PatternCards() {}
 
     private static final List<Rank> RANKS = List.of(THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN,
             JACK, QUEEN, KING, ACE, TWO, SMALL_JOKER, BIG_JOKER);
 
     // T 表示 10，小、大表示双王。同点从标准牌组依次取不同花色，保留输入顺序。
-    static List<PokerCard> cards(String faces) {
+    public static List<PokerCard> cards(String faces) {
         var available = new ArrayList<>(PokerCard.deck());
         List<PokerCard> result = new ArrayList<>();
         for (char symbol : faces.replace(" ", "").toCharArray()) {
@@ -29,7 +29,7 @@ final class PatternCards {
         return List.copyOf(result);
     }
 
-    static PlayPattern pattern(String faces) {
+    public static PlayPattern pattern(String faces) {
         return PlayRules.classify(cards(faces)).orElseThrow(() -> new AssertionError("Rejected " + faces));
     }
 

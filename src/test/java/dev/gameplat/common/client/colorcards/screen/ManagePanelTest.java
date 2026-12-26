@@ -93,6 +93,34 @@ public class ManagePanelTest {
     }
 
     @Test
+    public void resumeOnlyPromptsForMaidReplacementAndNeverSendsOnCancelOrStaleState() {
+        var replace = managed(new ManageCaps(true, false, false, List.of(), 17, true));
+        var resume = new ColorCardsUiLayout.Button(ColorCardsUiLayout.ButtonKind.RESUME_MATCH, 0, 0, 88, 20, true);
+        panel.resume(replace, resume);
+        assertTrue(panel.open());
+        assertTrue(panel.confirming());
+        assertTrue(sent.isEmpty());
+        panel.cancel();
+        assertFalse(panel.open());
+        assertFalse(panel.confirming());
+        panel.resume(replace, resume);
+        var plain = managed(new ManageCaps(true, false, false, List.of(), 17));
+        confirm(plain);
+        assertFalse(panel.confirming());
+        assertFalse(panel.open());
+        assertTrue(sent.isEmpty());
+        panel.resume(replace, resume);
+        confirm(replace);
+        assertFalse(panel.open());
+        assertEquals(ColorCardsManageRequest.Kind.RESUME_WITH_REPLACEMENT, sent.get(0).kind());
+        assertEquals(17, sent.get(0).revision());
+        panel.resume(plain, resume);
+        assertFalse(panel.confirming());
+        assertEquals(ColorCardsManageRequest.Kind.RESUME, sent.get(1).kind());
+        assertEquals(2, sent.size());
+    }
+
+    @Test
     public void eachActionRequiresConfirmationAndDoubleClickSendsOnlyOnce() {
         var cases = List.of(view, managed(new ManageCaps(false, false, true, List.of(), 2)),
                 managed(new ManageCaps(false, false, false, List.of(8), 3)));

@@ -18,6 +18,12 @@ public final class SeatRegistry {
                     .sized(0.01F, 0.01F).noSave().noSummon().fireImmune()
                     .build(GamePlat.MOD_ID + ":seat"));
 
+    // 非玩家乘客随根载具保存。若复用 noSave 的玩家椅，区块卸载会连同女仆一起丢失。
+    public static final RegistryObject<EntityType<SeatEntity>> MAID_SEAT = TYPES.register("maid_seat",
+            () -> EntityType.Builder.<SeatEntity>of(SeatEntity::new, MobCategory.MISC)
+                    .sized(0.01F, 0.01F).noSummon().fireImmune()
+                    .build(GamePlat.MOD_ID + ":maid_seat"));
+
     private SeatRegistry() {}
 
     public static void register(IEventBus bus) {

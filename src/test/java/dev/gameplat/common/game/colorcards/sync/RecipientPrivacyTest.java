@@ -8,9 +8,11 @@ import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.persistence.ColorCardsNbt;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
+import dev.gameplat.common.game.colorcards.session.MatchPermissions;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.ManageCaps;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.Presence;
@@ -66,6 +68,58 @@ public class RecipientPrivacyTest {
         } finally {
             bytes.release();
         }
+    }
+
+    @Test public void onlyTheBadgeChangesUntilAnActualReturnOrAnAuthorisedReplacement() {
+        long[] clock = {0};
+        var game = drawWindow(true, clock);
+        clock[0] = 2_000;
+        game.serverTick();
+        var hand = send(game, b, true, null).personal().orElseThrow().hand();
+        assertTrue(game.updatePresence(b, Presence.OFFLINE));
+        clock[0] += 4_999;
+        game.serverTick();
+        var offline = send(game, a, true, null);
+        assertEquals(SeatStatus.OFFLINE, offline.seats().get(1).status());
+        clock[0]++;
+        game.serverTick();
+        var managed = send(game, a, true, offline);
+        var seat = managed.seats().get(1);
+        assertEquals(3, seat.seat());
+        assertEquals(Optional.of(b), seat.playerId());
+        assertEquals("TableB", seat.name());
+        assertEquals(SeatStatus.MANAGED, seat.status());
+        assertEquals(seat, send(game, c, false, null).seats().get(1));
+        assertTrue(send(game, b, true, null).personal().isEmpty());
+        assertTrue(send(game, c, false, null).manage().takeoverSeats().isEmpty());
+        var offer = ColorCardsSync.project(WORLD, BlockPos.ZERO, game, c, false, false, (x, y) -> y.equals(b));
+        assertTrue(offer.personal().isEmpty());
+        assertEquals(List.of(3), offer.manage().takeoverSeats());
+        var request = ColorCardsManageRequest.from(offer, ColorCardsManageRequest.Kind.TAKE_OVER, 3);
+
+        game.markOnline(b);
+        assertFalse(ColorCardsSync.currentManagement(game, request));
+        assertFalse(MatchPermissions.canTakeOverSeat(game, 3, c, (x, y) -> true));
+        var online = send(game, b, false, null);
+        assertEquals(seat, online.seats().get(1));
+        assertTrue(online.personal().isEmpty());
+        assertFalse(online.manage().canYield());
+        assertTrue(game.updatePresence(b, Presence.SEATED));
+        var back = send(game, b, true, online);
+        assertEquals(SeatStatus.SEATED, back.seats().get(1).status());
+        assertEquals(hand, back.personal().orElseThrow().hand());
+
+        assertTrue(game.updatePresence(b, Presence.OFFLINE));
+        clock[0] += 5_000;
+        game.serverTick();
+        assertTrue(game.isManaged(3));
+        assertTrue(MatchPermissions.tryTakeOver(game, 3, c, "TableC", (x, y) -> y.equals(b),
+                () -> send(game, c, true, null).personal().isEmpty(), () -> fail("unexpected dismount")));
+        var replacement = send(game, c, true, offer);
+        assertEquals(Optional.of(c), replacement.seats().get(1).playerId());
+        assertEquals(SeatStatus.SEATED, replacement.seats().get(1).status());
+        assertEquals(hand, replacement.personal().orElseThrow().hand());
+        assertTrue(send(game, b, true, back).personal().isEmpty());
     }
 
     @Test public void walkingByWatchingSwitchingAndTakingOverRevokeOldRights() {

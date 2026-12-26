@@ -14,10 +14,12 @@ import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.AABB;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +32,7 @@ public final class RoomViews {
     private static final Map<ServerPlayer, Watch> WATCHING = new WeakHashMap<>();
     private record PanelRequest(UUID tableId, Panel panel) {}
     private static final Map<ServerPlayer, PanelRequest> PENDING = new WeakHashMap<>();
+    private record Projection(RoomView view, List<ServerPlayer> seatedPlayers) {}
 
     private RoomViews() {}
 
@@ -69,7 +72,7 @@ public final class RoomViews {
             if (!(player.getVehicle() instanceof SeatEntity seat) || !seat.belongsTo(table)
                     || seat.getFirstPassenger() != player) return;
         } else {
-            if (!WatchTarget.supportsSpectators(table.game())) return;
+            if (!target.canWatch(table.game())) return;
             stopWatching(player);
             if (action == WatchTarget.Action.STOP) return;
             WATCHING.put(player, new Watch(new WeakReference<>(table), target));
@@ -132,31 +135,19 @@ public final class RoomViews {
     public static void handleStart(ServerPlayer player, StartRequest request) {
         if (player.isSpectator() || !(player.getVehicle() instanceof SeatEntity seat)) return;
         var table = seat.table();
-        if (table == null || !canStart(table.game())
-                || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()
-                || !table.tableId().equals(request.tableId())) return;
-        // 从实际乘坐重新投影，校验本桌全部物理席位，不能只按旧视图里的房主身份放行。
-        var view = current(player);
-        if (view.flatMap(StartRequest::from).filter(request::equals).isEmpty()) return;
+        if (table == null || !table.tableId().equals(request.tableId())) return;
+        // 服务端当场核对本桌乘坐、准备状态和可用实椅，只用本次核对结果分配席位。
+        var projection = project(player).orElse(null);
+        if (projection == null) return;
+        var view = projection.view();
+        if (StartRequest.from(view, request.fill()).filter(request::equals).isEmpty()) return;
 
-        var seats = new BlockPos[TableSeats.CAPACITY];
-        for (var physical : TableSeats.at(player.level(), table.getBlockPos())) {
-            seats[physical.index()] = physical.chair();
-        }
+        var seatedPlayers = projection.seatedPlayers();
+        int count = request.fill() ? filledCount(table.game(), view.chairMask()) : view.members().size();
+        if (!table.room().requestStart(player.getUUID(), request.revision(), count)) return;
         var names = new HashMap<UUID, String>();
-        var seatedPlayers = new ArrayList<ServerPlayer>();
-        for (var member : table.room().members()) {
-            var chair = seats[member.chairIndex()];
-            var rider = chair == null ? null : table.occupant(chair);
-            if (rider == null || !rider.getUUID().equals(member.playerId())) return;
-            names.put(member.playerId(), rider.getGameProfile().getName());
-            seatedPlayers.add(rider);
-        }
-
-        if (!table.room().requestStart(player.getUUID(), request.revision())) return;
-        long seed = ThreadLocalRandom.current().nextLong();
-        if (Doudizhu.GAME.equals(table.game())) table.startDoudizhu(names, seed);
-        else table.startColorCards(names, seed);
+        for (var member : view.members()) names.put(member.playerId(), member.name());
+        table.startMatch(names, ThreadLocalRandom.current().nextLong(), view.chairMask(), request.fill());
         // 服务端确认开局后收起全员准备面板，直接通知对局通道展开。
         for (var participant : seatedPlayers) {
             PENDING.put(participant, new PanelRequest(table.tableId(), Panel.CLOSE));
@@ -202,53 +193,92 @@ public final class RoomViews {
         return ColorCards.GAME.equals(game) || Doudizhu.GAME.equals(game);
     }
 
-    static RoomView.Action hostAction(GameDefinition game, GameRoom room, UUID player) {
-        if (!canStart(game) || room.checkStart(player) != GameRoom.StartCheck.ALLOWED) {
-            return RoomView.Action.NONE;
-        }
-        return room.startAccepted() ? RoomView.Action.START_ACCEPTED : RoomView.Action.START;
+    private static int filledCount(GameDefinition game, int chairMask) {
+        return Math.min(game.maxPlayers(), Integer.bitCount(chairMask));
+    }
+
+    static RoomView.Action hostAction(GameDefinition game, GameRoom room, UUID player, int chairMask) {
+        if (!canStart(game)) return RoomView.Action.NONE;
+        return switch (room.checkStart(player, filledCount(game, chairMask))) {
+            case NOT_HOST, WAITING_FOR_PLAYERS -> RoomView.Action.NONE;
+            case INVALID_PLAYER_COUNT -> RoomView.Action.NEED_CHAIRS;
+            case ALLOWED -> {
+                if (room.startAccepted()) yield RoomView.Action.START_ACCEPTED;
+                yield room.checkStart(player) == GameRoom.StartCheck.ALLOWED
+                        ? RoomView.Action.START : RoomView.Action.FILL_ONLY;
+            }
+        };
     }
 
     public static Optional<RoomView> current(ServerPlayer player) {
+        return project(player).map(Projection::view);
+    }
+
+    record Occupant(UUID id, String name, boolean maid) {}
+
+    /** 按房间的加入顺序投影，必须逐席核对实际骑乘者、身份和椅位，不能仅凭人数相同就开局。 */
+    static Optional<List<RoomView.Member>> confirmedMembers(GameRoom room, Map<Integer, Occupant> seated) {
+        var roomMembers = room.members();
+        if (roomMembers.size() != seated.size()) return Optional.empty();
+        var host = room.host();
+        var members = new ArrayList<RoomView.Member>();
+        for (var member : roomMembers) {
+            var id = member.playerId();
+            var actual = seated.get(member.chairIndex());
+            if (actual == null || !id.equals(actual.id()) || room.isMaid(id) != actual.maid()) return Optional.empty();
+            members.add(new RoomView.Member(id, actual.name(), member.chairIndex(),
+                    host.filter(id::equals).isPresent(), room.isReady(id), actual.maid()));
+        }
+        return Optional.of(List.copyOf(members));
+    }
+
+    private static Optional<Projection> project(ServerPlayer player) {
         var resolved = subscribedTable(player);
         if (resolved.isEmpty()) return Optional.empty();
         var table = resolved.get();
         if (watchingMatch(player) || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()) return Optional.empty();
 
         int mask = 0;
-        var chairs = new BlockPos[TableSeats.CAPACITY];
+        var occupants = new HashMap<Integer, Occupant>();
+        var seatedPlayers = new ArrayList<ServerPlayer>();
         for (var seat : TableSeats.at(player.level(), table.getBlockPos())) {
+            var rider = table.occupant(seat.chair());
+            if (rider != null) {
+                if (!rider.isAlive() || rider.isSpectator()) return Optional.empty();
+                seatedPlayers.add(rider);
+                occupants.put(seat.index(), new Occupant(rider.getUUID(), rider.getGameProfile().getName(), false));
+            } else {
+                var mounts = player.level().getEntitiesOfClass(SeatEntity.class,
+                        new AABB(seat.chair()), SeatEntity::isVehicle);
+                // 先坐独立椅再摆桌时，原乘坐实体未绑定本桌，也不能被电脑占用。
+                if (!mounts.isEmpty()) {
+                    if (mounts.size() != 1 || !mounts.get(0).belongsTo(table)) continue;
+                    var maid = mounts.get(0).maid();
+                    if (maid == null) return Optional.empty();
+                    var name = table.seatedMaidName(maid.getUUID(), seat.index());
+                    if (name == null || name.isBlank() || name.length() > 64) return Optional.empty();
+                    occupants.put(seat.index(), new Occupant(maid.getUUID(), name, true));
+                }
+            }
             mask |= 1 << seat.index();
-            chairs[seat.index()] = seat.chair();
         }
         var room = table.room();
-        var members = new ArrayList<RoomView.Member>();
+        var members = confirmedMembers(room, occupants).orElse(null);
+        if (members == null) return Optional.empty();
         var action = RoomView.Action.NONE;
-        boolean seated = false;
-        for (var member : room.members()) {
-            var id = member.playerId();
-            boolean host = room.host().filter(id::equals).isPresent();
-            boolean ready = room.isReady(id);
-            // 房间与实际乘坐不一致时先撤销视图，避免沿用上一次的可用操作。
-            var chair = chairs[member.chairIndex()];
-            if (chair == null) return Optional.empty();
-            var rider = table.occupant(chair);
-            if (rider == null || !rider.getUUID().equals(id)) return Optional.empty();
-            String name = rider.getGameProfile().getName();
-            members.add(new RoomView.Member(id, name, member.chairIndex(), host, ready));
-            if (rider == player) {
-                seated = true;
-                if (!host) action = ready ? RoomView.Action.CANCEL_READY : RoomView.Action.READY;
-                else action = hostAction(table.game(), room, id);
-            }
+        if (player.isPassenger()) {
+            if (!seatedPlayers.contains(player)) return Optional.empty();
+            var id = player.getUUID();
+            if (room.host().filter(id::equals).isPresent()) action = hostAction(table.game(), room, id, mask);
+            else action = room.isReady(id) ? RoomView.Action.CANCEL_READY : RoomView.Action.READY;
         }
-        if (player.isPassenger() && !seated) return Optional.empty();
         long revision = switch (action) {
-            case START -> room.startRevision();
+            case START, FILL_ONLY -> room.startRevision();
             case READY, CANCEL_READY -> ((SeatEntity) player.getVehicle()).readyRevision();
-            case NONE, START_ACCEPTED -> 0;
+            case NONE, START_ACCEPTED, NEED_CHAIRS -> 0;
         };
-        return Optional.of(new RoomView(player.level().dimension().location(), table.getBlockPos(),
-                table.tableId(), table.game().id(), table.game().maxPlayers(), mask, members, action, revision));
+        var view = new RoomView(player.level().dimension().location(), table.getBlockPos(),
+                table.tableId(), table.game().id(), table.game().maxPlayers(), mask, members, action, revision);
+        return Optional.of(new Projection(view, seatedPlayers));
     }
 }

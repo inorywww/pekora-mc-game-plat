@@ -9,6 +9,7 @@ import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
+import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.view.Settlement;
 import dev.gameplat.engine.room.GameRoom.Member;
@@ -136,6 +137,26 @@ public class ColorCardsGameTest {
         var record = game.view(null).settlement().orElseThrow().toMatchRecord();
         assertEquals(token.roundId(), record.settlementId());
         assertEquals(expected, record.results());
+    }
+
+    @Test
+    public void computerSeatCannotResumeAloneOrBeGivenToSomeoneElse() throws Exception {
+        var game = ColorCardsGame.start(MEMBERS, 123, Set.of(0));
+        assertFalse(game.yieldSeat(B));
+        assertTrue(game.updatePresence(A, Presence.AWAY));
+        assertTrue(game.paused());
+        assertFalse(game.resume(B));
+        var save = game.exportSnapshot();
+        var loaded = ColorCardsGame.restore(save, () -> now, Set.of(0));
+        now += 60_000;
+        assertFalse(loaded.tick());
+        assertTrue(loaded.updatePresence(B, Presence.OFFLINE));
+        assertFalse(loaded.takeOverSeat(0, WATCHER, true));
+        assertTrue(loaded.updatePresence(B, Presence.SEATED));
+        assertTrue(loaded.updatePresence(A, Presence.SEATED));
+        assertFalse(loaded.paused());
+        assertThrows(IllegalArgumentException.class, () -> ColorCardsGame.start(MEMBERS, 123, Set.of(0, 2)));
+        assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(save, () -> now, Set.of(1)));
     }
 
     @Test

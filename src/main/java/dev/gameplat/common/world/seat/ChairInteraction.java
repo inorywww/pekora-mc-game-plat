@@ -81,7 +81,9 @@ public final class ChairInteraction {
         if (sessionOpt.isEmpty()) return false;
         var session = sessionOpt.get();
         var seatOpt = session.seatOf(player.getUUID());
-        if (seatOpt.isEmpty()) return false;
+        if (seatOpt.isEmpty() || session.computers().isComputer(seatOpt.getAsInt())) return false;
+        table.beforePlayerReturns(player);
+        if (!session.isActive()) return false;
 
         SeatEntity current = player.getVehicle() instanceof SeatEntity mount ? mount : null;
         if (player.isPassenger() && current == null) {
@@ -137,6 +139,8 @@ public final class ChairInteraction {
         SeatEntity current = player.getVehicle() instanceof SeatEntity mount ? mount : null;
         if (player.isPassenger() && current == null) return false;
         if (current != null && current.table() != null && current.table().hasActiveMatch()) return false;
+        table.beforePlayerReturns(player);
+        if (!table.hasActiveMatch()) return false;
         var level = player.serverLevel();
         for (var s : TableSeats.at(level, table.getBlockPos())) {
             if (s.index() == chairIndex) {
