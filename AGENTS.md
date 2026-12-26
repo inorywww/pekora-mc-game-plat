@@ -8,11 +8,11 @@ Windows 试玩副本根目录有 `.pekora-version`，使用下方文档接手，
 2. 查 [公共讨论清单](DISCUSSIONS.md) 和 [对应游戏](docs/games/README.md) 的决定，区分已确认的产品决定、待定细节和参考项目行为。每次确认一项就更新勾选。不要把路线图勾选当成功能已经交付。
 3. 交互、权限或规则任务读 [玩法设计](docs/common/gameplay.md)，工程和数据任务读 [工程架构](docs/common/architecture.md)。跨层改动两份都读。材料冲突时以用户最新决定为准，并修正过时条目。
 
-[实服反馈专项](docs/games/color_cards/plans/feedback.md#实服反馈专项)已完成，独立于阶段 7 验收计数。四色牌转入维护，沿用[实现边界](docs/games/color_cards/implementation.md#实服反馈专项的实现边界)与[试玩操作](docs/games/color_cards/play.md#试玩桌椅)。[转盘版](docs/games/color_cards/implementation.md#转盘版规则与存档)新局使用存档 v3（124 张），v1（122 张）和 v2（124 张）旧局按版本保留护盾。两端使用四色牌协议 v18。过渡不侵占决策时限，等待与旁观不占用世界输入。阶段 7 按[朋友自用验收](docs/compatibility/plan.md#朋友自用验收)的 A、B、C 三组续接，原六组仅作追溯。未达到原条件的项目不得勾选。[斗地主六组开发](docs/games/doudizhu/plan.md#开发与验收)已通过[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)。阶段 7 朋友实测继续独立记录。
+[实服反馈专项](docs/games/color_cards/plans/feedback.md#实服反馈专项)已完成，独立于阶段 7 验收计数。四色牌转入维护，沿用[实现边界](docs/games/color_cards/implementation.md#实服反馈专项的实现边界)与[试玩操作](docs/games/color_cards/play.md#试玩桌椅)。[转盘版](docs/games/color_cards/implementation.md#转盘版规则与存档)新局 124 张。全真人开局使用存档 v3，带普通电脑时为 v4，有女仆时为 v5。v1（122 张）和 v2（124 张）旧局按版本保留护盾。两端使用房间协议 v8、四色牌 v20、斗地主 v5。过渡不侵占决策时限，等待与旁观不占用世界输入。阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)验收通过，保留原有逐项实测记录。[斗地主六组开发](docs/games/doudizhu/plan.md#开发与验收)已通过[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)。
 
 ## 项目与实现边界
 
-Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。原创四色牌和斗地主均已通过游戏验收。[阶段 9 设计](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)已确认，按[六组计划](docs/common/ai_plan.md)为两款游戏接入内置 AI 和可选的 Touhou Little Maid，再按路线推进飞行棋。完整顺序见讨论清单 6.4。
+Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。原创四色牌和斗地主均已通过游戏验收。[阶段 9 设计](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)已确认，按[六组计划](docs/common/ai_plan.md)为两款游戏接入内置 AI 和可选的 Touhou Little Maid，后续优先开发德州扑克，再推进日麻和川麻，飞行棋顺延。完整顺序见讨论清单 6.4。
 
 - 每类专属桌共用底层框架，可支持多个规则。卡牌与麻将使用单一世界视角和智能鼠标，棋盘使用微缩桌面与俯视操作界面。四色牌采用田园像素风，外观可由本地资源包替换。
 - 对局数据绑定逻辑席位，操作者可换。接替后旧操作者的动作和私人数据访问必须立即失效。部分真人离开继续计时，全员离开暂停。重新加载先暂停，按当前绑定归位，到齐自动恢复，未齐可手动恢复。阶段 9 支持只有女仆在座的无房主准备房间。[真人掉线托管](docs/common/gameplay.md#陪玩离场与恢复)保留原绑定，正式接替才改绑。
@@ -25,7 +25,7 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。原创�
 - 每款游戏在代码中固定倒计时。先用默认规则，自定义规则低优先级。只使用虚拟积分和筹码，不关联 MC 经济或物品。新对局重置局内资产，续局保留。正式结算按唯一结算 ID 去重，战绩独立于桌子存档永久保存。各游戏单独排名，指标见讨论清单。
 
 - Minecraft Java 1.20.1，Forge 47.4.28，Java 17。用 Forge MDK 自带的 Gradle Wrapper。项目目录为 game_plat，模组 ID 为 `pekora_game_plat`，显示名为 Pekora Game Plat，包名前缀为 `dev.gameplat`。模组 ID 和显示名只在 `gradle.properties` 与入口类 `GamePlat.MOD_ID` 中定义，两处需保持一致。
-- 遵循[兼容性指南](docs/compatibility/README.md)。优先使用 Forge 标准接口，隔离可选依赖，新增快捷键可改键且仅在对应场景生效。Mac 维护源码、构建与自动回归。Windows 开发副本、独立安装的候选 JAR、真实整合包副本和面板服分开记录。阶段 7 先读[两端环境调查](docs/compatibility/sword_and_kingdom.md)，C5 已完成，C4 仍待实测。
+- 遵循[兼容性指南](docs/compatibility/README.md)。优先使用 Forge 标准接口，隔离可选依赖，新增快捷键可改键且仅在对应场景生效。Mac 维护源码、构建与自动回归。Windows 开发副本、独立安装的候选 JAR、真实整合包副本和面板服分开记录。阶段 7 先读[两端环境调查](docs/compatibility/sword_and_kingdom.md)，C5 已完成，C4 按朋友自用范围通过，其他版本兼容性以实测记录为准。
 - 兼容目标为 Forge 47.2.x～47.4.x。构建依赖版本、声明允许加载的版本、实测通过的版本分别记录。不要把 47.2.0 当成已验证下限，也不要仅凭开发版本限制玩家必须安装完全相同的小版本。
 - 《剑与王国》两端均为 Forge 47.4.20，Windows 使用 Java 17，面板服配置 GraalVM Java 21。整合包 1.22.1 仅由服务端面板确认。客户端按实际 RAR 和实例日志识别，不套用服务端发行号或发布页最新版。环境变更后重新核对。调查时仅获面板只读授权，安装、停启、备份与恢复按用户后续授权执行。
 - 用户第一次开发 MC 模组，有前端经验。用中文说明步骤、可见结果和未验证部分。使用 Cursor，不安装 IDEA。Mac 磁盘空间有限，初期无需完整整合包、虚拟机或全局 Gradle。

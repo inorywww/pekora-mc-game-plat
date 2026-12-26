@@ -10,9 +10,9 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多�
 
 **中途掉线**　仍有真人在座时，连续掉线 5 秒开始[托管](docs/common/gameplay.md#陪玩离场与恢复)，坐回原桌即可接回。在线暂离不会触发托管。最后一名真人离席时暂停。
 
-**版本与实测**　工程版本为 `0.1.0-SNAPSHOT`。下列整合包记录对应先前版本。干净 Forge 47.4.20 已验证双人对局与第三人接替。仅排除 SeedGen 的《剑与王国》隔离副本已完成[双机首局和重开](docs/compatibility/history/paired.md#双机联合试玩)，并复验[左 Alt](docs/compatibility/history/paired.md#左-alt-联合复验)和[罚摸动画](docs/compatibility/history/paired.md#罚摸动画联合复验)。完整组合仍有[保存退出异常](docs/compatibility/history/launch.md#后续整合包处理)。主线的[过渡时间调整](docs/games/color_cards/history/feedback.md#过渡时间调优)和本次[计时专项](docs/common/verification.md#两款游戏计时专项)分别记录。计时与转盘专项均已通过玩家验收，面板服兼容性按[朋友自用清单](docs/compatibility/stage7.md#朋友自用实测清单)另验。
+**版本与实测**　工程版本为 `0.1.0-SNAPSHOT`。下列整合包记录对应先前版本。干净 Forge 47.4.20 已验证双人对局与第三人接替。仅排除 SeedGen 的《剑与王国》隔离副本已完成[双机首局和重开](docs/compatibility/history/paired.md#双机联合试玩)，并复验[左 Alt](docs/compatibility/history/paired.md#左-alt-联合复验)和[罚摸动画](docs/compatibility/history/paired.md#罚摸动画联合复验)。完整组合仍有[保存退出异常](docs/compatibility/history/launch.md#后续整合包处理)。主线的[过渡时间调整](docs/games/color_cards/history/feedback.md#过渡时间调优)和本次[计时专项](docs/common/verification.md#两款游戏计时专项)分别记录。计时与转盘专项均已通过玩家验收，阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)通过，未核实的面板服场景单列。
 
-> 更新时请核对 [JAR 的 SHA-256](docs/common/development.md#阶段-7-的候选-jar-交付)。协议和文件名相同的构建仍可能有不同的动画节奏。新局 124 张牌，含 4 张汽水。旧局保持 122 张和 2 张汽水，原桌重开才换新牌组。升级前请[备份世界](docs/compatibility/README.md#四色牌存档与回退)，服务端和所有玩家须使用同一份 JAR。
+> 更新时请核对 [JAR 的 SHA-256](docs/common/development.md#阶段-7-的候选-jar-交付)。协议和文件名相同的构建仍可能有不同的动画节奏。四色牌新局 124 张，含 4 张汽水和 4 张转盘。v1 旧局为 122 张、2 张汽水，v2 旧局为 124 张、4 张汽水。两种旧局均保留护盾，原桌重开才换转盘。升级前请[备份世界](docs/compatibility/README.md#四色牌存档与回退)，服务端和所有玩家须使用同一份 JAR。
 
 ## 从哪里开始
 
@@ -39,6 +39,6 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多�
 | 游戏 | Minecraft Java 版 1.20.1 |
 | 开发基线 | [Forge 47.4.28](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.20.1.html) |
 | 工具 | JDK 17、Cursor、Forge MDK 自带的 Gradle Wrapper |
-| 测试计划 | [阶段 7 朋友自用验收](docs/compatibility/plan.md#朋友自用验收)，集中验证《剑与王国》Forge 47.4.20，其他版本对照暂缓 |
+| 整合包兼容 | [阶段 7 朋友自用验收已通过](docs/compatibility/stage7.md#朋友自用验收结论) · [原测试范围](docs/compatibility/plan.md#朋友自用验收) |
 
 兼容目标为 Forge 47.2.x～47.4.x。开发使用 47.4.28，候选 JAR 已在干净的 47.4.20 上验证基础玩法。最低支持版本待确定，具体测试组合见[兼容性记录](docs/compatibility/README.md#版本与证据)。

@@ -6,7 +6,7 @@
 
 [PROGRESS.md](PROGRESS.md) 记录实际进度和验收结果。本计划按相同编号列出执行步骤。按[分组约定](AGENTS.md#按组开发)默认一次一个功能组，未分组时一次一项，用户指定范围优先。组内针对性验证，组末统一回归、审查和更新[看板](TASKS.md)。对应任务及验收通过后才勾选父项，整阶段验收通过后再勾选进度表。产品决定见 [讨论清单](DISCUSSIONS.md)，技术边界见 [工程架构](docs/common/architecture.md)，操作体验见 [玩法设计](docs/common/gameplay.md)。各阶段在参考项目 MChjong 中可借鉴的代码见 [MChjong 可借鉴代码索引](docs/common/mchjong.md)，仅供借鉴，是否采用自行判断，拿不准时询问用户。
 
-四色牌转入维护，阶段 7 按[朋友自用验收](docs/compatibility/plan.md#朋友自用验收)独立推进。2026-12-26 [斗地主六组计划](docs/games/doudizhu/plan.md#开发与验收) 25/25 项通过，[8-R 四组优化](docs/games/doudizhu/feedback.md)单独计数。[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)已归档。[两款游戏计时专项](#两款游戏计时专项)已通过玩家验收。[阶段 9 设计](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)已确认，[六组开发与验收](docs/common/ai_plan.md)已完成 25/26 项。[第六组综合验收](docs/common/verification.md#阶段-9-第六组)通过自动验证，[普通电脑试玩](docs/common/verification.md#阶段-9-玩家试玩)通过，女仆联动已试玩，9.4.4 待确认新版房间头像与结算名。
+四色牌转入维护，阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)通过。2026-12-26 [斗地主六组计划](docs/games/doudizhu/plan.md#开发与验收) 25/25 项通过，[8-R 四组优化](docs/games/doudizhu/feedback.md)单独计数。[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)已归档。[两款游戏计时专项](#两款游戏计时专项)已通过玩家验收。[阶段 9 设计](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)已确认，[六组开发与验收](docs/common/ai_plan.md)已完成 25/26 项。[第六组综合验收](docs/common/verification.md#阶段-9-第六组)通过自动验证，[普通电脑试玩](docs/common/verification.md#阶段-9-玩家试玩)通过，女仆联动已试玩，9.4.4 待确认新版房间头像与结算名。
 
 ## 如何安排工作
 
@@ -16,9 +16,9 @@
 | 4 | 第一款可玩的游戏 | 先完成一局，再验证断线、替补和结算 |
 | 5～7 | 可以交给朋友试玩的版本 | 立体桌面、主题资源与 Windows 整合包联调 |
 | 8～9 | 第二款游戏和单人陪玩 | 卡牌组件能否复用，普通 AI 和女仆能否独立接入 |
-| 10～14 | 棋盘、扑克、麻将和经营玩法 | 逐款验证新机制，持续回测已有游戏 |
+| 10～14 | 德州扑克、麻将、棋盘和经营玩法 | 逐款验证新机制，持续回测已有游戏 |
 
-按上述顺序推进。阶段 6 已完成 Windows 独立试玩，C5 已归档两端环境。阶段 7 按朋友自用范围继续 C4 安装与联机验证，详见[兼容性指南](docs/compatibility/README.md)。朋友实测与阶段 9 可并行。每个阶段从可演示的小任务开始，在缺少实际构建耗时和试玩反馈前不预设发布日期。
+阶段 7 已按朋友自用范围验收，实测版本见[兼容性指南](docs/compatibility/README.md)。2026-12-27 调整后续顺序，保留原编号。先做阶段 11 德州扑克，再推进阶段 12、13 的两套麻将规则，阶段 10 飞行棋和阶段 14 中世纪地产棋排在其后。每个阶段从可演示的小任务开始，不预设发布日期。
 
 ## 按阶段查找
 
@@ -26,11 +26,11 @@
 | --- | --- |
 | 1～3 公共平台 | [开发任务](docs/common/plan.md) · [验收](docs/common/verification.md) |
 | 4～6 四色牌 | [按阶段查开发与验收](docs/games/color_cards/README.md#计划与验收)，包含专项重构 R、实服反馈 F 和[转盘专项 W](#四色牌转盘专项) |
-| 7 整合包 | [朋友自用范围与原任务](docs/compatibility/plan.md) · [实测清单](docs/compatibility/stage7.md) |
+| 7 整合包 | [朋友自用范围与原任务](docs/compatibility/plan.md) · [验收通过及未测范围](docs/compatibility/stage7.md#朋友自用验收结论) |
 | 8 斗地主 | [规则与讨论](docs/games/doudizhu/README.md) · [六组任务与验收](docs/games/doudizhu/plan.md#开发与验收) |
 | 四色牌与斗地主维护 | [两款游戏计时专项](#两款游戏计时专项)，自动操作可点击，未点击等 3 秒，公开展示统一为 1、2、3 秒 |
 | 9 内置 AI 与车万女仆 | [9.1～9.4 父项](docs/games/roadmap.md#阶段-9--内置-ai-与车万女仆) · [六组 26 项](docs/common/ai_plan.md) · [最新验收记录](docs/common/verification.md#阶段-9-第六组) |
-| 10～14 后续玩法 | [飞行棋及后续游戏](docs/games/roadmap.md#第四部分--扩展游戏类型) |
+| 10～14 后续玩法 | [德州扑克讨论](docs/games/texas_holdem/README.md) · [后续游戏路线](docs/games/roadmap.md#第四部分--扩展游戏类型) |
 
 ## 四色牌转盘专项
 
