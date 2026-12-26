@@ -2,7 +2,7 @@
 
 [返回目录](README.md) · [操作与交互](interaction.md) · [通用桌椅](../../common/assets.md) · [出牌与过渡](rules.md#出牌与过渡)
 
-> 8-R 已接入[输入与离座](feedback.md#第一组-输入与离座)、[时限与亮底](feedback.md#第二组-时限与亮底)、[三行房间与圆环](feedback.md#第三组-房间与圆环)和[桌心出牌](feedback.md#第四组-中央出牌与整体验证)。[第四次试玩调整](feedback.md#第四次试玩反馈)待[双机集中复验](feedback.md#集中复验)。
+> 8-R 已接入[输入与离座](feedback.md#第一组-输入与离座)、[时限与亮底](feedback.md#第二组-时限与亮底)、[三行房间与圆环](feedback.md#第三组-房间与圆环)和[桌心出牌](feedback.md#第四组-中央出牌与整体验证)。[第四次试玩调整](feedback.md#第四次试玩反馈)已通过[玩家最终验收](stage8.md#玩家最终验收)。
 
 8-F 已确认，第一组使用临时资源，第五组接入[麦田丰收资源](#第五组-麦田丰收资源)。下图是本次生成的设计参考，只存放于文档目录，不随模组发布。
 
@@ -106,7 +106,7 @@ python3 -B -m doudizhu.generate --check --preview
 - 炸弹落桌后闪引线，局部烟团与碎纸散开。王炸双王跃起落桌，配红黑纸屑与金星。两者仅有视觉效果，不影响世界。春天从桌缘长出麦穗和花朵，反春天从农民方向向地主铺开。
 - 按[过渡表](rules.md#出牌与过渡)播放，亮底共 3 秒，牌面飞向地主的动画包含在内。末手效果并入结算过渡，不累加等待。装饰允许淡出，不遮挡下一次操作或占用决策时间。无强制运镜、震屏和全屏闪光，减少粒子时仍能辨认结果。
 
-[PokerMotion](../../../src/main/java/dev/gameplat/common/client/doudizhu/PokerMotion.java)比对公开快照，暂停、重连或同一事件的计时更新不会重新起播。发牌按四批显示。暗底时顶部留空，亮底公开后顶部静态显示三张，阶段提示放在操作区。三张牌从第 0、300、600 毫秒起各翻转 450 毫秒，全部翻开后停留至第 2100 毫秒，再向地主实际椅位收拢。第 2700 毫秒一起归入排好序的手牌，高亮至第 3000 毫秒。亮底沿用静音设计。末手和春天共用 1.5 秒。由 [TableAnimation 和 HarvestEffects](../../../src/main/java/dev/gameplat/common/client/doudizhu/animation) 在桌面局部坐标中直接画，手牌与倍数由 [MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) 和 [SeatRing](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java) 绘制。均为项目原创程序绘制，沿用项目授权，无外部模型或粒子贴图。换肤沿用上方牌面、牌背和身份贴图路径，几何与节奏由代码控制。低粒子设置减少装饰，静态牌面和结果仍保留。
+[PokerMotion](../../../src/main/java/dev/gameplat/common/client/doudizhu/PokerMotion.java)比对公开快照，暂停、重连或同一事件的计时更新不会重新起播。发牌按四批显示。暗底时顶部留空，亮底公开后顶部静态显示三张，阶段提示放在操作区。三张牌从第 0、300、600 毫秒起各翻转 450 毫秒，全部翻开后停留至第 2100 毫秒，再向地主实际椅位收拢。第 2700 毫秒一起归入排好序的手牌，高亮至第 3000 毫秒。亮底沿用静音设计。末手和春天共用 2 秒。由 [TableAnimation 和 HarvestEffects](../../../src/main/java/dev/gameplat/common/client/doudizhu/animation) 在桌面局部坐标中直接画，手牌与倍数由 [MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) 和 [SeatRing](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java) 绘制。均为项目原创程序绘制，沿用项目授权，无外部模型或粒子贴图。换肤沿用上方牌面、牌背和身份贴图路径，几何与节奏由代码控制。低粒子设置减少装饰，静态牌面和结果仍保留。
 
 ## 8-F.5 音效
 

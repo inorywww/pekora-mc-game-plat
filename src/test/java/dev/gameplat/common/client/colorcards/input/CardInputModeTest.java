@@ -196,11 +196,40 @@ public class CardInputModeTest {
     }
 
     @Test
-    public void automaticAndLegacyWindowsDoNotWakePointer() {
+    public void missingOrIncompleteChoicesDoNotWakePointer() {
         waiting(snapshot(null), A);
-        for (Action action : List.of(DRAW, PLAY, CHOOSE_COLOR, ACCEPT_LIGHTNING, ACCEPT_PENALTY, PASS_BONUS)) {
+        for (Action action : List.of(PLAY, CHOOSE_COLOR)) {
             waiting(snapshot(new Decision(TOKEN, Set.of(action), List.of(), false, List.of())), A);
         }
+    }
+
+    @Test
+    public void automaticActionsOpenAnInteractiveScreenWithoutInspection() {
+        for (var action : List.of(DRAW, PASS_EMPTY, ACCEPT_PENALTY, ACCEPT_LIGHTNING, PASS_BONUS)) {
+            var auto = snapshot(new Decision(TOKEN, Set.of(action), List.of(), false, List.of()));
+            assertTrue(automatic(auto));
+            assertEquals(Surface.SCREEN, surface(auto, A, true, true, false, false));
+            assertEquals(Surface.SCREEN, surface(auto, A, true, true, false, true));
+            assertEquals(Surface.NONE, surface(auto, A, true, false, false, true));
+            assertEquals(Surface.NONE, surface(auto, A, false, true, false, true));
+            assertEquals(POINTER, resolve(auto, A, true, false, true));
+            assertEquals(POINTER, resolve(auto, A, true, false, false));
+            assertTrue(POINTER.allowsCardAction(auto, A));
+            assertFalse(INSPECT.allowsCardAction(auto, A));
+            assertFalse(POINTER.allowsCardAction(auto, B));
+            assertEquals(VANILLA, resolve(auto, A, false, false, false));
+            assertFalse(INSPECT.allowsCardAction(snapshot(NORMAL), A));
+        }
+        var draw = new Decision(TOKEN, Set.of(DRAW), List.of(), false, List.of());
+        acting = 3;
+        assertFalse(POINTER.allowsCardAction(snapshot(draw), A));
+        acting = 8;
+        paused = true;
+        assertFalse(automatic(snapshot(draw)));
+        assertFalse(POINTER.allowsCardAction(snapshot(draw), A));
+        paused = false;
+        remaining = 0;
+        assertFalse(POINTER.allowsCardAction(snapshot(draw), A));
     }
 
     @Test

@@ -6,11 +6,13 @@ import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.persistence.ColorCardsNbt;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.ManageCaps;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
@@ -18,6 +20,7 @@ import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.room.GameRoom.Member;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
@@ -111,6 +114,77 @@ public class RecipientPrivacyTest {
         var two = start(table, true);
         assertNotEquals(one.view(a).personal().orElseThrow().hand(), two.view(a).personal().orElseThrow().hand());
         assertArrayEquals(publicBytes(one), publicBytes(two));
+    }
+
+    @Test public void onlyActorCanTellWhetherTheNextDrawIsForced() {
+        long[] clock = {0};
+        var forced = drawWindow(false, clock);
+        var choice = drawWindow(true, clock);
+        clock[0] = 2000;
+        assertTrue(forced.tick());
+        assertTrue(choice.tick());
+        var old = send(forced, a, true, null).personal().orElseThrow().decision().orElseThrow();
+        assertTrue(old.automatic());
+        assertFalse(send(choice, a, true, null).personal().orElseThrow().decision().orElseThrow().automatic());
+        var early = ColorCardsActionRequest.simple(table, old.token(), Action.DRAW);
+        assertFalse(ColorCardsSync.dispatchAction(forced, b, early));
+        for (long elapsed : List.of(0L, 1000L, 2000L, 2999L)) {
+            clock[0] = 2000 + elapsed;
+            assertFalse(forced.tick());
+            assertArrayEquals(publicBytes(choice), publicBytes(forced));
+            var other = send(forced, b, true, null);
+            var normal = send(choice, b, true, null);
+            assertEquals(normal.table(), other.table());
+            assertEquals(normal.personal(), other.personal());
+            assertEquals(30_000 - elapsed, other.table().orElseThrow().remainingMillis());
+            assertTrue(forced.drainFrame().actions().isEmpty());
+        }
+        clock[0]++;
+        assertFalse(ColorCardsSync.dispatchAction(forced, a, early));
+        assertTrue(forced.tick());
+        assertFalse(ColorCardsSync.dispatchAction(forced, a, early));
+        assertEquals(8, send(forced, a, true, null).personal().orElseThrow().hand().size());
+        assertEquals(1, forced.drainFrame().actions().size());
+        assertFalse(choice.tick());
+    }
+
+    @Test public void breakingTableBeforeDrawRemovesPendingActionAndInvalidatesPreviousRequest() {
+        long[] clock = {0};
+        var game = drawWindow(false, clock);
+        clock[0] = 2000;
+        assertTrue(game.tick());
+        var decision = game.view(a).personal().orElseThrow().decision().orElseThrow();
+        var old = ColorCardsActionRequest.simple(table, decision.token(), Action.DRAW);
+        var tag = new CompoundTag();
+        tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(game));
+        var storage = new TableMatchStorage();
+        storage.load(table, tag, () -> clock[0], () -> fail("Unfinished game scored"), () -> {});
+        assertTrue(storage.hasActiveMatch());
+        storage.clear();
+        clock[0] += 3000;
+        assertTrue(storage.activeSeats().isEmpty());
+        var saved = new CompoundTag();
+        storage.save(saved);
+        assertFalse(saved.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT));
+        clock[0] = 0;
+        var next = drawWindow(false, clock);
+        clock[0] = 2000;
+        assertTrue(next.tick());
+        assertFalse(ColorCardsSync.dispatchAction(next, a, old));
+        assertEquals(7, next.view(a).personal().orElseThrow().hand().size());
+    }
+
+    private ColorCardsSession drawWindow(boolean canPlay, long[] clock) {
+        var cards = new ArrayList<String>();
+        for (int i = 0; i < 7; i++) {
+            cards.add(i == 0 && canPlay ? "red/8/1" : "blue/" + i + "/1");
+            cards.add("green/" + i + "/1");
+        }
+        cards.add("red/9/1");
+        for (var card : StandardDeck.cards()) if (!cards.contains(card.id())) cards.add(card.id());
+        return SessionFixture.start(table, List.of(new Member(a, 0, 8), new Member(b, 2, 3)),
+                Map.of(a, "TableA", b, "TableB"), RoundRandom.scripted(2, List.of(8, 3), cards, 8, List.of()),
+                () -> clock[0], () -> {});
     }
 
     private byte[] publicBytes(ColorCardsSession game) {

@@ -179,10 +179,10 @@ public final class ColorCardsScreen extends Screen {
         // 手牌和翻页控件共用局部坐标。按钮与选色盘始终使用屏幕坐标。
         double localX = presented.transform().localX(mouseX);
         double localY = presented.transform().localY(mouseY);
-        if (hand.page(handLayout, localX, localY) || controls.mode() != CardInputMode.POINTER) return true;
+        if (hand.page(handLayout, localX, localY)) return true;
 
         var pausedBtn = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
-        if (pausedBtn.isPresent() && pausedBtn.get().contains(mouseX, mouseY)) {
+        if (controls.mode() == CardInputMode.POINTER && pausedBtn.isPresent() && pausedBtn.get().contains(mouseX, mouseY)) {
             sendManage.accept(ColorCardsManageRequest.from(snapshot, ColorCardsManageRequest.Kind.RESUME, -1));
             return true;
         }
@@ -206,6 +206,7 @@ public final class ColorCardsScreen extends Screen {
             return true;
         }
 
+        if (CardInputMode.automatic(snapshot)) return true;
         handFrame.clickTarget(localX, localY).ifPresent(slot -> {
             if (!selection.toggle(snapshot, slot.card())) hand.invalid(slot.card().id());
         });
@@ -230,6 +231,7 @@ public final class ColorCardsScreen extends Screen {
                 }
             }
             case DRAW -> submit(ColorCardsActionRequest.simple(tableId, token, Action.DRAW));
+            case PASS_EMPTY -> submit(ColorCardsActionRequest.simple(tableId, token, Action.PASS_EMPTY));
             case PASS_BONUS -> submit(ColorCardsActionRequest.simple(tableId, token, Action.PASS_BONUS));
             case ACCEPT_LIGHTNING -> submit(
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_LIGHTNING));

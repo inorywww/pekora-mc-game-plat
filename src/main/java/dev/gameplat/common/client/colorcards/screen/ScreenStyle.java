@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.client.ui.UiButton;
@@ -47,11 +48,16 @@ final class ScreenStyle {
         return switch (button.kind()) {
             case CONFIRM_PLAY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_play");
             case DRAW -> Component.translatable("gui.pekora_game_plat.color_cards.btn_draw");
+            case PASS_EMPTY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_empty");
             case PASS_BONUS -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_bonus");
-            case ACCEPT_LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_lightning")
-                    .append(" +" + snapshot.table().orElseThrow().lightningPower());
-            case ACCEPT_PENALTY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_accept_penalty")
-                    .append(" +" + snapshot.table().orElseThrow().penalty());
+            case ACCEPT_LIGHTNING, ACCEPT_PENALTY -> {
+                boolean lightning = button.kind() == ButtonKind.ACCEPT_LIGHTNING;
+                var label = Component.translatable(lightning ? "gui.pekora_game_plat.color_cards.btn_accept_lightning"
+                        : "gui.pekora_game_plat.color_cards.btn_accept_penalty");
+                var table = snapshot.table().orElseThrow();
+                yield CardInputMode.automatic(snapshot) ? label
+                        : label.append(" +" + (lightning ? table.lightningPower() : table.penalty()));
+            }
             case CLEAR_SELECTION -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear");
             case CLOSE_SETTLEMENT -> Component.translatable(SettlementExit.ROOM.label);
             case EXIT_SPECTATING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_exit_spectating");

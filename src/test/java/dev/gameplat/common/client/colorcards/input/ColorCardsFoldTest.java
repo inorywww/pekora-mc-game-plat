@@ -75,6 +75,25 @@ public class ColorCardsFoldTest {
     }
 
     @Test
+    public void automaticActionsAlsoSupportFoldingAndRestoreOnWindowChange() {
+        ClientColorCards.replace(Optional.of(view(1, decision(1, DRAW), 20_000, PLAYER)), Panel.OPEN, 0);
+        assertTrue(ClientColorCards.fold());
+        var auto = new Decision(new Token(ROUND, 2, 3), Set.of(PASS_EMPTY), List.of(), false, List.of());
+        ClientColorCards.replace(Optional.of(view(2, auto, 29_000, PLAYER)), Panel.KEEP, 1000);
+        assertFalse(ClientColorCards.folded());
+        assertEquals(SCREEN, ClientColorCards.surface(PLAYER, true, false, false));
+        assertEquals(SCREEN, ClientColorCards.surface(PLAYER, true, false, true));
+        assertTrue(ClientColorCards.fold());
+        assertEquals(HUD, ClientColorCards.surface(PLAYER, true, false, false));
+        assertFalse(ClientColorCards.beginSubmission(TABLE, auto.token()));
+        ClientColorCards.replace(Optional.of(view(2, auto, 28_000, PLAYER)), Panel.KEEP, 2000);
+        assertEquals(HUD, ClientColorCards.surface(PLAYER, true, false, true));
+        ClientColorCards.replace(Optional.of(view(3, decision(3, DRAW), 30_000, PLAYER)), Panel.KEEP, 4000);
+        assertEquals(SCREEN, ClientColorCards.surface(PLAYER, true, false, true));
+        assertEquals(SCREEN, ClientColorCards.surface(PLAYER, true, false, false));
+    }
+
+    @Test
     public void consecutiveDecisionsRestoreEvenWithoutAnInterveningWaitingFrame() {
         int window = 0;
         for (var action : List.of(DRAW, CHOOSE_COLOR, ACCEPT_PENALTY, ACCEPT_LIGHTNING, PASS_BONUS, DRAW, DRAW)) {

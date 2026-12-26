@@ -59,7 +59,7 @@ public class LightningEffectTest {
     }
 
     @Test
-    public void skippedSeatDrawsBeforeSkipWithoutCreatingAResponseWindow() {
+    public void skippedSeatDrawsAfterItsOwnAutomaticWindowBeforeSkip() {
         var round = timed(time, List.of(A, B, C), List.of(BOLT, "red/skip/1", "red/3/1"),
                 TOP, List.of(BLUE, RED), "none/shield/1", "blue/4/1", "green/2/1");
         time.play(round, A, BOLT);
@@ -71,7 +71,7 @@ public class LightningEffectTest {
                 new CardEffect.Skipped(B.seatId(), C.seatId())), events);
         var next = round.current().orElseThrow();
         assertEquals(A.seatId(), next.seat());
-        assertEquals(previous.number() + 1, next.number());
+        assertEquals(previous.number() + 2, next.number());
         assertEquals(REJECTED, round.acceptLightning(C.playerId(), previous));
         time.finish(round);
         assertFalse(round.tick());
@@ -101,7 +101,11 @@ public class LightningEffectTest {
         capture(round, B, "none/wild/1");
         assertFalse(events.stream().anyMatch(LightningEffect.class::isInstance));
         events.clear();
-        round.collect(events, () -> round.chooseColor(B.playerId(), round.current().orElseThrow(), GREEN));
+        round.collect(events, () -> {
+            round.chooseColor(B.playerId(), round.current().orElseThrow(), GREEN);
+            time.finish(round);
+            return true;
+        });
         assertEquals(List.of(new CardEffect.ColorChosen(B.seatId(), GREEN),
                 new Passed(B.seatId(), A.seatId(), false, 3), new Checked(A.seatId(), GREEN, GREEN, 3),
                 new Accepted(A.seatId(), 3), new PublicAction.Drew(A.seatId(), 3)), events);

@@ -19,7 +19,7 @@ final class MatchInput {
     enum Back { HANDLED, DISMISS, VANILLA }
 
     private record Drag(int start, boolean erase, boolean preselect, List<PokerCard> before) {}
-    private record Step(String phase, List<PokerCard> target, boolean resume) {}
+    private record Step(String phase, List<PokerCard> target, boolean resume, boolean automaticPass) {}
 
     private final DecisionFold fold = new DecisionFold();
     private final List<PokerCard> selected = new ArrayList<>();
@@ -37,7 +37,7 @@ final class MatchInput {
         if (!same || !before.hand().equals(next.hand()) || !playPhase(next)
                 || before.actions().contains(PLAY) && !next.actions().contains(PLAY)) {
             clear();
-        } else if (before.actions().contains(PLAY) != next.actions().contains(PLAY)
+        } else if (!before.actions().equals(next.actions())
                 || !before.board().target().equals(next.board().target())) {
             // 目标变化时保留已划范围，不能在松开旧拖动时按新目标自动缩减。
             drag = null;
@@ -54,7 +54,7 @@ final class MatchInput {
         if (next != null && next.self() >= 0 && next.points().isEmpty() && needsAction(next)) {
             var board = next.board();
             fold.sync(board.tableId(), board.roundId(), next.self(),
-                    new Step(board.phase(), board.target(), next.canResume()));
+                    new Step(board.phase(), board.target(), next.canResume(), next.automaticPass()));
             if (open) fold.restore();
         } else {
             fold.clear();

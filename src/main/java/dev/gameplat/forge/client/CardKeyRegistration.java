@@ -44,7 +44,7 @@ public final class CardKeyRegistration {
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent event) {
         var inspect = bind(event, "inspect", GLFW.GLFW_KEY_LEFT_ALT);
-        DoudizhuClient.inspectBinding(inspect::getTranslatedKeyMessage);
+        CardShortcut.inspectBinding(inspect::getTranslatedKeyMessage);
         var recenter = bind(event, "recenter", GLFW.GLFW_KEY_R);
         Predicate<KeyModifier> held = modifier -> modifier.isActive(MATCH);
         CardShortcut.install(key -> CardShortcut.resolve(

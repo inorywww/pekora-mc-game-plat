@@ -3,12 +3,16 @@ import java.nio.file.Files
 // 双人、三人均限本机。三人测试有自己的角色目录，自动化再按用例隔离。
 def trio = project.hasProperty('trio')
 def automated = project.hasProperty('trioTest')
+def colorPair = project.hasProperty('trioColors')
+if (colorPair && (!automated || project.hasProperty('trioFarmers'))) {
+    throw new GradleException('-PtrioColors 仅用于 -Ptrio -PtrioTest=新用例名 的四色牌双人专项。')
+}
 if (automated && !trio) throw new GradleException('-PtrioTest 必须同时使用 -Ptrio。')
 if (trio && !project.hasProperty('pair')) throw new GradleException('-Ptrio 需要指定 -Ppair=server/a/b/c。')
 if (!project.hasProperty('pair')) return
 def role = project.property('pair')
 def names = [a: 'TableA', b: 'TableB']
-if (trio) names.c = 'TableC'
+if (trio && !colorPair) names.c = 'TableC'
 if ((role != 'server' && !names.containsKey(role)) || ['play', 'automation', 'debugPlay'].any { project.hasProperty(it) }) {
     throw new GradleException("单独使用 -Ppair=server 或 -Ppair=${names.keySet().join('/')}。")
 }
@@ -39,6 +43,7 @@ sourceSets.main.java.srcDir('src/pair/java')
 if (automated) {
     sourceSets.main.java.srcDir('src/pair/trioTest/java')
     launch.property 'pekora.trio.test', testId
+    launch.property 'pekora.trio.colors', colorPair.toString()
     launch.property 'pekora.trio.farmers', project.hasProperty('trioFarmers').toString()
     launch.property 'pekora.trio.role', role
 }
@@ -98,11 +103,11 @@ tasks.matching { it.name == 'runServer' }.configureEach {
         def config = new File(dir, 'server.properties')
         def required = ['server-ip': host, 'server-port': port, 'online-mode': 'false',
                         'enable-rcon': 'false', 'enable-query': 'false', 'level-name': 'world']
-        if (trio) required['max-players'] = '3'
+        if (trio) required['max-players'] = colorPair ? '2' : '3'
         if (!config.exists()) {
             def defaults = new Properties()
             defaults.putAll(required)
-            defaults.putAll(['gamemode': 'creative', 'difficulty': 'peaceful', 'max-players': trio ? '3' : '2',
+            defaults.putAll(['gamemode': 'creative', 'difficulty': 'peaceful', 'max-players': trio && !colorPair ? '3' : '2',
                              'view-distance': '4', 'simulation-distance': '4', 'spawn-protection': '0'])
             if (automated) defaults.putAll([
                     'level-type': 'minecraft:flat', 'generate-structures': 'false',

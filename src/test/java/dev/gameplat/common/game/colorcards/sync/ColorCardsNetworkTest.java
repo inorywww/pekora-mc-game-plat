@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.Assert.*;
@@ -160,19 +161,42 @@ public class ColorCardsNetworkTest {
         assertTrue(session.chooseColor(HOST,
                 colorSnap.personal().orElseThrow().decision().orElseThrow().token(), CardColor.RED).accepted());
 
-        // GUEST 无反制，选色后直接收到罚摸结果，不应拿到接受按钮。
+        // GUEST 无反制，仅本人收到接受按钮。对外仍按可反制的 15 秒计时。
         var guest = encodeAndDecode(new ColorCardsUpdate(
                 Optional.of(ColorCardsSync.project(DIM, POS, session, GUEST)), Panel.KEEP))
                 .update().snapshot().orElseThrow().personal().orElseThrow();
-        assertEquals(11, guest.hand().size());
-        assertTrue(guest.decision().isEmpty());
+        assertEquals(7, guest.hand().size());
+        var accept = guest.decision().orElseThrow();
+        assertTrue(accept.automatic());
+        assertEquals(Set.of(Action.ACCEPT_PENALTY), accept.actions());
+        assertFalse(ColorCardsSync.dispatchAction(session, HOST,
+                ColorCardsActionRequest.simple(TABLE_ID, accept.token(), Action.ACCEPT_PENALTY)));
         var watched = encodeAndDecode(new ColorCardsUpdate(
                 Optional.of(ColorCardsSync.project(DIM, POS, session, WATCHER)), Panel.KEEP))
                 .update().snapshot().orElseThrow();
-        assertFalse(watched.table().orElseThrow().timer().hasDecision());
+        assertTrue(watched.table().orElseThrow().timer().hasDecision());
+        assertEquals(15_000, watched.table().orElseThrow().remainingMillis());
         assertTrue(watched.personal().isEmpty());
         assertTrue(session.view(HOST).personal().orElseThrow().decision().isEmpty());
-        now += 2949;
+        now += 2_999;
+        assertFalse(session.tick());
+        assertEquals(7, session.view(GUEST).personal().orElseThrow().hand().size());
+        var beforeDraw = session.drainFrame().actions();
+        assertEquals(2, beforeDraw.size());
+        assertEquals(List.of(new CardEffect.ColorChosen(tok.seat(), CardColor.RED),
+                new CardEffect.PenaltySent(tok.seat(), guest.seat(), CardKind.WILD_DRAW_FOUR, 4)),
+                beforeDraw.get(1).events());
+        now++;
+        assertTrue(session.tick());
+        var paid = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, GUEST)), Panel.KEEP))
+                .update().snapshot().orElseThrow();
+        assertEquals(11, paid.personal().orElseThrow().hand().size());
+        assertTrue(paid.personal().orElseThrow().decision().isEmpty());
+        assertFalse(paid.table().orElseThrow().timer().hasDecision());
+        assertFalse(ColorCardsSync.dispatchAction(session, GUEST,
+                ColorCardsActionRequest.simple(TABLE_ID, accept.token(), Action.ACCEPT_PENALTY)));
+        now += 1_999;
         assertFalse(session.tick());
         now++;
         assertTrue(session.tick());
@@ -200,12 +224,10 @@ public class ColorCardsNetworkTest {
         assertTrue(settledSnap.personal().isEmpty());
         assertTrue(settledSnap.settlement().isPresent());
         var actions = session.drainFrame().actions();
-        assertEquals(5, actions.size());
-        // 选色与无解罚摸属于同一次操作，动画仍按事件顺序播放。
-        assertEquals(List.of(new CardEffect.ColorChosen(tok.seat(), CardColor.RED),
-                new CardEffect.PenaltySent(tok.seat(), guest.seat(), CardKind.WILD_DRAW_FOUR, 4),
-                new CardEffect.PenaltyAccepted(guest.seat(), 4),
-                new PublicAction.Drew(guest.seat(), 4)), actions.get(1).events());
+        assertEquals(4, actions.size());
+        // 自动接受与罚摸在等待到期后一起公开，后续三次出牌各占一个动作。
+        assertEquals(List.of(new CardEffect.PenaltyAccepted(guest.seat(), 4),
+                new PublicAction.Drew(guest.seat(), 4)), actions.get(0).events());
         var last = actions.get(actions.size() - 1).events();
         assertTrue(last.get(last.size() - 1) instanceof PublicAction.RoundEnded);
 
@@ -234,6 +256,7 @@ public class ColorCardsNetworkTest {
                 ColorCardsActionRequest.play(TABLE_ID, tok, List.of("red/0/1", "red/1/1", "red/2/1")),
                 ColorCardsActionRequest.chooseColor(TABLE_ID, tok, CardColor.GREEN),
                 ColorCardsActionRequest.simple(TABLE_ID, tok, Action.DRAW),
+                ColorCardsActionRequest.simple(TABLE_ID, tok, Action.PASS_EMPTY),
                 ColorCardsActionRequest.simple(TABLE_ID, tok, Action.ACCEPT_LIGHTNING))) {
             var buf = new FriendlyByteBuf(Unpooled.buffer());
             try {
@@ -387,6 +410,7 @@ public class ColorCardsNetworkTest {
         assertEquals(4, Action.CHOOSE_COLOR.ordinal());
         assertEquals(5, Action.ACCEPT_LIGHTNING.ordinal());
         assertEquals(6, Action.ACCEPT_PENALTY.ordinal());
+        assertEquals(7, Action.PASS_EMPTY.ordinal());
 
         // 构造 GUEST 无红牌/无 7 的局面：HOST 主动摸牌后，GUEST 自动摸一张并回到 HOST（新令牌号）。
         var room = new GameRoom(ColorCards.GAME, 4);
@@ -430,7 +454,7 @@ public class ColorCardsNetworkTest {
         assertEquals(7, session.view(HOST).personal().orElseThrow().hand().size());
         assertEquals(oldTok, session.view(HOST).personal().orElseThrow().decision().orElseThrow().token());
 
-        // HOST 主动摸牌后直接结束并跨过无牌的 GUEST（自动摸 1 张）回到 HOST，旧令牌全部拒绝。
+        // HOST 主动摸牌后立即换到 GUEST，等满 3 秒才自动摸 1 张并回到 HOST。
         var snapBefore = ColorCardsSync.project(DIM, POS, session, HOST);
         ClientColorCards.replace(Optional.of(snapBefore), Panel.OPEN);
         assertTrue(ColorCardsSync.dispatchAction(session, HOST,
@@ -438,7 +462,13 @@ public class ColorCardsNetworkTest {
 
         assertFalse(ColorCardsSync.dispatchAction(session, HOST,
                 ColorCardsActionRequest.simple(TABLE_ID, oldTok, Action.DRAW)));
-        now += session.tabletop().turn().orElseThrow().transitionMillis();
+        var guest = session.view(GUEST).personal().orElseThrow();
+        assertEquals(7, guest.hand().size());
+        assertTrue(guest.decision().orElseThrow().automatic());
+        assertEquals(Set.of(Action.DRAW), guest.decision().orElseThrow().actions());
+        now += 2_999;
+        assertFalse(session.tick());
+        now++;
         assertTrue(session.tick());
         var snapAfter = ColorCardsSync.project(DIM, POS, session, HOST);
         var nextDec = snapAfter.personal().orElseThrow().decision().orElseThrow();

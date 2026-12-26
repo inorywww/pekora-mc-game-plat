@@ -2,16 +2,22 @@ package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static dev.gameplat.engine.games.colorcards.ColorCardsRound.Result.*;
 import static dev.gameplat.engine.games.colorcards.RoundFixture.*;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.PASS_EMPTY;
 import static org.junit.Assert.*;
 
 public class StalemateTest {
@@ -127,28 +133,157 @@ public class StalemateTest {
     }
 
     @Test
+    public void timeoutPassIsShownOnceAndBreaksTheBlockedRun() {
+        var time = new Time();
+        var round = exhaustStock(false, time);
+        // B 无牌可出自动过，A 有牌可出但超时，B 再次无解也不应判平。
+        time.now += 3_000;
+        assertTrue(round.tick());
+        assertEquals(A.seatId(), round.turn().seat());
+        assertFalse(round.automatic());
+        assertFalse(round.canDraw());
+        var events = new ArrayList<PublicAction.Event>();
+        time.now += 29_999;
+        assertFalse(round.collect(events, round::tick));
+        assertTrue(events.isEmpty());
+        time.now++;
+        assertTrue(round.collect(events, round::tick));
+        assertFalse(round.collect(events, round::tick));
+        assertEquals(List.of(new CardEffect.TurnPassed(A.seatId(), false)), events);
+        assertEquals(B.seatId(), round.turn().seat());
+        assertEquals(3_000, round.remainingMillis());
+        time.now += 3_000;
+        assertTrue(round.tick());
+        assertFalse(round.stalemate());
+        assertEquals(A.seatId(), round.turn().seat());
+    }
+
+    @Test
+    public void emptyStockOnlyShowsTheBlockedPlayerAPassAndRejectsLateClicks() {
+        var time = new Time();
+        var round = exhaustStock(false, time);
+        var seats = new RoundSeats(List.of(A, B));
+        var id = new UUID(1, 1);
+        var view = RoundViews.forPlayer(id, seats, round, B.playerId());
+        var choice = view.personal().orElseThrow().decision().orElseThrow();
+        assertTrue(choice.automatic());
+        assertEquals(Set.of(PASS_EMPTY), choice.actions());
+        assertEquals(30000, view.table().orElseThrow().remainingMillis());
+        var window = round.current().orElseThrow();
+        assertTrue(RoundViews.forPlayer(id, seats, round, A.playerId()).personal().orElseThrow().decision().isEmpty());
+        assertEquals(REJECTED, round.draw(B.playerId(), window));
+        time.now += 2999;
+        assertFalse(round.tick());
+        assertEquals(window, round.current().orElseThrow());
+        time.now++;
+        assertEquals(REJECTED, round.passEmpty(B.playerId(), window));
+        var events = new ArrayList<PublicAction.Event>();
+        assertTrue(round.collect(events, round::tick));
+        assertEquals(List.of(new CardEffect.TurnPassed(B.seatId(), false)), events);
+        assertEquals(A.seatId(), round.current().orElseThrow().seat());
+        assertFalse(round.tick());
+        round.verifyOwnership();
+    }
+
+    @Test
+    public void onlyTheBlockedSeatCanPassEarlyAndOnlyOnce() {
+        var time = new Time();
+        var round = exhaustStock(false, time);
+        var window = round.current().orElseThrow();
+        time.now += 2_999;
+        assertEquals(REJECTED, round.passEmpty(A.playerId(), window));
+        var events = new ArrayList<PublicAction.Event>();
+        assertEquals(PASSED, round.collect(events, () -> round.passEmpty(B.playerId(), window)));
+        assertEquals(List.of(new CardEffect.TurnPassed(B.seatId(), false)), events);
+        assertEquals(REJECTED, round.passEmpty(B.playerId(), window));
+        assertEquals(REJECTED, round.passEmpty(A.playerId(), round.current().orElseThrow()));
+        time.now++;
+        assertFalse(round.tick());
+        assertEquals(A.seatId(), round.turn().seat());
+        round.verifyOwnership();
+    }
+
+    @Test
     public void blockedSeatContinuesExactlyOnceAcrossReload() throws Exception {
         var time = new Time();
         var round = exhaustStock(false, time);
         var seats = new RoundSeats(List.of(A, B));
         time.now += 310;
         var save = round.exportSave(new UUID(1, 1), seats);
-        assertEquals(1, save.openDecision().orElseThrow().blocked());
+        assertEquals(0, save.openDecision().orElseThrow().blocked());
         var restored = ColorCardsRound.restore(save, time).round();
         restored.updatePresence(A.seatId(), Presence.SEATED);
         restored.updatePresence(B.seatId(), Presence.SEATED);
-        assertEquals(1840, restored.remainingMillis());
+        assertEquals(2690, restored.remainingMillis());
         time.finish(restored);
         assertEquals(A.seatId(), restored.current().orElseThrow().seat());
         assertFalse(restored.stalemate());
         assertEquals(save.turnNumber() + 1, restored.turn().number());
     }
 
+    @Test
+    public void legacyBlockedAlreadyCountedThisSeatAndAdvancesOnlyOnce() throws Exception {
+        var time = new Time();
+        var round = exhaustStock(false, time);
+        assertEquals(B.seatId(), round.turn().seat());
+        // 旧版已经计入 B 的空过，只剩展示。再次计数会误判为两人僵局。
+        var restored = resumeLegacyTransition(round, time, "blocked", 2_150, 1);
+        assertFalse(restored.stalemate());
+        assertEquals(A.seatId(), restored.current().orElseThrow().seat());
+        assertEquals(round.turn().number() + 1, restored.turn().number());
+    }
+
+    @Test
+    public void legacySameTurnResumesWithoutRerollingSoda() throws Exception {
+        var time = new Time();
+        var round = time.scripted(List.of(A, B), List.of("none/lightning/1", "red/0/1"),
+                "red/9/1", List.of(BLUE));
+        assertEquals(PLAYED, play(round, A, "none/lightning/1"));
+        assertEquals(3, round.lightningPower());
+        var restored = resumeLegacyTransition(round, time, "same_turn", 2_350, 0);
+        assertEquals(round.turn(), restored.turn());
+        assertEquals(B.seatId(), restored.current().orElseThrow().seat());
+        assertEquals(3, restored.lightningPower());
+    }
+
+    private static ColorCardsRound resumeLegacyTransition(ColorCardsRound round, Time time, String kind,
+                                                          int duration, int blocked) throws Exception {
+        var seats = new RoundSeats(List.of(A, B));
+        var save = round.exportSave(new UUID(1, 1), seats);
+        // 旧版过渡不分配决策编号，退回新版空过按钮占用的编号。
+        long number = save.decisionSequence() - (round.automatic() ? 1 : 0);
+        var transition = new ColorCardsSave.OpenDecision(number, save.actingSeat(), kind, 310, duration, duration, blocked);
+        var legacy = new ColorCardsSave(save.formatVersion(), save.roundId(), save.seats(), save.seatHistory(),
+                save.stock(), save.discards(), save.topCard(), save.lightningCard(), save.currentColor(),
+                save.lightningColor(), save.turnNumber(), save.actingSeat(), save.turnSkipped(), save.clockwise(),
+                save.bonus(), save.penaltyAmount(), save.lightningPower(), save.lightningHit(), save.pendingWild(),
+                save.drawnChoice(), number, Optional.of(transition), save.shuffleSeed(), save.lightningSeed(),
+                save.colorChoiceSeed(), save.stalemate(), save.winner());
+        var restored = ColorCardsRound.restore(legacy, time).round();
+        assertEquals(legacy, restored.exportSave(save.roundId(), seats));
+        restored.updatePresence(A.seatId(), Presence.SEATED);
+        restored.updatePresence(B.seatId(), Presence.SEATED);
+        time.now += duration - 311;
+        assertFalse(restored.tick());
+        assertTrue(restored.current().isEmpty());
+        time.now++;
+        var events = new ArrayList<PublicAction.Event>();
+        assertTrue(restored.collect(events, restored::tick));
+        assertTrue(events.isEmpty());
+        assertFalse(restored.tick());
+        assertEquals(30_000, restored.remainingMillis());
+        var after = restored.exportSave(save.roundId(), seats);
+        assertEquals(save.seats(), after.seats());
+        assertEquals(save.stock(), after.stock());
+        assertEquals(save.lightningSeed(), after.lightningSeed());
+        return restored;
+    }
+
     private static ColorCardsRound exhaustStock(boolean allowBlueNine) {
         var time = new Time();
         var round = exhaustStock(allowBlueNine, time);
         if (!allowBlueNine) {
-            assertTrue(round.transitioning());
+            assertTrue(round.automatic());
             assertEquals(B.seatId(), round.turn().seat());
         }
         time.finish(round);
@@ -177,7 +312,7 @@ public class StalemateTest {
         var random = RoundRandom.scripted(42, seats.clockwise(), ids, A.seatId(), List.of());
         var round = RoundFixture.prepared(new UUID(1, 1), seats, random, clock);
         while (round.stockSize() > 0) {
-            if (round.transitioning()) {
+            if (round.transitioning() || round.automatic()) {
                 clock.now += round.remainingMillis();
                 assertTrue(round.tick());
                 continue;

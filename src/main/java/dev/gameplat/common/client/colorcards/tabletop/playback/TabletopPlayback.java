@@ -10,6 +10,8 @@ import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -79,6 +81,7 @@ public final class TabletopPlayback {
     }
 
     private final ArrayDeque<Cue> queue = new ArrayDeque<>();
+    private final TurnNotices notices = new TurnNotices();
     private PenaltyLandings landings = new PenaltyLandings();
     private ColorCardsTabletop latest;
     private boolean continuous;
@@ -99,9 +102,14 @@ public final class TabletopPlayback {
         return landings;
     }
 
+    public List<TurnNotices.Notice> notices(long now) {
+        return notices.active(now);
+    }
+
     public void interrupt() {
         continuous = false;
         opening = null;
+        notices.clear();
         clearQueue();
     }
 
@@ -126,15 +134,19 @@ public final class TabletopPlayback {
                 && before.phase() == ColorCardsTabletop.Phase.PLAYING
                 && view.phase() != ColorCardsTabletop.Phase.PAUSED;
         continuous = true;
+        if (!canPlay || view.phase() != ColorCardsTabletop.Phase.PLAYING) notices.clear();
+        else notices.receive(view, actions, now);
         if (!canPlay || actions.isEmpty()) {
             clearQueue();
             return;
         }
 
         expire(now);
+        actions = cancelDeclinedBonuses(actions);
         var batch = new PlaybackFrame.Batch(before, view, actions);
         long start = queue.isEmpty() ? now : queue.getLast().end();
         int natural = PlaybackTiming.duration(actions);
+        if (natural == 0) return;
         int transition = view.turn().map(PublicTurn::transitionMillis).orElse(0);
         long available = (transition > 0 ? transition : TurnPacing.MAX) - (start - now);
         // 本次过渡包含动画，旧积压会挤掉新提示时，优先从上一份快照播放新批次。
@@ -157,6 +169,10 @@ public final class TabletopPlayback {
             for (int j = 0; j < events.size();) {
                 int count = PlaybackTiming.groupSize(events, j);
                 int duration = PlaybackTiming.cueDuration(events, j, count);
+                if (duration == 0) {
+                    j += count;
+                    continue;
+                }
                 offset += duration;
                 long end = origin + offset * budget / natural;
                 if (hasPenalty || transition > 0) landings.record(batch, i, j, start, end, duration);
@@ -165,6 +181,38 @@ public final class TabletopPlayback {
                 j += count;
             }
         }
+    }
+
+    private List<PublicAction> cancelDeclinedBonuses(List<PublicAction> actions) {
+        // 同刻可能依次收到反转、放弃和新的反转。倒序只撤销放弃之前的奖励文字，保留翻转动画。
+        var declined = new HashSet<Integer>();
+        List<PublicAction> filtered = actions;
+        for (int i = actions.size() - 1; i >= 0; i--) {
+            var events = actions.get(i).events();
+            List<PublicAction.Event> kept = null;
+            for (int j = events.size() - 1; j >= 0; j--) {
+                var event = events.get(j);
+                if (event instanceof CardEffect.TurnPassed pass && pass.bonus()) {
+                    declined.add(pass.seat());
+                } else if (event instanceof CardEffect.BonusGranted grant && declined.contains(grant.seat())) {
+                    if (kept == null) kept = new ArrayList<>(events);
+                    kept.remove(j);
+                }
+            }
+            if (kept != null) {
+                if (filtered == actions) filtered = new ArrayList<>(actions);
+                filtered.set(i, new PublicAction(kept));
+            }
+        }
+        // 提前放弃也可能先于上一批的反转动画结束。
+        if (!declined.isEmpty()) {
+            for (var hand : latest.hands()) {
+                if (!declined.contains(hand.seat())) continue;
+                if (banner != null && banner.bonus().filter(b -> b.chair() == hand.chairIndex()).isPresent()) banner = null;
+                queue.removeIf(cue -> bonusFrom(cue).filter(b -> b.chair() == hand.chairIndex()).isPresent());
+            }
+        }
+        return filtered;
     }
 
     public TabletopScene scene(long now) {

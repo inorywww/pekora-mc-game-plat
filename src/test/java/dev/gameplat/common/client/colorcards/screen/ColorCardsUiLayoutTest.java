@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.screen;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.ManageCaps;
@@ -92,10 +93,10 @@ public class ColorCardsUiLayoutTest {
         assertTrue(ColorWheel.choice(w, restricted, 83, 63).isEmpty());
         assertEquals(BLUE, ColorWheel.choice(w, restricted, 83, 97).orElseThrow());
 
-        // 3. 无护盾时由服务端直接结算，不闪现按钮。
+        // 3. 无护盾时仅本人得到一个可直接点击的接受按钮。
         var undefendedBolt = snapshot(Set.of(Action.ACCEPT_LIGHTNING), List.of(), false, List.of(), hand);
         var boltBtns = ColorCardsUiLayout.actionButtons(480, 200, undefendedBolt, selection.evaluate(undefendedBolt));
-        assertTrue(boltBtns.isEmpty());
+        assertEquals(List.of(ButtonKind.ACCEPT_LIGHTNING), boltBtns.stream().map(Button::kind).toList());
 
         // 4. 结算关闭按钮与旁观退出按钮命中区域有效。
         var box = ColorCardsUiLayout.settlementBox(480, 270, 4);
@@ -169,11 +170,21 @@ public class ColorCardsUiLayoutTest {
     }
 
     @Test
-    public void autoDrawHasNoButtonsAndPendingSubmissionFreezesBoth() {
+    public void autoDrawAndNormalActionsLockTheirWholeRowsAfterSubmission() {
         var cards = List.of(card("red/4/1"), card("red/5/1"), card("red/6/1"));
         var sel = new HandSelection();
         var auto = snapshot(Set.of(Action.DRAW), List.of(), true, List.of(), cards);
-        assertTrue(ColorCardsUiLayout.actionButtons(320, 170, auto, sel.evaluate(auto)).isEmpty());
+        var automatic = ColorCardsUiLayout.actionButtons(320, 170, auto, sel.evaluate(auto));
+        assertEquals(List.of(ButtonKind.DRAW), automatic.stream().map(Button::kind).toList());
+        assertTrue(automatic.get(0).enabled());
+        try {
+            ClientColorCards.replace(Optional.of(auto), Panel.OPEN, 0);
+            assertTrue(ClientColorCards.beginSubmission(TABLE_ID, new Token(ROUND_ID, 1, 0)));
+            assertFalse(ClientColorCards.beginSubmission(TABLE_ID, new Token(ROUND_ID, 1, 0)));
+            assertFalse(ColorCardsUiLayout.actionButtons(320, 170, auto, sel.evaluate(auto)).get(0).enabled());
+        } finally {
+            ClientColorCards.disconnect();
+        }
         var v = snapshot(Set.of(Action.PLAY, Action.DRAW), cards, true, List.of(), cards);
         sel.toggle(v, cards.get(0));
         sel.toggle(v, cards.get(1));
@@ -213,7 +224,7 @@ public class ColorCardsUiLayoutTest {
                                                List<Card> hand) {
         var token = new Token(ROUND_ID, 1L, 0);
         var decision = new Decision(token, actions, playable, combinationsAllowed, colorChoices);
-        var table = new Table(card("red/3/1"), new TableColors(RED, RED), 90, 0, true, 0, 0, false, 20_000L, false,
+        var table = new Table(card("red/3/1"), new TableColors(RED, RED), 90, 0, true, 0, 0, false, 30_000L, false,
                 new PublicTimer(1, 30_000L));
         return new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID,
                 List.of(new SeatEntry(0, PLAYER, "Alice", hand.size())),

@@ -107,12 +107,12 @@ public class PokerMotionTest {
     public void bombUsesTheLongerClockOnlyWhenPlayContinues() {
         var turn = next(null, "LEAD", 0);
         var quad = List.of("hearts_3", "diamonds_3", "clubs_3", "spades_3").stream().map(PokerCard::fromId).toList();
-        var durations = Map.of(quad.subList(0, 1), 1000, quad, 2000, ROCKET, 2500);
+        var durations = Map.of(quad.subList(0, 1), 1000, quad, 2000, ROCKET, 2000);
         durations.forEach((hand, duration) -> {
             var play = new PokerTabletop(turn, board("PLAY_PAUSE", hand, false), 500);
             var end = new PokerTabletop(turn, board("FINISH", hand, false), 500);
             assertEquals(duration.intValue(), play.motion().orElseThrow().duration());
-            assertEquals(1500, end.motion().orElseThrow().duration());
+            assertEquals(2000, end.motion().orElseThrow().duration());
         });
     }
 
@@ -131,10 +131,10 @@ public class PokerMotionTest {
             var motion = scene.motion().orElseThrow();
             assertEquals(PLAY, motion.kind());
             assertEquals(Spring.COUNTER_SPRING, motion.spring());
-            assertEquals(1500, motion.duration());
+            assertEquals(2000, motion.duration());
             assertEquals(ROCKET, motion.cards());
-            assertTrue(motion.active(1699));
-            assertFalse(motion.active(1700));
+            assertTrue(motion.active(2199));
+            assertFalse(motion.active(2200));
             assertSame(motion, new PokerTabletop(scene, board, 600).motion().orElseThrow());
             assertTrue(new PokerTabletop(null, board, false, decoded.spring(), 600).motion().isEmpty());
             var paused = new PokerTabletop(scene, board("FINISH", ROCKET, true), 900);
@@ -149,8 +149,8 @@ public class PokerMotionTest {
     public void rocketClearsAtTheLeaderWithoutReplayingOnNextTick() {
         var lead = next(null, "LEAD", 0);
         var play = new PokerTabletop(lead, board("PLAY_PAUSE", ROCKET, false), 1);
-        assertEquals(2500, play.motion().orElseThrow().duration());
-        var clear = next(play, "LEAD", 2501);
+        assertEquals(2000, play.motion().orElseThrow().duration());
+        var clear = next(play, "LEAD", 2001);
         assertEquals(CLEAR, clear.motion().orElseThrow().kind());
         assertEquals(7, clear.motion().get().seat());
         assertEquals(ROCKET, clear.motion().get().cards());

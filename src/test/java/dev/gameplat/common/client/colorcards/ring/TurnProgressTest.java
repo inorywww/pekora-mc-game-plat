@@ -1,12 +1,15 @@
 package dev.gameplat.common.client.colorcards.ring;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.DecisionSamples;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Personal;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -53,6 +56,52 @@ public class TurnProgressTest {
         assertTrue(ClientColorCards.progress(3599).isEmpty());
         receive(new PublicTimer(2, 30000), 30000, false, Panel.KEEP, 3600);
         check(3600, 30000, 1f);
+    }
+
+    @Test
+    public void privateThreeSecondBarUsesTheElapsedPartOfThePublicTimer() {
+        var hand = List.of(DecisionSamples.card("blue/1/1"));
+        for (var action : List.of(Action.DRAW, Action.PASS_EMPTY, Action.PASS_BONUS,
+                Action.ACCEPT_PENALTY, Action.ACCEPT_LIGHTNING)) {
+            var me = DecisionSamples.view(action, 0, 0, true, 1, hand, List.of());
+            var spectator = new ColorCardsSnapshot(me.dimension(), me.center(), me.tableId(), me.roundId(),
+                    me.seats(), me.table(), Optional.empty(), Optional.empty(), 0, Optional.empty());
+            var table = me.table().orElseThrow();
+            var publicProgress = TurnProgress.sample(table, 700, 2200).orElseThrow();
+            assertSame(publicProgress, publicProgress.forViewer(spectator));
+            assertEquals(table.timer().durationMillis() - 1500, publicProgress.remainingMillis());
+            assertEquals(1500, publicProgress.forViewer(me).remainingMillis());
+            assertEquals(.5f, publicProgress.forViewer(me).fraction(), .0001f);
+            assertEquals(1, TurnProgress.sample(table, 700, 3699).orElseThrow().forViewer(me).remainingMillis());
+            assertEquals(0, TurnProgress.sample(table, 700, 3700).orElseThrow().forViewer(me).remainingMillis());
+        }
+    }
+
+    @Test
+    public void expiredPrivateDecisionStaysAtZeroUntilTheServerAdvances() {
+        var mine = waitingForTick(3, false);
+        var progress = TurnProgress.sample(mine.table().orElseThrow(), 3000, 3000).orElseThrow();
+        assertEquals(27_000, progress.remainingMillis());
+        assertEquals(0, progress.forViewer(mine).remainingMillis());
+        assertEquals(0f, progress.forViewer(mine).fraction(), 0f);
+        assertSame(progress, progress.forViewer(waitingForTick(8, false)));
+        assertSame(progress, progress.forViewer(waitingForTick(0, false)));
+
+        var paused = waitingForTick(3, true);
+        var frozen = TurnProgress.sample(paused.table().orElseThrow(), 3000, 9000).orElseThrow();
+        assertSame(frozen, frozen.forViewer(paused));
+    }
+
+    private static ColorCardsSnapshot waitingForTick(int viewerSeat, boolean paused) {
+        var hand = List.of(DecisionSamples.card("blue/1/1"));
+        var base = DecisionSamples.view(Action.DRAW, 0, 0, true, 1, hand, List.of());
+        var t = base.table().orElseThrow();
+        var table = new Table(t.top(), t.colors(), t.stockSize(), t.actingSeat(), t.clockwise(),
+                t.penalty(), t.lightningPower(), t.lightningHit(), 27_000, paused, t.timer());
+        return new ColorCardsSnapshot(base.dimension(), base.center(), base.tableId(), base.roundId(),
+                base.seats(), Optional.of(table), viewerSeat == 0 ? Optional.empty()
+                        : Optional.of(new Personal(viewerSeat, hand, Optional.empty())),
+                Optional.empty(), 0, Optional.empty());
     }
 
     @Test

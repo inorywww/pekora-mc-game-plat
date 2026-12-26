@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.tabletop.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.client.colorcards.tabletop.effects.ColorEffects;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
+import dev.gameplat.common.client.colorcards.tabletop.playback.TurnNotices;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -24,6 +25,17 @@ final class NoticeRenderer {
         scene.announceNotice().ifPresent(notice -> drawAnnounceNotice(layout, notice, pose, buffers, light));
         scene.comboNotice().ifPresent(notice -> drawComboNotice(layout, notice, pose, buffers, light));
         scene.clearNotice().ifPresent(notice -> drawClearNotice(layout, notice, pose, buffers, light));
+    }
+
+    void drawTurn(TabletopLayout layout, TurnNotices.Notice notice, PoseStack pose,
+                  MultiBufferSource buffers, int light) {
+        var point = layout.hand(notice.chair()).offset(0, 0.12, 0.55);
+        var label = switch (notice.kind()) {
+            case DRAW -> Component.literal("+1");
+            case PASS -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_empty");
+            case DECLINE_BONUS -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_bonus");
+        };
+        drawLabel(point, label, 0xFFFFDB8D, 0.022f, pose, buffers, light);
     }
 
     private void drawNotice(TabletopLayout layout, TabletopScene.DrawNotice notice, PoseStack pose,

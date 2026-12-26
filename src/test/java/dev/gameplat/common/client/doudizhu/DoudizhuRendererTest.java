@@ -115,12 +115,12 @@ public class DoudizhuRendererTest {
     public void onlyTheBiddingSeatGetsBriefTextWithoutItsNameCountOrMultiplier() {
         var call = new PokerTabletop(null, event("CALL", "", -1), 0);
         var show = new PokerTabletop(call, event("SHOW_BID", "CALL", -1), 100);
-        assertEquals(MatchHud.text("CALL"), cue(show, 0, 899).orElseThrow().label());
-        assertTrue(cue(show, 1, 899).isEmpty());
-        assertTrue(cue(show, 0, 900).isEmpty());
-        var lord = new PokerTabletop(show, event("LANDLORD", "CALL", -1), 900);
-        assertEquals(MatchHud.text("landlord"), cue(lord, 0, 901).orElseThrow().label());
-        assertTrue(cue(lord, 0, 1900).isEmpty());
+        assertEquals(MatchHud.text("CALL"), cue(show, 0, 1099).orElseThrow().label());
+        assertTrue(cue(show, 1, 1099).isEmpty());
+        assertTrue(cue(show, 0, 1100).isEmpty());
+        var lord = new PokerTabletop(show, event("LANDLORD", "CALL", -1), 1100);
+        assertEquals(MatchHud.text("landlord"), cue(lord, 0, 1101).orElseThrow().label());
+        assertTrue(cue(lord, 0, 2100).isEmpty());
     }
 
     @Test
@@ -129,13 +129,13 @@ public class DoudizhuRendererTest {
         var show = new PokerTabletop(choosing, event("SHOW_DOUBLES", "CALL", 2), 500);
         var refreshed = new PokerTabletop(show, show.board(), 1500);
         var joined = new PokerTabletop(null, show.board(), 1500);
-        var lead = new PokerTabletop(show, event("LEAD", "CALL", 2), 2000);
+        var lead = new PokerTabletop(show, event("LEAD", "CALL", 2), 2500);
         for (int i = 0; i < 3; i++) {
             assertTrue(cue(choosing, i, 200).isEmpty());
-            assertEquals("×2", cue(refreshed, i, 1999).orElseThrow().label().getString());
-            assertTrue(cue(refreshed, i, 2000).isEmpty());
+            assertEquals("×2", cue(refreshed, i, 2499).orElseThrow().label().getString());
+            assertTrue(cue(refreshed, i, 2500).isEmpty());
             assertTrue(cue(joined, i, 1600).isEmpty());
-            assertTrue(cue(lead, i, 2001).isEmpty());
+            assertTrue(cue(lead, i, 2501).isEmpty());
         }
     }
 

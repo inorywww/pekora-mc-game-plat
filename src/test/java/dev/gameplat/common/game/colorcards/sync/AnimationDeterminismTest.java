@@ -81,7 +81,10 @@ public class AnimationDeterminismTest {
                 if (personal.isEmpty() || personal.get().decision().isEmpty()) continue;
                 var decision = personal.get().decision().get();
                 var token = decision.token();
-                if (decision.actions().contains(Action.CHOOSE_COLOR)) {
+                if (decision.automatic()) {
+                    clock[0] += 3_000L;
+                    assertTrue(session.tick());
+                } else if (decision.actions().contains(Action.CHOOSE_COLOR)) {
                     session.chooseColor(player, token, CardColor.RED);
                 } else if (decision.actions().contains(Action.PLAY) && !decision.playable().isEmpty()) {
                     session.play(player, token, List.of(decision.playable().get(0).id()));

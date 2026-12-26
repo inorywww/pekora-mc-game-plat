@@ -68,43 +68,63 @@ public class ImmediatePenaltySyncTest {
         return play(B, TWO);
     }
 
+    private void advance(long millis) {
+        now += millis - 1;
+        assertFalse(session.tick());
+        now++;
+        assertTrue(session.tick());
+    }
+
+    private void showAndCheck(TabletopPlayback playback, List<PublicAction.Event> events) {
+        var packet = broadcast();
+        assertEquals(List.of(new PublicAction(events)), packet.actions());
+        var turn = packet.tabletop().orElseThrow().turn().orElseThrow();
+        assertEquals(8, turn.seat());
+        assertEquals(2000, turn.transitionMillis());
+        assertTrue(snapshot(A).personal().orElseThrow().decision().isEmpty());
+        assertTrue(snapshot(B).personal().orElseThrow().decision().isEmpty());
+        playback.receive(packet.tabletop().orElseThrow(), packet.actions(), now);
+        var seen = new ArrayList<PublicAction.Event>();
+        for (int ms = 0; ms < 2000; ms += 20) {
+            var frame = playback.sample(now + ms);
+            if (frame.isPresent() && frame.get().eventIndex() == seen.size()) seen.addAll(frame.get().events());
+        }
+        assertEquals(events, seen);
+        assertTrue(playback.sample(now + 2000).isEmpty());
+        advance(2000);
+        var opened = broadcast();
+        assertTrue(opened.actions().isEmpty());
+        playback.receive(opened.tabletop().orElseThrow(), opened.actions(), now);
+    }
+
     @Test
     public void bothPenaltiesPlayInOrderAndOnlyBReceivesNextTurn() {
         var request = start(false);
         var playback = new TabletopPlayback();
         var before = broadcast();
-        playback.receive(before.tabletop().orElseThrow(), before.actions(), 0);
+        playback.receive(before.tabletop().orElseThrow(), before.actions(), now);
         assertTrue(ColorCardsSync.dispatchAction(session, B, request));
-        var packet = broadcast();
-        var events = List.<PublicAction.Event>of(
+        showAndCheck(playback, List.of(
                 new PublicAction.Played(3, RED, CardKind.DRAW_TWO, Card.NO_NUMBER),
                 new CardEffect.PenaltySent(3, 8, CardKind.DRAW_TWO, 2),
                 new LightningEffect.Passed(3, 8, true, 3),
-                new LightningEffect.Checked(8, RED, RED, 3),
-                new LightningEffect.Accepted(8, 3), new PublicAction.Drew(8, 3),
-                new CardEffect.PenaltyAccepted(8, 2), new PublicAction.Drew(8, 2));
-        assertEquals(List.of(new PublicAction(events)), packet.actions());
-        var turn = packet.tabletop().orElseThrow().turn().orElseThrow();
-        assertEquals(8, turn.seat());
-        assertEquals(3000, turn.transitionMillis());
-        assertTrue(snapshot(A).personal().orElseThrow().decision().isEmpty());
-        assertTrue(snapshot(B).personal().orElseThrow().decision().isEmpty());
+                new LightningEffect.Checked(8, RED, RED, 3)));
+        var lightning = verifyViews(A, 6);
+        assertTrue(lightning.automatic());
+        assertEquals(10_000, snapshot(WATCHER).table().orElseThrow().remainingMillis());
         assertStale(request);
-        now += turn.transitionMillis();
-        assertTrue(session.tick());
-        assertTrue(broadcast().actions().isEmpty());
+        advance(3000);
+        showAndCheck(playback, List.of(new LightningEffect.Accepted(8, 3), new PublicAction.Drew(8, 3)));
+        var ordinary = verifyViews(A, 9);
+        assertTrue(ordinary.automatic());
+        assertEquals(15_000, snapshot(WATCHER).table().orElseThrow().remainingMillis());
+        assertStale(ColorCardsActionRequest.simple(TABLE, lightning.token(), ACCEPT_LIGHTNING));
+        advance(3000);
+        showAndCheck(playback, List.of(new CardEffect.PenaltyAccepted(8, 2), new PublicAction.Drew(8, 2)));
         var next = verifyViews(B, 11);
-        assertEquals(request.decisionNumber() + 1, next.token().number());
+        assertEquals(request.decisionNumber() + 3, next.token().number());
         assertTrue(next.actions().contains(DRAW));
         assertStale(request);
-        playback.receive(packet.tabletop().orElseThrow(), packet.actions(), 100);
-        var seen = new ArrayList<PublicAction.Event>();
-        for (int ms = 100; ms < 3100; ms += 20) {
-            var frame = playback.sample(ms);
-            if (frame.isPresent() && frame.get().eventIndex() == seen.size()) seen.addAll(frame.get().events());
-        }
-        assertEquals(events, seen);
-        assertTrue(playback.sample(3100).isEmpty());
     }
 
     @Test
@@ -112,12 +132,22 @@ public class ImmediatePenaltySyncTest {
         var request = start(true);
         broadcast();
         assertTrue(ColorCardsSync.dispatchAction(session, B, request));
-        var packet = broadcast();
-        var events = packet.actions().get(0).events();
-        assertEquals(6, events.size());
-        assertEquals(new PublicAction.Drew(8, 3), events.get(5));
+        assertEquals(4, broadcast().actions().get(0).events().size());
+        advance(2000);
+        assertTrue(broadcast().actions().isEmpty());
+        var strike = verifyViews(A, 6);
+        var early = ColorCardsActionRequest.simple(TABLE, strike.token(), ACCEPT_LIGHTNING);
+        assertFalse(ColorCardsSync.dispatchAction(session, WATCHER, early));
+        assertTrue(ColorCardsSync.dispatchAction(session, A, early));
+        assertEquals(List.of(new LightningEffect.Accepted(8, 3), new PublicAction.Drew(8, 3)),
+                broadcast().actions().get(0).events());
+        assertStale(early);
+        advance(2000);
+        assertTrue(broadcast().actions().isEmpty());
         var next = verifyViews(A, 9);
-        assertEquals(request.decisionNumber() + 1, next.token().number());
+        assertFalse(next.automatic());
+        assertEquals(15_000, snapshot(A).table().orElseThrow().remainingMillis());
+        assertEquals(request.decisionNumber() + 2, next.token().number());
         assertTrue(next.actions().contains(ACCEPT_PENALTY));
         assertFalse(next.actions().contains(ACCEPT_LIGHTNING));
         assertEquals(List.of("red/reverse/1"), next.playable().stream().map(Card::id).toList());

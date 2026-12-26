@@ -48,18 +48,19 @@ public class RoundDrawTest {
         var time = new RoundFixture.Time();
         var round = time.start(members, prefix, "red/7/1", "none/wild/1");
         assertEquals(RoundFixture.A.seatId(), round.turn().seat());
-        assertTrue(round.current().isEmpty());
+        assertTrue(round.automatic());
+        assertEquals(7, round.handSize(RoundFixture.A.seatId()));
         assertEquals(7, round.handSize(RoundFixture.B.seatId()));
-        time.now = 2149;
+        time.now = 2999;
         assertFalse(round.tick());
         time.now++;
         assertTrue(round.tick());
         assertEquals(RoundFixture.B.seatId(), round.turn().seat());
         assertFalse(round.tick());
-        assertEquals(2150, round.remainingMillis());
+        assertEquals(3000, round.remainingMillis());
         time.finish(round);
         assertEquals(3, round.turn().number());
-        assertEquals(2, round.current().orElseThrow().number()); // 序号 1 由服务端准备期占用。
+        assertEquals(4, round.current().orElseThrow().number()); // 准备、两次自动响应、正常出牌。
         assertEquals(RoundFixture.C.seatId(), round.turn().seat());
         assertEquals("red/7/1", round.hand(2).get(7).id());
         assertEquals("none/wild/1", round.hand(0).get(7).id());
@@ -78,7 +79,7 @@ public class RoundDrawTest {
         var round = time.start(List.of(RoundFixture.A, RoundFixture.B), prefix,
                 "yellow/0/1", "red/4/1", "yellow/1/1");
         time.finish(round);
-        assertEquals(6450, time.now);
+        assertEquals(9000, time.now);
         assertFalse(round.stalemate());
         assertEquals(4, round.turn().number());
         assertEquals(0, round.current().orElseThrow().seat());

@@ -27,7 +27,7 @@ public class ConsecutivePenaltyTest {
     private long now;
 
     @Test
-    public void twoForcedPenaltiesMergeThenBlockedSeatsAdvanceSeparately() {
+    public void twoForcedPenaltiesAndBlockedSeatsWaitSeparately() {
         // 按椅位 A → B → D → C 发牌。D 无解，C 和 A 均不能接红摸二。
         var deal = new ArrayList<String>();
         for (int i = 0; i < 7; i++) {
@@ -42,9 +42,9 @@ public class ConsecutivePenaltyTest {
         finish(round);
         var old = round.current().orElseThrow();
         int stock = round.stockSize();
-        assertEquals(PLAYED, round.collect(events, () -> play(round, B, TWO)));
+        assertEquals(EFFECT_PENDING, round.collect(events, () -> play(round, B, TWO)));
         int target = D.seatId();
-        assertEquals(3000, round.remainingMillis());
+        assertEquals(2000, round.remainingMillis());
         assertEquals(7, round.handSize(C.seatId()));
         finish(round);
         assertEquals(List.of(
@@ -61,7 +61,7 @@ public class ConsecutivePenaltyTest {
         assertEquals(7, round.handSize(A.seatId()));
         var next = round.current().orElseThrow();
         assertEquals(B.seatId(), next.seat());
-        assertEquals(old.number() + 1, next.number());
+        assertEquals(old.number() + 5, next.number());
         assertEquals(30_000, round.remainingMillis());
         events.clear();
         assertEquals(REJECTED, round.collect(events, () -> round.play(B.playerId(), old, List.of("red/1/1"))));
@@ -80,6 +80,7 @@ public class ConsecutivePenaltyTest {
         finish(round);
         var old = round.current().orElseThrow();
         assertEquals(EFFECT_PENDING, round.collect(events, () -> play(round, B, TWO)));
+        finish(round);
         assertEquals(List.of(
                 new PublicAction.Played(B.seatId(), RED, CardKind.DRAW_TWO, Card.NO_NUMBER),
                 new CardEffect.PenaltySent(B.seatId(), C.seatId(), CardKind.DRAW_TWO, 2),
@@ -87,7 +88,7 @@ public class ConsecutivePenaltyTest {
                 new LightningEffect.Checked(C.seatId(), RED, RED, 3),
                 new LightningEffect.Accepted(C.seatId(), 3), new PublicAction.Drew(C.seatId(), 3)), events);
         var response = round.current().orElseThrow();
-        assertEquals(old.number() + 1, response.number());
+        assertEquals(old.number() + 2, response.number());
         assertEquals(15_000, round.remainingMillis());
         assertEquals(List.of(SHIELD), round.responseCards(C.seatId()).stream().map(Card::id).toList());
         assertEquals(REJECTED, round.acceptLightning(C.playerId(), response));
@@ -96,28 +97,35 @@ public class ConsecutivePenaltyTest {
         assertEquals(List.of(new PublicAction.Played(C.seatId(), NONE, CardKind.SHIELD, Card.NO_NUMBER),
                 new CardEffect.Shielded(C.seatId(), CardEffect.ShieldUse.ORDINARY)), events);
         assertEquals(9, round.handSize(C.seatId()));
-        assertEquals(2450, round.remainingMillis());
+        assertEquals(2000, round.remainingMillis());
         finish(round);
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         round.verifyOwnership();
     }
 
     @Test
-    public void spendingOnlyDefenseOnLightningForcesOrdinaryDrawImmediately() {
+    public void spendingOnlyDefenseOnLightningOpensFreshAutomaticDeadline() {
         var round = timed(() -> now, List.of(A, B, C), List.of(BOLT, TWO, SHIELD),
                 TOP, List.of(BLUE, RED), REVERSE, "blue/7/1");
         play(round, A, BOLT);
         finish(round);
         play(round, B, TWO);
+        finish(round);
         var hit = round.current().orElseThrow();
         assertTrue(round.awaitingLightning());
         assertEquals(PLAYED, round.collect(events, () -> play(round, C, SHIELD)));
+        assertEquals(2, events.size());
+        now += 2000;
+        assertTrue(round.collect(events, round::tick));
+        assertEquals(3000, round.remainingMillis());
+        now += 3000;
+        assertTrue(round.collect(events, round::tick));
         assertEquals(List.of(new PublicAction.Played(C.seatId(), NONE, CardKind.SHIELD, Card.NO_NUMBER),
                 new CardEffect.Shielded(C.seatId(), CardEffect.ShieldUse.LIGHTNING),
                 new CardEffect.PenaltyAccepted(C.seatId(), 2), new PublicAction.Drew(C.seatId(), 2)), events);
-        assertEquals(3000, round.remainingMillis());
+        assertEquals(2000, round.remainingMillis());
         finish(round);
-        assertEquals(hit.number() + 1, round.current().orElseThrow().number());
+        assertEquals(hit.number() + 2, round.current().orElseThrow().number());
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         assertEquals(8, round.handSize(C.seatId()));
         assertEquals(0, round.penaltyAmount());
@@ -133,10 +141,12 @@ public class ConsecutivePenaltyTest {
         play(round, A, BOLT);
         finish(round);
         play(round, B, TWO);
+        finish(round);
         var lightning = round.current().orElseThrow();
         assertEquals(10_000, round.remainingMillis());
         now += 9_999;
         assertEquals(PLAYED, play(round, C, SHIELD));
+        finish(round);
         var ordinary = round.current().orElseThrow();
         assertEquals(lightning.number() + 1, ordinary.number());
         assertEquals(15_000, round.remainingMillis());
@@ -173,10 +183,13 @@ public class ConsecutivePenaltyTest {
         play(round, A, BOLT);
         finish(round);
         play(round, B, TWO);
+        finish(round);
         play(round, C, "red/skip/1");
+        finish(round);
         assertTrue(round.awaitingLightning());
         int stock = round.stockSize();
         assertEquals(ANNOUNCE_ONE, play(round, A, SHIELD));
+        finish(round);
         assertEquals(PenaltyResponse.ORDINARY, round.response());
         var last = round.current().orElseThrow();
         assertEquals(WON, round.collect(events, () -> play(round, A, second)));
@@ -194,7 +207,7 @@ public class ConsecutivePenaltyTest {
     }
 
     private void finish(ColorCardsRound round) {
-        for (int i = 0; round.transitioning(); i++) {
+        for (int i = 0; round.transitioning() || round.automatic(); i++) {
             assertTrue(i < 8);
             now += round.remainingMillis();
             assertTrue(round.collect(events, round::tick));

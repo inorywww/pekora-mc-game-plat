@@ -56,6 +56,9 @@ public class PublicTimerTest {
                 "red/9/1", List.of(RED));
         play(lightning, A, "none/lightning/1");
         assertTrue(lightning.awaitingLightning());
+        assertEquals(2000, lightning.remainingMillis());
+        now += 2000;
+        assertTrue(lightning.tick());
         assertEquals(10000, lightning.publicTimer().durationMillis());
     }
 

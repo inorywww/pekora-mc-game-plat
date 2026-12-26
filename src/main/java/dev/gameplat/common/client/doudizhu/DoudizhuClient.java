@@ -13,12 +13,10 @@ import dev.gameplat.common.world.table.TableSeats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /** 个人输入只读自己的快照。世界桌面另按维度和桌心索引，不能从附近桌面打开操作界面。 */
 public final class DoudizhuClient {
@@ -101,11 +99,7 @@ public final class DoudizhuClient {
                 .map(b -> Vec3.atCenterOf(b.center()).add(0, 7.0 / 16, 0));
     }
 
-    private static Supplier<Component> inspectLabel = Component::empty;
     private static Integer inspectKey;
-
-    public static void inspectBinding(Supplier<Component> name) { inspectLabel = name; }
-    static Component inspectLabel() { return inspectLabel.get(); }
 
     public static boolean canInspect(Minecraft mc) {
         return mc.screen == null && mc.getOverlay() == null && mc.isWindowActive()

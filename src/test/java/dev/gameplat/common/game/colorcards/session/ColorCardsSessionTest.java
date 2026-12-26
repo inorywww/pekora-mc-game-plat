@@ -119,10 +119,12 @@ public class ColorCardsSessionTest {
         now += 1L;
         assertTrue(session.tick());
         assertEquals(8, session.view(HOST).personal().orElseThrow().hand().size());
-        assertEquals(room.members().get(0).seatId(), session.view(WATCHER).table().orElseThrow().actingSeat());
-        now += session.tabletop().turn().orElseThrow().transitionMillis();
-        assertTrue(session.tick());
-        assertEquals(room.members().get(1).seatId(), session.view(WATCHER).table().orElseThrow().actingSeat());
+        // 单张摸牌的提示与下一席重叠，不再扣住回合。
+        var next = session.view(WATCHER).table().orElseThrow();
+        assertEquals(room.members().get(1).seatId(), next.actingSeat());
+        assertEquals(30_000, next.remainingMillis());
+        assertEquals(0, session.tabletop().turn().orElseThrow().transitionMillis());
+        assertFalse(session.tick());
 
         // 双方先后离座/下线进入暂停，时间推进不触发超时；任一归位手动恢复后继续计时。
         assertTrue(session.updatePresence(HOST, Presence.AWAY));
@@ -176,13 +178,13 @@ public class ColorCardsSessionTest {
         timed.play(HOST, token(timed, HOST), List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1"));
         now += 60_000;
         assertTrue(timed.tick());
-        now += timed.tabletop().turn().orElseThrow().transitionMillis();
-        assertTrue(timed.tick());
+        assertEquals(8, timed.view(GUEST).personal().orElseThrow().hand().size());
+        assertFalse(timed.tick());
         assertTrue(timed.play(HOST, token(timed, HOST), List.of("red/5/1")).accepted());
         now += 60_000;
         assertTrue(timed.tick());
-        now += timed.tabletop().turn().orElseThrow().transitionMillis();
-        assertTrue(timed.tick());
+        assertEquals(9, timed.view(GUEST).personal().orElseThrow().hand().size());
+        assertFalse(timed.tick());
         assertEquals(1, data.totals().get(HOST).games());
         assertTrue(timed.play(HOST, token(timed, HOST), List.of("red/6/1")).accepted());
         assertTrue(timed.isSettled());

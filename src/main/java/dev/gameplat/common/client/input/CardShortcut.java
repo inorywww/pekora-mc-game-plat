@@ -1,15 +1,21 @@
 package dev.gameplat.common.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** 等待 HUD 和操作界面按事件匹配。不要从全局按键队列补消费旧操作。 */
 public enum CardShortcut {
     NONE, INSPECT, RECENTER;
 
     private static Function<InputConstants.Key, CardShortcut> matcher = key -> NONE;
+    private static Supplier<Component> inspectLabel = Component::empty;
+
+    public static void inspectBinding(Supplier<Component> name) { inspectLabel = name; }
+    public static Component inspectLabel() { return inspectLabel.get(); }
 
     public static void install(Function<InputConstants.Key, CardShortcut> bindings) {
         matcher = bindings;

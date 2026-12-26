@@ -90,7 +90,7 @@ final class RoundFixture {
 
         void finish(ColorCardsRound round) {
             int count = 0;
-            while (round.transitioning()) {
+            while (round.transitioning() || round.automatic()) {
                 if (++count > 256 || round.paused()) throw new AssertionError("Transition did not finish");
                 now += round.remainingMillis();
                 if (!round.tick()) throw new AssertionError("Transition did not advance");

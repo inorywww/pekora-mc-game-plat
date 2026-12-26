@@ -5,7 +5,9 @@ import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.world.seat.GameChairBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableItem;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.doudizhu.round.Phase;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,7 +30,7 @@ import org.slf4j.Logger;
 
 import static dev.gameplat.devpair.trio.TrioRun.*;
 
-/** 仅布置专用新世界、定位三个出生点并观察结果。入座、准备、发牌及对局均由客户端发起。 */
+/** 仅在已标记的新世界布桌定位。四色牌专项固定首局牌序，准备、操作和重开均由客户端发起。 */
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID, value = Dist.DEDICATED_SERVER)
 public final class TrioServer {
     private static final Logger LOG = LogUtils.getLogger();
@@ -37,6 +39,7 @@ public final class TrioServer {
     private static boolean restoring;
     private static boolean restartReady;
     private static boolean finished;
+    private static long autoWindow = -1, autoStart;
 
     @SubscribeEvent
     public static void start(ServerStartedEvent event) {
@@ -51,10 +54,10 @@ public final class TrioServer {
         level.getChunkAt(CENTER);
         restoring = has("checkpoint");
         if (!restoring && level.isEmptyBlock(CENTER)) {
-            placeTable(level, CENTER, "doudizhu_table");
-            placeTable(level, COLORS, "color_cards_table");
+            placeTable(level, CENTER, COLOR_PAIR ? "color_cards_table" : "doudizhu_table");
+            if (!COLOR_PAIR) placeTable(level, COLORS, "color_cards_table");
         }
-        if (!(level.getBlockEntity(CENTER) instanceof TableBlockEntity table) || !Doudizhu.GAME.equals(table.game())) {
+        if (!(level.getBlockEntity(CENTER) instanceof TableBlockEntity table) || !(COLOR_PAIR ? ColorCards.GAME : Doudizhu.GAME).equals(table.game())) {
             throw new IllegalStateException("Missing trio test table");
         }
         running = true;
@@ -103,7 +106,11 @@ public final class TrioServer {
         var table = (TableBlockEntity) event.getServer().overworld().getBlockEntity(CENTER);
         if (!has("table")) {
             mark("table", table.tableId());
-            LOG.info("[TRIO] FIXTURE_READY table={}", table.tableId());
+            LOG.info("{} FIXTURE_READY table={}", COLOR_PAIR ? "[TRIO-COLOR]" : "[TRIO]", table.tableId());
+        }
+        if (COLOR_PAIR) {
+            finished = ColorPairServer.tick(event.getServer().overworld(), table);
+            return;
         }
         var session = table.latestDoudizhu().orElse(null);
         if (restoring) {
@@ -124,6 +131,7 @@ public final class TrioServer {
                 LOG.info("[TRIO] PASS all three clients resumed round={}", session.roundId());
             }
         } else if (session != null) {
+            observePass(session);
             PARALLEL.tick(event.getServer().overworld(), session);
             String id = session.roundId().toString();
             if (!has("first")) {
@@ -140,6 +148,26 @@ public final class TrioServer {
                 restartReady = true;
                 LOG.info("[TRIO] RESTART_READY round={} enter stop now", id);
             }
+        }
+    }
+
+    // 两名玩家连续无解时，第二名在第一名到期的同一刻开始独立等待。
+    private static void observePass(DoudizhuSession session) {
+        var round = session.round();
+        if (autoWindow == round.window()) return;
+        long now = net.minecraft.Util.getMillis();
+        if (autoWindow >= 0) {
+            long elapsed = now - autoStart;
+            boolean clicked = has("clicked-" + autoWindow);
+            if (clicked ? elapsed >= 2900 : elapsed < 2900 || elapsed > 3800) {
+                throw new IllegalStateException("Unexpected pass duration " + elapsed);
+            }
+            LOG.info("[TRIO] {} window={} elapsedMs={}", clicked ? "CLICK_PASS" : "PASS_3S", autoWindow, elapsed);
+            autoWindow = -1;
+        }
+        if (round.phase() == Phase.AUTO_PASS) {
+            autoWindow = round.window();
+            autoStart = now - (3000 - round.remainingMillis());
         }
     }
 

@@ -93,7 +93,7 @@ public class DoudizhuNbtTest {
     public void legacyRevealResumesWithoutExtraTimeOrDealingTheBottomTwice() throws Exception {
         var game = start(5);
         var round = game.round();
-        round.advance(1_500);
+        round.advance(2_000);
         int caller = members.stream().mapToInt(Member::seatId).filter(id -> !round.actions(id).isEmpty())
                 .findFirst().orElseThrow();
         assertTrue(round.act(caller, round.window(), Action.CALL));
@@ -126,7 +126,7 @@ public class DoudizhuNbtTest {
     public void partiallyChosenDoublesStaySecretAndCannotBeChangedByReplacement() throws Exception {
         var game = start(5);
         var round = game.round();
-        round.advance(1_500);
+        round.advance(2_000);
         int caller = members.stream().mapToInt(Member::seatId).filter(id -> !round.actions(id).isEmpty())
                 .findFirst().orElseThrow();
         assertTrue(round.act(caller, round.window(), Action.CALL));
@@ -164,7 +164,7 @@ public class DoudizhuNbtTest {
         corrupt(raw, tag -> tag.putString("Phase", "PLAY"));
         corrupt(raw, tag -> tag.putString("Phase", "FOLLOW"));
         corrupt(raw, tag -> tag.putInt("DealNumber", 3));
-        corrupt(raw, tag -> tag.putLong("RemainingMs", 1_501));
+        corrupt(raw, tag -> tag.putLong("RemainingMs", 2_001));
         corrupt(raw, tag -> tag.putInt("RemainingMs", 1));
         corrupt(raw, tag -> tag.putInt("OpeningSeat", 50));
         corrupt(raw, tag -> tag.remove("SeatHistory"));

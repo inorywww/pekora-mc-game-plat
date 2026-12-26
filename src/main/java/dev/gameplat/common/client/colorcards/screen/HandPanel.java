@@ -72,7 +72,7 @@ final class HandPanel {
         hovered = blocked ? null : handFrame.hoverTarget(transform.localX(mouseX), transform.localY(mouseY), hovered).orElse(null);
         feedback.sync(snapshot);
         return new Sample(snapshot, handFrame, handContext, hovered, now, transform,
-                personal.decision().isPresent(), preview, DefensePreview.from(snapshot, preview));
+                personal.decision().filter(d -> !d.automatic()).isPresent(), preview, DefensePreview.from(snapshot, preview));
     }
 
     void draw(GuiGraphics g, Font font, Sample sample) {
@@ -154,7 +154,8 @@ final class HandPanel {
     }
 
     void drawNotice(GuiGraphics g, Font font, Sample sample) {
-        boolean expired = ClientColorCards.progress(sample.now()).filter(p -> p.remainingMillis() == 0).isPresent();
+        boolean expired = ClientColorCards.progress(sample.now())
+                .filter(p -> p.forViewer(sample.snapshot()).remainingMillis() == 0).isPresent();
         if (ClientColorCards.waiting(sample.now())) {
             ActionFeedback.waiting(g, ActionFeedback.statusY(sample), sample.now());
         } else if (ClientColorCards.rejected(sample.snapshot(), sample.now())) {

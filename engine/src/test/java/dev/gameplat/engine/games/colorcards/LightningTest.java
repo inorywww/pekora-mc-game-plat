@@ -88,7 +88,7 @@ public class LightningTest {
         assertEquals(new TableColors(BLUE, BLUE), round.colors());
         assertEquals(PLAYED, time.play(round, A, "blue/0/1"));
         int before = round.handSize(A.seatId());
-        assertEquals(PLAYED, time.play(round, B, SECOND));
+        assertEquals(EFFECT_PENDING, time.play(round, B, SECOND));
         assertEquals(before + 2, round.handSize(A.seatId()));
         assertEquals(0, round.lightningPower());
         assertFalse(round.awaitingLightning());
@@ -106,7 +106,7 @@ public class LightningTest {
             assertFalse(round.awaitingLightning());
             var actor = i % 2 == 0 ? B : A;
             int before = round.handSize(A.seatId());
-            assertEquals(PLAYED, time.play(round, actor, "red/" + i + "/1"));
+            assertEquals(i == 6 ? EFFECT_PENDING : PLAYED, time.play(round, actor, "red/" + i + "/1"));
             if (i == 6) assertEquals(before + 8, round.handSize(A.seatId()));
             round.verifyOwnership();
         }

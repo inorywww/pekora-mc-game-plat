@@ -25,6 +25,28 @@ public class ResponseButtonsTest {
     }
 
     @Test
+    public void automaticResponsesOfferASingleCenteredButtonWithoutTimerText() {
+        for (var action : List.of(Action.PASS_EMPTY, Action.DRAW, Action.PASS_BONUS,
+                Action.ACCEPT_PENALTY, Action.ACCEPT_LIGHTNING)) {
+            var view = view(action, 8, 5, true, 1, List.of(card("blue/1/1")), List.of());
+            var row = buttons(view);
+            assertEquals(1, row.size());
+            var button = row.get(0);
+            assertTrue(button.enabled());
+            assertEquals(action.name(), button.kind().name());
+            assertEquals(160, button.x() + button.width() / 2);
+            assertEquals(button, ColorCardsUiLayout.hitButton(row, 160, button.y() + 10).orElseThrow());
+            assertTrue(ColorCardsUiLayout.hitButton(row, button.x() - 1, button.y()).isEmpty());
+            assertTrue(ColorCardsUiLayout.hitButton(row, button.x() + button.width(), button.y()).isEmpty());
+            assertFalse(selection.toggle(view, card("blue/1/1")));
+            var label = ScreenStyle.buttonLabel(button, view);
+            assertEquals("gui.pekora_game_plat.color_cards.btn_" + action.name().toLowerCase(java.util.Locale.ROOT),
+                    ((net.minecraft.network.chat.contents.TranslatableContents) label.getContents()).getKey());
+            assertTrue(label.getSiblings().isEmpty());
+        }
+    }
+
+    @Test
     public void responseIconsAndAcceptAmountsFollowOnlyTheCurrentPenalty() {
         assertNull(DecisionOverlay.counterIcon(SELECT));
         assertEquals(UiIcon.REVERSE, DecisionOverlay.counterIcon(REFLECT));
@@ -65,14 +87,21 @@ public class ResponseButtonsTest {
     }
 
     @Test
-    public void limitDisablesOnlyStacksAndAutomaticDrawHasNoRow() {
+    public void limitDisablesStacksAndLeavesOnlyAcceptWhenNoCounterIsLegal() {
         var v = penalty(12, "red/reverse/1", "red/skip/1", "blue/draw_two/1", "none/wild_draw_four/1", "none/shield/1");
         var p = selection.evaluate(v);
         assertTrue(DefensePreview.from(v, p).orElseThrow().before().capped());
         assertEquals(3, p.interactiveIds().size());
         assertFalse(selection.toggle(v, card("blue/draw_two/1")));
         assertFalse(selection.toggle(v, card("none/wild_draw_four/1")));
-        assertTrue(buttons(penalty(12, "blue/draw_two/1")).isEmpty());
+        var blocked = penalty(12, "blue/draw_two/1");
+        var preview = DefensePreview.from(blocked, selection.evaluate(blocked)).orElseThrow();
+        assertEquals(12, preview.before().amount());
+        assertEquals(preview.before(), preview.after());
+        assertFalse(preview.hasTarget());
+        var automatic = buttons(blocked);
+        assertEquals(1, automatic.size());
+        assertEquals(ACCEPT_PENALTY, automatic.get(0).kind());
     }
 
     @Test
@@ -152,7 +181,9 @@ public class ResponseButtonsTest {
         }
         selection.clear();
         assertEquals(row, buttons(bonus));
-        assertTrue(buttons(view(Action.PASS_BONUS, 0, 0, false, 2,
-                List.of(card("blue/1/1")), List.of())).isEmpty());
+        var automatic = buttons(view(Action.PASS_BONUS, 0, 0, false, 2,
+                List.of(card("blue/1/1")), List.of()));
+        assertEquals(1, automatic.size());
+        assertEquals(PASS_BONUS, automatic.get(0).kind());
     }
 }

@@ -4,13 +4,13 @@
 
 ## 按游戏查
 
-| 我想了解 | 四色牌 · 已可玩 | 斗地主 · 三人联机可试玩 |
+| 我想了解 | 四色牌 · 已可玩 | 斗地主 · 三人联机已验收 |
 | --- | --- | --- |
 | 怎么玩 | [试玩指南](games/color_cards/play.md) · [规则](games/color_cards/rules.md) | [规则与叫抢示例](games/doudizhu/rules.md) · [操作](games/doudizhu/interaction.md) |
 | 哪些决定已经确定 | [设计决定](games/color_cards/decisions.md) | [8-A～8-F 清单](games/doudizhu/README.md) · [麦田丰收方案](games/doudizhu/assets.md) |
 | 开发到哪里 | [按阶段查计划和验收](games/color_cards/README.md#计划与验收) | [六组计划与试玩](games/doudizhu/plan.md#开发与验收) |
 
-[游戏目录](games/README.md) · [后续游戏与陪玩](games/roadmap.md)
+[游戏目录](games/README.md) · [两款游戏计时专项](common/verification.md#两款游戏计时专项) · [四色牌转盘计划](games/color_cards/plans/wheel.md) · [阶段 9 六组计划](common/ai_plan.md) · [后续游戏](games/roadmap.md)
 
 ## 查公共内容
 

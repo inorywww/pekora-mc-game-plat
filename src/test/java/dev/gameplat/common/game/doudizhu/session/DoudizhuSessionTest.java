@@ -31,7 +31,7 @@ public class DoudizhuSessionTest {
 
     @Test
     public void partialAbsenceTicksFullAbsencePausesAndOnlyASeatedPlayerCanResume() {
-        elapse(1_500);
+        elapse(2_000);
         assertEquals(Phase.CALL, game.round().phase());
         assertTrue(game.updatePresence(a, Presence.AWAY));
         assertTrue(game.updatePresence(b, Presence.OFFLINE));
@@ -66,14 +66,14 @@ public class DoudizhuSessionTest {
         assertTrue(game.paused());
         assertTrue(game.updatePresence(c, Presence.SEATED));
         assertFalse(game.paused());
-        elapse(999);
+        elapse(1_499);
         assertEquals(1, game.round().remainingMillis());
         assertTrue(dirty.get() > 0);
     }
 
     @Test
     public void rejectsForgedOutOfTurnRepeatedAndExpiredActions() {
-        elapse(1_500);
+        elapse(2_000);
         var round = game.round();
         var caller = members.stream().filter(m -> round.actions(m.seatId()).contains(Action.CALL))
                 .findFirst().orElseThrow();
@@ -84,7 +84,7 @@ public class DoudizhuSessionTest {
         assertFalse(game.act(caller.playerId().equals(a) ? b : a, window, Action.CALL, List.of()));
         assertTrue(game.act(caller.playerId(), window, Action.CALL, List.of()));
         assertFalse(game.act(caller.playerId(), window, Action.CALL, List.of()));
-        elapse(800);
+        elapse(1_000);
         var robber = members.stream().filter(m -> round.actions(m.seatId()).contains(Action.ROB))
                 .findFirst().orElseThrow();
         time.addAndGet(16_000);
@@ -125,7 +125,7 @@ public class DoudizhuSessionTest {
 
     @Test
     public void replacementInheritsTheCardsAndOneRemainingDecisionButNeverAnOldToken() {
-        elapse(1_500);
+        elapse(2_000);
         var caller = members.stream().filter(m -> game.round().actions(m.seatId()).contains(Action.CALL))
                 .findFirst().orElseThrow();
         var hand = game.round().hand(caller.seatId());
@@ -156,7 +156,7 @@ public class DoudizhuSessionTest {
         assertFalse(game.yieldSeat(a));
         assertTrue(game.updatePresence(b, Presence.OFFLINE));
         assertFalse(game.canTakeOver(9, UUID.randomUUID(), true));
-        elapse(1_499);
+        elapse(1_999);
         assertEquals(0, settled.get());
         elapse(1);
         assertEquals(1, settled.get());

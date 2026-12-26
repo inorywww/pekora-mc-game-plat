@@ -181,6 +181,7 @@
   "gui.pekora_game_plat.color_cards.btn_play": "Play",
   "gui.pekora_game_plat.color_cards.btn_draw": "Draw",
   "gui.pekora_game_plat.color_cards.btn_pass_bonus": "Pass",
+  "gui.pekora_game_plat.color_cards.btn_pass_empty": "Pass",
   "gui.pekora_game_plat.color_cards.btn_accept_lightning": "Accept",
   "gui.pekora_game_plat.color_cards.btn_accept_penalty": "Accept",
   "gui.pekora_game_plat.color_cards.btn_clear": "Reselect",

@@ -12,7 +12,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import java.util.List;
 import java.util.OptionalInt;
 
-/** v8 公开事件只使用定长数字字段，席位按同包快照中的手牌行索引引用。 */
+/** 公开事件只使用定长数字字段，席位按同包快照中的手牌行索引引用。 */
 final class PublicEventCodec {
     private final FriendlyByteBuf buf;
     private final List<Hand> hands;
@@ -61,6 +61,8 @@ final class PublicEventCodec {
         } else if (event instanceof RoundEnded e) {
             buf.writeByte(15).writeBoolean(e.winner().isPresent());
             e.winner().ifPresent(seat -> buf.writeByte(index(seat)));
+        } else if (event instanceof TurnPassed e) {
+            buf.writeByte(16).writeByte(index(e.seat())).writeBoolean(e.bonus());
         } else {
             throw new IllegalArgumentException("Unknown public event");
         }
@@ -84,6 +86,7 @@ final class PublicEventCodec {
             case 13 -> new Checked(seat(), value(CardColor.values()), value(CardColor.values()), buf.readUnsignedByte());
             case 14 -> new Accepted(seat(), buf.readUnsignedByte());
             case 15 -> new RoundEnded(flag() ? OptionalInt.of(seat()) : OptionalInt.empty());
+            case 16 -> new TurnPassed(seat(), flag());
             default -> throw new IllegalArgumentException("Unknown public event tag");
         };
     }

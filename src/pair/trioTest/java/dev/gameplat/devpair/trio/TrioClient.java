@@ -15,6 +15,7 @@ import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.GameChairBlock;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableBlock;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
@@ -97,7 +98,12 @@ public final class TrioClient {
             return;
         }
         if (!(mc.level.getBlockState(CENTER).getBlock() instanceof TableBlock table)
-                || !Doudizhu.GAME.equals(table.game())) return;
+                || !(COLOR_PAIR ? ColorCards.GAME : Doudizhu.GAME).equals(table.game())) return;
+        if (COLOR_PAIR) {
+            if (!(mc.player.getVehicle() instanceof SeatEntity)) sit(mc);
+            else if (!ColorPairClient.inGame(mc)) ClientRoom.current().ifPresent(TrioClient::handleRoom);
+            return;
+        }
         if ("a".equals(ROLE) && !reloaded) {
             if (!reloadStarted) {
                 reloadStarted = true;
@@ -134,7 +140,9 @@ public final class TrioClient {
     }
 
     private static void handleRoom(RoomView room) {
-        if (!read("table").equals(room.tableId().toString()) || !room.game().equals(Doudizhu.GAME.id())) return;
+        var game = COLOR_PAIR ? ColorCards.GAME : Doudizhu.GAME;
+        if (!read("table").equals(room.tableId().toString()) || !room.game().equals(game.id())) return;
+        if (COLOR_PAIR && room.action() == RoomView.Action.START && !has("first")) return;
         if (ROLE.equals("a") && !has("host-a")) {
             if (room.members().stream().noneMatch(m -> m.host() && NAME.equals(m.name()) && m.chairIndex() == 3)) {
                 throw new IllegalStateException("Expected TableA in chair 3 as host");
@@ -187,7 +195,7 @@ public final class TrioClient {
                 }
             });
         }
-        if (capture(mc, view)) return;
+        if (!view.automaticPass() && capture(mc, view)) return;
         if (!view.points().isEmpty()) {
             if (settled) return;
             if (!bothTables) throw new IllegalStateException("Did not observe both tables");
@@ -202,14 +210,44 @@ public final class TrioClient {
             DoudizhuClient.accept(new DoudizhuUpdate(Optional.empty(), false));
             return;
         }
-        if (view.actions().isEmpty() || lastWindow == view.window()) return;
+        if (lastWindow == view.window()) return;
+        if (view.automaticPass()) {
+            if (board.seconds() < 37 || board.seconds() > 40 || !view.actions().equals(Set.of(Action.PASS))) {
+                throw new IllegalStateException("Leaked automatic pass timing");
+            }
+            // 前台端首次无解时点击真实按钮，其他窗口一律等服务端到期。
+            if (mc.isWindowActive() && !CAPTURED.contains("AUTO_PASS")) {
+                if (!"AUTO_PASS".equals(pending)) {
+                    pending = "AUTO_PASS";
+                    captureAt = ticks + 12;
+                }
+                if (ticks < captureAt) return;
+                if (!(mc.screen instanceof DoudizhuScreen screen)) throw new IllegalStateException("Missing pass screen");
+                CAPTURED.add("AUTO_PASS");
+                Screenshot.grab(mc.gameDirectory, "AUTO_PASS.png", mc.getMainRenderTarget(),
+                        msg -> LOG.info("[TRIO] AUTO_PASS {}", NAME));
+                // 单按钮在展开手牌最大抬起位置上方，中点距牌顶 25 个 GUI 单位。
+                int scale = Math.min(8, Math.min((screen.width - 320) / 22, (screen.height - 240) / 30));
+                int x = screen.width / 2, y = screen.height - 81 - 3 * Math.max(0, scale);
+                mark("clicked-" + view.window(), NAME);
+                screen.mouseClicked(x, y, 0);
+                screen.mouseReleased(x, y, 0);
+                LOG.info("[TRIO] CLICK_PASS {} window={} publicSeconds={}", NAME, view.window(), board.seconds());
+            } else {
+                LOG.info("[TRIO] WAIT_PASS {} window={} publicSeconds={}", NAME, view.window(), board.seconds());
+            }
+            lastWindow = view.window();
+            return;
+        }
+        if (view.actions().isEmpty()) return;
         lastWindow = view.window();
         // 农民胜用例中地主先领最低单牌。仅当目标仍属地主时才由能接的农民压过。
         boolean takeLead = FARMERS && board.target().size() == 1 && board.seats().stream()
                 .anyMatch(s -> s.id() == board.landlord() && s.cards().equals(board.target()))
                 && view.hand().get(0).rank().compareTo(board.target().get(0).rank()) > 0;
         Action action = switch (board.phase()) {
-            case "CALL" -> Action.CALL;
+            // 前台 C 在地主胜用例中作为农民，便于实际点击无解窗口。
+            case "CALL" -> !FARMERS && ROLE.equals("c") ? Action.DECLINE_CALL : Action.CALL;
             case "ROB" -> Action.DECLINE_ROB;
             case "DOUBLE" -> Action.DECLINE_DOUBLE;
             case "LEAD" -> Action.PLAY;

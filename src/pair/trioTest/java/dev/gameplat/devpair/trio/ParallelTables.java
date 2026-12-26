@@ -46,6 +46,8 @@ final class ParallelTables {
             if (poker.hasParticipant(actor)) throw new IllegalStateException("Crossed operator");
             var decision = colors.view(actor).personal().flatMap(p -> p.decision()).orElse(null);
             if (decision == null) continue;
+            // 副桌的自动操作也由牌桌计时执行，不能提交请求。
+            if (decision.automatic()) break;
             var card = decision.playable().stream().filter(c -> c.number() >= 0).findFirst().orElseThrow();
             if (!colors.play(actor, decision.token(), List.of(card.id())).accepted()) {
                 throw new IllegalStateException("Color action denied");

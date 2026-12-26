@@ -36,7 +36,7 @@ public class TurnOrderTest {
         assertEquals(PLAYED, play(round, A, REVERSE));
         assertTurn(round, C, 2);
         assertEquals(PLAYED, play(round, C, SKIP));
-        assertEquals(2550, round.remainingMillis());
+        assertEquals(2000, round.remainingMillis());
         time.finish(round);
         assertTurn(round, B, 4);
         assertEquals(PLAYED, play(round, B, "red/1/1"));
@@ -92,15 +92,20 @@ public class TurnOrderTest {
     }
 
     @Test
-    public void noLegalBonusPassesWithoutDrawingOrOpeningDecision() {
-        var round = start(List.of(A, B), List.of(REVERSE, "red/0/1",
+    public void noLegalBonusWaitsForPassWithoutDrawing() {
+        var time = new Time();
+        var round = time.start(List.of(A, B), List.of(REVERSE, "red/0/1",
                 "blue/1/1", "red/1/1", "blue/2/1", "red/2/1", "blue/3/1", "red/3/1",
                 "blue/4/1", "red/4/1", "blue/5/1", "red/5/1", "blue/6/1", "red/6/1"));
         int stock = round.stockSize();
         assertEquals(PLAYED, play(round, A, REVERSE));
+        assertTrue(round.bonusAvailable());
+        assertEquals(3000, round.remainingMillis());
+        assertEquals(10000, round.publicRemainingMillis());
+        time.finish(round);
         assertFalse(round.bonusAvailable());
         assertTurn(round, B, 2);
-        assertEquals(3, round.current().orElseThrow().number()); // 序号 1 由服务端准备期占用。
+        assertEquals(4, round.current().orElseThrow().number());
         assertEquals(stock, round.stockSize());
     }
 

@@ -55,6 +55,8 @@ public class LegacyPenaltyPersistenceTest {
             now += session.tabletop().turn().orElseThrow().transitionMillis();
             assertTrue(session.tick());
             assertTrue(session.play(B, token(session, B), List.of(TWO)).accepted());
+            // 新局先展示汽水判定。旧档样本必须从已经开放的响应窗口构造。
+            advanceExactly(session, 2_000);
         }
         var match = ColorCardsNbt.write(session);
         var hand = match.getList("Seats", Tag.TAG_COMPOUND).getCompound(0).getList("Hand", Tag.TAG_STRING);
@@ -75,6 +77,27 @@ public class LegacyPenaltyPersistenceTest {
 
     private static Token token(ColorCardsSession session, UUID actor) {
         return session.view(actor).personal().orElseThrow().decision().orElseThrow().token();
+    }
+
+    private void advanceExactly(ColorCardsSession session, long remaining) {
+        now += remaining - 1;
+        assertFalse(session.tick());
+        now++;
+        assertTrue(session.tick());
+        assertFalse(session.tick());
+    }
+
+    private void finishOldLightning(ColorCardsSession session) {
+        // 原 2 秒窗口已用 750 ms，迁移后仍只等 1250 ms，再展示罚摸后开放普通反制。
+        var before = session.exportSave();
+        assertEquals("auto_lightning", before.openDecision().orElseThrow().timeoutKind());
+        advanceExactly(session, 1_250);
+        var hit = session.exportSave();
+        assertEquals(before.stock().subList(3, before.stock().size()), hit.stock());
+        assertEquals("after_effect", hit.openDecision().orElseThrow().timeoutKind());
+        advanceExactly(session, 2_000);
+        assertEquals(hit.stock(), session.exportSave().stock());
+        assertEquals(hit.seats(), session.exportSave().seats());
     }
 
     private TableMatchStorage load(CompoundTag tag) {
@@ -105,9 +128,14 @@ public class LegacyPenaltyPersistenceTest {
         assertEquals(7, session.view(A).personal().orElseThrow().hand().size());
         assertTrue(session.view(A).personal().orElseThrow().decision().isEmpty());
         assertTrue(session.updatePresence(B, SEATED));
+        assertEquals(before.stock(), session.exportSave().stock());
+        assertEquals("auto_ordinary", before.openDecision().orElseThrow().timeoutKind());
+        assertEquals(1_750, before.openDecision().orElseThrow().elapsedMillis());
+        assertTrue(session.view(A).personal().orElseThrow().decision().orElseThrow().automatic());
+        advanceExactly(session, 1_250);
         assertEquals(9, session.view(A).personal().orElseThrow().hand().size());
-        now += 3000;
-        assertTrue(session.tick());
+        assertEquals(before.stock().subList(2, before.stock().size()), session.exportSave().stock());
+        advanceExactly(session, 2_000);
         assertEquals(3, token(session, B).seat());
         assertEquals(30_000, session.view(null).table().orElseThrow().remainingMillis());
         assertEquals("normal", session.exportSave().openDecision().orElseThrow().timeoutKind());
@@ -132,6 +160,7 @@ public class LegacyPenaltyPersistenceTest {
         assertTrue(session.updatePresence(B, SEATED));
         assertFalse(session.resume(A));
         assertTrue(session.resume(B));
+        finishOldLightning(session);
         var after = session.exportSave();
         assertEquals(before.lightningSeed(), after.lightningSeed());
         assertEquals(before.stock().subList(3, before.stock().size()), after.stock());
@@ -161,6 +190,7 @@ public class LegacyPenaltyPersistenceTest {
         var session = load(legacy(true, true)).activeSession().orElseThrow();
         session.updatePresence(B, SEATED);
         assertTrue(session.resume(B));
+        finishOldLightning(session);
         var afterHit = session.exportSave();
         now += 4999;
         assertFalse(session.tick());
@@ -169,14 +199,13 @@ public class LegacyPenaltyPersistenceTest {
         var afterGrace = session.exportSave();
         assertEquals(afterHit.stock().subList(2, afterHit.stock().size()), afterGrace.stock());
         assertEquals(afterHit.lightningSeed(), afterGrace.lightningSeed());
-        now += 3000;
-        assertTrue(session.tick());
+        advanceExactly(session, 2_000);
         assertEquals(3, token(session, B).seat());
         assertFalse(session.tick());
     }
 
     @Test
-    public void takeoverResumesExpiredLightningAndOrdinaryWithoutExtraTick() {
+    public void expiredLightningRunsOnceAfterTakeoverAndOrdinaryGetsItsOwnWait() {
         var tag = legacy(true, false);
         tag.getCompound(KEY_MATCH_SNAPSHOT).getCompound("OpenDecision").putLong("ElapsedMs", 2000);
         var session = load(tag).activeSession().orElseThrow();
@@ -184,10 +213,18 @@ public class LegacyPenaltyPersistenceTest {
         session.updatePresence(B, SEATED);
         assertTrue(session.takeOverSeat(8, replacement, "替补", true));
         assertTrue(session.view(A).personal().isEmpty());
+        assertTrue(session.view(replacement).personal().orElseThrow().decision().isEmpty());
+        assertEquals(6, session.view(replacement).personal().orElseThrow().hand().size());
+        assertTrue(session.tick());
+        assertFalse(session.tick());
+        assertEquals(9, session.view(replacement).personal().orElseThrow().hand().size());
+        assertEquals(2, session.exportSave().penaltyAmount());
+        advanceExactly(session, 2_000);
+        assertEquals("auto_ordinary", session.exportSave().openDecision().orElseThrow().timeoutKind());
+        advanceExactly(session, 3_000);
         assertEquals(11, session.view(replacement).personal().orElseThrow().hand().size());
         assertEquals(0, session.exportSave().penaltyAmount());
-        now += 3000;
-        assertTrue(session.tick());
+        advanceExactly(session, 2_000);
         assertEquals(3, token(session, B).seat());
         assertFalse(session.tick());
         assertFalse(session.resume(B));

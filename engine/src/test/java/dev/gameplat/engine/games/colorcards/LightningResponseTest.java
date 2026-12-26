@@ -29,7 +29,7 @@ public class LightningResponseTest {
         time.play(round, A, BOLT);
         var previous = round.current().orElseThrow();
         time.play(round, B, TWO);
-        assertEquals(previous.number() + 1, round.current().orElseThrow().number());
+        assertEquals(previous.number() + 2, round.current().orElseThrow().number());
         assertEquals(2, round.penaltyAmount());
         assertEquals(REJECTED, round.acceptLightning(C.playerId(), round.current().orElseThrow()));
         time.finish(round);
@@ -38,7 +38,7 @@ public class LightningResponseTest {
         assertEquals(List.of(REVERSE), round.responseCards(C.seatId()).stream().map(Card::id).toList());
         assertTrue(round.responseCards(A.seatId()).isEmpty());
         assertEquals(REJECTED, round.play(C.playerId(), previous, List.of(REVERSE)));
-        assertEquals(PLAYED, time.play(round, C, REVERSE));
+        assertEquals(EFFECT_PENDING, time.play(round, C, REVERSE));
         assertFalse(round.clockwise());
         assertEquals(0, round.penaltyAmount());
         assertEquals(8, round.handSize(B.seatId()));
@@ -82,10 +82,12 @@ public class LightningResponseTest {
         assertEquals(ANNOUNCE_ONE, time.play(round, A, BOLT));
         time.play(round, B, "none/wild_draw_four/1");
         round.chooseColor(B.playerId(), round.current().orElseThrow(), RED);
+        time.finish(round);
         time.play(round, C, "none/wild_draw_four/2");
         assertEquals(PenaltyResponse.NONE, round.response());
         assertTrue(round.awaitingColor());
         round.chooseColor(C.playerId(), round.current().orElseThrow(), RED);
+        time.finish(round);
         assertEquals(8, round.penaltyAmount());
         assertTrue(round.awaitingLightning());
         var hit = round.current().orElseThrow();

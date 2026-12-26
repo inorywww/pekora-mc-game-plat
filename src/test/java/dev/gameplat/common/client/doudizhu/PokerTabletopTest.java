@@ -154,6 +154,23 @@ public class PokerTabletopTest {
     }
 
     @Test
+    public void twoDirectPassesNeverDelayFollowingOrRelightingTheLead() {
+        var first = new PokerTabletop(null, board(1, "FOLLOW", TARGET,
+                seat(0, 0, List.of(), true, false), LEADER, OTHER), 1000);
+        var second = new PokerTabletop(first, board(1, "FOLLOW", TARGET,
+                PASS, LEADER, seat(2, 3, List.of(), true, false)), 4000);
+        assertTrue(second.showPass(0, 4999));
+        assertFalse(second.showPass(0, 5000));
+        assertFalse(second.showPass(2, 6999));
+        var next = new PokerTabletop(second, board(1, "LEAD", List.of(),
+                seat(0, 0, List.of(), false, false), seat(1, 1, List.of(), true, false), OTHER), 7000);
+        assertTrue(next.center().isEmpty());
+        assertTrue(next.showPass(2, 7000));
+        assertFalse(next.showPass(0, 7000));
+        assertFalse(new PokerTabletop(next, next.board(), 7900).showPass(2, 8000));
+    }
+
+    @Test
     public void consecutiveAutomaticPassesClearPlaysAndKeepBottomAcrossAnEmptyChair() {
         var before = new PokerTabletop(null, board(1, "PLAY_PAUSE", TARGET,
                 seat(0, 0, List.of(), false, false), LEADER, OTHER), 0);

@@ -90,15 +90,16 @@ public final class ColorCardsSync {
 
     /** 在已核对桌子与乘坐身份后分发动作；拒绝跨局、过期令牌及已废弃的 KEEP 请求。 */
     static boolean dispatchAction(ColorCardsSession session, UUID actor, ColorCardsActionRequest request) {
-        if (!session.roundId().equals(request.roundId())) return false;
+        if (!session.tableId().equals(request.tableId()) || !session.roundId().equals(request.roundId())) return false;
         var token = request.token();
         return switch (request.action()) {
             case PLAY -> session.play(actor, token, request.cardIds()).accepted();
             case CHOOSE_COLOR -> request.color()
                     .map(color -> session.chooseColor(actor, token, color).accepted())
                     .orElse(false);
-            case DRAW, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY ->
-                    session.act(actor, token, request.action()).accepted();
+            case DRAW, PASS_EMPTY, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY ->
+                    request.cardIds().isEmpty() && request.color().isEmpty()
+                            && session.act(actor, token, request.action()).accepted();
             case KEEP -> false;
         };
     }

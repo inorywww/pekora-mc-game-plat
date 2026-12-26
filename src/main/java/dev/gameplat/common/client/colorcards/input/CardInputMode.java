@@ -17,7 +17,7 @@ public enum CardInputMode {
 
     /**
      * foreground 表示牌局界面已展开、在前台且窗口有焦点。
-     * INSPECT 只允许查看和公共操作。POINTER 也可能用于弹窗，不能据此授权出牌。
+     * INSPECT 只允许查看，不能提交牌局动作。POINTER 也可能用于弹窗，不能据此授权出牌。
      */
     public static CardInputMode resolve(@Nullable ColorCardsSnapshot snapshot, UUID viewer,
                                         boolean foreground, boolean managementOpen, boolean inspectHeld) {
@@ -61,9 +61,14 @@ public enum CardInputMode {
         };
     }
 
-    /** 管理和提前恢复也有指针，不能把它们当作本人的出牌窗口。 */
+    /** 自动窗口允许本人直接确认。管理和提前恢复也有指针，不能据此提交。 */
     public boolean allowsCardAction(ColorCardsSnapshot snapshot, UUID viewer) {
         return this == POINTER && hasTimedDecision(snapshot, viewer);
+    }
+
+    public static boolean automatic(ColorCardsSnapshot snapshot) {
+        var decision = liveDecision(snapshot);
+        return decision != null && decision.automatic();
     }
 
     /** 本人能操作的限时决策，暂停恢复和结算没有倒计时。 */
@@ -79,12 +84,22 @@ public enum CardInputMode {
         var table = snapshot.table().orElseThrow();
         if (table.paused()) return snapshot.manage().canResume();
 
-        // 发牌和自动推进期间也可能轮到本席，只有本局本席的可操作窗口才唤出指针。
+        var decision = liveDecision(snapshot);
+        return decision != null && hasChoice(decision);
+    }
+
+    @Nullable
+    private static Decision liveDecision(ColorCardsSnapshot snapshot) {
+        var personal = snapshot.personal().orElse(null);
+        var table = snapshot.table().orElse(null);
+        if (personal == null || table == null || table.paused() || snapshot.settlement().isPresent()
+                || !table.timer().hasDecision() || table.actingSeat() != personal.seat()
+                || table.remainingMillis() <= 0) return null;
         var decision = personal.decision().orElse(null);
-        if (decision == null || !table.timer().hasDecision() || table.actingSeat() != personal.seat() || table.remainingMillis() <= 0) return false;
+        if (decision == null) return null;
         var token = decision.token();
         return token.roundId().equals(snapshot.roundId()) && token.seat() == personal.seat()
-                && token.number() > 0 && hasChoice(decision);
+                && token.number() > 0 ? decision : null;
     }
 
     private static boolean isSeated(ColorCardsSnapshot snapshot, UUID viewer, int seatId) {
@@ -97,7 +112,8 @@ public enum CardInputMode {
     }
 
     private static boolean hasChoice(Decision decision) {
-        // 普通出牌、反制和反转奖励都提供 PLAY。旧版仅接受惩罚的窗口无需点击。
+        // 无解时也允许直接点击唯一动作，收起后由服务端照常到期执行。
+        if (decision.automatic()) return true;
         if (decision.actions().contains(CHOOSE_COLOR)) return !decision.colorChoices().isEmpty();
         return decision.actions().contains(PLAY) && !decision.playable().isEmpty();
     }

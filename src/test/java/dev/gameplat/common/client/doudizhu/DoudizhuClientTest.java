@@ -41,6 +41,16 @@ public class DoudizhuClientTest {
                         Map.of(0, 2, 1, -1, 2, -1), 1, false, Settlement.Spring.NONE)) : Optional.empty());
     }
 
+    static DoudizhuView follow(int seconds, long window, String presence, Action... actions) {
+        var base = board(WORLD, "FOLLOW");
+        var self = new DoudizhuBoard.Seat(0, 0, "A", HAND.size(), true, false,
+                1, "", List.of(), false, presence);
+        var board = new DoudizhuBoard(WORLD, BlockPos.ZERO, base.tableId(), base.roundId(), base.phase(),
+                false, seconds, 0, 0, 1, 0, List.of(), base.target(), List.of(self));
+        return new DoudizhuView(board, 0, HAND, Set.of(actions), window, 2,
+                false, true, true, List.of(), Optional.empty());
+    }
+
     @After
     public void reset() {
         DoudizhuClient.disconnect();
@@ -150,6 +160,43 @@ public class DoudizhuClientTest {
         var lead = view("LEAD", 0, 25, 2, PLAY);
         input.toggle(lead, low);
         assertTrue(input.canPlay(lead));
+    }
+
+    @Test
+    public void automaticPassKeepsThePublicFollowClockAndOnlyShortensThePersonalBar() {
+        for (int elapsed = 0; elapsed <= 3; elapsed++) {
+            var auto = follow(40 - elapsed, 3, "SEATED", PASS);
+            assertTrue(auto.automaticPass());
+            assertEquals(List.of(PASS), MatchInput.choices(auto));
+            assertTrue(new MatchInput().pointer(auto));
+            assertEquals(40, SeatDisplay.limitSeconds(auto.board(), HAND.size()));
+            assertEquals(3, MatchHud.limitSeconds(auto));
+            assertEquals(3 - elapsed, MatchHud.remainingSeconds(auto));
+            var choice = follow(40 - elapsed, 3, "SEATED", PASS, PLAY);
+            assertEquals(40, MatchHud.limitSeconds(choice));
+            assertEquals(auto.board(), choice.board());
+            assertEquals(choice.board().seconds(), MatchHud.remainingSeconds(choice));
+            assertFalse(choice.automaticPass());
+        }
+        assertFalse(follow(40, 0, "SEATED", PASS).automaticPass());
+        assertFalse(follow(40, 1, "SEATED").automaticPass());
+        assertFalse(follow(40, 1, "OFFLINE", PASS).automaticPass());
+        assertFalse(follow(40, 1, "AWAY", PASS).automaticPass());
+        assertFalse(view("FOLLOW", 0, 1, 2).automaticPass());
+    }
+
+    @Test
+    public void onlyPassButtonUsesTheCenteredStandardActionBox() {
+        var auto = follow(40, 3, "SEATED", PASS);
+        var choices = MatchInput.choices(auto);
+        for (var layout : List.of(new MatchLayout(320, 240), new MatchLayout(641, 410))) {
+            var pass = layout.action(choices.size(), choices.indexOf(PASS));
+            assertEquals(layout.action(1, 0), pass);
+            assertEquals(layout.width() / 2, pass.x() + pass.w() / 2);
+            assertTrue(pass.contains(layout.width() / 2, pass.y() + pass.h() / 2));
+            assertFalse(pass.contains(pass.x() + pass.w(), pass.y()));
+            assertTrue(pass.y() + pass.h() < layout.hand(HAND.size(), 0, true, true).y());
+        }
     }
 
     @Test

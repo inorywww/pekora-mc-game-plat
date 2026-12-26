@@ -84,6 +84,9 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         scene.skipEffect().ifPresent(skip -> DirectionEffects.drawSkipEffect(layout, skip, pose, buffers, light, overlay));
         scene.penaltyEffect().ifPresent(effect -> penalties.drawPenaltyEffect(layout, effect, pose, buffers, light, overlay));
         notices.draw(layout, scene, pose, buffers, light);
+        for (var notice : ClientTabletops.noticesAt(level.dimension().location(), table.getBlockPos(), nowMillis)) {
+            notices.drawTurn(layout, notice, pose, buffers, light);
+        }
         scene.roundEndEffect().ifPresent(end -> RoundEffects.drawRoundEnd(layout, end, decorate, pose, buffers, light, overlay));
         cards.drawFlights(layout, scene, pose, buffers, light, overlay);
     }

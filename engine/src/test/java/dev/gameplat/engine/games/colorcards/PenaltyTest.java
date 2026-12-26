@@ -170,7 +170,12 @@ public class PenaltyTest {
         assertEquals(EFFECT_PENDING, time.play(round, B, FOUR));
         var choice = round.current().orElseThrow();
         var events = new ArrayList<PublicAction.Event>();
-        assertEquals(PLAYED, round.collect(events, () -> round.chooseColor(B.playerId(), choice, RED)));
+        assertEquals(EFFECT_PENDING, round.collect(events, () -> round.chooseColor(B.playerId(), choice, RED)));
+        assertEquals(0, round.stockSize());
+        assertEquals(3000, round.remainingMillis());
+        assertEquals(2, events.size());
+        time.now += 3000;
+        assertTrue(round.collect(events, round::tick));
         assertEquals(List.of(new CardEffect.ColorChosen(B.seatId(), RED),
                 new CardEffect.PenaltySent(B.seatId(), A.seatId(), CardKind.WILD_DRAW_FOUR, 4),
                 new CardEffect.PenaltyAccepted(A.seatId(), 4), new PublicAction.Recycled(1),
@@ -193,11 +198,11 @@ public class PenaltyTest {
         }
         var round = time.start(List.of(A, B, C), order, "none/shield/1", "red/7/1", "red/8/1");
         var first = round.current().orElseThrow();
-        assertEquals(PLAYED, time.play(round, A, RED_TWO));
+        assertEquals(EFFECT_PENDING, time.play(round, A, RED_TWO));
         assertEquals(9, round.handSize(B.seatId()));
         assertEquals(8, round.handSize(C.seatId()));
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
-        assertEquals(first.number() + 1, round.current().orElseThrow().number());
+        assertEquals(first.number() + 3, round.current().orElseThrow().number());
         assertEquals(REJECTED, round.acceptPenalty(B.playerId(), first));
         time.finish(round);
         assertFalse(round.tick());

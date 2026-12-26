@@ -11,6 +11,7 @@ import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.ShieldUse;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.room.GameRoom.Member;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -128,40 +129,17 @@ public class FourSeatSpecialEffectsTest {
         assertEquals(GREEN, ordShield.piles().faceColor());
         t += 1_200L;
 
-        // 7) 逆时针轮到 D(椅3) 出绿 6 -> 轮到 C(椅2) 跳过/出牌略，先由 D 出绿 6、C 出护盾前让 A 施放闪电：
-        // 当前逆时针顺序：A(0) -> D(3) -> C(2) -> B(1) -> A(0)。
-        now += session.tabletop().turn().orElseThrow().transitionMillis();
-        assertTrue(session.tick());
+        // 7) 护盾展示后逆时针走 D -> C -> B -> A。C 保留护盾，主动摸牌，B 出绿 1。
+        finishEffect(session);
         play(session, D, "green/6/1");
         t = dispatch(session, tracker, playback, t + 1_000L);
-        play(session, C, "blue/1/1"); // C 无绿数字，检查实际合法牌：用护盾前先摸牌或让 B 推进
-        // 核实：若 C 无绿牌则自动摸牌跳过 C，直接到 B(椅1) 打绿 1 -> 回到 A(椅0)！
-        // 上一行 blue/1/1 不会被接受；按真实合法窗口推进到 A。
-        for (int step = 0; session.view(A).personal().flatMap(p -> p.decision()).isEmpty(); step++) {
-            assertTrue("No progress towards seat A", step < 32);
-            if (!session.view(null).table().orElseThrow().timer().hasDecision()) {
-                now += 3000;
-                assertTrue(session.tick());
-                t = dispatch(session, tracker, playback, t + 3000);
-                continue;
-            }
-            for (UUID u : List.of(D, C, B)) {
-                var dec = session.view(u).personal().flatMap(p -> p.decision());
-                if (dec.isPresent()) {
-                    var d = dec.get();
-                    var chosen = d.playable().stream()
-                            .filter(card -> !card.id().equals("none/shield/1"))
-                            .findFirst();
-                    if (chosen.isPresent()) {
-                        assertTrue(session.play(u, d.token(), List.of(chosen.get().id())).accepted());
-                    } else {
-                        assertTrue(session.act(u, d.token(), dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.DRAW).accepted());
-                    }
-                    t = dispatch(session, tracker, playback, t + 1_000L);
-                    break;
-                }
-            }
-        }
+        var cTurn = session.view(C).personal().orElseThrow().decision().orElseThrow();
+        assertFalse(cTurn.automatic());
+        assertFalse(session.play(C, cTurn.token(), List.of("blue/1/1")).accepted());
+        assertTrue(session.act(C, cTurn.token(), Action.DRAW).accepted());
+        t = dispatch(session, tracker, playback, t + 1_000L);
+        play(session, B, "green/1/1");
+        t = dispatch(session, tracker, playback, t + 1_000L);
 
         // 8) A(椅0) 施放闪电 -> 逆时针传给 D(椅3) 判定未中升至威力 3 -> D 出绿 7 传给 C(椅2) 判定命中 -> C 打护盾击盾不盖顶！
         play(session, A, "none/lightning/1");
@@ -175,19 +153,20 @@ public class FourSeatSpecialEffectsTest {
         var checkD = playback.scene(t + 950);
         assertFalse(checkD.lightningCheck().orElseThrow().hit());
         assertEquals(3, checkD.lightning().orElseThrow().power());
-        t += 1_500L;
+        t += 2_000L;
 
         // D 出绿 7 -> 雷球以威力 3 传给 C(椅2) 并命中双色判定环（GREEN == GREEN）。
-        now += session.tabletop().turn().orElseThrow().transitionMillis();
-        assertTrue(session.tick());
+        finishEffect(session);
         play(session, D, "green/7/1");
         receiveNext(session, tracker, playback, t);
         var checkC = playback.scene(t + 950);
         assertTrue("C 席应触发闪电命中双色判定环", checkC.lightningCheck().orElseThrow().hit());
         assertEquals(2, checkC.lightningCheck().orElseThrow().chair());
-        t += 1_500L;
+        t += 2_000L;
 
         // C 用护盾挡闪电 -> 600ms 击盾电弧 + 蓝白盾面，顶牌严格保持绿 7 不被护盾盖顶！
+        finishEffect(session);
+        assertEquals(10_000, session.view(C).table().orElseThrow().remainingMillis());
         play(session, C, "none/shield/1");
         receiveNext(session, tracker, playback, t);
         var blockScene = playback.scene(t + 550);
@@ -212,11 +191,17 @@ public class FourSeatSpecialEffectsTest {
         assertFalse("原桌重开应启动新一轮发牌", fresh.flights().isEmpty());
     }
 
+    private void finishEffect(ColorCardsSession session) {
+        assertEquals(2_000, session.tabletop().turn().orElseThrow().transitionMillis());
+        now += 1_999;
+        assertFalse(session.tick());
+        now++;
+        assertTrue(session.tick());
+    }
+
     private static void play(ColorCardsSession session, UUID actor, String cardId) {
-        var personal = session.view(actor).personal();
-        if (personal.isEmpty() || personal.get().decision().isEmpty()) return;
-        var tok = personal.get().decision().get().token();
-        session.play(actor, tok, List.of(cardId));
+        var tok = session.view(actor).personal().orElseThrow().decision().orElseThrow().token();
+        assertTrue(cardId, session.play(actor, tok, List.of(cardId)).accepted());
     }
 
     private static TabletopUpdate receiveNext(ColorCardsSession session, TabletopTracker tracker,

@@ -150,6 +150,9 @@ public class PersistenceAndSeatControlTest {
         assertTrue(restored.updatePresence(P1, Presence.SEATED));
         assertTrue(restored.resume(P1));
         assertFalse(restored.view(null).table().orElseThrow().paused());
+        assertEquals(2000, restored.publicTurn().orElseThrow().transitionMillis());
+        t[0] += 2000;
+        assertTrue(restored.tick());
         assertEquals(5_000L, restored.view(null).table().orElseThrow().remainingMillis());
         t[0] += 5_000L;
         assertTrue("Offline actor should timeout after 5s grace", restored.tick());
@@ -347,10 +350,11 @@ public class PersistenceAndSeatControlTest {
         var blockedTable = migratedBlocked.view(null).table().orElseThrow();
         assertTrue(blockedTable.paused());
         assertEquals(1, blockedTable.actingSeat());
-        assertFalse(blockedTable.timer().hasDecision());
+        assertTrue(blockedTable.timer().hasDecision());
         assertEquals("Seat 0 kept drawn card without extra draw", 8, migratedBlocked.view(null).seats().get(0).remaining());
-        assertEquals("Blocked seat 1 auto-drew once", 8, migratedBlocked.view(null).seats().get(1).remaining());
-        assertEquals(legacyKeepBlocked.stock().size() - 1, blockedTable.stockSize());
+        assertEquals(7, migratedBlocked.view(null).seats().get(1).remaining());
+        assertEquals(legacyKeepBlocked.stock().size(), blockedTable.stockSize());
+        assertEquals("auto_normal", migratedBlocked.exportSnapshot().openDecision().orElseThrow().timeoutKind());
         assertEquals(blockedBase.turnNumber() + 1, migratedBlocked.exportSnapshot().turnNumber());
 
         // 2. 场上有闪电且推进到席位 1 时命中：暂停在闪电响应窗口。
@@ -390,12 +394,18 @@ public class PersistenceAndSeatControlTest {
                 rawLegacyKeep.openDecision(), rawLegacyKeep.shuffleSeed(), hitRedSeed,
                 rawLegacyKeep.colorChoiceSeed(), rawLegacyKeep.stalemate(), rawLegacyKeep.winner());
 
-        var migratedLightning = ColorCardsGame.restore(legacyKeepLightning, () -> 700_000L);
+        var migratedLightning = ColorCardsGame.restore(legacyKeepLightning, () -> now);
+        assertEquals(2000, migratedLightning.publicTurn().orElseThrow().transitionMillis());
+        assertTrue(migratedLightning.view(null).table().orElseThrow().paused());
+        migratedLightning.updatePresence(P1, Presence.SEATED);
+        migratedLightning.updatePresence(P2, Presence.SEATED);
+        now += 2000;
+        assertTrue(migratedLightning.tick());
         var missingShield = swapHandCardWithStock(migratedLightning.exportSnapshot(), 1, "none/shield/1", "blue/9/1");
         assertEquals(SnapshotException.Reason.CORRUPTED,
                 assertThrows(SnapshotException.class, () -> ColorCardsGame.restore(missingShield)).reason());
         var lightningTable = migratedLightning.view(null).table().orElseThrow();
-        assertTrue(lightningTable.paused());
+        assertFalse(lightningTable.paused());
         assertTrue(lightningTable.lightningHit());
         assertEquals(1, lightningTable.actingSeat());
         assertEquals(10_000L, lightningTable.remainingMillis());
@@ -432,12 +442,17 @@ public class PersistenceAndSeatControlTest {
         var table = restoredBlocked.view(null).table().orElseThrow();
         assertTrue(table.paused());
         assertEquals(0, table.actingSeat());
-        assertFalse(table.timer().hasDecision());
-        assertEquals(8, restoredBlocked.view(null).seats().get(0).remaining());
-        assertEquals(blockedNormal.stock().size() - 1, table.stockSize());
+        assertTrue(table.timer().hasDecision());
+        assertEquals(7, restoredBlocked.view(null).seats().get(0).remaining());
+        assertEquals(blockedNormal.stock().size(), table.stockSize());
         ColorCardsSave afterBlocked = restoredBlocked.exportSnapshot();
         assertEquals("Second reload after blocked NORMAL migration must be idempotent",
                 afterBlocked, ColorCardsGame.restore(afterBlocked, () -> 850_000L).exportSnapshot());
+        restoredBlocked.updatePresence(P1, Presence.SEATED);
+        restoredBlocked.updatePresence(P2, Presence.SEATED);
+        assertTrue(restoredBlocked.tick());
+        assertEquals(8, restoredBlocked.view(null).seats().get(0).remaining());
+        assertEquals(blockedNormal.stock().size() - 1, restoredBlocked.exportSnapshot().stock().size());
     }
 
     @Test
@@ -456,16 +471,16 @@ public class PersistenceAndSeatControlTest {
 
         var tok = game.view(P1).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(game.play(P1, tok, List.of("red/reverse/1")).accepted());
-        now += 3_800L;
+        now += 2_800L;
         ColorCardsSave playableBonus = game.exportSnapshot();
         assertTrue(playableBonus.bonus());
         assertEquals("bonus", playableBonus.openDecision().orElseThrow().timeoutKind());
 
-        // 1. 有合法单牌的旧 BONUS 存档：保持奖励窗口与精确 6.2 秒剩余时间。
+        // 1. 有合法单牌的旧 BONUS 存档：保持奖励窗口与精确 7.2 秒剩余时间。
         var restoredPlayable = ColorCardsGame.restore(playableBonus, () -> 900_000L);
         assertTrue(restoredPlayable.view(null).table().orElseThrow().paused());
         assertEquals(0, restoredPlayable.view(null).table().orElseThrow().actingSeat());
-        assertEquals(6_200L, restoredPlayable.view(null).table().orElseThrow().remainingMillis());
+        assertEquals(7_200L, restoredPlayable.view(null).table().orElseThrow().remainingMillis());
         assertEquals(playableBonus, restoredPlayable.exportSnapshot());
         assertTrue(restoredPlayable.updatePresence(P1, Presence.SEATED));
         assertTrue(restoredPlayable.updatePresence(P2, Presence.SEATED));
@@ -473,20 +488,29 @@ public class PersistenceAndSeatControlTest {
         assertTrue(bonusDec.actions().contains(Action.PASS_BONUS));
         assertTrue(bonusDec.actions().contains(Action.PLAY));
 
-        // 2. 无合法单牌的旧 BONUS 存档：自动放弃且不摸牌，推进到席位 1 并保持暂停态与满额 30 秒。
+        // 无合法单牌的旧 BONUS 存档保留已走过的 2.8 秒，恢复后再走 0.2 秒自动放弃。
         ColorCardsSave unplayableBonus = swapHandCardWithStock(playableBonus, 0, "red/1/1", "green/8/1");
-        var restoredUnplayable = ColorCardsGame.restore(unplayableBonus, () -> 900_000L);
+        var restoredUnplayable = ColorCardsGame.restore(unplayableBonus, () -> now);
         var table = restoredUnplayable.view(null).table().orElseThrow();
         assertTrue(table.paused());
-        assertEquals(1, table.actingSeat());
-        assertEquals(30_000L, table.remainingMillis());
+        assertEquals(0, table.actingSeat());
+        assertEquals(7_200L, table.remainingMillis());
         assertEquals("Unplayable bonus must auto-pass without drawing",
                 6, restoredUnplayable.view(null).seats().get(0).remaining());
         assertEquals(unplayableBonus.stock().size(), table.stockSize());
         ColorCardsSave exported = restoredUnplayable.exportSnapshot();
-        assertFalse(exported.bonus());
+        assertTrue(exported.bonus());
         assertEquals("Second reload after unplayable BONUS migration must be idempotent",
                 exported, ColorCardsGame.restore(exported, () -> 950_000L).exportSnapshot());
+        restoredUnplayable.updatePresence(P1, Presence.SEATED);
+        restoredUnplayable.updatePresence(P2, Presence.SEATED);
+        now += 199;
+        assertFalse(restoredUnplayable.tick());
+        now++;
+        assertTrue(restoredUnplayable.tick());
+        assertEquals(1, restoredUnplayable.exportSnapshot().actingSeat());
+        assertFalse(restoredUnplayable.exportSnapshot().bonus());
+        assertEquals(unplayableBonus.stock().size(), restoredUnplayable.exportSnapshot().stock().size());
     }
 
     @Test

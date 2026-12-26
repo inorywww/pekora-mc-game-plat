@@ -13,6 +13,16 @@ import java.util.Set;
 public record DoudizhuView(DoudizhuBoard board, int self, List<PokerCard> hand, Set<Action> actions,
                            long window, long revision, boolean canResume, boolean canYield,
                            boolean canClear, List<Integer> replacements, Optional<Result> result) {
+    /** 仅本席能结合自己的授权动作与公开行动席识别自动等待，不另发自动标记。 */
+    public boolean automaticPass() {
+        if (self < 0 || window <= 0 || hand.isEmpty() || actions.size() != 1 || !actions.contains(Action.PASS) || board.paused()
+                || board.seconds() <= 0 || !"FOLLOW".equals(board.phase())) return false;
+        for (var seat : board.seats()) {
+            if (seat.id() == self) return seat.acting() && "SEATED".equals(seat.presence());
+        }
+        return false;
+    }
+
     /** 只有最终结算的本人视图携带明细。公共倍数、炸弹总数和个人加倍已在公开桌面。 */
     public record Result(Map<Integer, Integer> points, int bid, boolean rocket, Settlement.Spring spring) {
         public Result {

@@ -174,8 +174,8 @@ public class ColorCardsGameTest {
         assertTrue(game.play(A, decision(game, A).token(), List.of("red/5/1")).accepted());
         assertTrue(game.play(B, decision(game, B).token(), List.of("red/8/1")).accepted());
         assertTrue(game.play(A, decision(game, A).token(), List.of("red/0/2")).announceOne());
-        assertTrue(game.view(B).personal().orElseThrow().decision().isEmpty());
-        now += game.publicTurn().orElseThrow().transitionMillis();
+        assertTrue(decision(game, B).automatic());
+        now += 3000;
         assertTrue(game.tick());
         var last = decision(game, A).token();
         assertTrue(game.play(A, last, List.of("red/6/1")).accepted());
@@ -218,25 +218,31 @@ public class ColorCardsGameTest {
         // B 有红 8，组合以绿 6 盖顶才会断色。A 第二个摸到绿 6，下一轮才可打出。
         var game = start("green/6/2", "blue/7/1");
         var play = game.playWithEvents(A, decision(game, A).token(), List.of("red/6/1", "green/6/2"));
-        assertEquals(List.of(new Played(2, RED, CardKind.NUMBER, 6), new Played(2, GREEN, CardKind.NUMBER, 6),
-                new Drew(0, 1)), play.action().events());
-        verifyNextDraws(game, 2530);
+        assertEquals(List.of(new Played(2, RED, CardKind.NUMBER, 6), new Played(2, GREEN, CardKind.NUMBER, 6)),
+                play.action().events());
+        verifyNextDraws(game);
 
         var wild = start("none/wild/1", "blue/7/1");
         wild.play(A, decision(wild, A).token(), List.of("none/wild/1"));
         var choice = wild.chooseColorWithEvents(A, decision(wild, A).token(), GREEN);
-        assertEquals(List.of(new CardEffect.ColorChosen(2, GREEN), new Drew(0, 1)), choice.action().events());
-        verifyNextDraws(wild, 2550);
+        assertEquals(List.of(new CardEffect.ColorChosen(2, GREEN)), choice.action().events());
+        verifyNextDraws(wild);
     }
 
-    private void verifyNextDraws(ColorCardsGame game, long first) {
-        now += first;
-        assertEquals(List.of(new Drew(2, 1)), game.tickWithEvents().action().events());
-        now += game.publicTurn().orElseThrow().transitionMillis();
-        assertEquals(List.of(new Drew(0, 1)), game.tickWithEvents().action().events());
-        now += game.publicTurn().orElseThrow().transitionMillis();
-        assertTrue(game.tick());
-        assertTrue(game.view(A).personal().orElseThrow().decision().isPresent());
+    private void verifyNextDraws(ColorCardsGame game) {
+        for (var actor : List.of(B, A, B)) {
+            var decision = decision(game, actor);
+            assertTrue(decision.automatic());
+            assertEquals(Set.of(DRAW), decision.actions());
+            assertEquals(30000, game.view(WATCHER).table().orElseThrow().remainingMillis());
+            now += 2999;
+            assertFalse(game.tick());
+            now++;
+            assertFalse(game.act(actor, decision.token(), DRAW).accepted());
+            assertEquals(List.of(new Drew(decision.token().seat(), 1)), game.tickWithEvents().action().events());
+            assertFalse(game.tick());
+        }
+        assertFalse(decision(game, A).automatic());
     }
 
     @Test
@@ -310,6 +316,8 @@ public class ColorCardsGameTest {
     public void departurePauseAndTimeoutInvalidatePrivateOptions() {
         var game = start("none/lightning/1", "none/shield/1");
         game.play(A, decision(game, A).token(), List.of("none/lightning/1"));
+        now += 2000;
+        assertTrue(game.tick());
         assertEquals(Set.of(PLAY, ACCEPT_LIGHTNING), decision(game, B).actions());
         game.updatePresence(B, Presence.OFFLINE);
         assertTrue(game.view(B).personal().isEmpty());

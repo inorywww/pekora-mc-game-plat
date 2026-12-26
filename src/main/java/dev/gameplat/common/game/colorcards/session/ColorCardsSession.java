@@ -275,7 +275,7 @@ public final class ColorCardsSession implements SeatSession {
     private boolean finishPresenceChange(boolean changed) {
         if (!changed) return false;
         manageRevision++;
-        // 恢复旧无解惩罚可能连续自动摸牌直至僵局。用恢复后的快照同步，不重播旧动作。
+        // 恢复后从当前窗口的剩余时间继续，只同步快照，不重播旧动作。
         checkSettled();
         onDirty.run();
         return true;

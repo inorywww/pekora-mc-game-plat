@@ -26,7 +26,7 @@ public class OpeningEffectTest {
     public void skipConsumesOnlyFirstSeatAcrossEmptyChairs() {
         var round = time.scripted(List.of(C, A), List.of("red/1/1", "red/2/1"), "red/skip/1", List.of());
         assertEquals(A.seatId(), round.turn().seat());
-        assertEquals(2250, round.remainingMillis());
+        assertEquals(2000, round.remainingMillis());
         time.finish(round);
         assertEquals(2, round.turn().number());
         assertEquals(C.seatId(), round.current().orElseThrow().seat());

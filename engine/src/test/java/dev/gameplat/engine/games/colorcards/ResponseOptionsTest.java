@@ -56,13 +56,13 @@ public class ResponseOptionsTest {
     }
 
     @Test
-    public void twoUndefendedPenaltiesOpenOnlyTheNextNormalTurn() {
+    public void twoUndefendedPenaltiesHaveSeparateDeadlinesBeforeNextNormalTurn() {
         var round = timed(time, List.of(A, B), List.of(BOLT, TWO),
                 "red/9/1", List.of(GREEN, RED), "blue/7/1", "green/7/1", "yellow/7/1");
         assertEquals(PLAYED, time.play(round, A, BOLT));
         var before = round.current().orElseThrow();
-        assertEquals(PLAYED, time.play(round, B, TWO));
-        assertEquals(before.number() + 1, round.current().orElseThrow().number());
+        assertEquals(EFFECT_PENDING, time.play(round, B, TWO));
+        assertEquals(before.number() + 3, round.current().orElseThrow().number());
         assertEquals(30_000L, round.remainingMillis());
         assertEquals(0, round.lightningPower());
         assertEquals(11, round.handSize(A.seatId()));

@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.screen;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.hand.HandArea;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
@@ -18,7 +19,7 @@ import java.util.Set;
  */
 public final class ColorCardsUiLayout {
     public enum ButtonKind {
-        CONFIRM_PLAY, DRAW, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
+        CONFIRM_PLAY, DRAW, PASS_EMPTY, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
         CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
         YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE
     }
@@ -51,24 +52,27 @@ public final class ColorCardsUiLayout {
     /** 生成当前决策窗口下的底部操作栏按钮，居中排布在手牌栏上方。 */
     public static List<Button> actionButtons(int screenWidth, int handBaseY, ColorCardsSnapshot snapshot,
                                              HandSelection.Preview preview) {
-        if (snapshot.personal().isEmpty() || snapshot.table().isEmpty()) return List.of();
+        if (snapshot.personal().isEmpty() || snapshot.table().isEmpty() || snapshot.table().get().paused()) return List.of();
         var decisionOpt = snapshot.personal().get().decision();
         if (decisionOpt.isEmpty()) return List.of();
         Decision decision = decisionOpt.get();
         Set<Action> actions = decision.actions();
         int barY = actionBarY(handBaseY);
 
-        // 无解时服务端直接推进。所有可操作窗口都保持左侧次要动作、右侧确认。
-        if (actions.contains(Action.CHOOSE_COLOR) || !actions.contains(Action.PLAY)
-                || decision.playable().isEmpty()) return List.of();
+        boolean automatic = CardInputMode.automatic(snapshot);
+        if (!automatic && (!actions.contains(Action.PLAY) || decision.playable().isEmpty())) return List.of();
         ButtonKind left;
         if (actions.contains(Action.ACCEPT_LIGHTNING)) left = ButtonKind.ACCEPT_LIGHTNING;
         else if (actions.contains(Action.ACCEPT_PENALTY)) left = ButtonKind.ACCEPT_PENALTY;
         else if (actions.contains(Action.PASS_BONUS)) left = ButtonKind.PASS_BONUS;
+        else if (actions.contains(Action.PASS_EMPTY)) left = ButtonKind.PASS_EMPTY;
         else left = ButtonKind.DRAW;
         int width = left == ButtonKind.ACCEPT_LIGHTNING || left == ButtonKind.ACCEPT_PENALTY ? RESPONSE_WIDTH : 78;
-        if (!preview.selected().isEmpty()) left = ButtonKind.CLEAR_SELECTION;
         boolean ready = !ClientColorCards.alreadySubmitted(snapshot);
+        if (automatic) {
+            return List.of(new Button(left, (screenWidth - width) / 2, barY, width, BUTTON_HEIGHT, ready));
+        }
+        if (!preview.selected().isEmpty()) left = ButtonKind.CLEAR_SELECTION;
         int x = Math.max(8, (screenWidth - 2 * width - ACTION_GAP) / 2);
         return List.of(new Button(left, x, barY, width, BUTTON_HEIGHT,
                         ready && (left != ButtonKind.DRAW || actions.contains(Action.DRAW))),

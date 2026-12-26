@@ -9,6 +9,7 @@ import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import java.util.UUID;
 
 import static dev.gameplat.common.world.table.TableMatchStorage.KEY_MATCH_SNAPSHOT;
 import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.ACCEPT_PENALTY;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.DRAW;
 import static org.junit.Assert.*;
 
 public class PreparationPersistenceTest {
@@ -27,10 +29,14 @@ public class PreparationPersistenceTest {
     private long now;
 
     private ColorCardsSession start(String top) {
+        return start(top, true);
+    }
+
+    private ColorCardsSession start(String top, boolean withShield) {
         // 故意从第二个逻辑席位 B 发牌，读档不能用列表首席替代先手。
         var ids = new ArrayList<String>();
         for (int n = 0; n < 7; n++) {
-            ids.add(n == 0 ? "none/shield/1" : "blue/" + n + "/1");
+            ids.add(withShield && n == 0 ? "none/shield/1" : "blue/" + n + "/1");
             ids.add("red/" + n + "/1");
         }
         ids.add(top);
@@ -129,7 +135,9 @@ public class PreparationPersistenceTest {
         assertTrue(restored.tick());
         assertFalse(restored.tick());
         assertEquals(3, restored.view(null).table().orElseThrow().actingSeat());
-        now += 2250;
+        now += 1_999;
+        assertFalse(restored.tick());
+        now++;
         assertTrue(restored.tick());
         assertEquals(8, restored.view(null).table().orElseThrow().actingSeat());
         assertEquals(30000, restored.view(null).table().orElseThrow().remainingMillis());
@@ -202,7 +210,7 @@ public class PreparationPersistenceTest {
         assertTrue(session.act(B, token, ACCEPT_PENALTY).accepted());
         var paid = session.exportSave();
         assertEquals(9, paid.seats().get(1).hand().size());
-        assertEquals(2350, paid.openDecision().orElseThrow().durationMillis());
+        assertEquals(2_000, paid.openDecision().orElseThrow().durationMillis());
         now += 200;
         session.updatePresence(B, Presence.OFFLINE);
         now += 300;
@@ -220,7 +228,7 @@ public class PreparationPersistenceTest {
         assertTrue(restored.view(B).personal().isEmpty());
         assertFalse(restored.act(B, token, ACCEPT_PENALTY).accepted());
         assertTrue(restored.view(other).personal().orElseThrow().decision().isEmpty());
-        now += 1849;
+        now += 1_499;
         assertFalse(restored.tick());
         now++;
         assertTrue(restored.tick());
@@ -229,6 +237,84 @@ public class PreparationPersistenceTest {
         assertEquals(paid.stock(), restored.exportSave().stock());
         assertEquals(9, restored.view(other).personal().orElseThrow().hand().size());
         assertTrue(restored.drainFrame().actions().isEmpty());
+    }
+
+    @Test
+    public void pendingDrawAcrossTheDeadlineNeverRestartsOrConsumesTwoCards() {
+        for (long spent : List.of(2_999L, 3_000L, 3_999L)) {
+            var game = start("red/9/1", false);
+            now += 2_000;
+            assertTrue(game.tick());
+            var before = game.exportSave();
+            var old = game.view(B).personal().orElseThrow().decision().orElseThrow();
+            assertEquals("auto_normal", before.openDecision().orElseThrow().timeoutKind());
+            assertTrue(old.automatic());
+            now += spent;
+            var restored = load(save(game)).activeSession().orElseThrow();
+            now += 60_000;
+            assertFalse(restored.tick());
+            assertEquals(spent, restored.exportSave().openDecision().orElseThrow().elapsedMillis());
+            restored.updatePresence(A, Presence.SEATED);
+            restored.updatePresence(B, Presence.SEATED);
+            assertFalse(restored.act(B, old.token(), DRAW).accepted());
+            assertEquals(before.seats(), restored.exportSave().seats());
+            assertEquals(before.stock(), restored.exportSave().stock());
+            assertEquals(30_000 - spent, restored.view(A).table().orElseThrow().remainingMillis());
+            var pending = restored.view(B).personal().orElseThrow().decision();
+            if (spent < 3_000) {
+                assertTrue(pending.orElseThrow().automatic());
+                assertFalse(restored.tick());
+                now++;
+                assertFalse(restored.act(B, pending.get().token(), DRAW).accepted());
+            } else {
+                assertTrue(pending.isEmpty());
+            }
+            assertTrue(restored.tick());
+            assertFalse(restored.tick());
+            var after = restored.exportSave();
+            assertEquals(before.stock().subList(1, before.stock().size()), after.stock());
+            assertEquals(8, after.seats().get(1).hand().size());
+            assertEquals(8, after.actingSeat());
+            assertEquals(after, load(save(restored)).activeSession().orElseThrow().exportSave());
+        }
+    }
+
+    @Test
+    public void legacyResolvedDrawsKeepTheOriginalDisplayAndNeverDrawAgain() {
+        for (int duration : List.of(2_150, 2_350, 2_550)) {
+            boolean single = duration == 2_150;
+            var game = start(single ? "red/9/1" : "red/draw_two/1", duration == 2_350);
+            now += 2_000;
+            assertTrue(game.tick());
+            var root = save(game);
+            var match = root.getCompound(KEY_MATCH_SNAPSHOT);
+            // 旧版已把一张普通摸牌或两张罚摸牌移入手牌，只余 after_turn 展示。
+            var stock = match.getList("Stock", Tag.TAG_STRING);
+            var hand = match.getList("Seats", Tag.TAG_COMPOUND).getCompound(1).getList("Hand", Tag.TAG_STRING);
+            for (int i = 0; i < (single ? 1 : 2); i++) hand.add(stock.remove(0));
+            match.putInt("PenaltyAmount", 0);
+            var window = match.getCompound("OpenDecision");
+            window.putString("Timeout", "after_turn");
+            window.putLong("DurationMs", duration);
+            window.putLong("LimitMs", duration);
+            window.putLong("ElapsedMs", 500);
+            var restored = load(root).activeSession().orElseThrow();
+            var paid = restored.exportSave();
+            assertEquals(single ? 8 : 9, paid.seats().get(1).hand().size());
+            restored.updatePresence(A, Presence.SEATED);
+            restored.updatePresence(B, Presence.SEATED);
+            now += duration - 501;
+            assertFalse(restored.tick());
+            now++;
+            assertTrue(restored.tick());
+            assertFalse(restored.tick());
+            assertTrue(restored.drainFrame().actions().isEmpty());
+            var after = restored.exportSave();
+            assertEquals(paid.seats(), after.seats());
+            assertEquals(paid.stock(), after.stock());
+            assertEquals(8, after.actingSeat());
+            assertEquals(30_000, restored.view(A).table().orElseThrow().remainingMillis());
+        }
     }
 
     @Test

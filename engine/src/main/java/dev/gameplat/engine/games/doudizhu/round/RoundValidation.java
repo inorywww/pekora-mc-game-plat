@@ -144,8 +144,11 @@ final class RoundValidation {
             var move = turn.moves().get(turn.leader());
             require(move != null && move.cards().equals(turn.targetCards()) && target.kind() != PlayKind.ROCKET,
                     "target cards");
-            boolean canFollow = PlayRules.canFollow(saved.hands().get(turn.actor()), target);
-            require(canFollow == (saved.phase() != Phase.AUTO_PASS), "response availability");
+            // 出牌展示先于跟牌窗口，两种手牌都可能停在此处。只在窗口中核对可选操作。
+            if (saved.phase() == Phase.FOLLOW || saved.phase() == Phase.AUTO_PASS) {
+                boolean canFollow = PlayRules.canFollow(saved.hands().get(turn.actor()), target);
+                require(canFollow == (saved.phase() == Phase.FOLLOW), "response availability");
+            }
         }
         require(switch (saved.phase()) {
             case LEAD -> !hasTarget && (pass || rocket);
@@ -203,12 +206,15 @@ final class RoundValidation {
             case SHOW_BID -> RoundTiming.bidMillis(saved.bids().get(saved.bids().size() - 1).action());
             case REDEAL -> RoundTiming.REDEAL_MS;
             case REVEAL -> RoundTiming.REVEAL_MS;
-            case AUTO_PASS -> RoundTiming.AUTO_PASS_MS;
+            // 允许读入原来的 4 秒自动窗口。校验通过后再把余量限制到新时限。
+            case AUTO_PASS -> 4_000;
             case LANDLORD -> RoundTiming.LANDLORD_MS;
             case PLAY_PAUSE -> {
                 var last = saved.turn().orElseThrow().lastMove().orElseThrow();
                 if (last.cards().isEmpty()) yield RoundTiming.PASS_MS;
-                yield RoundTiming.playMillis(PlayRules.classify(last.cards()).orElseThrow().kind());
+                var kind = PlayRules.classify(last.cards()).orElseThrow().kind();
+                // 旧局王炸展示为 2.5 秒。保留存档剩余时间，新局照常只开 2 秒。
+                yield kind == PlayKind.ROCKET ? 2_500 : RoundTiming.playMillis(kind);
             }
             case SETTLED -> 0;
         };

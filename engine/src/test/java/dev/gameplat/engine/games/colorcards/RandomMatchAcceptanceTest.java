@@ -174,9 +174,9 @@ public class RandomMatchAcceptanceTest {
 
     private static void finishTransitions(ColorCardsRound round, long[] clock) {
         int steps = 0;
-        while (round.transitioning()) {
+        while (round.transitioning() || round.automatic()) {
             assertTrue(++steps <= 256);
-            assertTrue(round.current().isEmpty());
+            assertEquals(round.automatic(), round.current().isPresent());
             clock[0] += round.remainingMillis();
             assertTrue(round.tick());
             round.verifyOwnership();
@@ -343,6 +343,7 @@ public class RandomMatchAcceptanceTest {
             case DRAW -> round.draw(actor, window);
             case KEEP -> round.keep(actor, window);
             case PASS_BONUS -> round.passBonus(actor, window);
+            case PASS_EMPTY -> round.passEmpty(actor, window);
             case CHOOSE_COLOR -> round.chooseColor(actor, window, choice.color());
             case ACCEPT_LIGHTNING -> round.acceptLightning(actor, window);
             case ACCEPT_PENALTY -> round.acceptPenalty(actor, window);

@@ -32,8 +32,8 @@ public record DefensePreview(DrawPenalty before, Effect effect, DrawPenalty afte
                 && penalty.canAdd(CardKind.WILD_DRAW_FOUR)) {
             return Optional.of(new DefensePreview(penalty, Effect.STACK, penalty.add(CardKind.WILD_DRAW_FOUR)));
         }
-        if (!penalty.active() || !decision.actions().contains(Action.ACCEPT_PENALTY)
-                || decision.playable().isEmpty()) return Optional.empty();
+        // 唯一的「接受」按钮不带张数，无可用反制牌时也要在上方显示原始罚摸量。
+        if (!penalty.active() || !decision.actions().contains(Action.ACCEPT_PENALTY)) return Optional.empty();
         var card = selection.finalCard().filter(decision.playable()::contains).orElse(null);
         if (selection.outcome().winning() || card == null || !penalty.canRespond(card, table.colors().current())) {
             return Optional.of(new DefensePreview(penalty, Effect.SELECT, penalty));

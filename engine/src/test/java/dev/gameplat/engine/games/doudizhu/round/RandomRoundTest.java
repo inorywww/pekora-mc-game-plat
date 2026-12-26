@@ -87,10 +87,6 @@ public class RandomRoundTest {
                 assertTrue(round.remainingMillis() > 0);
                 if (!phase.isDecision()) {
                     for (int seat : ORDER) assertTrue(round.actions(seat).isEmpty());
-                    if (phase == Phase.AUTO_PASS) {
-                        int next = SEATS.next(round.lastMove().orElseThrow().seat());
-                        assertFalse(PlayRules.canFollow(round.hand(next), round.target().orElseThrow()));
-                    }
                     if (phase == Phase.FINISH) {
                         var frozen = round.settlement().orElseThrow();
                         round.advance(round.remainingMillis());
@@ -103,6 +99,17 @@ public class RandomRoundTest {
                 }
                 int seat = actingSeat(round);
                 if (probe) rejectIllegalRequests(round, seat);
+                if (phase == Phase.AUTO_PASS) {
+                    assertEquals(SEATS.next(round.lastMove().orElseThrow().seat()), seat);
+                    assertFalse(PlayRules.canFollow(round.hand(seat), round.target().orElseThrow()));
+                    assertEquals(3_000, round.remainingMillis());
+                    assertEquals(Phase.FOLLOW, round.publicPhase());
+                    assertEquals(40_000, round.publicRemainingMillis());
+                    // 统计局照常等到期，额外的同种子对照局提前点「不要」，两条路径应产生相同结果。
+                    if (probe) round.advance(round.remainingMillis());
+                    else assertTrue(round.act(seat, round.window(), Action.PASS));
+                    continue;
+                }
                 boolean cardTurn = phase == Phase.LEAD || phase == Phase.FOLLOW;
                 int before = round.played().size();
                 if (strategy.expires(seed, random)) {
@@ -126,7 +133,7 @@ public class RandomRoundTest {
                     assertTrue(round.act(seat, round.window(), choice));
                 }
                 if (cardTurn) {
-                    // 只计领出与有解跟牌的决策窗口。无解自动过牌属于展示，不计入回合。
+                    // 沿用原统计口径，只计领出与有解跟牌。
                     turns++;
                     var played = round.played();
                     if (played.size() > before) {
@@ -165,6 +172,7 @@ public class RandomRoundTest {
             case DOUBLE -> Set.of(Action.DOUBLE, Action.DECLINE_DOUBLE);
             case LEAD -> Set.of(Action.PLAY);
             case FOLLOW -> Set.of(Action.PLAY, Action.PASS);
+            case AUTO_PASS -> Set.of(Action.PASS);
             default -> throw new AssertionError(round.phase());
         };
         int actor = -1;

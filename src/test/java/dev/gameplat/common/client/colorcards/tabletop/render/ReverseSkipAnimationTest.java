@@ -12,6 +12,7 @@ import dev.gameplat.engine.games.colorcards.event.CardEffect.Reversed;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.ShieldUse;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.Shielded;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.Skipped;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.TurnPassed;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Played;
@@ -31,6 +32,57 @@ import static org.junit.Assert.*;
 public class ReverseSkipAnimationTest {
     private static final UUID TABLE_ID = new UUID(52, 22);
     private static final UUID ROUND_ID = new UUID(52, 220);
+
+    @Test
+    public void earlyDeclineCancelsBothQueuedAndVisibleBonusLabels() {
+        for (long at : List.of(400L, 1250L)) {
+            var playback = new TabletopPlayback();
+            var after = twoPlayer(6, 7, false, 2, RED, REVERSE, -1);
+            playback.receive(twoPlayer(7, 7, true, 1, RED, NUMBER, 5), List.of(), 0);
+            playback.receive(after, List.of(new PublicAction(List.of(
+                    new Played(20, RED, REVERSE, -1), new Reversed(20, 10, false, false),
+                    new BonusGranted(20)))), 0);
+            assertEquals(at > 800, playback.scene(at - 1).bonusNotice().isPresent());
+            playback.receive(after, List.of(new PublicAction(List.of(new TurnPassed(20, true)))), at);
+            assertEquals(at < 800, playback.scene(at).reverseEffect().isPresent());
+            assertTrue(playback.scene(at).bonusNotice().isEmpty());
+            assertTrue(playback.scene(at + 999).bonusNotice().isEmpty());
+            assertEquals(1, playback.notices(at + 999).size());
+            assertTrue(playback.notices(at + 1000).isEmpty());
+        }
+    }
+
+    @Test
+    public void sameBatchDeclineKeepsTheFlipButNeverShowsTheDeclinedBonus() {
+        var playback = new TabletopPlayback();
+        playback.receive(twoPlayer(7, 7, true, 1, RED, NUMBER, 5), List.of(), 0);
+        playback.receive(twoPlayer(6, 7, false, 2, RED, REVERSE, -1), List.of(
+                new PublicAction(List.of(new Played(20, RED, REVERSE, -1),
+                        new Reversed(20, 10, false, false), new BonusGranted(20))),
+                new PublicAction(List.of(new TurnPassed(20, true)))), 0);
+        assertTrue(playback.scene(550).reverseEffect().isPresent());
+        assertTrue(playback.scene(800).bonusNotice().isEmpty());
+        assertEquals(1, playback.notices(999).size());
+        assertTrue(playback.notices(1000).isEmpty());
+        assertTrue(playback.scene(1250).bonusNotice().isEmpty());
+    }
+
+    @Test
+    public void sameBatchDeclineDoesNotCancelANewBonusForTheSameSeat() {
+        var playback = new TabletopPlayback();
+        playback.receive(twoPlayer(7, 7, true, 1, RED, NUMBER, 5), List.of(), 0);
+        playback.receive(twoPlayer(5, 6, true, 4, RED, REVERSE, -1), List.of(
+                new PublicAction(List.of(new Played(20, RED, REVERSE, -1),
+                        new Reversed(20, 10, false, false), new BonusGranted(20))),
+                new PublicAction(List.of(new TurnPassed(20, true))),
+                new PublicAction(List.of(new Played(10, RED, NUMBER, 3))),
+                new PublicAction(List.of(new Played(20, RED, REVERSE, -1),
+                        new Reversed(20, 10, true, false), new BonusGranted(20)))), 0);
+        // 放弃不额外占用 400 ms，随后对家出牌，原席再次反转并获得新奖励。
+        assertTrue(playback.scene(800).bonusNotice().isEmpty());
+        assertTrue(playback.scene(1650).reverseEffect().orElseThrow().clockwise());
+        assertEquals(0, playback.scene(1900).bonusNotice().orElseThrow().chair());
+    }
 
     @Test
     public void activeReverseFlipsIn500msAndTwoPlayerBonusShowsInterruptibleNotice() {

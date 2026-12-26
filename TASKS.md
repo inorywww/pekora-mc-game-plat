@@ -2,33 +2,21 @@
 
 ## 当前步骤与交接
 
-**当前分支**　`feature/doudizhu`。第五次双机试玩已关闭。用户授权审查通过后提交并推送本分支、交付最新 JAR。保持面板服不变。
+**当前分支**　`feature/doudizhu`，本轮基线 `5f98cba`。本次推送范围包含[斗地主合成配方、解锁文件和测试](docs/games/doudizhu/stage8.md#斗地主牌桌生存合成)、两款游戏计时改动、联调驱动和计划文档。共享候选仍为 `f4212d0cbaa0`，不含计时专项。未合入 `main`。
 
-## 阶段 8 · 斗地主
+**本次范围**　2026-12-26 按用户要求重排为三组，审查、验证后提交并推送当前改动，核对远端后仅开发第一组 W-01～08。第一组新增实现不在本次推送内。未授权合并、发布或操作面板服。
 
-**当前步骤**　[8-R 专项](docs/games/doudizhu/feedback.md) 4/4 组、12/12 项和[第四次反馈](docs/games/doudizhu/stage8.md#第四次试玩反馈调整) 2/2 已通过自动验证。[第五次试玩](docs/games/doudizhu/stage8.md#第五次双机试玩)三人开局，未确认结算。Mac 端三个进程已退出，全部维度已保存。[推送前审查](docs/games/doudizhu/stage8.md#第五次试玩后审查与交付)修复王炸译文及四色牌收起后的计时条。定向 94 项、干净构建 932 项与 JAR 校验通过。交付版 `75239c172cec`，原 8.4.2 和修复后实机体验待复验。
+## 四色牌转盘专项
 
-| 优化组 | 范围 | 对应反馈 | 已通过 |
-| --- | --- | --- | ---: |
-| [G1](docs/games/doudizhu/feedback.md#第一组-输入与离座) | 两款游戏 Esc 与恢复、斗地主管理入口 | 8-R.8、8-R.5 | 3/3 |
-| [G2](docs/games/doudizhu/feedback.md#第二组-时限与亮底) | 操作时限、过渡、存档、亮底 | 8-R.6、8-R.3 | 3/3 |
-| [G3](docs/games/doudizhu/feedback.md#第三组-房间与圆环) | 房间三席、圆环、去掉常驻标牌 | 8-R.2、8-R.1、8-R.7 | 3/3 |
-| [G4](docs/games/doudizhu/feedback.md#第四组-中央出牌与整体验证) | 中央出牌、移除重复目标、整体验证 | 8-R.4、全组联动 | 3/3 |
+**续接点**　[玩法 7/7、动画 2/2 已确认](docs/games/color_cards/decisions.md#转盘与汽水)。[三组开发计划](docs/games/color_cards/plans/wheel.md)尚未开始，验收 0/22 项。现有可玩版仍有护盾。确认本轮推送后，从[第一组 W-01](docs/games/color_cards/plans/wheel.md#第一组--规则与存档)留存两版旧局测试样例开始。新旧两种牌组都可能有 124 张，必须按存档版本区分。第三组统一安排综合回归、独立服联调和实际试玩，最终反馈单独记在 W-22。
 
-**原计划**　[设计](docs/games/doudizhu/README.md) 6/6、35/35 已确认。开发 5/6 组、24/25 项通过，已进行五次试玩。[8.4.2](docs/games/doudizhu/plan.md#第六组-表现战绩与交付)仍待人工复验，8.3、8.4 和阶段 8 暂不勾选。
+## 阶段 9 内置 AI 与车万女仆
 
-| 组 | 验收范围 | 子项通过 | 试玩 |
-| --- | --- | ---: | --- |
-| [一](docs/games/doudizhu/plan.md#第一组-专属桌与扑克基础) | 游戏注册、专属桌、四选三、基础扑克 | 3/3 | 自动通过 |
-| [二](docs/games/doudizhu/plan.md#第二组-牌型与比较) | 牌型识别、大小比较、合法跟牌 | 3/3 | 自动通过 |
-| [三](docs/games/doudizhu/plan.md#第三组-纯规则整局) | 叫抢、整局、计分、随机模拟 | 4/4 | 自动通过 |
-| [四](docs/games/doudizhu/plan.md#第四组-三人联机可玩) | 三端启动、存档、隐私、基础界面与重开 | 6/6 | 已试玩，时限待复验 |
-| [五](docs/games/doudizhu/plan.md#第五组-正式交互与美术) | 正式桌牌、拖选、圆环、手牌 | 4/4 | 已试玩，手牌修复待复验 |
-| [六](docs/games/doudizhu/plan.md#第六组-表现战绩与交付) | 动效、音效、战绩、双桌回归、交付 | 4/5 | 自动通过，待双机集中复验 |
+**续接点**　[9-A～9-E](DISCUSSIONS.md#阶段-9-内置-ai-与车万女仆)设计 5/5 组已确认。[六组开发计划](docs/common/ai_plan.md)尚未开始，验收 0/26 项。收到开发指令后从[第一组](docs/common/ai_plan.md#第一组--公共控制与计时) 9.1.1 区分席位身份、操作者与世界实体，先保住全真人局和旧存档。第一组确定接口，第二组可并行做两款策略，第三组安排首次单人试玩。
 
-**第三次试玩现场**　Mac 独立服与 TableA、Windows TableB 和 TableC 使用同版开发工程。保留原桌 (8,−60,8)，新桌 (8,−60,16) 有两次开局、一笔结算记录。Mac 本轮实例已关闭并保存。后续先核对原局状态，避免覆盖存局。
+**计时专项**　[四组 7/8 项](DEVELOPMENT_PLAN.md#两款游戏计时专项)通过，T4.2 仅待玩家体验节奏反馈。[推送前干净构建与 974 项测试、此前三端和双端联调](docs/common/verification.md#两款游戏计时专项)均通过。复验用 `./scripts/gradle17 --offline clean build --continue`，联机见[隔离联调步骤](docs/common/development.md#两款游戏的自动操作联调)。各端须使用同一份新 JAR。
 
-**验收续接**　[第四次双机试玩](docs/games/doudizhu/stage8.md#第四次双机试玩)和[第五次双机试玩](docs/games/doudizhu/stage8.md#第五次双机试玩)的世界分别保留在 `run/trio/manual-8r-bcfb2e030600`、`run/trio/manual-8r-74fdeb790d61` 的 `server17/world`。不要覆盖。下次按[集中复验](docs/games/doudizhu/feedback.md#集中复验)核对版本、存局和战绩。
+**上阶段归档**　[斗地主六组计划](docs/games/doudizhu/plan.md#开发与验收) 25/25 项通过。历次试玩、存档位置和验证范围见[阶段 8 记录](docs/games/doudizhu/stage8.md#玩家最终验收)。
 
 ## 并行验收
 
@@ -36,7 +24,7 @@
 
 ## 阶段 7 分组
 
-先看[精简范围及验收条件](docs/compatibility/plan.md#朋友自用验收)，用[实测清单](docs/compatibility/stage7.md#朋友自用实测清单)归档证据。A、B 的整局、旁观和接替可一起玩，重启等正常维护。阶段 8 开发可与实测并行。
+先看[精简范围及验收条件](docs/compatibility/plan.md#朋友自用验收)，用[实测清单](docs/compatibility/stage7.md#朋友自用实测清单)归档证据。A、B 的整局、旁观和接替可一起玩，重启等正常维护。计时专项与阶段 7 分开验证。
 
 - [ ] A · 最新包、备份与朋友整局，6 项。先核对各端 JAR 散列，确认是否需要更新。
 - [ ] B · 权限、接替和恢复，3 项。第三人及正常重启结果分别记录。

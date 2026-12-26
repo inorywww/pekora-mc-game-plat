@@ -136,7 +136,7 @@ MChjong 没有四色牌，这里可借鉴的是对局框架。
 | 内置电脑玩家 | `RoomAction` 的 `FILL_BOTS`、`SET_BOT`。从 `engine/SichuanSession.java` 到 `kotlin/SichuanBot.kt`，另见 `engine/McrSession.java` 与 `kotlin/McrBot.kt` | 策略读取 `game.view(seat)`，返回动作索引，通过 `apply()` 进入规则校验。真人自动操作另看 `engine/SichuanAutomation.java`，与电脑决策分开 |
 | 测试 | `BotScenarioTest`、`SichuanBotTest`、`McrBotTest` | — |
 
-女仆加入条件、离场替补和托管范围在本项目中仍待定，借鉴前先与用户确认。
+上表描述参考项目。[本项目的女仆](gameplay.md#车万女仆入座)以自身位置为中心寻找 8 格内的牌桌，无需主人先入座。女仆离场和真人断线分别遵循[本项目的替补与托管规则](gameplay.md#陪玩离场与恢复)。
 
 ### 阶段 10 · 飞行棋
 

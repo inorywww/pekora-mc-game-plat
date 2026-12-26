@@ -36,8 +36,7 @@ public class DecisionTimeoutTest {
         assertTrue(round.tick());
         assertFalse(round.tick());
         assertEquals("red/2/1", round.hand(A.seatId()).get(7).id());
-        assertTrue(round.current().isEmpty());
-        expire(round, 2150);
+        assertFalse(round.transitioning());
         assertEquals(B.seatId(), round.current().orElseThrow().seat());
         assertEquals(30000, round.remainingMillis());
         assertEquals(REJECTED, round.draw(A.playerId(), window));
@@ -71,7 +70,7 @@ public class DecisionTimeoutTest {
         assertEquals(SHIELD, round.hand(A.seatId()).get(0).id());
         assertEquals(9, round.hand(A.seatId()).size());
         assertEquals(0, round.penaltyAmount());
-        expire(round, 2550);
+        expire(round, 2000);
         assertEquals(B.seatId(), round.turn().seat());
     }
 
@@ -79,10 +78,11 @@ public class DecisionTimeoutTest {
     public void lightningWithShieldTimesOutToDrawAndNormalPlay() {
         var round = timed(() -> now, List.of(A, B), List.of(BOLT, SHIELD), TOP, List.of(RED));
         play(round, A, BOLT);
+        expire(round, 2000);
         expire(round, 10000);
         assertEquals(SHIELD, round.hand(B.seatId()).get(0).id());
         assertEquals(9, round.hand(B.seatId()).size());
-        expire(round, 1450);
+        expire(round, 2000);
         assertEquals(B.seatId(), round.turn().seat());
         assertEquals(30000, round.remainingMillis());
     }
@@ -93,8 +93,11 @@ public class DecisionTimeoutTest {
             var round = timed(() -> now, List.of(A, B, C), List.of(BOLT, TWO, "green/0/1"),
                     TOP, List.of(BLUE, RED), newDefense ? SHIELD : "blue/5/1", "green/5/1", "yellow/5/1");
             play(round, A, BOLT);
-            expire(round, 2350);
+            expire(round, 2000);
             play(round, B, TWO);
+            expire(round, 2000);
+            expire(round, 3000);
+            expire(round, 2000);
             assertFalse(round.awaitingLightning());
             assertEquals(0, round.lightningPower());
             if (newDefense) {
@@ -102,11 +105,11 @@ public class DecisionTimeoutTest {
                 assertEquals(10, round.hand(C.seatId()).size());
                 expire(round, 15000);
             } else {
-                assertEquals(PenaltyResponse.NONE, round.response());
-                assertFalse(round.tick());
+                assertEquals(PenaltyResponse.ORDINARY, round.response());
+                expire(round, 3000);
             }
             assertEquals(12, round.hand(C.seatId()).size());
-            expire(round, newDefense ? 2550 : 3000);
+            expire(round, 2000);
             assertEquals(A.seatId(), round.turn().seat());
             round.verifyOwnership();
         }
@@ -138,8 +141,9 @@ public class DecisionTimeoutTest {
         play(round, A, "none/wild/1");
         expire(round, 10000);
         assertEquals(YELLOW, round.colors().current());
+        assertEquals(7, round.handSize(B.seatId()));
+        expire(round, 3000);
         assertEquals(8, round.handSize(B.seatId()));
-        expire(round, round.remainingMillis());
         assertEquals(A.seatId(), round.turn().seat());
         assertEquals(30000, round.remainingMillis());
         assertFalse(round.awaitingColor());

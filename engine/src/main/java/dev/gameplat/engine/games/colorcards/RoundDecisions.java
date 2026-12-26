@@ -1,5 +1,6 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.CardTiming;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
@@ -84,7 +85,9 @@ final class RoundDecisions {
                     || open.limitMillis() != open.durationMillis()) {
                 throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid turn transition");
             }
-        } else if (open.blocked() != 0 || open.durationMillis() != timeoutKind.millis) {
+        } else if (open.durationMillis() != timeoutKind.millis
+                || (timeoutKind == DecisionTimeout.AUTO_NORMAL
+                    ? open.blocked() < 0 || open.blocked() >= seats.clockwise().size() : open.blocked() != 0)) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Decision duration does not match timeout kind");
         }
         // 准备期和旧无解窗口均短于离线宽限，暂停只改变已耗时间，不会缩短上限。
@@ -94,6 +97,14 @@ final class RoundDecisions {
         }
         var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
                 open.elapsedMillis(), open.limitMillis(), open.durationMillis());
+        if (timeoutKind.legacyPenalty()) {
+            // 旧版 2 秒未执行响应折算到新窗口，保留剩余时间。已执行的旧过渡走原续接点。
+            timeoutKind = timeoutKind == DecisionTimeout.UNDEFENDED_ORDINARY
+                    ? DecisionTimeout.AUTO_ORDINARY : DecisionTimeout.AUTO_LIGHTNING;
+            long elapsed = CardTiming.AUTO_ACTION_MS - clock.remaining();
+            clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
+                    elapsed, timeoutKind.millis, timeoutKind.millis);
+        }
         var window = new Window(roundId, open.number(), open.seat());
         var restored = new RoundDecisions(roundId, seats, zones, clock, sequence, timeoutKind, window);
         restored.blocked = open.blocked();
@@ -124,7 +135,14 @@ final class RoundDecisions {
         return begin(seat, timeout, timeout.millis, 0);
     }
 
+    void openForcedTurn(int seat, int consecutiveBlocked) {
+        begin(seat, DecisionTimeout.AUTO_NORMAL, DecisionTimeout.NORMAL.millis, consecutiveBlocked);
+    }
+
     private static boolean validTransition(DecisionTimeout next, long millis, int blocked, int players) {
+        if (next == DecisionTimeout.AFTER_EFFECT) {
+            return millis == CardTiming.EFFECT_MS && blocked >= 0 && blocked < players;
+        }
         return next.transition() && millis > 0 && millis <= TurnPacing.MAX
                 && (next == DecisionTimeout.BLOCKED ? blocked >= 1 && blocked <= players : blocked == 0);
     }
@@ -168,8 +186,19 @@ final class RoundDecisions {
         return current == null || transitioning() ? PublicTimer.NONE : timer;
     }
 
+    long publicRemainingMillis() {
+        return current == null || transitioning() ? 0 : clock.remaining();
+    }
+
     long remainingMillis() {
-        return current == null ? 0 : clock.remaining();
+        if (current == null) return 0;
+        if (!timeout.automatic) return clock.remaining();
+        // 保留正常的公开计时（包括离线宽限），超时判定与令牌校验均使用内部截止点。
+        return Math.max(0, Math.min(clock.limitMillis(), CardTiming.AUTO_ACTION_MS) - clock.elapsedMillis());
+    }
+
+    boolean automatic() {
+        return current != null && timeout.automatic;
     }
 
     boolean paused() {
@@ -209,12 +238,6 @@ final class RoundDecisions {
         return current != null && clock.resumeBy(seat);
     }
 
-    boolean takeResumedPenalty() {
-        if (paused() || current == null || !timeout.legacyPenalty()) return false;
-        clearForMigration();
-        return true;
-    }
-
     // 先消费过期窗口，再执行动作。新窗口独立计时，不补执行错过的回合。
     Optional<DecisionTimeout> takeExpired() {
         if (current == null || paused() || remainingMillis() > 0) return Optional.empty();
@@ -235,6 +258,11 @@ final class RoundDecisions {
         return Optional.ofNullable(timeout);
     }
 
+    void migrateUnplayable() {
+        // 旧普通回合或奖励仍在等待时保留已消耗时间，不重新发放整段等待。
+        timeout = timeout == DecisionTimeout.NORMAL ? DecisionTimeout.AUTO_NORMAL : DecisionTimeout.AUTO_BONUS;
+    }
+
     /** 读档迁移旧决策前清理原窗口，保留暂停时钟与单调递增序号。 */
     void clearForMigration() {
         current = null;
@@ -247,7 +275,9 @@ final class RoundDecisions {
      */
     Optional<List<Card>> tryAccept(UUID actor, Window request, List<String> ids,
                                    Predicate<List<Card>> legal) {
-        if (current == null || preparing() || transitioning() || paused() || remainingMillis() == 0 || !current.equals(request)
+        // 本人点击和到期处理共用同一扇窗口，截止点及之后只能由 tick 推进。
+        if (current == null || preparing() || transitioning() || paused()
+                || remainingMillis() == 0 || !current.equals(request)
                 || !seated(current.seat()) || !seats.controls(actor, current.seat())) {
             return Optional.empty();
         }

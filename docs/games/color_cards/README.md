@@ -2,7 +2,7 @@
 
 [返回目录](../README.md)
 
-**2～4 人个人战，已可游玩。** 阶段 4～6 和实服反馈专项已完成，后续以维护和朋友实测为主。与斗地主统一[临时收起与恢复](../../common/gameplay.md#对局中临时收起)列入 [8-R 第一组](../doudizhu/feedback.md#第一组-输入与离座)，已接入，待集中试玩。
+**2～4 人个人战，已可游玩。** 阶段 4～6 和实服反馈专项已完成，后续以维护和朋友实测为主。与斗地主统一[临时收起与恢复](../../common/gameplay.md#对局中临时收起)列入 [8-R 第一组](../doudizhu/feedback.md#第一组-输入与离座)，已通过[阶段 8 最终验收](../doudizhu/stage8.md#玩家最终验收)。
 
 [首次试玩](play.md) · [玩法与判定](rules.md) · [界面与操作](interaction.md) · [联机实测清单](../../compatibility/stage7.md)
 
@@ -22,6 +22,7 @@
 
 | 阶段 | 开发计划 | 验收记录 |
 | --- | --- | --- |
+| W | [转盘与汽水](plans/wheel.md) · 3 组 22 项 | [设计已确认](decisions.md#转盘与汽水)，尚未开发或验收 |
 | 4 | [牌局引擎、联网、存档与结算](plans/stage-4.md) | [引擎与联机](history/stage-4.md) |
 | 5.0 | [摸牌新规与旧局迁移](plans/stage-5-0.md) | [摸牌与迁移](history/stage-5-0.md) |
 | 5.1 | [立体桌面](plans/stage-5-1.md) | [立体桌面](history/stage-5-1.md) |

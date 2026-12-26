@@ -110,13 +110,21 @@ python3 -B scripts/lan/candidate/publish.py
 
 #### 三端自动回归
 
-给上述四条命令都加上同一个 `-PtrioTest=smoke1`。每轮完整测试换一个新名字，重启续局时使用同一名字。名字限 1～32 个英文字母、数字、下划线或连字符，仅写 `-PtrioTest` 时默认 `default`。专用目录为 `run/trio/<角色>/automation-smoke1`，四份日志各在 `logs/latest.log`。只接受脚本新建并标记的测试世界，保留原有手动试玩世界。驱动在 `src/pair/trioTest/java`，只有该模式编译，发行 JAR 排除 `dev/gameplat/devpair/`。第五组起 TableA 先重载资源并核对 54 张牌面，三端在首次进入本人领出、跟牌和结算时向各自的 `screenshots/` 写入 LEAD、FOLLOW 或 SETTLED 画面。没有出现的决策不取图。20 张首次领出时，测试驱动会向操作界面发送一次拖选与回拖并截图，随后仍按本人收包显式选择操作。真实按键和鼠标手感仍需人工试玩。
+给上述四条命令都加上同一个 `-PtrioTest=smoke1`。每轮完整测试换一个新名字，重启续局时使用同一名字。名字限 1～32 个英文字母、数字、下划线或连字符，仅写 `-PtrioTest` 时默认 `default`。专用目录为 `run/trio/<角色>/automation-smoke1`，四份日志各在 `logs/latest.log`。只接受脚本新建并标记的测试世界，保留原有手动试玩世界。驱动在 `src/pair/trioTest/java`，只有该模式编译，发行 JAR 排除 `dev/gameplat/devpair/`。第五组起 TableA 先重载资源并核对 54 张牌面，三端在首次进入本人领出、有牌可跟和结算时向各自的 `screenshots/` 写入 LEAD、FOLLOW 或 SETTLED 画面。没有出现的决策不取图。20 张首次领出时，测试驱动会向操作界面发送一次拖选与回拖并截图，随后仍按本人收包显式选择操作。真实按键和鼠标手感仍需人工试玩。
 
 第六组在同一自动化世界另开一张四色牌桌，由测试驱动补两个独立逻辑席，三名客户端同时看见两桌并在结算后分别查两份榜单。默认跑地主获胜。验证农民获胜时另取新名字，四条命令及重启服命令都再加 `-PtrioFarmers`。两轮都检查 `BOTH_VISIBLE`、`WINNER`、`INITIAL_SCORED`、`BOTH_SCORED`、`BOTH_RANKINGS` 和重启后的 `BOTH_RESTORED`。先按席位验证首次入账，再故意重送同一局结算，确认两份榜单均未变化。同一轮重启沿用原名字。客户端还会在经历发牌、亮底、出牌、末手时留图。
 
 1. 等服务端打印 `[TRIO] FIXTURE_READY`，再依次启动 A、B、C。测试服放置桌椅并安排三人出生位置。三台客户端实际右键入座、准备和开局。A 占用物理椅位 3，B、C 使用 0 和 1。默认首局由地主按同点牌领出，有解者主动过牌。农民场景由地主先出小单牌，能压住的农民接手。核对三端各自的 `SETTLED`、局标识和零和分数。
 2. 原桌重开后 C 主动断开并重连，验证归位、手牌和逻辑席。三端随后全部离线，等待服务端出现 `[TRIO] RESTART_READY`。在服务端输入 `stop`，保留三个断开画面。日志中的 `CHECKPOINT` 记录桌标识、局标识、暂停阶段、剩余毫秒和已出牌数量。
 3. 待服务端保存退出后，重跑原服务端命令。看到 `[TRIO] RESTORED_PAUSED` 后三端自动重连，三人归位后各端验证原席和本人手牌。看到服务端 `[TRIO] PASS` 与三个客户端的 `RESUMED`、`EXIT` 后，待客户端退出再用 `stop` 正常停服。标记文件仅协调本机进程，不传输手牌或代替游戏消息。自动化结果与[三人手动试玩](../games/doudizhu/plan.md#第四组-三人联机可玩)分开记录。
+
+#### 两款游戏的自动操作联调
+
+斗地主沿用上述三端回归。地主胜用例中前台 C 不主动叫地主。前台客户端首次无解时留图 `AUTO_PASS.png` 并点击「不要」，核对服务端 `CLICK_PASS`。其余无解窗口等到期，核对 `WAIT_PASS` 和服务端 `PASS_3S`。随机牌序不保证每局遇到相同场景。
+
+三端恢复的 `PASS` 只证明整局与重启流程完成。计时验收需在首次停服前的服务端日志中分别找到 `[TRIO] CLICK_PASS` 和 `[TRIO] PASS_3S`，并核对点击端截图。若前台没有遇到无解窗口，只记录实际覆盖的路径，另开新用例补验。
+
+四色牌在同一套隔离目录中另选全新用例名，先停掉使用 25566 的测试服。用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<用例名> -PtrioColors -Ppair=server runServer` 启动两人服。看到 `[TRIO-COLOR] FIXTURE_READY` 后保留相同参数，分别改为 `-Ppair=a runClient` 和 `-Ppair=b runClient` 启动两个中文客户端。首局固定牌序，连续两个无解席中 A 等 3 秒，B 用界面点击「摸牌」。保持 B 在前台，对比其 `screenshots/DRAW.png` 与 `DRAW_NEXT.png`，再核对两端 `PUBLIC_TIMER` 和服务器 `WAIT_3S` 与 `CLICK_DRAW`。整局结算后由客户端重新开局，出现 `[TRIO-COLOR] PASS` 且两端退出后，在控制台用 `stop` 停服。驱动仅在专用新世界生效，不进入发布包。
 
 ### 固定试玩与热更新
 

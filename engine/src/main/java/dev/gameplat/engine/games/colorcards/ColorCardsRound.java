@@ -4,6 +4,7 @@ import dev.gameplat.engine.games.colorcards.RoundDecisions.Window;
 import dev.gameplat.engine.games.colorcards.RoundState.PendingEffect;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
@@ -69,24 +70,22 @@ final class ColorCardsRound {
 
     void onSeatTakenOver(int seat) {
         state.decisions.onSeatTakenOver(seat);
-        resolveLegacyPenalty();
     }
 
     boolean updatePresence(int seat, Presence presence) {
-        if (!state.decisions.updatePresence(seat, presence)) return false;
-        resolveLegacyPenalty();
-        return true;
+        return state.decisions.updatePresence(seat, presence);
     }
 
     boolean resumeBy(int seat) {
-        if (!state.decisions.resumeBy(seat)) return false;
-        resolveLegacyPenalty();
-        return true;
+        return state.decisions.resumeBy(seat);
     }
 
-    private void resolveLegacyPenalty() {
-        // 旧窗口在暂停期间仍可原样保存。恢复只续接当前席，不能重新判雷或先发放旧令牌。
-        if (state.decisions.takeResumedPenalty()) flow.resumeTurn();
+    long publicRemainingMillis() {
+        return state.decisions.publicRemainingMillis();
+    }
+
+    boolean automatic() {
+        return state.decisions.automatic();
     }
 
     int transitionMillis() {
@@ -124,24 +123,32 @@ final class ColorCardsRound {
         int seat = state.turns.current().seat();
         switch (expired.get()) {
             case ADVANCE -> flow.advance(false);
-            case RESUME_TURN -> flow.resumeTurn();
+            case RESUME_TURN, AFTER_EFFECT -> flow.resumeTurn(state.decisions.blocked());
             case BLOCKED -> flow.afterBlocked(state.decisions.blocked());
             case PREPARING -> {
                 // 从已保存的首牌恢复效果。迟到的 tick 也从此刻起给足首个决策的完整时限。
                 state.resolveOpening();
-                flow.resumeTurn();
+                flow.resumeTurn(0);
             }
             case NORMAL -> {
                 if (state.zones.canDraw()) {
-                    state.drawCards(seat, 1, DrawObserver.Cause.TIMEOUT);
-                    state.decisions.transition(seat, DecisionTimeout.ADVANCE, TurnPacing.AUTO_DRAW.after(0), 0);
-                } else flow.advance(false);
+                    flow.draw(seat, DrawObserver.Cause.TIMEOUT);
+                } else {
+                    // 有牌可出但超时，只展示「过」，不能将本席计入连续无解。
+                    state.emit(new CardEffect.TurnPassed(seat, false));
+                    flow.advance(false);
+                }
             }
-            case KEEP -> throw new IllegalStateException("Legacy KEEP decision must be migrated on restore");
-            case BONUS -> flow.advance(false);
+            case AUTO_NORMAL -> {
+                if (state.zones.canDraw()) flow.draw(seat, DrawObserver.Cause.FORCED);
+                else flow.passEmpty(seat);
+            }
+            case KEEP, UNDEFENDED_ORDINARY, UNDEFENDED_LIGHTNING ->
+                    throw new IllegalStateException("Legacy decision must be migrated on restore");
+            case BONUS, AUTO_BONUS -> flow.passBonus(seat);
             case COLOR -> effects.applyColor(state.random.timeoutColor(hand(seat)));
-            case ORDINARY, UNDEFENDED_ORDINARY -> flow.applyPenalty(seat, false, 0, TurnPacing.NONE);
-            case LIGHTNING, UNDEFENDED_LIGHTNING -> flow.applyLightning(seat);
+            case ORDINARY, AUTO_ORDINARY -> flow.applyPenalty(seat);
+            case LIGHTNING, AUTO_LIGHTNING -> flow.applyLightning(seat);
         }
         return true;
     }
@@ -153,10 +160,10 @@ final class ColorCardsRound {
 
     Result draw(UUID actor, Window request) {
         if (!canDraw()) return Result.REJECTED;
+        var cause = automatic() ? DrawObserver.Cause.FORCED : DrawObserver.Cause.VOLUNTARY;
         if (state.decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) return Result.REJECTED;
 
-        state.drawCards(request.seat(), 1, DrawObserver.Cause.VOLUNTARY);
-        flow.advance(false);
+        flow.draw(request.seat(), cause);
         return Result.KEPT;
     }
 
@@ -216,7 +223,7 @@ final class ColorCardsRound {
         if (response() != PenaltyResponse.ORDINARY) return Result.REJECTED;
         if (state.decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) return Result.REJECTED;
 
-        flow.applyPenalty(request.seat(), true, 0, TurnPacing.NONE);
+        flow.applyPenalty(request.seat());
         return Result.ACCEPTED;
     }
 
@@ -224,7 +231,16 @@ final class ColorCardsRound {
         if (!bonusAvailable() || state.decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) {
             return Result.REJECTED;
         }
-        flow.advance(false);
+        flow.passBonus(request.seat());
+        return Result.PASSED;
+    }
+
+    Result passEmpty(UUID actor, Window request) {
+        if (!automatic() || state.decisions.currentTimeout().orElseThrow() != DecisionTimeout.AUTO_NORMAL
+                || state.zones.canDraw() || state.decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) {
+            return Result.REJECTED;
+        }
+        flow.passEmpty(request.seat());
         return Result.PASSED;
     }
 

@@ -181,6 +181,7 @@
   "gui.pekora_game_plat.color_cards.btn_play": "出牌",
   "gui.pekora_game_plat.color_cards.btn_draw": "摸牌",
   "gui.pekora_game_plat.color_cards.btn_pass_bonus": "放弃",
+  "gui.pekora_game_plat.color_cards.btn_pass_empty": "过牌",
   "gui.pekora_game_plat.color_cards.btn_accept_lightning": "接受",
   "gui.pekora_game_plat.color_cards.btn_accept_penalty": "接受",
   "gui.pekora_game_plat.color_cards.btn_clear": "重选",

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.client.doudizhu.PokerMotion;
 import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.engine.games.doudizhu.round.RoundTiming;
 import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 import org.joml.Vector3f;
 import org.junit.Test;
@@ -29,7 +30,7 @@ public class TableAnimationTest {
 
     @Test
     public void shuffleSeparatesTwoStacksAndFourPacketsGrowHandsBeforeTheDecision() {
-        var shuffle = frame(Kind.DEAL, 150, 1500, List.of());
+        var shuffle = frame(Kind.DEAL, 200, RoundTiming.DEAL_MS, List.of());
         var left = new PoseStack();
         var right = new PoseStack();
         shuffle.shuffle(left, 0);
@@ -37,12 +38,15 @@ public class TableAnimationTest {
         assertTrue(center(left).x < -.1 && center(right).x > .1);
         assertEquals(0, shuffle.arrived(10));
         int[] visible = {3, 5, 8, 10};
-        for (int i = 0; i < 4; i++) {
-            var flying = frame(Kind.DEAL, 410 + 270 * i, 1500, List.of());
-            assertEquals(.49f, flying.batch(i), .01f);
+        for (int i = 0; i < TableAnimation.BATCHES; i++) {
+            int start = 400 + 360 * i;
+            var flying = frame(Kind.DEAL, start + 150, RoundTiming.DEAL_MS, List.of());
+            assertEquals(.5f, flying.batch(i), 1e-5f);
             assertEquals(i == 0 ? 0 : visible[i - 1], flying.arrived(10));
             assertEquals(0, flying.arrived(0));
-            var arrived = frame(Kind.DEAL, 530 + 270 * i, 1500, List.of());
+            var landing = frame(Kind.DEAL, start + 299, RoundTiming.DEAL_MS, List.of());
+            assertEquals(flying.arrived(10), landing.arrived(10));
+            var arrived = frame(Kind.DEAL, start + 300, RoundTiming.DEAL_MS, List.of());
             assertEquals(visible[i], arrived.arrived(10));
         }
         float previous = 0;
@@ -55,7 +59,7 @@ public class TableAnimationTest {
                 previous = p.z;
             }
         }
-        assertNull(frame(Kind.DEAL, 1500, 1500, List.of()).kind());
+        assertNull(frame(Kind.DEAL, RoundTiming.DEAL_MS, RoundTiming.DEAL_MS, List.of()).kind());
     }
 
     @Test

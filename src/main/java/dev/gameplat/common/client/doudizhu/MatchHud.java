@@ -4,12 +4,14 @@ import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.doudizhu.MatchLayout.Box;
 import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
 import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
+import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
+import dev.gameplat.engine.CardTiming;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
@@ -75,12 +77,12 @@ final class MatchHud {
         if (layout.waiting()) {
             var hint = input.folded() ? Component.translatable("gui.pekora_game_plat.card.restore")
                     : input.canInspect(view) ? text(input.canPreselect(view) ? "preselect" : "inspect",
-                            DoudizhuClient.inspectLabel()) : Component.empty();
+                            CardShortcut.inspectLabel()) : Component.empty();
             g.drawCenteredString(font, UiText.fit(font, hint.getString(), 165), layout.width() - 86, 69, UiText.CREAM);
         }
         hand(g, font, view, input, layout, frame, mouseX, mouseY);
         if (!view.actions().isEmpty() && !board.paused()) {
-            int seconds = board.seconds();
+            int seconds = remainingSeconds(view);
             int left = layout.width() / 2 - 114, top = layout.timerY();
             int length = Math.min(228, seconds * 228 / limitSeconds(view));
             g.fill(left, top, left + 228, top + 4, 0xDA3F2F22);
@@ -124,9 +126,17 @@ final class MatchHud {
         return view.hand().stream().filter(card -> !view.board().bottom().contains(card)).toList();
     }
 
-    // 仅决定进度条比例。20 张手牌只可能出现在地主尚未首次领出时。
+    // 本人自动过牌显示实际剩余时间。其他席位的圆环继续使用公开跟牌时限。
     static int limitSeconds(DoudizhuView view) {
+        if (view.automaticPass()) return CardTiming.AUTO_ACTION_MS / 1000;
         return SeatDisplay.limitSeconds(view.board(), view.hand().size());
+    }
+
+    static int remainingSeconds(DoudizhuView view) {
+        int seconds = view.board().seconds();
+        if (!view.automaticPass()) return seconds;
+        int elapsed = SeatDisplay.limitSeconds(view.board(), view.hand().size()) - seconds;
+        return Math.max(0, limitSeconds(view) - Math.max(0, elapsed));
     }
 
     static String name(DoudizhuBoard.Seat seat) {

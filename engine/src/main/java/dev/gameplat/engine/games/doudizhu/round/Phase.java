@@ -16,6 +16,8 @@ public enum Phase {
             case ROB, DOUBLE -> 16;
             case LEAD -> openingLead ? 60 : 45;
             case FOLLOW -> 40;
+            // 无解时只可点「不要」。对外仍按 FOLLOW 计算公开时限。
+            case AUTO_PASS -> RoundTiming.AUTO_PASS_MS / 1_000;
             default -> 0;
         };
     }

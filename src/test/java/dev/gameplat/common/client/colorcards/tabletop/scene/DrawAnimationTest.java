@@ -3,6 +3,8 @@ package dev.gameplat.common.client.colorcards.tabletop.scene;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.tabletop.playback.TurnNotices;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.TurnPassed;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
@@ -26,6 +28,24 @@ public class DrawAnimationTest {
     private static final UUID OWNER = new UUID(0, 1);
     private static final UUID OTHER = new UUID(0, 2);
     private static final int SEAT = 20;
+
+    @Test
+    public void drawAndPassLabelsCanOverlapWithoutDelayingTheNextAction() {
+        var table = view(8, 106, 1);
+        var playback = start(view(7, 107, 1), table, new Drew(SEAT, 1));
+        assertEquals(TurnNotices.Kind.DRAW, playback.notices(0).get(0).kind());
+        playback.receive(table, List.of(new PublicAction(List.of(new TurnPassed(10, false)))), 300);
+        assertFalse(playback.hasMotion(300));
+        assertEquals(2, playback.notices(999).size());
+        assertEquals(List.of(new TurnNotices.Notice(1, TurnNotices.Kind.PASS, 1300)), playback.notices(1000));
+        assertTrue(playback.notices(1300).isEmpty());
+        playback.receive(table, List.of(new PublicAction(List.of(new TurnPassed(10, true)))), 1400);
+        assertEquals(TurnNotices.Kind.DECLINE_BONUS, playback.notices(1400).get(0).kind());
+        playback.interrupt();
+        assertTrue(playback.notices(1400).isEmpty());
+        assertTrue(start(view(7, 1, 1), view(8, 0, 1), new PenaltyAccepted(SEAT, 2),
+                new Drew(SEAT, 1)).notices(0).isEmpty());
+    }
 
     @Test
     public void eachCardFliesFor250msAndBatchesFinishOnTime() {

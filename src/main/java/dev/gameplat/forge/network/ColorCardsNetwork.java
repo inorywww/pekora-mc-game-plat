@@ -32,8 +32,8 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
     static final class Protocol {
-        // v15 在退订包中增加可选的旁观结果，旧端无法安全解码。
-        static final String VERSION = "15";
+        // v16 增加本席过牌动作与公开过牌反馈，旧端无法安全解码。
+        static final String VERSION = "16";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);

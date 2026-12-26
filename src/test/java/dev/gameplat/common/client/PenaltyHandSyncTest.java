@@ -86,6 +86,22 @@ public class PenaltyHandSyncTest {
     }
 
     @Test
+    public void forcedPenaltyUsesThreeSecondProgressAndAcceptsOnlyOneClick() {
+        var base = snapshot(7, true);
+        var hint = new Decision(TOKEN, Set.of(Action.ACCEPT_PENALTY), List.of(), false, List.of());
+        var personal = new Personal(0, base.personal().orElseThrow().hand(), Optional.of(hint));
+        var forced = new ColorCardsSnapshot(base.dimension(), base.center(), base.tableId(), base.roundId(),
+                base.seats(), base.table(), Optional.of(personal), base.settlement(), 0, Optional.empty());
+        ClientColorCards.replace(Optional.of(forced), Panel.OPEN, 0);
+        var request = ColorCardsActionRequest.simple(KEY.tableId(), TOKEN, Action.ACCEPT_PENALTY);
+        assertEquals(3_000, ClientColorCards.progress(0).orElseThrow().forViewer(forced).remainingMillis());
+        assertEquals(1, ClientColorCards.progress(2_999).orElseThrow().forViewer(forced).remainingMillis());
+        assertTrue(ClientColorCards.prepare(request).isPresent());
+        assertTrue(ClientColorCards.alreadySubmitted(forced));
+        assertTrue(ClientColorCards.prepare(request).isEmpty());
+    }
+
+    @Test
     public void earlyAcceptanceReplyWaitsForPublicBatchAndTickSnapshot() {
         accept(7, 9);
         assertEquals(7, visible(110).size());

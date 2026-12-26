@@ -2,10 +2,12 @@ package dev.gameplat.common.client.doudizhu.audio;
 
 import dev.gameplat.common.client.doudizhu.PokerMotion;
 import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
+import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
+import dev.gameplat.engine.games.doudizhu.round.RoundTiming;
 import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -35,20 +37,25 @@ public class PokerSoundsTest {
 
     @Test
     public void dealSoundsOncePerBatchAndNeverCatchesUpSkippedBatches() {
-        var deal = new PokerMotion(Kind.DEAL, -1, List.of(), Spring.NONE, START, 1500);
+        var deal = new PokerMotion(Kind.DEAL, -1, List.of(), Spring.NONE, START, RoundTiming.DEAL_MS);
         var timeline = new PokerSounds(deal);
         assertTrue(timeline.sameMotion(deal));
-        for (int offset : List.of(300, 570, 840, 1110)) {
-            assertTrue(timeline.poll(START + offset - 1).isEmpty());
-            assertEquals(DRAW, timeline.poll(START + offset).orElseThrow());
-            assertTrue(timeline.poll(START + offset).isEmpty());
+        int[] offsets = {400, 760, 1120, 1480};
+        assertEquals(offsets.length, TableAnimation.BATCHES);
+        for (int i = 0; i < offsets.length; i++) {
+            long at = START + offsets[i];
+            assertTrue(timeline.poll(at - 1).isEmpty());
+            assertEquals(0f, TableAnimation.sample(Optional.of(deal), at).batch(i), 0f);
+            assertEquals(DRAW, timeline.poll(at).orElseThrow());
+            assertTrue(TableAnimation.sample(Optional.of(deal), at + 1).batch(i) > 0);
+            assertTrue(timeline.poll(at + 1).isEmpty());
         }
-        assertTrue(timeline.poll(START + 1500).isEmpty());
+        assertTrue(timeline.poll(START + deal.duration()).isEmpty());
         var stalled = new PokerSounds(deal);
-        assertEquals(DRAW, stalled.poll(START + 1150).orElseThrow());
-        assertTrue(stalled.poll(START + 1151).isEmpty());
-        assertTrue(new PokerSounds(deal).poll(START + 1490).isEmpty());
-        assertTrue(new PokerSounds(deal).poll(START + 1500).isEmpty());
+        assertEquals(DRAW, stalled.poll(START + 1520).orElseThrow());
+        assertTrue(stalled.poll(START + 1521).isEmpty());
+        assertTrue(new PokerSounds(deal).poll(START + deal.duration() - 10).isEmpty());
+        assertTrue(new PokerSounds(deal).poll(START + deal.duration()).isEmpty());
     }
 
     @Test

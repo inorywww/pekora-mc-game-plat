@@ -50,7 +50,7 @@ public class ExtremeScenarioTest {
         // A 先打出红清空牌，把手中全部红数字牌送入弃牌区，再由双方交替摸光牌堆并触发多轮回收。
         assertEquals(PLAYED, time.play(round, A, "red/clear_color/1"));
         guard.step("A clear red");
-        assertEquals(PLAYED, time.play(round, B, "none/lightning/1"));
+        assertEquals(EFFECT_PENDING, time.play(round, B, "none/lightning/1"));
         guard.step("B strikes A, bolt recycled after automatic draw");
         assertEquals(107, round.stockSize());
 
@@ -166,8 +166,8 @@ public class ExtremeScenarioTest {
         assertEquals(REJECTED, play(round, A, "green/draw_two/1"));
         guard.verifyState();
 
-        // +12 已封顶，C 手中的摸四不能再叠加，反转后直接罚摸。
-        assertEquals(PLAYED, time.play(round, A, "green/reverse/1"));
+        // +12 已封顶，C 手中的摸四不能再叠加，反转后等待自动罚摸。
+        assertEquals(EFFECT_PENDING, time.play(round, A, "green/reverse/1"));
         guard.step("A reverse -> C auto accepts +12");
         assertEquals(18, round.handSize(C.seatId()));
         assertEquals(0, round.penaltyAmount());
@@ -200,7 +200,7 @@ public class ExtremeScenarioTest {
         assertEquals(EFFECT_PENDING, play(chain, C, "green/skip/2"));
         chainGuard.step("C green skip -> D");
         assertEquals(D.seatId(), chain.current().orElseThrow().seat());
-        assertEquals(PLAYED, time.play(chain, D, "green/reverse/2"));
+        assertEquals(EFFECT_PENDING, time.play(chain, D, "green/reverse/2"));
         chainGuard.step("D green reverse -> C auto accepts +12");
         assertTrue(chain.clockwise());
         assertEquals(0, chain.penaltyAmount());
@@ -241,10 +241,12 @@ public class ExtremeScenarioTest {
         og.step("C +4");
         play(overlap, A, "none/wild_draw_four/1");
         overlap.chooseColor(A.playerId(), overlap.current().orElseThrow(), RED);
+        time.finish(overlap);
         og.step("A +8 red");
         play(overlap, B, "none/wild_draw_four/2");
         int cBefore = overlap.handSize(C.seatId());
         overlap.chooseColor(B.playerId(), overlap.current().orElseThrow(), GREEN);
+        time.finish(overlap);
         og.step("B +12 green -> C draws 8 before countering");
         assertEquals(C.seatId(), overlap.current().orElseThrow().seat());
         assertEquals(12, overlap.penaltyAmount());
@@ -254,7 +256,7 @@ public class ExtremeScenarioTest {
         assertEquals(List.of("green/reverse/1"), overlap.responseCards(C.seatId()).stream().map(Card::id).toList());
 
         int bBefore = overlap.handSize(B.seatId());
-        assertEquals(PLAYED, time.play(overlap, C, "green/reverse/1"));
+        assertEquals(EFFECT_PENDING, time.play(overlap, C, "green/reverse/1"));
         og.step("C reflects +12 to undefended B");
         assertFalse(overlap.clockwise());
         assertEquals(0, overlap.penaltyAmount());
@@ -277,8 +279,10 @@ public class ExtremeScenarioTest {
         time.play(doubleShield, C, "blue/draw_two/1");
         time.play(doubleShield, A, "none/wild_draw_four/1");
         doubleShield.chooseColor(A.playerId(), doubleShield.current().orElseThrow(), RED);
+        time.finish(doubleShield);
         time.play(doubleShield, B, "none/wild_draw_four/2");
         doubleShield.chooseColor(B.playerId(), doubleShield.current().orElseThrow(), GREEN);
+        time.finish(doubleShield);
         dsg.step("double shield setup (+8 & +12)");
 
         assertEquals(PLAYED, time.play(doubleShield, C, "none/shield/1"));

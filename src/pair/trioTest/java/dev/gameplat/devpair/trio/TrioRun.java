@@ -17,6 +17,7 @@ final class TrioRun {
     static final BlockPos COLORS = CENTER.south(5);
     static final Map<String, Direction> SIDES = Map.of("TableA", Direction.WEST,
             "TableB", Direction.NORTH, "TableC", Direction.EAST);
+    static final boolean COLOR_PAIR = Boolean.getBoolean("pekora.trio.colors");
     static final boolean FARMERS = Boolean.getBoolean("pekora.trio.farmers");
     static final String ROLE = System.getProperty("pekora.trio.role", "");
     private static final String ID = System.getProperty("pekora.trio.test", "");

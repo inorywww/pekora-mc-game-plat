@@ -51,6 +51,12 @@ public final class PokerTabletop {
     }
 
     private int trackPass(PokerTabletop before, long now) {
+        // 第二家过牌后立即清场。从刚结束的跟牌席位恢复最后一个「不要」提示。
+        if ("FOLLOW".equals(before.board.phase()) && "LEAD".equals(board.phase())) {
+            before.board.seats().stream().filter(Seat::acting).findFirst()
+                    .ifPresent(s -> passUntil.put(s.id(), now + PASS_MS));
+            return -1;
+        }
         boolean sameTarget = before.board.target().equals(board.target());
         if ("PLAY_PAUSE".equals(board.phase()) && !board.target().isEmpty()) {
             if (sameTarget) return before.pendingPass;

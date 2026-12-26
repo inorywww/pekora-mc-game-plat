@@ -2,6 +2,7 @@ package dev.gameplat.common.client.doudizhu.audio;
 
 import dev.gameplat.common.client.doudizhu.PokerMotion;
 import dev.gameplat.common.client.doudizhu.PokerTabletop;
+import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 import dev.gameplat.engine.games.doudizhu.rules.PlayRules;
@@ -29,8 +30,9 @@ final class PokerSounds {
         duration = motion.duration();
         switch (kind) {
             case DEAL -> {
-                // 前 300 ms 洗牌，之后每批同时向三席发牌。
-                for (int i = 0; i < 4; i++) beats.add(new Beat(300 + i * 270, DRAW));
+                for (int i = 0; i < TableAnimation.BATCHES; i++) {
+                    beats.add(new Beat(TableAnimation.batchStartMillis(i, duration), DRAW));
+                }
             }
             case PLAY -> PlayRules.classify(motion.cards()).ifPresent(pattern -> {
                 Beat play = switch (pattern.kind()) {

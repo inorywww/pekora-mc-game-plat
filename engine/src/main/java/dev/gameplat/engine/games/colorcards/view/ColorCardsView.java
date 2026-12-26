@@ -37,7 +37,9 @@ public record ColorCardsView(UUID roundId, List<Seat> seats, Optional<Table> tab
         PASS_BONUS,
         CHOOSE_COLOR,
         ACCEPT_LIGHTNING,
-        ACCEPT_PENALTY
+        ACCEPT_PENALTY,
+        // 无牌可出且无法补牌时仅可过牌。
+        PASS_EMPTY
     }
 
     public record Token(UUID roundId, long number, int seat) {}
@@ -49,6 +51,15 @@ public record ColorCardsView(UUID roundId, List<Seat> seats, Optional<Table> tab
             actions = Set.copyOf(actions);
             playable = List.copyOf(playable);
             colorChoices = List.copyOf(colorChoices);
+        }
+
+        /** 仅本席可提前点击唯一动作，对手只看到标准回合时限。 */
+        public boolean automatic() {
+            if (!playable.isEmpty() || actions.size() != 1) return false;
+            return switch (actions.iterator().next()) {
+                case DRAW, PASS_EMPTY, PASS_BONUS, ACCEPT_PENALTY, ACCEPT_LIGHTNING -> true;
+                case PLAY, CHOOSE_COLOR, KEEP -> false;
+            };
         }
     }
 }

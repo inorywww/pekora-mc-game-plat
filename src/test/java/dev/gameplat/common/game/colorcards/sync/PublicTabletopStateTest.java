@@ -68,6 +68,14 @@ public class PublicTabletopStateTest {
         assertTrue(session.play(actor, token(session, actor), List.of(id)).accepted());
     }
 
+    private void finishEffect(ColorCardsSession session) {
+        assertEquals(2_000, join(session).turn().orElseThrow().transitionMillis());
+        now += 1_999;
+        assertFalse(session.tick());
+        now++;
+        assertTrue(session.tick());
+    }
+
     @Test
     public void preparationSurvivesPauseWithoutStreamingTheClock() {
         var session = deal(List.of("red/1/1", "red/2/1"));
@@ -98,11 +106,11 @@ public class PublicTabletopStateTest {
         var first = join(session);
         assertEquals(NONE, first.piles().faceColor());
         assertEquals(new PublicTurn.Bolt(3, RED, false), first.turn().orElseThrow().bolt().orElseThrow());
-        assertEquals(2350, first.turn().orElseThrow().transitionMillis());
-        now += 2350;
-        assertTrue(session.tick());
+        finishEffect(session);
         play(session, B, "red/draw_two/1");
+        finishEffect(session);
         play(session, A, "red/reverse/1");
+        finishEffect(session);
         var reflected = join(session);
         var turn = reflected.turn().orElseThrow();
         assertEquals(new PublicTurn(10, false, false, 2, Optional.of(new PublicTurn.Bolt(4, RED, true))), turn);
@@ -110,10 +118,17 @@ public class PublicTabletopStateTest {
         assertEquals(3, target.chairIndex());
         assertEquals(Optional.of(B), target.operator());
         play(session, B, "none/shield/1");
-        // 护盾抵消汽水，普通 +2 在同席结算，过渡到期后切回 A。
-        assertEquals(3000, join(session).turn().orElseThrow().transitionMillis());
-        now += 3000;
+        // 护盾抵消汽水，展示结束后才给同席普通 +2 的独立响应窗口。
+        finishEffect(session);
+        assertEquals(new PublicTurn(10, false, false, 2, Optional.empty()), join(session).turn().orElseThrow());
+        assertTrue(session.view(B).personal().orElseThrow().decision().orElseThrow().automatic());
+        now += 2_999;
+        assertFalse(session.tick());
+        assertEquals(5, session.view(B).personal().orElseThrow().hand().size());
+        now++;
         assertTrue(session.tick());
+        assertEquals(7, session.view(B).personal().orElseThrow().hand().size());
+        finishEffect(session);
         assertEquals(new PublicTurn(20, false, false, 0, Optional.empty()), join(session).turn().orElseThrow());
     }
 
@@ -167,8 +182,7 @@ public class PublicTabletopStateTest {
         play(session, A, "red/clear_color/1");
         play(session, B, "none/lightning/1");
         assertTrue(join(session).turn().orElseThrow().bolt().isPresent());
-        now += 2350;
-        assertTrue(session.tick());
+        finishEffect(session);
         play(session, A, "green/6/1");
         var end = join(session);
         assertEquals(ColorCardsTabletop.Phase.SETTLED, end.phase());

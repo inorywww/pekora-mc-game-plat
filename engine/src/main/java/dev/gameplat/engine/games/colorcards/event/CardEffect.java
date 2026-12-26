@@ -30,6 +30,13 @@ public sealed interface CardEffect extends PublicAction.Event {
         }
     }
 
+    /** 主动与到期共用同一结果。bonus 为真表示放弃反转奖励，否则表示无牌可摸的空过。 */
+    record TurnPassed(int seat, boolean bonus) implements CardEffect {
+        public TurnPassed {
+            validateSeat(seat);
+        }
+    }
+
     record Skipped(int source, int target) implements CardEffect {
         public Skipped {
             validateRoute(source, target);

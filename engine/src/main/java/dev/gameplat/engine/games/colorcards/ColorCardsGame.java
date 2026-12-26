@@ -187,6 +187,7 @@ public final class ColorCardsGame {
             case PASS_BONUS -> round.passBonus(actor, window);
             case ACCEPT_LIGHTNING -> round.acceptLightning(actor, window);
             case ACCEPT_PENALTY -> round.acceptPenalty(actor, window);
+            case PASS_EMPTY -> round.passEmpty(actor, window);
             case KEEP, PLAY, CHOOSE_COLOR -> ColorCardsRound.Result.REJECTED;
         });
     }

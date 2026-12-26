@@ -81,13 +81,15 @@ public final class DoudizhuRound {
         forcedSeat = saved.forcedSeat();
         dealNumber = saved.dealNumber();
         phase = saved.phase();
-        remaining = saved.remainingMillis();
         bidding = RoundValidation.bidding(seats, saved);
         if (phase == Phase.LANDLORD || saved.turn().isPresent()) {
             landlord = OptionalInt.of(candidate().orElse(forcedSeat));
         }
         choices.putAll(saved.choices());
         RoundValidation.check(seats, saved, landlord, forced());
+        // 旧自动窗口只保存剩余时间，没有原始总时长。保留短余量，超过新时限的按新上限续计。
+        remaining = phase == Phase.AUTO_PASS ? Math.min(saved.remainingMillis(), RoundTiming.AUTO_PASS_MS)
+                : saved.remainingMillis();
         cards = new RoundCards(saved);
         if (saved.turn().isPresent()) {
             turns = new PlayState(seats, saved.turn().get());
@@ -113,6 +115,13 @@ public final class DoudizhuRound {
     public Phase phase() { return phase; }
     public long window() { return window; }
     public long remainingMillis() { return remaining; }
+    /** 无解时也显示正常跟牌阶段，沿用同一起点和进度，避免提前透露本席能否压牌。 */
+    public Phase publicPhase() { return phase == Phase.AUTO_PASS ? Phase.FOLLOW : phase; }
+    public long publicRemainingMillis() {
+        return phase == Phase.AUTO_PASS
+                ? Phase.FOLLOW.decisionSeconds(false) * 1_000L - (RoundTiming.AUTO_PASS_MS - remaining)
+                : remaining;
+    }
     public int dealNumber() { return dealNumber; }
     public List<Bid> bids() { return bidding.bids(); }
     public OptionalInt firstCaller() { return bidding.firstCaller(); }
@@ -146,6 +155,7 @@ public final class DoudizhuRound {
             case DOUBLE -> choices.containsKey(seat) ? Set.of() : Set.of(Action.DOUBLE, Action.DECLINE_DOUBLE);
             case LEAD -> seat == turns.actor() ? Set.of(Action.PLAY) : Set.of();
             case FOLLOW -> seat == turns.actor() ? Set.of(Action.PLAY, Action.PASS) : Set.of();
+            case AUTO_PASS -> seat == turns.actor() ? Set.of(Action.PASS) : Set.of();
             default -> Set.of();
         };
     }
@@ -159,7 +169,7 @@ public final class DoudizhuRound {
                 choices.put(seat, action == Action.DOUBLE);
                 if (choices.size() == seats.counterclockwise().size()) revealDoubles();
             }
-            case FOLLOW -> pass(false);
+            case FOLLOW, AUTO_PASS -> pass();
             default -> throw new IllegalStateException("Unexpected action in " + phase);
         }
         return true;
@@ -178,7 +188,7 @@ public final class DoudizhuRound {
             settlement = calculateResult(seat);
             enter(Phase.FINISH, RoundTiming.FINISH_MS);
         } else {
-            afterMove(RoundTiming.playMillis(pattern.get().kind()));
+            enter(Phase.PLAY_PAUSE, RoundTiming.playMillis(pattern.get().kind()));
         }
         return true;
     }
@@ -220,26 +230,15 @@ public final class DoudizhuRound {
         else enter(Phase.SHOW_DOUBLES, RoundTiming.SHOW_DOUBLES_MS);
     }
 
-    private void afterMove(long delay) {
-        // 无解时把出牌或过牌的展示并入自动等待，不额外追加一次领出过渡。
-        if (turns.mustPass(cards)) enter(Phase.AUTO_PASS, RoundTiming.AUTO_PASS_MS);
-        else enter(Phase.PLAY_PAUSE, delay);
-    }
-
-    private void pass(boolean automatic) {
+    private void pass() {
         turns.pass();
-        if (!automatic) {
-            afterMove(RoundTiming.PASS_MS);
-        } else if (turns.mustPass(cards)) {
-            enter(Phase.AUTO_PASS, RoundTiming.SECOND_AUTO_PASS_MS);
-        } else {
-            openTurn();
-        }
+        // 过牌后的「不要」提示与下一席操作重叠。连续无解仍逐席开新窗口。
+        openTurn();
     }
 
     private void openTurn() {
         if (target().isEmpty()) decide(Phase.LEAD);
-        else decide(Phase.FOLLOW);
+        else decide(turns.mustPass(cards) ? Phase.AUTO_PASS : Phase.FOLLOW);
     }
 
     private void decide(Phase next) {
@@ -254,7 +253,7 @@ public final class DoudizhuRound {
         window++;
     }
 
-    /** 只推进未暂停的毫秒数。长 tick 可追赶连续展示，但决策开启或超时后必须停在新窗口。 */
+    /** 长 tick 可追赶连续展示，但新开的决策和每一席自动等待都要给足时间。 */
     public void advance(long elapsedMillis) {
         if (elapsedMillis < 0) throw new IllegalArgumentException("Negative elapsed time");
         while (phase != Phase.SETTLED && elapsedMillis >= remaining) {
@@ -274,7 +273,7 @@ public final class DoudizhuRound {
             case CALL -> bid(Action.DECLINE_CALL);
             case ROB -> bid(Action.DECLINE_ROB);
             case DOUBLE -> revealDoubles();
-            case FOLLOW -> pass(false);
+            case FOLLOW, AUTO_PASS -> pass();
             case LEAD -> {
                 int actor = turns.actor();
                 if (!play(actor, window, PlayState.timeoutLead(hand(actor)))) {
@@ -304,7 +303,6 @@ public final class DoudizhuRound {
             }
             case SHOW_DOUBLES -> decide(Phase.LEAD);
             case PLAY_PAUSE -> openTurn();
-            case AUTO_PASS -> pass(true);
             case FINISH -> enter(Phase.SETTLED, 0);
             default -> throw new IllegalStateException("Unexpected display in " + phase);
         }

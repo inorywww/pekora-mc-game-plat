@@ -45,6 +45,7 @@ public class PublicActionCodecTest {
                 action(new Reversed(20, 10, false, true), new PenaltyAccepted(10, 4),
                         new Recycled(18), new Drew(10, 4)),
                 action(new Skipped(10, 20), new BonusGranted(10), new Shielded(10, ShieldUse.ACTIVE)),
+                action(new TurnPassed(10, true), new TurnPassed(20, false)),
                 action(new Passed(10, 20, true, 3), new Checked(20, BLUE, BLUE, 3),
                         new Accepted(20, 3), new Drew(20, 3), new Shielded(20, ShieldUse.ORDINARY)),
                 action(new Shielded(10, ShieldUse.LIGHTNING)))));

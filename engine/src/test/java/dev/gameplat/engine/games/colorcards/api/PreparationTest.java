@@ -66,10 +66,15 @@ public class PreparationTest {
             var events = game.tickWithEvents().action().events();
             assertFalse(game.preparing());
             if (!defended) {
-                assertEquals(List.of(new PenaltyAccepted(8, 2), new Drew(8, 2)), events);
+                assertTrue(events.isEmpty());
+                assertEquals(15_000L, game.view(B).table().orElseThrow().remainingMillis());
+                assertTrue(game.view(A).personal().orElseThrow().decision().orElseThrow().automatic());
+                assertEquals(7, game.view(A).personal().orElseThrow().hand().size());
+                now += 3000;
+                assertEquals(List.of(new PenaltyAccepted(8, 2), new Drew(8, 2)), game.tickWithEvents().action().events());
                 assertEquals(9, game.view(A).personal().orElseThrow().hand().size());
                 assertTrue(game.view(A).personal().orElseThrow().decision().isEmpty());
-                now += 2550;
+                now += 2000;
                 assertTrue(game.tick());
                 assertEquals(30_000L, game.view(B).table().orElseThrow().remainingMillis());
                 assertFalse(game.tick());
@@ -116,7 +121,7 @@ public class PreparationTest {
     }
 
     @Test
-    public void blockedStarterDrawsOnlyWhenPreparationFinishes() {
+    public void blockedStarterWaitsFullThreeSecondsAfterPreparation() {
         var game = start("blue/0/1", "red/9/1");
         now = 1999;
         assertFalse(game.tickWithEvents().advanced());
@@ -124,11 +129,14 @@ public class PreparationTest {
         now++;
         var result = game.tickWithEvents();
         assertTrue(result.advanced());
-        assertEquals(List.of(new Drew(8, 1)), result.action().events());
+        assertTrue(result.action().events().isEmpty());
+        assertEquals(7, game.view(A).personal().orElseThrow().hand().size());
+        assertTrue(game.view(B).personal().orElseThrow().decision().isEmpty());
+        now += 2999;
+        assertFalse(game.tick());
+        now++;
+        assertEquals(List.of(new Drew(8, 1)), game.tickWithEvents().action().events());
         assertEquals(8, game.view(A).personal().orElseThrow().hand().size());
-        assertFalse(game.view(B).personal().orElseThrow().decision().isPresent());
-        now += 2150;
-        assertTrue(game.tick());
         assertEquals(30000, game.view(B).table().orElseThrow().remainingMillis());
         assertTrue(game.view(B).personal().orElseThrow().decision().isPresent());
         assertFalse(game.tick());

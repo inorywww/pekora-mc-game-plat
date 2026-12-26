@@ -123,7 +123,7 @@ public class DoudizhuNetworkTest {
     public void onlyTheBottomBecomesPublicAtRevealAndDecisionsGetTheirFullClock() {
         var round = session.round();
         var hidden = round.snapshot();
-        round.advance(1500);
+        round.advance(2000);
         for (var action : List.of(Action.CALL, Action.DECLINE_ROB, Action.DECLINE_ROB)) {
             var actor = MEMBERS.stream().filter(m -> round.actions(m.seatId()).contains(action)).findFirst().orElseThrow();
             assertTrue(session.act(actor.playerId(), round.window(), action, List.of()));
@@ -161,7 +161,7 @@ public class DoudizhuNetworkTest {
             assertTrue(v.actions().contains(Action.DOUBLE));
         }
         round.advance(16_000);
-        round.advance(1500);
+        round.advance(2000);
         assertEquals(Phase.LEAD, round.phase());
         assertEquals(60, DoudizhuViews.board(WORLD, POS, session).seconds());
     }
@@ -169,7 +169,7 @@ public class DoudizhuNetworkTest {
     @Test
     public void doublesStayPrivateUntilAllThreeLockAndNoActionsLeakAfterSettlement() {
         var r = session.round();
-        r.advance(1500);
+        r.advance(2000);
         for (int i = 0; i < 3; i++) {
             var action = i == 0 ? Action.CALL : Action.DECLINE_ROB;
             var member = MEMBERS.stream().filter(m -> r.actions(m.seatId()).contains(action)).findFirst().orElseThrow();
@@ -201,7 +201,16 @@ public class DoudizhuNetworkTest {
         for (int i = 0; i < 300 && !session.isSettled(); i++) {
             r.advance(Long.MAX_VALUE);
             var visible = view(A, true, false).orElseThrow();
-            if (r.phase() == Phase.AUTO_PASS) assertEquals("PLAY_PAUSE", visible.board().phase());
+            if (r.phase() == Phase.AUTO_PASS || r.phase() == Phase.FOLLOW) {
+                assertEquals("FOLLOW", visible.board().phase());
+                assertEquals(40, visible.board().seconds());
+                int actor = visible.board().seats().stream().filter(s -> s.acting()).findFirst().orElseThrow().id();
+                var local = view(session.operator(actor).orElseThrow(), true, false).orElseThrow();
+                boolean choice = r.phase() == Phase.FOLLOW;
+                assertEquals(!choice, local.automaticPass());
+                assertTrue(DoudizhuSync.matches(local, DoudizhuRequest.action(local, Action.PASS, List.of())));
+                assertEquals(choice, DoudizhuSync.matches(local, DoudizhuRequest.action(local, Action.PLAY, local.hand())));
+            }
             if (r.phase() == Phase.FINISH) assertTrue(visible.points().isEmpty());
         }
         var end = view(B, true, false).orElseThrow();
@@ -256,7 +265,7 @@ public class DoudizhuNetworkTest {
     @Test
     public void requestsAreBoundToDimensionCenterTableRoundActorAndWindow() {
         var r = session.round();
-        r.advance(1500);
+        r.advance(2000);
         var v = MEMBERS.stream().map(m -> view(m.playerId(), true, false).orElseThrow())
                 .filter(s -> s.actions().contains(Action.CALL)).findFirst().orElseThrow();
         var b = v.board();

@@ -21,6 +21,7 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
     private static final TableAnimation STILL = new TableAnimation(null, -1, 1, 1, null, List.of(), Spring.NONE);
     public static final float CARD_SCALE = 1.45f;
     public static final int BATCHES = 4;
+    private static final int BATCH_FLIGHT_MS = RoundTiming.DEAL_MS * 15 / 100;
     private static final int REVEAL_FLIGHT_MS = 2_100;
     private static final int REVEAL_ARRIVAL_MS = 2_700;
     private static final int FLIP_GAP_MS = 300;
@@ -53,8 +54,15 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
         return 4 * t * (1 - t);
     }
 
+    /** 发牌的前 20% 留给洗牌，飞牌和每批纸声共用同一组起点。 */
+    public static int batchStartMillis(int i, int durationMillis) {
+        return durationMillis * (20 + 18 * i) / 100;
+    }
+
     public float batch(int i) {
-        return unit((time - .20f - .18f * i) / .15f);
+        // 还原到整数毫秒，避免落地时浮点误差导致手牌晚一帧出现。
+        int elapsed = Math.round(time * RoundTiming.DEAL_MS);
+        return unit((elapsed - batchStartMillis(i, RoundTiming.DEAL_MS)) / (float) BATCH_FLIGHT_MS);
     }
 
     public int arrived(int count) {
@@ -67,7 +75,7 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
     public void shuffle(PoseStack pose, int i) {
         // 两叠错开、合拢。每层的高度固定，交叠时两组牌不会共面。
         int side = i % 2 == 0 ? -1 : 1;
-        float split = arc(time / .2f);
+        float split = arc(time * RoundTiming.DEAL_MS / batchStartMillis(0, RoundTiming.DEAL_MS));
         pose.translate(side * .16 * split, .012 * (i - 3) * split, .014 + .004 * i);
         pose.mulPose(Axis.ZP.rotationDegrees(side * (8 + i) * split));
     }

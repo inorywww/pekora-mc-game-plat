@@ -32,7 +32,7 @@ final class RoundViews {
                     Optional.of(Settlement.finish(id, counts, round.winner())));
         }
         var timer = round.publicTimer();
-        long remaining = Math.min(round.remainingMillis(), timer.durationMillis());
+        long remaining = round.publicRemainingMillis();
         var table = new Table(round.top(), round.colors(), round.stockSize(), round.turn().seat(),
                 round.clockwise(), round.penaltyAmount(), round.lightningPower(), round.awaitingLightning(),
                 remaining, round.paused(), timer);
@@ -42,7 +42,7 @@ final class RoundViews {
                 .findFirst().map(seat -> {
                     List<Card> hand = round.hand(seat);
                     var decision = round.current()
-                            .filter(window -> window.seat() == seat && !round.paused() && remaining > 0)
+                            .filter(window -> window.seat() == seat && !round.paused() && round.remainingMillis() > 0)
                             .map(window -> options(round, window, hand));
                     return new Personal(seat, hand, decision);
                 });
@@ -63,8 +63,9 @@ final class RoundViews {
         } else {
             if (round.bonusAvailable()) actions.add(PASS_BONUS);
             else {
-                combinations = true;
+                combinations = !round.automatic();
                 if (round.canDraw()) actions.add(DRAW);
+                else if (round.automatic()) actions.add(PASS_EMPTY);
             }
             playable = hand.stream().filter(card -> SinglePlay.matches(round.top(), round.colors(),
                     card, round.lightningPower() > 0)).toList();

@@ -75,6 +75,7 @@ final class PlaybackTiming {
     }
 
     private static int durationMillis(PublicAction.Event event) {
+        if (event instanceof CardEffect.TurnPassed) return 0;
         if (event instanceof PublicAction.Drew draw) return DrawAnimation.duration(draw.count());
         if (event instanceof PublicAction.Played) return TurnPacing.PLAY;
         if (event instanceof PublicAction.RoundEnded) return 1000;

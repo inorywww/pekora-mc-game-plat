@@ -65,7 +65,7 @@ public class BiddingTest {
             if (bid == CALL) caller = OptionalInt.of(seat);
             if (bid == CALL || bid == ROB) candidate = OptionalInt.of(seat);
             assertTrue(round.act(seat, round.window(), bid));
-            show(round, Phase.SHOW_BID, bid == CALL ? 800 : bid == ROB ? 1_000 : 600);
+            show(round, Phase.SHOW_BID, 1_000);
         }
         assertEquals(order.get(winner).intValue(), round.landlord().orElseThrow());
         assertEquals(multiplier, round.bidMultiplier());
@@ -97,7 +97,7 @@ public class BiddingTest {
         assertTrue(round.act(a, original, CALL));
         assertFalse(round.act(a, original, CALL));
         assertFalse(round.act(b, round.window(), ROB));
-        show(round, Phase.SHOW_BID, 800);
+        show(round, Phase.SHOW_BID, 1_000);
         assertTrue(round.act(b, round.window(), ROB));
         show(round, Phase.SHOW_BID, 1_000);
         for (int seat : List.of(c, a)) {
@@ -107,7 +107,7 @@ public class BiddingTest {
             round.advance(15_999);
             only(round, seat, ROBS);
             round.advance(1);
-            show(round, Phase.SHOW_BID, 600);
+            show(round, Phase.SHOW_BID, 1_000);
         }
         phase(round, Phase.LANDLORD, 1_000);
         assertEquals(b, round.landlord().orElseThrow());
@@ -128,10 +128,10 @@ public class BiddingTest {
         for (int seat : List.of(a, b, c)) {
             only(round, seat, CALLS);
             assertTrue(round.act(seat, round.window(), DECLINE_CALL));
-            if (seat != c) show(round, Phase.SHOW_BID, 600);
+            if (seat != c) show(round, Phase.SHOW_BID, 1_000);
         }
         show(round, Phase.REDEAL, 2_000);
-        show(round, Phase.DEAL, 1_500);
+        show(round, Phase.DEAL, 2_000);
         assertEquals(2, round.dealNumber());
         assertNotEquals(firstHand, round.hand(a));
         assertTrue(round.firstCaller().isEmpty());
@@ -139,7 +139,7 @@ public class BiddingTest {
         only(round, b, CALLS);
         assertFalse(round.act(b, old, CALL));
         assertTrue(round.act(b, round.window(), CALL));
-        show(round, Phase.SHOW_BID, 800);
+        show(round, Phase.SHOW_BID, 1_000);
         for (int seat : List.of(c, a, b)) {
             only(round, seat, ROBS);
             assertTrue(round.act(seat, round.window(), ROB));
@@ -162,9 +162,9 @@ public class BiddingTest {
             starters.add(first);
             timeOutAll(round, first);
             show(round, Phase.REDEAL, 2_000);
-            show(round, Phase.DEAL, 1_500);
+            show(round, Phase.DEAL, 2_000);
             timeOutAll(round, SEATS.next(first));
-            show(round, Phase.SHOW_BID, 600);
+            show(round, Phase.SHOW_BID, 1_000);
             assertEquals(2, round.dealNumber());
             assertTrue(round.firstCaller().isEmpty());
             assertTrue(round.forced());
@@ -189,7 +189,7 @@ public class BiddingTest {
             round.advance(17_999);
             only(round, seat, CALLS);
             round.advance(1);
-            if (i < 2) show(round, Phase.SHOW_BID, 600);
+            if (i < 2) show(round, Phase.SHOW_BID, 1_000);
             seat = SEATS.next(seat);
         }
     }
@@ -223,7 +223,7 @@ public class BiddingTest {
             var result = Map.of(8, true, 4, false, 13, !timeout);
             assertEquals(timeout ? Set.of(8, 4) : result.keySet(), round.chosenSeats());
             assertEquals(result, round.doubles());
-            show(round, Phase.SHOW_DOUBLES, 1_500);
+            show(round, Phase.SHOW_DOUBLES, 2_000);
             phase(round, Phase.LEAD, 60_000);
             assertEquals(result, round.doubles());
             only(round, round.landlord().orElseThrow(), Set.of(PLAY));
@@ -234,7 +234,7 @@ public class BiddingTest {
         var round = DoudizhuRound.seeded(SEATS, seed);
         assertEquals(1, round.dealNumber());
         assertTrue(round.bottom().isEmpty());
-        show(round, Phase.DEAL, 1_500);
+        show(round, Phase.DEAL, 2_000);
         phase(round, Phase.CALL, 18_000);
         return round;
     }

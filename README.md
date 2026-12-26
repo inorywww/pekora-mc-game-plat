@@ -2,9 +2,9 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～4 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已支持[本机三人联机试玩](docs/common/development.md#本机三人联机测试)，使用麦田丰收牌桌，可点选、拖选，等待出牌时按住左 Alt 预选。房间内可查看[净积分榜](docs/games/doudizhu/scoring.md#接替结算与排名)。斗地主协议 v3 需两端同时更新。
+**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～4 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已在 `feature/doudizhu` 通过[三人联机验收](docs/games/doudizhu/stage8.md#玩家最终验收)，使用麦田丰收牌桌，可点选、拖选，等待出牌时按住左 Alt 预选。房间内可查看[净积分榜](docs/games/doudizhu/scoring.md#接替结算与排名)。当前分支的[两款游戏计时专项](docs/common/gameplay.md#自动操作与公开展示)采用四色牌协议 v16、斗地主 v3，需两端同时更新。
 
-**版本与实测**　主分支 `main` 的工程版本为 `0.1.0-SNAPSHOT`，四色牌协议 v15。干净 Forge 47.4.20 已验证双人对局与第三人接替。仅排除 SeedGen 的《剑与王国》隔离副本已完成[双机首局和重开](docs/compatibility/history/paired.md#双机联合试玩)，并复验[左 Alt](docs/compatibility/history/paired.md#左-alt-联合复验)和[罚摸动画](docs/compatibility/history/paired.md#罚摸动画联合复验)。完整组合仍有[保存退出异常](docs/compatibility/history/launch.md#后续整合包处理)。最新[过渡时间调整](docs/games/color_cards/history/feedback.md#过渡时间调优)已通过自动回归，实际节奏和面板服兼容性按[朋友自用清单](docs/compatibility/stage7.md#朋友自用实测清单)待验。
+**版本与实测**　主分支 `main` 的工程版本为 `0.1.0-SNAPSHOT`，四色牌协议 v15。干净 Forge 47.4.20 已验证双人对局与第三人接替。仅排除 SeedGen 的《剑与王国》隔离副本已完成[双机首局和重开](docs/compatibility/history/paired.md#双机联合试玩)，并复验[左 Alt](docs/compatibility/history/paired.md#左-alt-联合复验)和[罚摸动画](docs/compatibility/history/paired.md#罚摸动画联合复验)。完整组合仍有[保存退出异常](docs/compatibility/history/launch.md#后续整合包处理)。主线的[过渡时间调整](docs/games/color_cards/history/feedback.md#过渡时间调优)和当前分支的[计时专项](docs/common/verification.md#两款游戏计时专项)分别记录。实际节奏待玩家反馈，面板服兼容性按[朋友自用清单](docs/compatibility/stage7.md#朋友自用实测清单)另验。
 
 > 更新时请核对 [JAR 的 SHA-256](docs/common/development.md#阶段-7-的候选-jar-交付)。协议和文件名相同的构建仍可能有不同的动画节奏。新局 124 张牌，含 4 张汽水。旧局保持 122 张和 2 张汽水，原桌重开才换新牌组。升级前请[备份世界](docs/compatibility/README.md#四色牌存档与回退)，服务端和所有玩家须使用同一份 JAR。
 
@@ -12,8 +12,8 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多�
 
 | 我想做什么 | 入口 |
 | --- | --- |
-| 和朋友打一局 | [合成桌椅与入座](docs/games/color_cards/play.md) · [四色牌规则](docs/games/color_cards/rules.md) |
-| 看下一款游戏 | [斗地主讨论与计划](docs/games/doudizhu/README.md) · [叫地主示例](docs/games/doudizhu/rules.md#叫地主与抢地主) |
+| 玩四色牌 | [四色牌桌与通用桌游椅](docs/games/color_cards/play.md#生存合成) · [四色牌规则](docs/games/color_cards/rules.md) |
+| 玩斗地主 | [斗地主牌桌合成](docs/games/doudizhu/rules.md#生存合成) · [叫地主示例](docs/games/doudizhu/rules.md#叫地主与抢地主) · [本机三人联机](docs/common/development.md#本机三人联机测试) · [讨论与计划](docs/games/doudizhu/README.md) |
 | 查看项目进度 | [进度总览](PROGRESS.md) · [当前任务](TASKS.md) · [更新日志](CHANGELOG.md) |
 | 安装和实测 | [候选包交付](docs/common/development.md#阶段-7-的候选-jar-交付) · [兼容性与回退](docs/compatibility/README.md) |
 | 参与开发 | [本地构建与试玩](docs/common/development.md) · [开发计划](DEVELOPMENT_PLAN.md) · [Agent 接手指南](AGENTS.md) |

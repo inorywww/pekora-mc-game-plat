@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static dev.gameplat.common.client.doudizhu.DoudizhuClientTest.follow;
 import static dev.gameplat.common.client.doudizhu.DoudizhuClientTest.view;
 import static dev.gameplat.engine.games.doudizhu.round.Action.*;
 import static org.junit.Assert.*;
@@ -17,6 +18,73 @@ public class DoudizhuFoldTest {
     @After
     public void reset() {
         DoudizhuClient.disconnect();
+    }
+
+    @Test
+    public void passOnlyTurnTakesOverFromInspectionAndPreservesTheLocalPreselection() {
+        var input = new MatchInput();
+        var waiting = view("FOLLOW", 0, 11, 1);
+        var auto = follow(40, 12, "SEATED", PASS);
+        input.sync(null, waiting, false);
+        input.inspect(true);
+        input.startDrag(waiting, 0);
+        var selected = input.selected();
+        assertFalse(selected.isEmpty());
+        input.sync(waiting, auto, false);
+        assertTrue(input.pointer(auto));
+        assertTrue(auto.automaticPass());
+        assertEquals(List.of(PASS), MatchInput.choices(auto));
+        assertFalse(input.dragging(0));
+        assertFalse(input.inspecting());
+        assertFalse(input.canInspect(auto));
+        assertFalse(input.canPreselect(auto));
+        assertFalse(input.selectable(auto));
+        assertFalse(input.canPlay(auto));
+        input.toggle(auto, auto.hand().get(1));
+        input.inspect(false);
+        assertTrue(input.pointer(auto));
+        assertFalse(input.folded());
+        assertEquals(selected, input.selected());
+        input.sync(auto, waiting, false);
+        assertFalse(input.pointer(waiting));
+        assertEquals(selected, input.selected());
+        input.inspect(true);
+        assertTrue(input.canPreselect(waiting));
+        assertTrue(input.selectable(waiting));
+    }
+
+    @Test
+    public void directPassOpensWithoutInspectionAndFoldsLikeOtherDecisions() {
+        var input = new MatchInput();
+        var waiting = view("FOLLOW", 0, 11, 1);
+        var auto = follow(40, 12, "SEATED", PASS);
+        input.sync(null, waiting, false);
+        input.sync(waiting, auto, false);
+        assertTrue(input.pointer(auto));
+        assertFalse(input.inspecting());
+        assertEquals(MatchInput.Back.HANDLED, input.back(auto));
+        assertTrue(input.folded());
+        var refreshed = follow(39, 13, "SEATED", PASS);
+        input.sync(auto, refreshed, false);
+        assertFalse(input.pointer(refreshed));
+        assertFalse(input.canInspect(refreshed));
+        assertEquals(2, MatchHud.remainingSeconds(refreshed));
+        input.sync(refreshed, refreshed, true);
+        assertTrue(input.pointer(refreshed));
+        input.back(refreshed);
+        var choice = view("FOLLOW", 0, 13, 2, PLAY, PASS);
+        input.sync(refreshed, choice, false);
+        assertTrue(input.pointer(choice));
+        input.back(choice);
+        assertTrue(input.folded());
+        input.sync(choice, auto, false);
+        assertFalse(input.folded());
+        assertTrue(input.pointer(auto));
+        var paused = view("PAUSED", 0, 14, 3);
+        input.sync(auto, paused, false);
+        assertFalse(paused.automaticPass());
+        assertTrue(input.pointer(paused));
+        assertTrue(MatchInput.choices(paused).isEmpty());
     }
 
     @Test

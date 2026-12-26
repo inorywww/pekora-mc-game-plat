@@ -3,6 +3,7 @@ package dev.gameplat.common.client;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.tabletop.playback.TurnNotices;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.doudizhu.PokerTabletop;
 import dev.gameplat.common.client.doudizhu.audio.PokerAudio;
@@ -17,6 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -86,6 +88,11 @@ public final class ClientTabletops {
 
     public static Optional<TabletopScene> sceneAt(ResourceLocation dimension, BlockPos center) {
         return sceneAt(dimension, center, Util.getMillis());
+    }
+
+    public static List<TurnNotices.Notice> noticesAt(ResourceLocation dimension, BlockPos center, long now) {
+        var playback = TABLES.get(new Location(dimension, center));
+        return playback == null ? List.of() : playback.notices(now);
     }
 
     static Optional<TabletopScene> sceneAt(ResourceLocation dimension, BlockPos center, long now) {

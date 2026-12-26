@@ -138,8 +138,24 @@ public class LegacyDeckTest {
         assertTrue(saved.stock().size() > 1);
         assertTrue(saved.lightningCard().isEmpty());
         assertEquals(2, saved.penaltyAmount());
-        assertEquals("ordinary", saved.openDecision().orElseThrow().timeoutKind());
-        assertEquals(saved, load(ColorCardsNbt.write(session)).activeSession().orElseThrow().exportSave());
+        assertEquals("after_effect", saved.openDecision().orElseThrow().timeoutKind());
+        var restored = load(ColorCardsNbt.write(session)).activeSession().orElseThrow();
+        assertEquals(saved, restored.exportSave());
+        restored.updatePresence(A, SEATED);
+        restored.updatePresence(B, SEATED);
+        now += 1_999;
+        assertFalse(restored.tick());
+        now++;
+        assertTrue(restored.tick());
+        var ordinary = restored.exportSave();
+        assertEquals("ordinary", ordinary.openDecision().orElseThrow().timeoutKind());
+        assertEquals(15_000, restored.view(A).table().orElseThrow().remainingMillis());
+        assertEquals(saved.stock(), ordinary.stock());
+        assertEquals(saved.seats(), ordinary.seats());
+        assertEquals(saved.lightningSeed(), ordinary.lightningSeed());
+        assertEquals(saved.shuffleSeed(), ordinary.shuffleSeed());
+        assertTrue(restored.drainFrame().actions().isEmpty());
+        checkDeck(ordinary, 122, 2);
         return saved;
     }
 

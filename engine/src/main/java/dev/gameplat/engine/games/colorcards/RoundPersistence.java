@@ -149,12 +149,16 @@ final class RoundPersistence {
         var options = state.responseOptions();
         PenaltyResponse expectedResponse = options.source();
         // 恢复和正常开窗共用反制候选规则，避免有牌可防时误用无反制短时限。
-        if (expectedResponse != PenaltyResponse.NONE && openKind != DecisionTimeout.forResponse(options)) {
+        if (expectedResponse != PenaltyResponse.NONE && openKind != DecisionTimeout.AFTER_EFFECT
+                && openKind != DecisionTimeout.forResponse(options)) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED,
                     "Penalty window conflicts with available defenses");
         }
         boolean valid = switch (openKind) {
             case ADVANCE -> state.pending() == null && expectedResponse == PenaltyResponse.NONE;
+            case AFTER_EFFECT -> state.pending() == null && !state.turns.bonus()
+                    && (!state.turns.current().skipped() || state.lightning.hit())
+                    && (state.decisions.blocked() == 0 || state.lightning.power() > 0);
             case RESUME_TURN -> !state.turns.bonus() && state.pending() == null && expectedResponse == PenaltyResponse.NONE
                     && !state.turns.current().skipped() && state.hasPlay(state.turns.current().seat());
             case BLOCKED -> !state.turns.bonus() && state.pending() == null && expectedResponse == PenaltyResponse.NONE
@@ -167,12 +171,17 @@ final class RoundPersistence {
                     && state.random.seats().stream().allMatch(seat -> state.zones.handSize(seat) == RoundOpening.HAND_SIZE);
             case KEEP, NORMAL -> state.pending() == null && !state.turns.bonus() && !state.turns.current().skipped()
                     && expectedResponse == PenaltyResponse.NONE;
+            case AUTO_NORMAL -> state.pending() == null && !state.turns.bonus() && !state.turns.current().skipped()
+                    && expectedResponse == PenaltyResponse.NONE && !state.hasPlay(state.turns.current().seat())
+                    && (state.decisions.blocked() == 0 || !state.zones.canDraw());
+            case AUTO_BONUS -> state.pending() == null && state.turns.bonus() && !state.turns.current().skipped()
+                    && expectedResponse == PenaltyResponse.NONE && !state.hasPlay(state.turns.current().seat());
             case BONUS -> state.pending() == null && state.turns.bonus() && !state.turns.current().skipped()
                     && expectedResponse == PenaltyResponse.NONE;
             case COLOR -> state.pending() != null && !state.turns.current().skipped() && !state.lightning.hit();
-            case ORDINARY, UNDEFENDED_ORDINARY -> state.pending() == null && !state.turns.bonus()
+            case ORDINARY, AUTO_ORDINARY, UNDEFENDED_ORDINARY -> state.pending() == null && !state.turns.bonus()
                     && !state.turns.current().skipped() && expectedResponse == PenaltyResponse.ORDINARY;
-            case LIGHTNING, UNDEFENDED_LIGHTNING -> state.pending() == null && !state.turns.bonus()
+            case LIGHTNING, AUTO_LIGHTNING, UNDEFENDED_LIGHTNING -> state.pending() == null && !state.turns.bonus()
                     && expectedResponse == PenaltyResponse.LIGHTNING;
         };
         if (!valid) {
@@ -182,31 +191,13 @@ final class RoundPersistence {
     }
 
     private static void migrateLegacyDecision(RoundState state, DecisionTimeout openKind) {
-        var flow = new TurnProgression(state);
-        int seat = state.turns.current().seat();
-        switch (openKind) {
-            case KEEP -> {
-                // 旧版摸后选择已将牌放入手牌，按新规直接保留并推进一次，不重复摸牌。
-                state.decisions.clearForMigration();
-                flow.advance(false);
-            }
-            case NORMAL -> {
-                if (!state.hasPlay(seat)) {
-                    // 旧版无合法牌时曾停在普通窗口等待手动摸牌，按新规自动摸牌并推进。
-                    state.decisions.clearForMigration();
-                    flow.resumeTurn();
-                }
-            }
-            case BONUS -> {
-                if (!state.hasPlay(seat)) {
-                    // 旧版双人反转奖励无合法单牌时曾停在 10 秒窗口，按新规自动放弃且不摸牌。
-                    state.decisions.clearForMigration();
-                    flow.advance(false);
-                }
-            }
-            // 旧无解窗口在实际恢复时处理，勿在载入暂停桌时提前罚摸。
-            case UNDEFENDED_ORDINARY, UNDEFENDED_LIGHTNING -> {}
-            case ADVANCE, RESUME_TURN, BLOCKED, PREPARING, COLOR, ORDINARY, LIGHTNING -> {}
+        if (openKind == DecisionTimeout.KEEP) {
+            // 旧版摸后选择已将牌放入手牌，直接保留并推进一次，不重复摸牌。
+            state.decisions.clearForMigration();
+            new TurnProgression(state).advance(false);
+        } else if ((openKind == DecisionTimeout.NORMAL || openKind == DecisionTimeout.BONUS)
+                && !state.hasPlay(state.turns.current().seat())) {
+            state.decisions.migrateUnplayable();
         }
     }
 

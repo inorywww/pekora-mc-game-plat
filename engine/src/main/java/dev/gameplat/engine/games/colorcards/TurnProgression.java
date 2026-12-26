@@ -1,11 +1,11 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.TurnPacing.Hold;
+import dev.gameplat.engine.CardTiming;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 
-/** 只在进入新席位时判雷。读档迁移、自动摸牌与主动操作共用这里的推进顺序。 */
+/** 进入新席位时才判汽水。公开效果结束后续接原席，不重放已发生的事件。 */
 final class TurnProgression {
     private final RoundState state;
 
@@ -15,101 +15,90 @@ final class TurnProgression {
 
     void afterBlocked(int count) {
         if (state.turns.allBlocked(count)) state.declareStalemate();
-        else enterSeat(false, count, 0);
+        else enterSeat(false, count);
     }
 
-    void applyPenalty(int seat, boolean manual, int lead, Hold prior) {
+    void passEmpty(int seat) {
+        state.emit(new CardEffect.TurnPassed(seat, false));
+        afterBlocked(state.turns.blockedCount(state.decisions.blocked(), false));
+    }
+
+    void passBonus(int seat) {
+        state.emit(new CardEffect.TurnPassed(seat, true));
+        advance(false);
+    }
+
+    void draw(int seat, DrawObserver.Cause cause) {
+        state.drawCards(seat, 1, cause);
+        // 单张摸牌与放弃只在客户端展示，不阻塞下一席操作。
+        advance(false);
+    }
+
+    void applyPenalty(int seat) {
         int amount = state.penalty().amount();
         state.emit(new CardEffect.PenaltyAccepted(seat, amount));
-        int flight = drawFlight(seat, amount, DrawObserver.Cause.ORDINARY);
+        state.drawCards(seat, amount, DrawObserver.Cause.ORDINARY);
         state.clearPenalty();
-        finishSeat(prior.then(TurnPacing.penalty(amount, manual, flight)).after(lead));
-    }
-
-    private int drawFlight(int seat, int amount, DrawObserver.Cause cause) {
-        int stock = state.zones.stockSize();
-        int received = state.drawCards(seat, amount, cause);
-        return TurnPacing.flight(stock, received);
+        finishSeat();
     }
 
     void applyLightning(int seat) {
-        resumeTurn(0, 0, drawLightning(seat));
-    }
-
-    private Hold drawLightning(int seat) {
         state.emit(new LightningEffect.Accepted(seat, state.lightning.power()));
-        int flight = drawFlight(seat, state.lightning.power(), DrawObserver.Cause.LIGHTNING);
+        state.drawCards(seat, state.lightning.power(), DrawObserver.Cause.LIGHTNING);
         // 摸完再回收汽水，避免本次罚摸抽回正在生效的牌。
         state.lightning.expire();
-        return new Hold(800 + flight, false);
+        afterEffect(0);
     }
 
-    void afterShield() {
-        resumeTurn(0, TurnPacing.PLAY, TurnPacing.SHIELD);
-    }
-
-    void finishSeat(int millis) {
-        state.decisions.transition(state.turns.current().seat(), DecisionTimeout.ADVANCE, millis, 0);
+    void finishSeat() {
+        state.decisions.transition(state.turns.current().seat(), DecisionTimeout.ADVANCE, CardTiming.EFFECT_MS, 0);
     }
 
     void advance(boolean skipNext) {
-        advance(skipNext, 0);
+        enterSeat(skipNext, 0);
     }
 
-    void advance(boolean skipNext, int lead) {
-        enterSeat(skipNext, 0, lead);
-    }
-
-    private void enterSeat(boolean skipNext, int blocked, int lead) {
+    private void enterSeat(boolean skipNext, int blocked) {
         state.turns.advance(skipNext);
-        checkLightning();
-        Hold check = TurnPacing.NONE;
-        if (state.lightning.power() > 0) {
-            check = state.lightning.hit() ? TurnPacing.SODA_CHECK : TurnPacing.SODA_MISS;
+        if (state.lightning.power() == 0) {
+            resumeTurn(blocked);
+            return;
         }
-        resumeTurn(blocked, lead, check);
-    }
-
-    private void checkLightning() {
-        if (state.lightning.power() == 0) return;
         int seat = state.turns.current().seat();
-        // 已按最新方向进入本席，此时才能确定来源。奖励出牌和选色期间不传递。
         state.emit(new LightningEffect.Passed(state.turns.previousSeat(), seat, state.turns.clockwise(), state.lightning.power()));
         CardColor target = state.colors().lightning();
         CardColor rolled = state.lightning.check(target);
         state.emit(new LightningEffect.Checked(seat, target, rolled, state.lightning.power()));
+        afterEffect(blocked);
     }
 
-    void resumeTurn() {
-        resumeTurn(0, 0, TurnPacing.NONE);
+    // 汽水未中、已接受或已抵消时，可与公开的跳过合并。涉及手牌的下一次响应独立开窗。
+    void afterEffect(int blocked) {
+        if (state.turns.current().skipped() && state.response() == PenaltyResponse.NONE) {
+            skip();
+        } else {
+            state.decisions.transition(state.turns.current().seat(), DecisionTimeout.AFTER_EFFECT,
+                    CardTiming.EFFECT_MS, blocked);
+        }
     }
 
-    // 同席只设一次过渡，已处理的判定和罚摸不在到期时重放。
-    private void resumeTurn(int blocked, int lead, Hold hold) {
+    private void skip() {
+        state.emit(new CardEffect.Skipped(state.turns.previousSeat(), state.turns.current().seat()));
+        finishSeat();
+    }
+
+    void resumeTurn(int blocked) {
         int seat = state.turns.current().seat();
         var options = state.responseOptions();
-        if (options.source() == PenaltyResponse.LIGHTNING && !options.hasDefense()) {
-            hold = hold.then(drawLightning(seat));
-            options = state.responseOptions();
-            blocked = 0;
-        }
-        if (options.source() == PenaltyResponse.ORDINARY && !options.hasDefense()) {
-            applyPenalty(seat, false, lead, hold);
-        } else if (options.source() != PenaltyResponse.NONE) {
-            // 新摸到的反制牌立即可用，不能被尚未播完的动画扣掉时限。
+        if (options.source() != PenaltyResponse.NONE) {
             state.decisions.open(seat, DecisionTimeout.forResponse(options));
         } else if (state.turns.current().skipped()) {
-            state.emit(new CardEffect.Skipped(state.turns.previousSeat(), seat));
-            finishSeat(hold.then(TurnPacing.SKIP).after(lead));
+            skip();
         } else if (state.hasPlay(seat)) {
-            if (hold.millis() == 0) state.decisions.open(seat);
-            else state.decisions.transition(seat, DecisionTimeout.RESUME_TURN, hold.after(lead), 0);
-        } else if (state.zones.canDraw()) {
-            int flight = drawFlight(seat, 1, DrawObserver.Cause.FORCED);
-            finishSeat(hold.then(TurnPacing.autoDraw(flight)).after(lead));
+            state.decisions.open(seat);
         } else {
-            state.decisions.transition(seat, DecisionTimeout.BLOCKED,
-                    hold.then(TurnPacing.AUTO_DRAW).after(lead), state.turns.blockedCount(blocked, false));
+            // 不提前摸牌或增加空过计数，等待本人确认或这个席位的自动期限。
+            state.decisions.openForcedTurn(seat, state.zones.canDraw() ? 0 : blocked);
         }
     }
 }

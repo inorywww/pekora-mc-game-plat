@@ -43,13 +43,17 @@ public final class DecisionSamples {
         var actions = playable.isEmpty() ? Set.of(action) : Set.of(action, PLAY);
         var d = new Decision(new Token(round, window, 3), actions, playable, false,
                 action == CHOOSE_COLOR ? List.of(RED, YELLOW, GREEN, BLUE) : List.of());
-        long time = action == ACCEPT_PENALTY ? 15000 : 10000;
+        long time = switch (action) {
+            case DRAW, PASS_EMPTY -> 30_000;
+            case ACCEPT_PENALTY -> 15_000;
+            default -> 10_000;
+        };
         var top = switch (action) {
             case CHOOSE_COLOR -> card("none/wild_draw_four/1");
             case PASS_BONUS -> card("red/reverse/1");
             default -> card("red/draw_two/1");
         };
-        var table = new Table(top, new TableColors(RED, RED), 50, 3, clockwise,
+        var table = new Table(top, new TableColors(RED, RED), action == PASS_EMPTY ? 0 : 50, 3, clockwise,
                 count, lightning, action == ACCEPT_LIGHTNING, time, false, new PublicTimer(window, time));
         return new ColorCardsSnapshot(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
                 new UUID(3, 8), round, seats, Optional.of(table), Optional.of(new Personal(3, hand, Optional.of(d))),
