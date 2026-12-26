@@ -40,11 +40,24 @@ public class SinglePlayTest {
 
     @Test
     public void colorlessCardsAreUnrestrictedExceptForSecondLightning() {
-        for (CardKind kind : List.of(WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING)) {
+        for (CardKind kind : List.of(WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING, WHEEL)) {
             Card card = new Card(NONE, kind, NO_NUMBER, 1);
             assertTrue(matches(redFive, red, card, false));
             assertEquals(kind != LIGHTNING, matches(redFive, red, card, true));
         }
+    }
+
+    @Test
+    public void wheelCannotStartStackOrDeflectOrdinaryPenalties() {
+        var wheel = new Card(NONE, WHEEL, NO_NUMBER, 1);
+        for (int amount = 0; amount <= 12; amount += 2) {
+            var penalty = new DrawPenalty(amount);
+            assertFalse(penalty.canAdd(WHEEL));
+            assertFalse(penalty.canRespond(wheel, RED));
+            assertFalse(penalty.canRespond(wheel, NONE));
+            assertThrows(IllegalArgumentException.class, () -> penalty.add(WHEEL));
+        }
+        assertThrows(IllegalArgumentException.class, () -> red.afterDefense(wheel));
     }
 
     @Test

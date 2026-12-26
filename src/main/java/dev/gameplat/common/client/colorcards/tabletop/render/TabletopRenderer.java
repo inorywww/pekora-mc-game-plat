@@ -9,6 +9,8 @@ import dev.gameplat.common.client.colorcards.tabletop.effects.RoundEffects;
 import dev.gameplat.common.client.colorcards.tabletop.effects.ShieldEffects;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
+import dev.gameplat.common.client.colorcards.tabletop.wheel.WheelMotion;
+import dev.gameplat.common.client.colorcards.tabletop.wheel.WheelRenderer;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
@@ -24,6 +26,7 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
     private final PileRenderer cards;
     private final NoticeRenderer notices;
     private final PenaltyRenderer penalties;
+    private final WheelRenderer wheels = new WheelRenderer();
 
     public TabletopRenderer(BlockEntityRendererProvider.Context context) {
         var font = context.getFont();
@@ -73,7 +76,9 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
                 }
             }
         }
-        scene.lightning().ifPresent(state -> penalties.drawLightningState(layout, state, scene.lightningCheck(), paused, nowMillis,
+        var wheel = ClientTabletops.wheelAt(level.dimension().location(), table.getBlockPos(), nowMillis);
+        boolean showLabels = wheel.filter(WheelMotion::replacesLabels).isEmpty();
+        scene.lightning().ifPresent(state -> penalties.drawLightningState(layout, state, scene.lightningCheck(), paused, showLabels, nowMillis,
                 pose, buffers, light, overlay));
         scene.lightningStrike().ifPresent(strike -> LightningEffects.drawLightningStrike(
                 layout, strike, decorate, pose, buffers, light, overlay));
@@ -83,12 +88,16 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         scene.clearRibbon().ifPresent(ribbon -> ColorEffects.drawClearRibbon(layout, ribbon, decorate, pose, buffers, light, overlay));
         scene.skipEffect().ifPresent(skip -> DirectionEffects.drawSkipEffect(layout, skip, pose, buffers, light, overlay));
         scene.penaltyEffect().ifPresent(effect -> penalties.drawPenaltyEffect(layout, effect, pose, buffers, light, overlay));
-        notices.draw(layout, scene, pose, buffers, light);
+        notices.draw(layout, scene, showLabels, pose, buffers, light);
         for (var notice : ClientTabletops.noticesAt(level.dimension().location(), table.getBlockPos(), nowMillis)) {
             notices.drawTurn(layout, notice, pose, buffers, light);
         }
         scene.roundEndEffect().ifPresent(end -> RoundEffects.drawRoundEnd(layout, end, decorate, pose, buffers, light, overlay));
-        cards.drawFlights(layout, scene, pose, buffers, light, overlay);
+        if (wheel.isPresent() && latestOpt.isPresent()) {
+            wheels.draw(wheel.get(), layout, scene.piles().discardSize(), table.getBlockPos(),
+                    latestOpt.get().roundId(), pose, buffers, light, overlay);
+        }
+        cards.drawFlights(layout, scene, !showLabels, pose, buffers, light, overlay);
     }
 
     static boolean showsWildColorRing(ColorCardsTabletop latest, TabletopScene scene) {

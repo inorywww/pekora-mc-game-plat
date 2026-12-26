@@ -11,7 +11,12 @@ import java.util.Optional;
 
 /** 只保留需要持续显示的回合信息。暂停可与准备期并存，世界桌面不逐帧同步倒计时。 */
 public record PublicTurn(int seat, boolean preparing, boolean clockwise, int penalty, Optional<Bolt> bolt,
-                         int transitionMillis) {
+                         int transitionMillis, Optional<PublicWheel> wheel) {
+    public PublicTurn(int seat, boolean preparing, boolean clockwise, int penalty, Optional<Bolt> bolt,
+                      int transitionMillis) {
+        this(seat, preparing, clockwise, penalty, bolt, transitionMillis, Optional.empty());
+    }
+
     public PublicTurn(int seat, boolean preparing, boolean clockwise, int penalty, Optional<Bolt> bolt) {
         this(seat, preparing, clockwise, penalty, bolt, 0);
     }
@@ -29,6 +34,7 @@ public record PublicTurn(int seat, boolean preparing, boolean clockwise, int pen
     public PublicTurn {
         PublicAction.validateSeat(seat);
         Objects.requireNonNull(bolt);
+        Objects.requireNonNull(wheel);
         boolean penalized = new DrawPenalty(penalty).active();
         if (transitionMillis < 0 || transitionMillis > TurnPacing.MAX || (preparing && transitionMillis != 0)) {
             throw new IllegalArgumentException("Invalid transition duration");

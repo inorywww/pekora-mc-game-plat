@@ -8,11 +8,13 @@ import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
+import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -81,9 +83,29 @@ public final class TabletopPlayback {
     }
 
     private final ArrayDeque<Cue> queue = new ArrayDeque<>();
+    private final WheelPlayback wheel = new WheelPlayback();
     private final TurnNotices notices = new TurnNotices();
     private PenaltyLandings landings = new PenaltyLandings();
     private ColorCardsTabletop latest;
+    private record EarlyReply(long until, Map<Integer, Integer> countsBeforeDraw) {}
+    private EarlyReply reply;
+
+    // 主动操作的私人回执比刻末公开动作早一帧。普通主动摸牌直接入手，罚摸仍等落点。
+    public void awaitBatch(long until, Map<Integer, Integer> countsBeforeDraw) {
+        if (continuous) reply = new EarlyReply(until, Map.copyOf(countsBeforeDraw));
+    }
+
+    public boolean awaitingBatch(long now) {
+        return reply != null && now < reply.until();
+    }
+
+    public int visibleCount(int seat, int total, long now) {
+        if (awaitingBatch(now)) {
+            Integer old = reply.countsBeforeDraw().get(seat);
+            if (old != null && old < total) return old;
+        }
+        return landings.visibleCount(seat, total, now);
+    }
     private boolean continuous;
     private OpeningDeal opening;
     private ActiveBanner banner;
@@ -98,6 +120,10 @@ public final class TabletopPlayback {
         return !queue.isEmpty() && queue.getLast().end() > now;
     }
 
+    public Optional<PublicWheel> wheelAt(long now) {
+        return continuous ? wheel.sample(now) : Optional.empty();
+    }
+
     public PenaltyLandings landings() {
         return landings;
     }
@@ -107,6 +133,7 @@ public final class TabletopPlayback {
     }
 
     public void interrupt() {
+        reply = null;
         continuous = false;
         opening = null;
         notices.clear();
@@ -125,18 +152,24 @@ public final class TabletopPlayback {
     }
 
     public void receive(ColorCardsTabletop view, List<PublicAction> actions, long now, boolean newDeal) {
+        // 缺包兜底后已经显示过回执里的新增牌。迟到的罚摸批次直接对齐，不能退回原张数再发一次。
+        boolean lateDraw = reply != null && now >= reply.until() && !reply.countsBeforeDraw().isEmpty();
+        reply = null;
         var before = latest;
         opening = newDeal && (before == null || !before.roundId().equals(view.roundId())
                 || !before.tableId().equals(view.tableId())) ? new OpeningDeal(view, now) : null;
         latest = view;
-        boolean canPlay = continuous && before.tableId().equals(view.tableId())
+        boolean canPlay = continuous && !lateDraw && before.tableId().equals(view.tableId())
                 && before.roundId().equals(view.roundId())
                 && before.phase() == ColorCardsTabletop.Phase.PLAYING
                 && view.phase() != ColorCardsTabletop.Phase.PAUSED;
         continuous = true;
+        if (wheel.update(view, canPlay, now)) return;
+        boolean wheelPhase = view.turn().flatMap(PublicTurn::wheel).isPresent();
+        if (wheelPhase || before != null && before.turn().flatMap(PublicTurn::wheel).isPresent()) clearQueue();
         if (!canPlay || view.phase() != ColorCardsTabletop.Phase.PLAYING) notices.clear();
         else notices.receive(view, actions, now);
-        if (!canPlay || actions.isEmpty()) {
+        if (!canPlay || actions.isEmpty() || !wheel.follows(before)) {
             clearQueue();
             return;
         }
@@ -144,7 +177,7 @@ public final class TabletopPlayback {
         expire(now);
         actions = cancelDeclinedBonuses(actions);
         var batch = new PlaybackFrame.Batch(before, view, actions);
-        long start = queue.isEmpty() ? now : queue.getLast().end();
+        long start = queue.isEmpty() ? wheel.start(now) : queue.getLast().end();
         int natural = PlaybackTiming.duration(actions);
         if (natural == 0) return;
         int transition = view.turn().map(PublicTurn::transitionMillis).orElse(0);
@@ -156,12 +189,13 @@ public final class TabletopPlayback {
             available = transition;
         }
         boolean hasPenalty = PlaybackTiming.hasPenalty(actions);
-        if (natural > available * 2 || (natural > available && transition == 0 && !hasPenalty)) {
+        boolean timedEffect = wheelPhase || (transition > 0 && PlaybackTiming.directSodaHit(actions));
+        if (!timedEffect && (natural > available * 2 || (natural > available && transition == 0 && !hasPenalty))) {
             clearQueue();
             return;
         }
         landings.begin(view);
-        long budget = Math.min(available, natural);
+        long budget = wheel.budget(natural, (int) available);
         long origin = start;
         int offset = 0;
         for (int i = 0; i < actions.size(); i++) {

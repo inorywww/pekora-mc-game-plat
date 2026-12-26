@@ -30,7 +30,7 @@ public record TableColors(CardColor current, CardColor lightning) {
     public TableColors afterPlay(Card card) {
         return switch (card.kind()) {
             case WILD, WILD_DRAW_FOUR -> throw new IllegalArgumentException("Choose a color first");
-            case LIGHTNING, SHIELD -> new TableColors(NONE, lightning);
+            case LIGHTNING, SHIELD, WHEEL -> new TableColors(NONE, lightning);
             default -> colored(card.color());
         };
     }

@@ -11,7 +11,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
-import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.common.client.colorcards.DecisionSamples;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
@@ -216,7 +216,7 @@ public class ColorCardsUiLayoutTest {
     }
 
     private static Card card(String id) {
-        return StandardDeck.cards().stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
+        return DecisionSamples.card(id);
     }
 
     private static ColorCardsSnapshot snapshot(Set<Action> actions, List<Card> playable,

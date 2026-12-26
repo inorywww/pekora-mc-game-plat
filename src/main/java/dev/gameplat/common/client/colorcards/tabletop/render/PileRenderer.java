@@ -95,7 +95,7 @@ final class PileRenderer {
         }
     }
 
-    void drawFlights(TabletopLayout layout, TabletopScene scene, PoseStack pose,
+    void drawFlights(TabletopLayout layout, TabletopScene scene, boolean wheelVisible, PoseStack pose,
                      MultiBufferSource buffers, int light, int overlay) {
         for (var flight : scene.flights()) {
             if (flight.face().isPresent()) {
@@ -103,7 +103,7 @@ final class PileRenderer {
             }
             pose.pushPose();
             try {
-                flight.motion(layout).apply(pose, flight.progress());
+                flight.apply(layout, pose, wheelVisible);
                 if (flight.face().isEmpty()) {
                     ThinCardModel.drawHidden(pose, image -> buffers.getBuffer(RenderType.entityCutout(image)),
                             light, overlay, CardTextures.resolveHidden(), CardTextures.resolveBack(), true);
@@ -133,7 +133,7 @@ final class PileRenderer {
     // 副本号仅满足共用贴图接口，不能从公共视图推断真实副本。牌型和符号保留原始身份，展示色单独传给贴图和底色。
     static Card textureCard(PublicPiles piles) {
         var color = switch (piles.kind()) {
-            case WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING -> CardColor.NONE;
+            case WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING, WHEEL -> CardColor.NONE;
             default -> piles.faceColor();
         };
         return new Card(color, piles.kind(), piles.number(), 1);

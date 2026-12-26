@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.ring;
 
 import dev.gameplat.common.client.colorcards.card.EffectIcons;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.ring.RingFace;
 import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
@@ -11,13 +12,29 @@ import net.minecraft.client.gui.GuiGraphics;
 import java.util.Optional;
 import java.util.UUID;
 
-/** 所有标记均从同一份快照取得，报单事件只影响短暂弹出和金色亮度。 */
+/** 余牌与持瓶标记跟随当前画面，报单事件只影响短暂弹出和金色亮度。 */
 record RingBadge(int count, boolean lightning, boolean fresh) {
     static RingBadge from(SeatEntry entry, Table table, Optional<UUID> announcement) {
-        boolean bolt = table.lightningPower() > 0 && entry.seat() == table.actingSeat();
-        boolean justAnnounced = entry.remaining() == 1 && announcement.isPresent()
+        return from(entry, sodaSeat(table, Optional.empty()), announcement, entry.remaining());
+    }
+
+    static int sodaSeat(Table table, Optional<TabletopScene> scene) {
+        if (scene.isEmpty()) return table.lightningPower() > 0 ? table.actingSeat() : -1;
+        // 传递途中无人持瓶。瓶盖判色期间仍在目标席，喷发才移除，不能从终值预告命中。
+        var held = scene.get().lightning().filter(s -> s.phase() == TabletopScene.LightningPhase.HELD);
+        if (held.isPresent()) {
+            for (var hand : scene.get().hands()) {
+                if (hand.chairIndex() == held.get().chair()) return hand.seat();
+            }
+        }
+        return -1;
+    }
+
+    static RingBadge from(SeatEntry entry, int sodaSeat, Optional<UUID> announcement, int visible) {
+        boolean bolt = entry.seat() == sodaSeat;
+        boolean justAnnounced = visible == 1 && announcement.isPresent()
                 && announcement.equals(entry.playerId());
-        return new RingBadge(entry.remaining(), bolt, justAnnounced);
+        return new RingBadge(visible, bolt, justAnnounced);
     }
 
     boolean single() {

@@ -39,7 +39,7 @@ class ReleaseTest(unittest.TestCase):
         for name in ("assets/example/lang/zh_cn.json", "assets/example/lang/en_us.json"):
             self.write(resources / name, b'{"name":"%1$s"}')
             self.entries[name] = b'{"name":"%1$s"}'
-        for side in ("card_hidden", "card_back"):
+        for side in ("card_hidden", "card_back", "cards/none/shield", "cards/none/wheel"):
             name = f"assets/example/textures/gui/color_cards/{side}.png"
             self.entries[name] = bytes(16) + bytes.fromhex("0000004800000068")
             self.write(resources / name, self.entries[name])
@@ -84,6 +84,21 @@ class ReleaseTest(unittest.TestCase):
         (self.root / "src/main/resources" / name).unlink()
         with self.assertRaisesRegex(ValueError, "card_hidden"):
             self.check()
+
+    def test_both_shield_and_wheel_must_be_present_at_card_size(self):
+        for face in ("wheel", "shield"):
+            name = f"assets/example/textures/gui/color_cards/cards/none/{face}.png"
+            original = self.entries.pop(name)
+            path = verify_jar.RESOURCES / name
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, face):
+                self.check()
+            self.entries[name] = bytes(24)
+            self.write(path, self.entries[name])
+            with self.assertRaisesRegex(ValueError, face):
+                self.check()
+            self.entries[name] = original
+            self.write(path, original)
 
     def test_corrupt_or_extra_resource(self):
         self.entries["notes.txt"] = b""

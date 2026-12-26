@@ -24,7 +24,9 @@ public final class DecisionSamples {
     private DecisionSamples() {}
 
     public static Card card(String id) {
-        return StandardDeck.cards().stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
+        // 界面既要显示转盘新局，也要显示两版存档里的盾。
+        return java.util.stream.Stream.of(StandardDeck.WHEEL, StandardDeck.CURRENT)
+                .flatMap(deck -> deck.contents().stream()).filter(c -> c.id().equals(id)).findFirst().orElseThrow();
     }
 
     public static ColorCardsSnapshot penalty(int count, String... ids) {

@@ -105,11 +105,11 @@ public class ColorCardsPersistenceTest {
                 "red/4/1", "blue/2/1",
                 "red/5/1", "blue/3/1",
                 "red/7/1"));
-        for (Card c : StandardDeck.cards()) {
+        for (Card c : StandardDeck.CURRENT.contents()) {
             if (!ids.contains(c.id())) ids.add(c.id());
         }
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
-        var random = RoundRandom.scripted(99L, seats, ids, seats.get(0), List.of());
+        var random = RoundRandom.scripted(99L, seats, ids, seats.get(0), List.of(), StandardDeck.CURRENT);
         var dirtyCount = new AtomicInteger();
         var session = SessionFixture.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
                 random, () -> clock[0], room::resetReadiness);
@@ -271,12 +271,12 @@ public class ColorCardsPersistenceTest {
                 "green/1/1", "green/2/1",
                 "red/0/1",
                 "red/9/1"));
-        for (Card c : StandardDeck.cards()) {
+        for (Card c : StandardDeck.CURRENT.contents()) {
             if (!ids.contains(c.id())) ids.add(c.id());
         }
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
         var session = SessionFixture.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
-                RoundRandom.scripted(77L, seats, ids, seats.get(0), List.of()), () -> clock[0], () -> {});
+                RoundRandom.scripted(77L, seats, ids, seats.get(0), List.of(), StandardDeck.CURRENT), () -> clock[0], () -> {});
         clock[0] += 2_000L;
         assertTrue(session.tick());
 

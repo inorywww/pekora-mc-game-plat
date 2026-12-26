@@ -56,8 +56,8 @@ public class ImmediatePenaltySyncTest {
         }
         ids.addAll(List.of("red/9/1", "green/1/1", "green/2/1",
                 defense ? "red/reverse/1" : "green/3/1", "yellow/1/1", "yellow/2/1"));
-        for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
-        var random = RoundRandom.scripted(536, List.of(8, 3), ids, 8, List.of(BLUE, RED));
+        for (var card : StandardDeck.CURRENT.contents()) if (!ids.contains(card.id())) ids.add(card.id());
+        var random = RoundRandom.scripted(536, List.of(8, 3), ids, 8, List.of(BLUE, RED), StandardDeck.CURRENT);
         session = SessionFixture.start(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
                 Map.of(), random, () -> now, () -> {});
         now += 2000;

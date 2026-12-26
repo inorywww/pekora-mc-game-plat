@@ -16,7 +16,7 @@ import javax.annotation.Nullable;
 final class HandBackRenderer {
     private HandBackRenderer() {}
 
-    /** 仅在非发牌、非终局且席位剩 1 张手牌时保留泛金光与金色标识；补牌或终局立即清除。 */
+    /** 仅在非发牌、非终局且席位剩 1 张手牌时保留泛金光与金色标识；过渡期补牌按落地时刻清除。 */
     static boolean showsLastCardGlow(@Nullable ColorCardsTabletop latest, TabletopScene scene,
                                      ColorCardsTabletop.Hand hand) {
         return latest != null
@@ -26,7 +26,8 @@ final class HandBackRenderer {
                 && scene.piles().discardSize() > 0
                 && scene.roundEndEffect().isEmpty()
                 && hand.count() == 1
-                && latest.hands().stream().anyMatch(h -> h.seat() == hand.seat() && h.count() == 1);
+                && (latest.turn().filter(t -> t.transitionMillis() > 0).isPresent()
+                    || latest.hands().stream().anyMatch(h -> h.seat() == hand.seat() && h.count() == 1));
     }
 
     static void drawHands(TabletopLayout layout, @Nullable ColorCardsTabletop latest, TabletopScene scene,

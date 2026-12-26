@@ -161,10 +161,13 @@ public final class ClientColorCards {
             if (leavingTable != null && update.panel() == Panel.KEEP && update.snapshot()
                     .filter(s -> leavingTable.equals(s.tableId()) && s.personal().isEmpty()).isPresent()) return;
             leavingTable = null;
-            // 主动接受惩罚的回执在服务端刻末桌面事件之前下发。只暂存画面，不推迟快照。
-            boolean earlyPenalty = reply && current.flatMap(ColorCardsSnapshot::personal)
+            // 回执可早于刻末桌面动作。报单检查前先同步公开数字的等待状态，私牌和权限照常更新。
+            boolean accepted = delivery.result() == CardDelivery.Result.ACCEPTED;
+            boolean earlyPenalty = accepted && current.flatMap(ColorCardsSnapshot::personal)
                     .flatMap(p -> p.decision()).map(d -> d.actions().contains(Action.ACCEPT_PENALTY)
                             || d.actions().contains(Action.ACCEPT_LIGHTNING)).orElse(false);
+            if (accepted) update.snapshot().ifPresent(s ->
+                    ClientTabletops.awaitBatch(s, now + HandArrival.REPLY_GRACE_MS, earlyPenalty));
             replace(update.snapshot(), update.panel(), now, earlyPenalty);
         }
         // 计时推送可能比拒绝回执更早到达。只处理仍在等的尝试，不回滚画面。
@@ -187,14 +190,15 @@ public final class ClientColorCards {
         replace(Optional.empty(), Panel.CLOSE);
     }
 
-    private static boolean hasSingleCard(ColorCardsSnapshot snapshot) {
+    private static boolean hasSingleCard(ColorCardsSnapshot snapshot, long now) {
         return snapshot.table().isPresent() && snapshot.announcedPlayer().isPresent()
-                && snapshot.seats().stream().anyMatch(seat -> seat.remaining() == 1
+                && snapshot.seats().stream().anyMatch(seat -> ClientTabletops.visibleCount(snapshot, seat, now) == 1
                         && seat.playerId().equals(snapshot.announcedPlayer()));
     }
 
     public static Optional<UUID> announcement(long nowMillis) {
-        return nowMillis < announcementUntil ? current.flatMap(ColorCardsSnapshot::announcedPlayer) : Optional.empty();
+        return nowMillis < announcementUntil ? current.filter(s -> hasSingleCard(s, nowMillis))
+                .flatMap(ColorCardsSnapshot::announcedPlayer) : Optional.empty();
     }
 
     public static long announcementAge(long nowMillis) {
@@ -230,7 +234,7 @@ public final class ClientColorCards {
         boolean sameRound = sameTable && current.get().roundId().equals(snapshot.roundId());
 
         // 报单序号是事件，首次订阅、重发和重新入座都不重播旧提示。
-        if (!sameRound || !hasSingleCard(snapshot)) {
+        if (!sameRound || !hasSingleCard(snapshot, nowMillis)) {
             announcementUntil = 0;
         } else if (snapshot.announceSeq() > current.orElseThrow().announceSeq()) {
             announcementUntil = nowMillis + ANNOUNCEMENT_MS;

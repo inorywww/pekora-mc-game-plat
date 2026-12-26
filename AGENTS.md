@@ -8,7 +8,7 @@ Windows 试玩副本根目录有 `.pekora-version`，使用下方文档接手，
 2. 查 [公共讨论清单](DISCUSSIONS.md) 和 [对应游戏](docs/games/README.md) 的决定，区分已确认的产品决定、待定细节和参考项目行为。每次确认一项就更新勾选。不要把路线图勾选当成功能已经交付。
 3. 交互、权限或规则任务读 [玩法设计](docs/common/gameplay.md)，工程和数据任务读 [工程架构](docs/common/architecture.md)。跨层改动两份都读。材料冲突时以用户最新决定为准，并修正过时条目。
 
-[实服反馈专项](docs/games/color_cards/plans/feedback.md#实服反馈专项)已完成，独立于阶段 7 验收计数。四色牌转入维护，沿用[实现边界](docs/games/color_cards/implementation.md#实服反馈专项的实现边界)与[试玩操作](docs/games/color_cards/play.md#试玩桌椅)。旧局保留 122 张，过渡不侵占决策时限，等待与旁观不占用世界输入。阶段 7 按[朋友自用验收](docs/compatibility/plan.md#朋友自用验收)的 A、B、C 三组续接，原六组仅作追溯。未达到原条件的项目不得勾选。[斗地主六组开发](docs/games/doudizhu/plan.md#开发与验收)已通过[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)。阶段 7 朋友实测继续独立记录。
+[实服反馈专项](docs/games/color_cards/plans/feedback.md#实服反馈专项)已完成，独立于阶段 7 验收计数。四色牌转入维护，沿用[实现边界](docs/games/color_cards/implementation.md#实服反馈专项的实现边界)与[试玩操作](docs/games/color_cards/play.md#试玩桌椅)。[转盘版](docs/games/color_cards/implementation.md#转盘版规则与存档)新局使用存档 v3（124 张），v1（122 张）和 v2（124 张）旧局按版本保留护盾。两端使用四色牌协议 v18。过渡不侵占决策时限，等待与旁观不占用世界输入。阶段 7 按[朋友自用验收](docs/compatibility/plan.md#朋友自用验收)的 A、B、C 三组续接，原六组仅作追溯。未达到原条件的项目不得勾选。[斗地主六组开发](docs/games/doudizhu/plan.md#开发与验收)已通过[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)。阶段 7 朋友实测继续独立记录。
 
 ## 项目与实现边界
 

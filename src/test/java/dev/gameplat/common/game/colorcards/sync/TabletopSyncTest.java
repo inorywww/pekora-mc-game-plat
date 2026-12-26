@@ -38,8 +38,8 @@ public class TabletopSyncTest {
                 "red/1/1", "red/2/1", "red/3/1", "red/4/1", "blue/1/1", "blue/2/1",
                 "green/1/1", "green/2/1", "green/3/1", "green/4/1", "blue/3/1", "blue/4/1",
                 "none/wild/1", "none/shield/1", "red/7/1"));
-        for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
-        var random = RoundRandom.scripted(42, List.of(20, 10), ids, 20, List.of());
+        for (var card : StandardDeck.CURRENT.contents()) if (!ids.contains(card.id())) ids.add(card.id());
+        var random = RoundRandom.scripted(42, List.of(20, 10), ids, 20, List.of(), StandardDeck.CURRENT);
         long[] clock = {0L};
         var session = SessionFixture.start(table, List.of(new Member(A, 1, 20), new Member(B, 3, 10)),
                 Map.of(A, "Alice", B, "Bob"), random, () -> clock[0], () -> {});

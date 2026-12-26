@@ -17,8 +17,8 @@ PALETTE = {
 COLORS = ("red", "yellow", "blue", "green")
 NUMBERS = tuple(str(n) for n in range(10))
 ACTIONS = ("reverse", "skip", "draw_two", "clear_color")
-SPECIAL = ("wild", "wild_draw_four", "lightning", "shield")
-# 指定色只作用于公开桌面。汽水与主动护盾允许自由接色。
+SPECIAL = ("wild", "wild_draw_four", "lightning", "shield", "wheel")
+# 转盘与汽水均自由接色。旧局的防御护盾可以保留原色。
 VARIANTS = ("wild", "wild_draw_four", "shield")
 
 
@@ -109,8 +109,8 @@ def generate(check=False):
                 raise ValueError(f"{path} 缺失或与生成结果不一致")
         else:
             image.save(path)
-    if len(paths) != 60 + 12 + 2:
-        raise ValueError(f"应有 60 张正面、12 张桌面变体、1 张格纹牌背和 1 张隐藏面，实际 {len(paths)} 张")
+    if len(paths) != 61 + 12 + 2:
+        raise ValueError(f"应有 61 张正面、12 张桌面变体、1 张格纹牌背和 1 张隐藏面，实际 {len(paths)} 张")
     if check:
         actual = {p.relative_to(OUTPUT).as_posix() for p in (OUTPUT / "cards").rglob("*.png")}
         if actual - paths:

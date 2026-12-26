@@ -8,6 +8,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.game.doudizhu.stats.DoudizhuAccounting;
 import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.room.GameRoom;
@@ -53,7 +54,9 @@ public final class TableBlockEntity extends BlockEntity {
 
     @Override
     public AABB getRenderBoundingBox() {
-        return tabletopBounds(worldPosition);
+        var bounds = tabletopBounds(worldPosition);
+        // 仅四色牌有高于飞牌的转盘。给宽视野下的指针留出空间，不改变碰撞和交互范围。
+        return ColorCards.GAME.equals(game) ? bounds.expandTowards(0, 2, 0) : bounds;
     }
 
     public static AABB tabletopBounds(BlockPos center) {

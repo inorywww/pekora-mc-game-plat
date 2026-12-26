@@ -47,8 +47,13 @@ final class RoundFixture {
 
     static ColorCardsRound timed(LongSupplier clock, List<Member> members, List<String> prefix,
                                  String opening, List<CardColor> strikes, String... draws) {
+        return timed(StandardDeck.CURRENT, clock, members, prefix, opening, strikes, draws);
+    }
+
+    static ColorCardsRound timed(StandardDeck deck, LongSupplier clock, List<Member> members,
+                                 List<String> prefix, String opening, List<CardColor> strikes, String... draws) {
         var seats = new RoundSeats(members);
-        List<String> rest = new ArrayList<>(StandardDeck.cards().stream().map(Card::id).toList());
+        List<String> rest = new ArrayList<>(deck.contents().stream().map(Card::id).toList());
         var order = new ArrayList<>(prefix);
         rest.removeAll(prefix);
         rest.removeAll(List.of(draws));
@@ -57,7 +62,7 @@ final class RoundFixture {
         order.add(opening);
         order.addAll(List.of(draws));
         order.addAll(rest);
-        var random = RoundRandom.scripted(42, seats.clockwise(), order, A.seatId(), strikes);
+        var random = RoundRandom.scripted(42, seats.clockwise(), order, A.seatId(), strikes, deck);
         return prepared(new UUID(1, 1), seats, random, clock);
     }
 

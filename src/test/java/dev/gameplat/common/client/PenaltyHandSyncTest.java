@@ -105,6 +105,7 @@ public class PenaltyHandSyncTest {
     public void earlyAcceptanceReplyWaitsForPublicBatchAndTickSnapshot() {
         accept(7, 9);
         assertEquals(7, visible(110).size());
+        assertEquals(7, ClientTabletops.visibleCount(current(), current().seats().get(0), 110));
         send(120, 9, new PenaltyAccepted(0, 2), new Drew(0, 2));
         sync(121, 9, false);
         sync(500, 9, false);
@@ -120,6 +121,7 @@ public class PenaltyHandSyncTest {
         send(300, 9, new PenaltyAccepted(0, 2), new Drew(0, 2));
         sync(301, 9, false);
         assertEquals(9, visible(301).size());
+        assertEquals(9, ClientTabletops.visibleCount(current(), current().seats().get(0), 301));
     }
 
     @Test

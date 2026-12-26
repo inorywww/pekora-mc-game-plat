@@ -1,16 +1,18 @@
 package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.ColorCardsRound.Result;
+import dev.gameplat.engine.games.colorcards.MatchMetrics.GroupStats;
+import dev.gameplat.engine.games.colorcards.MatchMetrics.MatchOutcome;
 import dev.gameplat.engine.games.colorcards.RoundDecisions.Window;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.view.Settlement;
-import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
@@ -30,7 +32,7 @@ import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
 import static org.junit.Assert.*;
 
 /**
- * 4A.3.3：覆盖 2、3、4 人的 10,000 局可复现随机对局综合验收。
+ * 4A.3.3 与 W-18：v2 护盾、v3 转盘各跑同一组 2、3、4 人的 10,000 局。
  * 穿插非法请求核对状态与随机流不变，每步核验 124 张牌归属唯一与决策可推进性，
  * 异常时保存单局诊断与复现信息，绝不跳过失败局。
  */
@@ -44,6 +46,7 @@ public class RandomMatchAcceptanceTest {
 
     private static final int MAX_STEPS_PER_MATCH = 2_000;
     private static final long MAX_WALL_MILLIS_PER_MATCH = 5_000L;
+    private static final List<StandardDeck> DECKS = List.of(StandardDeck.CURRENT, StandardDeck.WHEEL);
     private static final UUID SPECTATOR = new UUID(0, 8888);
     private static final List<CardColor> VALID_COLORS = List.of(RED, YELLOW, BLUE, GREEN);
 
@@ -54,53 +57,17 @@ public class RandomMatchAcceptanceTest {
 
     private record MatchSpec(int matchIndex, int playerCount, long deckSeed, long actorSeed, List<Member> members) {}
 
-    private record MatchOutcome(Settlement settlement, int steps, int combinations, int timeouts, int illegalRejected,
-                                List<String> trace, MatchMetrics metrics) {}
-
-    private static final class GroupStats {
-        final int playerCount;
-        final long seedFrom;
-        final long seedTo;
-        final MatchMetrics.Totals totals = new MatchMetrics.Totals();
-        int completed;
-        int wins;
-        int draws;
-        long totalSteps;
-        int maxSteps;
-        long totalCombinations;
-        long totalTimeouts;
-        long totalIllegalRejected;
-
-        GroupStats(int playerCount, long seedFrom, long seedTo) {
-            this.playerCount = playerCount;
-            this.seedFrom = seedFrom;
-            this.seedTo = seedTo;
-        }
-
-        void record(MatchOutcome outcome) {
-            completed++;
-            totals.add(outcome.metrics());
-            boolean hasWinner = outcome.settlement().entries().stream().anyMatch(e -> e.outcome() == Outcome.WIN);
-            if (hasWinner) wins++;
-            else draws++;
-            totalSteps += outcome.steps();
-            if (outcome.steps() > maxSteps) maxSteps = outcome.steps();
-            totalCombinations += outcome.combinations();
-            totalTimeouts += outcome.timeouts();
-            totalIllegalRejected += outcome.illegalRejected();
-        }
-
-        String summary() {
-            double avgSteps = completed == 0 ? 0.0 : (double) totalSteps / completed;
-            return String.format(
-                    "%dp: matches=%d, seeds=%d..%d, wins=%d, draws=%d, avgSteps=%.1f, maxSteps=%d, combos=%d, timeouts=%d, illegalRejected=%d",
-                    playerCount, completed, seedFrom, seedTo, wins, draws, avgSteps, maxSteps,
-                    totalCombinations, totalTimeouts, totalIllegalRejected) + ", " + totals.summary(completed);
-        }
+    @Test
+    public void tenThousandSeededMatchesAcrossTwoThreeAndFourPlayers() {
+        simulate(StandardDeck.CURRENT, "4A.3.3");
     }
 
     @Test
-    public void tenThousandSeededMatchesAcrossTwoThreeAndFourPlayers() {
+    public void tenThousandWheelMatchesAcrossTwoThreeAndFourPlayers() {
+        simulate(StandardDeck.WHEEL, "W-18");
+    }
+
+    private static void simulate(StandardDeck deck, String label) {
         long startNanos = System.nanoTime();
         var s2 = new GroupStats(2, TWO_SEED_BASE, TWO_SEED_BASE + TWO_PLAYER_COUNT - 1);
         var s3 = new GroupStats(3, THREE_SEED_BASE, THREE_SEED_BASE + THREE_PLAYER_COUNT - 1);
@@ -108,13 +75,13 @@ public class RandomMatchAcceptanceTest {
 
         int matchIndex = 0;
         for (int i = 0; i < TWO_PLAYER_COUNT; i++) {
-            s2.record(runMatch(spec(matchIndex++, 2, TWO_SEED_BASE + i), true));
+            s2.record(runMatch(spec(matchIndex++, 2, TWO_SEED_BASE + i), true, deck));
         }
         for (int i = 0; i < THREE_PLAYER_COUNT; i++) {
-            s3.record(runMatch(spec(matchIndex++, 3, THREE_SEED_BASE + i), true));
+            s3.record(runMatch(spec(matchIndex++, 3, THREE_SEED_BASE + i), true, deck));
         }
         for (int i = 0; i < FOUR_PLAYER_COUNT; i++) {
-            s4.record(runMatch(spec(matchIndex++, 4, FOUR_SEED_BASE + i), true));
+            s4.record(runMatch(spec(matchIndex++, 4, FOUR_SEED_BASE + i), true, deck));
         }
 
         int total = s2.completed + s3.completed + s4.completed;
@@ -130,15 +97,16 @@ public class RandomMatchAcceptanceTest {
                 s2.totalIllegalRejected + s3.totalIllegalRejected + s4.totalIllegalRejected >= 10_000);
 
         long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
-        System.out.println("[4A.3.3 SUMMARY] total=" + total + ", elapsedMs=" + elapsedMs);
-        System.out.println("[4A.3.3 STATS] " + s2.summary());
-        System.out.println("[4A.3.3 STATS] " + s3.summary());
-        System.out.println("[4A.3.3 STATS] " + s4.summary());
+        System.out.println("[" + label + " SUMMARY] total=" + total + ", elapsedMs=" + elapsedMs);
+        for (var stats : List.of(s2, s3, s4)) {
+            System.out.println("[" + label + " STATS] " + stats.summary());
+            if (deck == StandardDeck.WHEEL) assertTrue(stats.totals.hasAllWheelAmounts());
+        }
     }
 
     @Test
     public void illegalRequestsNeverChangeStateOrRandomStreamAcrossPlayerCounts() {
-        // 对 2、3、4 人各 100 局做双胞胎对照：实验局每步穿插多种非法请求，对照组不发非法请求，
+        // 两版分别对 2、3、4 人各 100 局做双胞胎对照：实验局每步穿插多种非法请求，对照组不发非法请求，
         // 断言终局结算、步数与全部操作轨迹逐条一致。
         int checked = 0;
         for (int count : List.of(2, 3, 4)) {
@@ -149,46 +117,48 @@ public class RandomMatchAcceptanceTest {
             };
             for (int i = 0; i < 100; i++) {
                 MatchSpec spec = spec(i, count, base + i);
-                MatchOutcome clean = runMatch(spec, false);
-                MatchOutcome probed = runMatch(spec, true);
-                assertEquals("Metrics diverged for " + spec, clean.metrics(), probed.metrics());
-                assertEquals("Steps diverged for " + spec, clean.steps(), probed.steps());
-                assertEquals("Settlement diverged for " + spec, clean.settlement(), probed.settlement());
-                assertEquals("Trace diverged for " + spec, clean.trace(), probed.trace());
-                assertTrue("Expected illegal probes rejected in " + spec, probed.illegalRejected() > 0);
-                checked++;
+                for (var deck : DECKS) {
+                    MatchOutcome clean = runMatch(spec, false, deck);
+                    MatchOutcome probed = runMatch(spec, true, deck);
+                    var label = deck + " " + spec;
+                    assertEquals("Metrics diverged for " + label, clean.metrics(), probed.metrics());
+                    assertEquals("Steps diverged for " + label, clean.steps(), probed.steps());
+                    assertEquals("Settlement diverged for " + label, clean.settlement(), probed.settlement());
+                    assertEquals("Trace diverged for " + label, clean.trace(), probed.trace());
+                    assertTrue("Expected illegal probes rejected in " + label, probed.illegalRejected() > 0);
+                    checked++;
+                }
             }
         }
-        assertEquals(300, checked);
+        assertEquals(600, checked);
     }
 
     @Test
     public void singleMatchReplayHelperIsDeterministic() {
         MatchSpec sample = spec(7, 3, THREE_SEED_BASE + 7);
-        MatchOutcome first = runMatch(sample, true);
-        MatchOutcome second = runMatch(sample, true);
-        assertEquals(first.steps(), second.steps());
-        assertEquals(first.settlement(), second.settlement());
-        assertEquals(first.trace(), second.trace());
+        for (var deck : DECKS) {
+            assertEquals(runMatch(sample, true, deck), runMatch(sample, true, deck));
+        }
     }
 
-    private static void finishTransitions(ColorCardsRound round, long[] clock) {
+    private static void finishTransitions(ColorCardsRound round, long[] clock, MatchMetrics.Tracker metrics) {
         int steps = 0;
         while (round.transitioning() || round.automatic()) {
             assertTrue(++steps <= 256);
             assertEquals(round.automatic(), round.current().isPresent());
             clock[0] += round.remainingMillis();
             assertTrue(round.tick());
+            round.publicWheel().ifPresent(metrics::observeWheel);
             round.verifyOwnership();
         }
     }
 
     /** 支持任意单局复现的确定性执行入口。 */
-    private static MatchOutcome runMatch(MatchSpec spec, boolean probeIllegal) {
+    private static MatchOutcome runMatch(MatchSpec spec, boolean probeIllegal, StandardDeck deck) {
         UUID roundId = new UUID(spec.deckSeed(), spec.actorSeed());
         RoundSeats seats = new RoundSeats(spec.members());
         long[] clock = {1_000L};
-        RoundRandom random = RoundRandom.seeded(spec.deckSeed(), seats.clockwise());
+        RoundRandom random = RoundRandom.seeded(spec.deckSeed(), seats.clockwise(), deck);
         int initialTotal = seats.clockwise().size() * RoundOpening.HAND_SIZE;
         var metrics = new MatchMetrics.Tracker(RoundOpening.HAND_SIZE);
         ColorCardsRound round = new ColorCardsRound(roundId, seats, random, () -> clock[0], metrics);
@@ -204,7 +174,7 @@ public class RandomMatchAcceptanceTest {
         Window lastWindow = null;
 
         try {
-            finishTransitions(round, clock);
+            finishTransitions(round, clock, metrics);
             guard.verifyState();
             while (!guard.finished()) {
                 Window window = round.current().orElseThrow();
@@ -241,7 +211,7 @@ public class RandomMatchAcceptanceTest {
                     if (choice.combination()) combinations++;
                     stepDesc = executeChoice(round, actor, window, choice);
                 }
-                finishTransitions(round, clock);
+                finishTransitions(round, clock, metrics);
                 metrics.verifyStep(seats.clockwise().stream().mapToInt(round::handSize).sum(), initialTotal);
                 trace.add(stepDesc);
                 guard.step(stepDesc);
@@ -253,13 +223,13 @@ public class RandomMatchAcceptanceTest {
             verifyTerminalFreeze(round, seats, roundId, lastWindow, clock, finalSettlement);
             guard.verifyState();
 
-            return new MatchOutcome(finalSettlement, guard.steps(), combinations, timeouts, illegalRejected, trace,
-                    metrics.finish(round, random.firstSeat(), finalSettlement, initialTotal));
+            return new MatchOutcome(spec.deckSeed(), finalSettlement, guard.steps(), combinations, timeouts,
+                    illegalRejected, trace, metrics.finish(round, random.firstSeat(), finalSettlement, initialTotal));
         } catch (Throwable failure) {
-            Path dump = writeFailureReport(spec, roundId, guard, trace, failure);
+            Path dump = writeFailureReport(deck, spec, roundId, guard, trace, failure);
             throw new AssertionError(String.format(
-                    "4A.3.3 match failed: index=%d, players=%d, deckSeed=%d, actorSeed=%d, step=%d, report=%s -> %s",
-                    spec.matchIndex(), spec.playerCount(), spec.deckSeed(), spec.actorSeed(),
+                    "%s match failed: index=%d, players=%d, deckSeed=%d, actorSeed=%d, step=%d, report=%s -> %s",
+                    deck, spec.matchIndex(), spec.playerCount(), spec.deckSeed(), spec.actorSeed(),
                     guard.steps(), dump, failure.getMessage()), failure);
         }
     }
@@ -454,13 +424,16 @@ public class RandomMatchAcceptanceTest {
         return new MatchSpec(matchIndex, playerCount, deckSeed, actorSeed, List.copyOf(members));
     }
 
-    private static Path writeFailureReport(MatchSpec spec, UUID roundId, RoundGuard guard,
+    private static Path writeFailureReport(StandardDeck deck, MatchSpec spec, UUID roundId, RoundGuard guard,
                                            List<String> trace, Throwable failure) {
         Path dir = Path.of("build/test-results/colorcards-failures");
-        Path file = dir.resolve("match-" + spec.matchIndex() + "-" + spec.playerCount() + "p-seed-" + spec.deckSeed() + ".txt");
+        String prefix = deck == StandardDeck.WHEEL ? "wheel-match-" : "match-";
+        Path file = dir.resolve(prefix + spec.matchIndex() + "-" + spec.playerCount()
+                + "p-seed-" + spec.deckSeed() + ".txt");
         try {
             Files.createDirectories(dir);
             StringBuilder sb = new StringBuilder();
+            sb.append("deck=").append(deck).append('\n');
             sb.append("matchIndex=").append(spec.matchIndex()).append('\n');
             sb.append("playerCount=").append(spec.playerCount()).append('\n');
             sb.append("deckSeed=").append(spec.deckSeed()).append('\n');

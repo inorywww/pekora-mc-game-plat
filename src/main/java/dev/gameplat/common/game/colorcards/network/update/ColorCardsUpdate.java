@@ -35,6 +35,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         if (result.isPresent() && (snapshot.isPresent() || panel != Panel.CLOSE)) {
             throw new IllegalArgumentException("Spectator result must end the subscription");
         }
+        snapshot.ifPresent(WheelCodec::validate);
     }
 
     private enum Payload { CLEAR, VIEW, RESULT }
@@ -84,6 +85,9 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
             out.writeBoolean(t.paused());
             out.writeVarLong(t.timer().windowId());
             out.writeVarLong(t.timer().durationMillis());
+            if (t.top().kind() == CardKind.WHEEL) {
+                WheelCodec.write(out, t.wheel(), view.seats().stream().map(SeatEntry::seat).toList());
+            }
         }
 
         // 仅当接收者是当前对局在座参与者时才编码私牌与合法操作。
@@ -180,7 +184,9 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
                 throw new IllegalArgumentException("Invalid remaining time");
             }
             table = Optional.of(new Table(top, colors, stockSize, actingSeat, clockwise, penalty,
-                    lightningPower, lightningHit, remainingMillis, paused, timer));
+                    lightningPower, lightningHit, remainingMillis, paused, timer,
+                    top.kind() == CardKind.WHEEL ? WheelCodec.read(in, seats.stream().map(SeatEntry::seat).toList())
+                            : Optional.empty()));
         }
 
         Optional<Personal> personal = Optional.empty();

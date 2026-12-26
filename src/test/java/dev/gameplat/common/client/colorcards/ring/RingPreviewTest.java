@@ -5,7 +5,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
-import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.common.client.colorcards.DecisionSamples;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.*;
 import net.minecraft.core.BlockPos;
@@ -22,7 +22,7 @@ import static org.junit.Assert.*;
 
 public class RingPreviewTest {
     private static Card card(String id) {
-        return StandardDeck.cards().stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
+        return DecisionSamples.card(id);
     }
 
     private static ColorCardsSnapshot view(boolean clockwise, List<Integer> ids, int seat, String id) {
@@ -42,7 +42,7 @@ public class RingPreviewTest {
         for (var ids : List.of(List.of(8, 3), List.of(6, 8, 3), List.of(6, 8, 3, 7))) {
             for (boolean clockwise : List.of(true, false)) {
                 for (String id : List.of("red/reverse/1", "red/skip/1", "red/draw_two/1",
-                        "none/wild_draw_four/1", "none/lightning/1")) {
+                        "none/wild_draw_four/1", "none/lightning/1", "none/wheel/1")) {
                     var snap = view(clockwise, ids, 8, id);
                     var selection = new HandSelection();
                     assertTrue(selection.toggle(snap, card(id)));

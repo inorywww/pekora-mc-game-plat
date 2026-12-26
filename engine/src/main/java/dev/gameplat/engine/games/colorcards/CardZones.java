@@ -30,7 +30,7 @@ final class CardZones {
     private Card lightning;
 
     CardZones(RoundRandom random) {
-        deck = StandardDeck.CURRENT;
+        deck = random.deck();
         this.random = random;
         stock = new ArrayDeque<>(random.initialDeck());
         for (int seat : random.seats()) {

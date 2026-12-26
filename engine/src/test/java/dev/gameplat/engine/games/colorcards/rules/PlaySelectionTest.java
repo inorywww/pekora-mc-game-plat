@@ -120,11 +120,15 @@ public class PlaySelectionTest {
     public void specialCardsCanOnlyBePlayedAlone() {
         Card skip = new Card(RED, SKIP, NO_NUMBER, 1);
         Card wild = new Card(NONE, WILD, NO_NUMBER, 1);
-        var hand = List.of(skip, wild, red(5));
-        for (Card special : List.of(skip, wild)) {
+        Card wheel = new Card(NONE, WHEEL, NO_NUMBER, 1);
+        Card otherWheel = new Card(NONE, WHEEL, NO_NUMBER, 2);
+        var hand = List.of(skip, wild, red(5), wheel, otherWheel);
+        for (Card special : List.of(skip, wild, wheel)) {
             assertTrue(select(hand, special).canSubmit());
             assertTrue(select(hand, special).candidates().isEmpty());
             assertFalse(select(hand, red(5), special).canSubmit());
+            assertFalse(select(hand, special, red(5)).canSubmit());
         }
+        assertFalse(select(hand, wheel, otherWheel).canSubmit());
     }
 }

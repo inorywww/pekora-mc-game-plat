@@ -61,7 +61,7 @@ public final class HandArrival {
     private record Context(UUID tableId, UUID roundId, int seat) {}
 
     // 主动接受时，操作回执可能比刻末的桌面动画先到。缺包时不让手牌无限等待。
-    private static final long REPLY_GRACE_MS = 150;
+    public static final long REPLY_GRACE_MS = 150;
 
     @Nullable private Context context;
     @Nullable private PenaltyLandings timeline;
@@ -96,15 +96,23 @@ public final class HandArrival {
             currentIds.add(card.id());
         }
 
+        boolean immediate = personal.decision().isPresent() || snapshot.table().orElseThrow().paused();
         if (!next.equals(context)) {
             reset();
             context = next;
             seenIds.addAll(currentIds);
             timeline = landings;
+            if (!immediate && landings != null) {
+                var hand = personal.hand();
+                var pending = landings.pending(personal.seat(), hand.size(), nowMillis);
+                for (int i = 0; i < pending.size(); i++) {
+                    var card = hand.get(hand.size() - pending.size() + i);
+                    highlightStarts.put(card.id(), pending.get(i));
+                }
+            }
             return;
         }
 
-        boolean immediate = personal.decision().isPresent() || snapshot.table().orElseThrow().paused();
         align(landings, immediate, nowMillis);
         highlightStarts.entrySet().removeIf(entry ->
                 !currentIds.contains(entry.getKey()) || isExpired(entry.getValue(), nowMillis));
@@ -119,7 +127,7 @@ public final class HandArrival {
         var times = immediate || landings == null || waiting || added.isEmpty()
                 ? List.<Long>of() : landings.forSeat(personal.seat(), personal.hand().size(), added.size());
         for (int i = 0; i < added.size(); i++) {
-            long start = times.isEmpty() ? nowMillis : Math.max(nowMillis, times.get(i));
+            long start = times.isEmpty() || times.get(i) == Long.MIN_VALUE ? nowMillis : times.get(i);
             if (waiting) {
                 awaitingBatch.add(added.get(i));
                 start = nowMillis + REPLY_GRACE_MS;

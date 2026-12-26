@@ -29,6 +29,7 @@ final class SceneProjection {
     private Optional<RecycleStack> recycleStack = Optional.empty();
     private int penaltyTotal;
     private int penaltyRemaining;
+    private boolean sodaPenalty;
     private PublicPiles top;
     private int stock;
     private int discard;
@@ -55,9 +56,11 @@ final class SceneProjection {
             int end = i == frame.actionIndex() ? frame.eventIndex() : events.size();
             for (int j = 0; j < end; j++) {
                 var event = events.get(j);
-                if (event instanceof CardEffect.PenaltyAccepted || event instanceof LightningEffect.Accepted) {
+                if (event instanceof CardEffect.PenaltyAccepted || event instanceof LightningEffect.Accepted
+                        || event instanceof CardEffect.WheelStopped) {
                     penaltyTotal = DrawAnimation.penaltyCount(events, j, stock + discard - 1);
                     penaltyRemaining = penaltyTotal;
+                    sodaPenalty = event instanceof LightningEffect.Accepted;
                 }
                 if (!complete(events, j)) return false;
             }
@@ -94,18 +97,22 @@ final class SceneProjection {
         var actions = frame.batch().actions();
         var finalTop = frame.batch().after().piles();
         int size = finalTop.discardSize();
+        // 喷发前和罚摸中，沿用已播放动作算出的牌堆。最终快照包含这一瓶失效汽水，
+        // 它只有在最后一张罚牌落地后才归堆，跨洗牌时也不能提前算入可回收的牌。
+        boolean pendingBottle = sodaPenalty && penaltyRemaining > 0;
         for (int i = frame.actionIndex(); i < actions.size(); i++) {
             var events = actions.get(i).events();
             int start = i == frame.actionIndex() ? frame.eventIndex() : 0;
             for (int j = start; j < events.size(); j++) {
                 var event = events.get(j);
                 if (event instanceof Played || event instanceof CardEffect.ColorChosen) return true;
+                if (event instanceof LightningEffect.Accepted) pendingBottle = true;
                 if (event instanceof Recycled recycled) size += recycled.count();
                 if (event instanceof Cleared clear) size -= clear.totalRemoved() - 1;
             }
         }
         top = finalTop;
-        discard = size;
+        if (!pendingBottle) discard = size;
         return discard >= 1;
     }
 

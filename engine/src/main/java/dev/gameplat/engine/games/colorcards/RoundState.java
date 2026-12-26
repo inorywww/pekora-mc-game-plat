@@ -8,6 +8,7 @@ import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.DrawPenalty;
 import dev.gameplat.engine.games.colorcards.rules.SinglePlay;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.PendingWheel;
 
 import java.util.List;
 import java.util.OptionalInt;
@@ -34,6 +35,7 @@ final class RoundState {
     final Lightning lightning;
     private TableColors colors;
     private PendingEffect pending;
+    PendingWheel wheel;
     private DrawPenalty penalty;
     private boolean stalemate;
     private OptionalInt winner = OptionalInt.empty();

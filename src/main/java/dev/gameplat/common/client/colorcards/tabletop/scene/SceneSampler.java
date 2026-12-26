@@ -30,7 +30,9 @@ public final class SceneSampler {
             if (before.tableId().equals(latest.tableId()) && before.roundId().equals(latest.roundId())) {
                 var state = new SceneProjection(before, latest);
                 if (state.advance(frame)) {
-                    return state.scene(activeCombo, activeClear, activeBonus, activeAnnounce);
+                    // 过渡期间交给投影中的逐帧手牌数判断报单，不能按发完牌的终值提前撤销。
+                    boolean transition = latest.turn().filter(t -> t.transitionMillis() > 0).isPresent();
+                    return state.scene(activeCombo, activeClear, activeBonus, transition ? announceNotice : activeAnnounce);
                 }
             }
         }

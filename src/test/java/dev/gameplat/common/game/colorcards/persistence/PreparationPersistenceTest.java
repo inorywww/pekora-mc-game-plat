@@ -40,8 +40,8 @@ public class PreparationPersistenceTest {
             ids.add("red/" + n + "/1");
         }
         ids.add(top);
-        for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
-        var random = RoundRandom.scripted(7, List.of(8, 3), ids, 3, List.of());
+        for (var card : StandardDeck.CURRENT.contents()) if (!ids.contains(card.id())) ids.add(card.id());
+        var random = RoundRandom.scripted(7, List.of(8, 3), ids, 3, List.of(), StandardDeck.CURRENT);
         return SessionFixture.start(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
                 Map.of(), random, () -> now, () -> {});
     }

@@ -18,6 +18,10 @@ final class TrioRun {
     static final Map<String, Direction> SIDES = Map.of("TableA", Direction.WEST,
             "TableB", Direction.NORTH, "TableC", Direction.EAST);
     static final boolean COLOR_PAIR = Boolean.getBoolean("pekora.trio.colors");
+    static final boolean PRACTICE = COLOR_PAIR && Boolean.getBoolean("pekora.trio.practice");
+    static final boolean WHEEL_TEST = Boolean.getBoolean("pekora.trio.wheel");
+    static final boolean RECOVERY = Boolean.getBoolean("pekora.trio.recovery");
+    static final boolean COLOR_TABLE = COLOR_PAIR || WHEEL_TEST || RECOVERY;
     static final boolean FARMERS = Boolean.getBoolean("pekora.trio.farmers");
     static final String ROLE = System.getProperty("pekora.trio.role", "");
     private static final String ID = System.getProperty("pekora.trio.test", "");

@@ -41,7 +41,7 @@ final class RoundEffects {
         if (last.kind() != CardKind.LIGHTNING || before == cards.size()) {
             cards.forEach(state.zones::settleOnTop);
         }
-        if (last.color() != CardColor.NONE || last.kind() == CardKind.SHIELD) {
+        if (last.color() != CardColor.NONE || last.kind() == CardKind.SHIELD || last.kind() == CardKind.WHEEL) {
             state.applyFace(last);
         }
         // 清空和附带弃牌只算一次操作，避免中途报单后又立即获胜。
@@ -80,6 +80,10 @@ final class RoundEffects {
             case SKIP -> {
                 if (state.penalty().active()) sendPenalty(last.kind());
                 else flow.advance(true);
+            }
+            case WHEEL -> {
+                flow.startWheel();
+                return result == Result.ANNOUNCE_ONE ? result : Result.EFFECT_PENDING;
             }
             case SHIELD -> {
                 state.emit(new CardEffect.Shielded(seat, state.penalty().active() ? ShieldUse.ORDINARY : ShieldUse.ACTIVE));

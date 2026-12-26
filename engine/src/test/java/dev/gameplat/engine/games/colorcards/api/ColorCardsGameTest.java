@@ -39,10 +39,10 @@ public class ColorCardsGameTest {
                 "red/1/1", "blue/1/1", "red/2/1", "blue/2/1", "red/3/1", "blue/3/1",
                 "red/4/1", "blue/4/1", "red/5/1", "blue/5/1", "red/6/1", "red/8/1",
                 "red/9/1", "red/0/2", "green/6/1"));
-        for (Card card : StandardDeck.cards()) {
+        for (Card card : StandardDeck.CURRENT.contents()) {
             if (!ids.contains(card.id())) ids.add(card.id());
         }
-        var random = RoundRandom.scripted(42, List.of(2, 0), ids, 2, List.of(RED));
+        var random = RoundRandom.scripted(42, List.of(2, 0), ids, 2, List.of(RED), StandardDeck.CURRENT);
         var game = ColorCardsGame.start(MEMBERS, random, () -> now);
         now += 2_000L;
         assertTrue(game.tick());

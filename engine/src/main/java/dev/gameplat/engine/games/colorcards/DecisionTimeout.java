@@ -1,6 +1,7 @@
 package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.CardTiming;
+import dev.gameplat.engine.games.colorcards.view.PublicWheel.Stage;
 
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -14,6 +15,10 @@ public enum DecisionTimeout {
     AFTER_EFFECT("after_effect", 0),
     RESUME_TURN("same_turn", 0),
     BLOCKED("blocked", 0),
+    WHEEL_SPIN("wheel_spin", Stage.SPIN.durationMillis(), false),
+    WHEEL_DEAL("wheel_deal", Stage.DEAL.durationMillis(), false),
+    WHEEL_PASS("wheel_pass", Stage.PASS.durationMillis(), false),
+    WHEEL_SODA("wheel_soda", Stage.SODA.durationMillis(), false),
     NORMAL("normal", 30),
     KEEP("keep", 10),
     COLOR("color", 10),
@@ -45,7 +50,11 @@ public enum DecisionTimeout {
     }
 
     boolean transition() {
-        return this == ADVANCE || this == AFTER_EFFECT || this == RESUME_TURN || this == BLOCKED;
+        return this == ADVANCE || this == AFTER_EFFECT || this == RESUME_TURN || this == BLOCKED || wheel();
+    }
+
+    boolean wheel() {
+        return this == WHEEL_SPIN || this == WHEEL_DEAL || this == WHEEL_PASS || this == WHEEL_SODA;
     }
 
     boolean legacyPenalty() {

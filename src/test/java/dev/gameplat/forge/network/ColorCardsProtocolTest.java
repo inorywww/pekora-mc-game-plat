@@ -6,8 +6,11 @@ import static org.junit.Assert.*;
 
 public class ColorCardsProtocolTest {
     @Test
-    public void bothEndsRequireAutomaticActionSupport() {
-        assertTrue(ColorCardsNetwork.Protocol.accepts("16"));
+    public void bothEndsRequireSameWheelTiming() {
+        assertTrue(ColorCardsNetwork.Protocol.accepts("18"));
+        assertFalse(ColorCardsNetwork.Protocol.accepts("19"));
+        assertFalse(ColorCardsNetwork.Protocol.accepts("17"));
+        assertFalse(ColorCardsNetwork.Protocol.accepts("16"));
         assertFalse(ColorCardsNetwork.Protocol.accepts("15"));
         assertFalse(ColorCardsNetwork.Protocol.accepts("14"));
         assertFalse(ColorCardsNetwork.Protocol.accepts("13"));

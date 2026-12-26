@@ -80,8 +80,10 @@ final class RoundDecisions {
         var timeoutKind = DecisionTimeout.fromKey(open.timeoutKind())
                 .orElseThrow(() -> new SnapshotException(SnapshotException.Reason.CORRUPTED,
                         "Unknown timeout kind: " + open.timeoutKind()));
+        boolean oldWheelDeal = timeoutKind == DecisionTimeout.WHEEL_DEAL && open.durationMillis() == 1_000;
         if (timeoutKind.transition()) {
-            if (!validTransition(timeoutKind, open.durationMillis(), open.blocked(), seats.clockwise().size())
+            long duration = oldWheelDeal ? timeoutKind.millis : open.durationMillis();
+            if (!validTransition(timeoutKind, duration, open.blocked(), seats.clockwise().size())
                     || open.limitMillis() != open.durationMillis()) {
                 throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid turn transition");
             }
@@ -97,7 +99,11 @@ final class RoundDecisions {
         }
         var clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
                 open.elapsedMillis(), open.limitMillis(), open.durationMillis());
-        if (timeoutKind.legacyPenalty()) {
+        if (oldWheelDeal) {
+            // 先按原 1 秒校验时钟，再保留剩余时间。停针时已发牌，恢复后只等收盘。
+            clock = DecisionClock.restorePaused(clockMillis, seats.clockwise(), open.seat(),
+                    timeoutKind.millis - clock.remaining(), timeoutKind.millis, timeoutKind.millis);
+        } else if (timeoutKind.legacyPenalty()) {
             // 旧版 2 秒未执行响应折算到新窗口，保留剩余时间。已执行的旧过渡走原续接点。
             timeoutKind = timeoutKind == DecisionTimeout.UNDEFENDED_ORDINARY
                     ? DecisionTimeout.AUTO_ORDINARY : DecisionTimeout.AUTO_LIGHTNING;
@@ -140,6 +146,7 @@ final class RoundDecisions {
     }
 
     private static boolean validTransition(DecisionTimeout next, long millis, int blocked, int players) {
+        if (next.wheel()) return millis == next.millis && blocked == 0;
         if (next == DecisionTimeout.AFTER_EFFECT) {
             return millis == CardTiming.EFFECT_MS && blocked >= 0 && blocked < players;
         }

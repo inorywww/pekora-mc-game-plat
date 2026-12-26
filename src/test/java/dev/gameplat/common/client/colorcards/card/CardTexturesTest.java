@@ -1,6 +1,8 @@
 package dev.gameplat.common.client.colorcards.card;
 
 import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import org.junit.After;
 import org.junit.Test;
@@ -14,6 +16,23 @@ public class CardTexturesTest {
     @After
     public void resetTextureCache() {
         CardTextures.clearCache();
+    }
+
+    @Test
+    public void wheelAndOldShieldSkinsCanBeReplacedAndReloadedIndependently() {
+        var wheel = new Card(CardColor.NONE, CardKind.WHEEL, Card.NO_NUMBER, 1);
+        var shield = new Card(CardColor.NONE, CardKind.SHIELD, Card.NO_NUMBER, 1);
+        var path = CardTextures.faceLocation(wheel);
+        var old = CardTextures.faceLocation(shield);
+        assertEquals("pekora_game_plat:textures/gui/color_cards/cards/none/wheel.png", path.toString());
+        assertNotEquals(old, path);
+        assertEquals(path, CardTextures.tabletopLocation(wheel, CardColor.NONE));
+        assertEquals(path, CardTextures.faceLocation(new Card(CardColor.NONE, CardKind.WHEEL, Card.NO_NUMBER, 4)));
+        assertTrue(CardTextures.resolve(path::equals, path).isPresent());
+        assertTrue(CardTextures.resolve(path::equals, old).isEmpty());
+        CardTextures.clearCache();
+        assertTrue(CardTextures.resolve(old::equals, old).isPresent());
+        assertTrue(CardTextures.resolve(old::equals, path).isEmpty());
     }
 
     @Test

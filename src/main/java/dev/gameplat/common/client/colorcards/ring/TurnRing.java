@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.ring;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.ring.RingTimer;
 import dev.gameplat.common.client.ring.RingTrack;
@@ -38,6 +39,7 @@ public final class TurnRing {
         RingPreview.from(snapshot, seats, play).ifPresent(effect -> effect.draw(g, font, layout));
         var progress = ClientColorCards.progress(now);
         var announcement = ClientColorCards.announcement(now);
+        int sodaSeat = RingBadge.sodaSeat(table, ClientTabletops.alignedScene(snapshot, now));
         for (int i = 0; i < layout.slots().size(); i++) {
             var slot = layout.slots().get(i);
             var entry = seats.clockwise().get(i);
@@ -47,7 +49,7 @@ public final class TurnRing {
                 if (slot.local()) RingTimer.drawBar(g, timerY, timer.fraction(), timer.remainingMillis());
                 else RingTimer.drawOuter(g, layout, slot, timer.fraction(), timer.remainingMillis());
             }
-            var badge = RingBadge.from(entry, table, announcement);
+            var badge = RingBadge.from(entry, sodaSeat, announcement, ClientTabletops.visibleCount(snapshot, entry, now));
             badge.draw(g, font, slot, layout.faceSize());
             if (badge.fresh() && !table.paused()) {
                 badge.pop(g, slot, layout.faceSize(), ClientColorCards.announcementAge(now));

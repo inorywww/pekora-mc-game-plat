@@ -1,5 +1,8 @@
 package dev.gameplat.common.client.colorcards.ring;
 
+import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
+import dev.gameplat.common.game.colorcards.session.WheelSessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
@@ -8,6 +11,7 @@ import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import org.junit.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,5 +44,64 @@ public class RingBadgeTest {
         assertTrue(badge(1, 8, 3).single());
         assertFalse(badge(1, 3, 4).lightning());
         assertFalse(badge(1, 8, 0).lightning());
+    }
+
+    @Test
+    public void avatarShowsTheBottleUntilTheBurstForBothOrdinaryAndWheelTurns() throws Exception {
+        for (int sodaSeed : List.of(2, 3)) {
+            for (var card : List.of("red/1/1", WheelSessionFixture.WHEEL)) {
+                verifySodaBadge(card, sodaSeed, sodaSeed == 3);
+            }
+        }
+    }
+
+    private static void verifySodaBadge(String card, int sodaSeed, boolean hit) throws Exception {
+        long[] now = {0};
+        var game = WheelSessionFixture.start(3, 8, sodaSeed, () -> now[0], 5, 40);
+        var playback = new TabletopPlayback();
+        playback.receive(game.tabletop(), List.of(), now[0]);
+        var actor = WheelSessionFixture.A;
+        var token = game.view(actor).personal().orElseThrow().decision().orElseThrow().token();
+        assertTrue(game.play(actor, token, List.of(card)).accepted());
+        playback.receive(game.tabletop(), game.drainFrame().actions(), now[0]);
+        assertEquals(42, RingBadge.sodaSeat(game.view(null).table().orElseThrow(), Optional.of(playback.scene(0))));
+
+        boolean wheel = card.equals(WheelSessionFixture.WHEEL);
+        if (wheel) {
+            for (int step : List.of(2000, 1500, 1000)) {
+                now[0] += step;
+                assertTrue(game.tick());
+                playback.receive(game.tabletop(), game.drainFrame().actions(), now[0]);
+                if (now[0] == 2000) {
+                    assertEquals(42, RingBadge.sodaSeat(game.view(null).table().orElseThrow(),
+                            Optional.of(playback.scene(3499))));
+                } else if (now[0] == 3500) {
+                    assertEquals(-1, RingBadge.sodaSeat(game.view(null).table().orElseThrow(),
+                            Optional.of(playback.scene(4000))));
+                }
+            }
+        }
+
+        var table = game.view(null).table().orElseThrow();
+        boolean sawCheck = false, sawBurst = false;
+        for (long t = now[0]; playback.hasMotion(t); t += 25) {
+            var scene = playback.scene(t);
+            int holder = RingBadge.sodaSeat(table, Optional.of(scene));
+            if (scene.lightning().filter(s -> s.phase() == TabletopScene.LightningPhase.PASSING).isPresent()) {
+                assertEquals(-1, holder);
+            }
+            if (scene.lightningCheck().isPresent()) {
+                // B 在物理椅位 3，逻辑席为 13。判色时两种结果都必须显示同一个标记。
+                assertEquals(13, holder);
+                sawCheck = true;
+            }
+            if (scene.lightningStrike().isPresent()) {
+                assertEquals(-1, holder);
+                sawBurst = true;
+            }
+        }
+        assertTrue(sawCheck);
+        assertEquals(hit, sawBurst);
+        assertEquals(hit ? -1 : 13, RingBadge.sodaSeat(table, Optional.empty()));
     }
 }

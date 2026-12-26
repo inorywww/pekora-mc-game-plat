@@ -44,9 +44,10 @@ public class AutomaticActionTest {
             cards.add(second);
         }
         cards.add(scene.action() == ACCEPT_PENALTY ? "red/draw_two/1" : "red/9/1");
-        for (var card : StandardDeck.cards()) if (!cards.contains(card.id())) cards.add(card.id());
+        for (var card : StandardDeck.CURRENT.contents()) if (!cards.contains(card.id())) cards.add(card.id());
         var members = List.of(A, B);
-        var random = RoundRandom.scripted(42, List.of(A.seatId(), B.seatId()), cards, A.seatId(), List.of(RED));
+        var random = RoundRandom.scripted(42, List.of(A.seatId(), B.seatId()), cards, A.seatId(), List.of(RED),
+                StandardDeck.CURRENT);
         now = 0;
         var game = ColorCardsGame.start(members, random, () -> now);
         now = 2000;

@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,7 +25,7 @@ import static org.junit.Assert.*;
 public class TabletopRendererTest {
     @Test
     public void worldAndHandUseSameTextureForEveryCopy() {
-        for (var card : StandardDeck.cards()) {
+        for (var card : Arrays.stream(StandardDeck.values()).flatMap(d -> d.contents().stream()).toList()) {
             var piles = new PublicPiles(100, 1, card.kind(), card.number(), card.color(), false);
             assertEquals(CardTextures.faceLocation(card),
                     CardTextures.tabletopLocation(PileRenderer.textureCard(piles), piles.faceColor()));

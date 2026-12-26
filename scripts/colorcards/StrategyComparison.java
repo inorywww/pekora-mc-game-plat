@@ -62,6 +62,7 @@ public final class StrategyComparison {
         int completed, wins, draws, firstWins, maxPeak;
         long totalTurns, maxTurns, totalSteps, maxSteps;
         long voluntary, forced, timeoutDraws, ordinary, lightning;
+        long wheel, wheel0, wheel2, wheel4, wheel8, wheelSodaHits, wheelSodaDraws;
         long totalTimeouts, peakSum, longMatches;
         long optionalDrawOpps, voluntaryChoices;
 
@@ -79,6 +80,10 @@ public final class StrategyComparison {
             double avgPeak = completed == 0 ? 0.0 : (double) peakSum / completed;
             double firstWinRate = completed == 0 ? 0.0 : 100.0 * firstWins / completed;
             double actualVolRate = optionalDrawOpps == 0 ? 0.0 : 100.0 * voluntaryChoices / optionalDrawOpps;
+            String wheelFields = DrawTracker.LEGACY ? "" : String.format(Locale.ROOT,
+                    ",\"wheel\":%d,\"wheel0\":%d,\"wheel2\":%d,\"wheel4\":%d,\"wheel8\":%d,"
+                    + "\"wheelSodaHits\":%d,\"wheelSodaDraws\":%d",
+                    wheel, wheel0, wheel2, wheel4, wheel8, wheelSodaHits, wheelSodaDraws);
             return String.format(Locale.ROOT,
                     "{\"strategy\":\"%s\",\"players\":%d,\"completed\":%d,\"wins\":%d,\"draws\":%d,"
                     + "\"anomalies\":%d,\"totalTurns\":%d,\"avgTurns\":%.6f,\"p95Turns\":%d,\"maxTurns\":%d,"
@@ -86,12 +91,12 @@ public final class StrategyComparison {
                     + "\"voluntary\":%d,\"forced\":%d,\"timeoutDraws\":%d,\"ordinary\":%d,\"lightning\":%d,"
                     + "\"totalTimeouts\":%d,\"peakSum\":%d,\"avgPeak\":%.6f,\"maxPeak\":%d,"
                     + "\"firstWins\":%d,\"firstWinRate\":%.6f,\"optionalDrawOpps\":%d,\"voluntaryChoices\":%d,"
-                    + "\"actualVolRate\":%.6f}",
+                    + "\"actualVolRate\":%.6f%s}",
                     strategy.name(), playerCount, completed, wins, draws, anomalies.size(),
                     totalTurns, avgTurns, p95, maxTurns, longMatches, longRate,
                     totalSteps, avgSteps, maxSteps, voluntary, forced, timeoutDraws, ordinary, lightning,
                     totalTimeouts, peakSum, avgPeak, maxPeak, firstWins, firstWinRate,
-                    optionalDrawOpps, voluntaryChoices, actualVolRate);
+                    optionalDrawOpps, voluntaryChoices, actualVolRate, wheelFields);
         }
     }
 
@@ -153,15 +158,9 @@ public final class StrategyComparison {
         UUID roundId = new UUID(spec.deckSeed(), spec.actorSeed());
         RoundSeats seats = new RoundSeats(spec.members());
         long[] clock = {1_000L};
-        RoundRandom random = RoundRandom.seeded(spec.deckSeed(), seats.clockwise());
-        int initialTotal = seats.clockwise().size() * DrawTracker.HAND_SIZE;
+        RoundRandom random = DrawTracker.deal(spec.deckSeed(), seats);
         DrawTracker tracker = new DrawTracker();
         ColorCardsRound round = tracker.start(roundId, seats, random, () -> clock[0]);
-        // 旧版对照组直接开局，新版的准备时间不计入策略回合或超时。
-        if (!DrawTracker.LEGACY) {
-            clock[0] += round.remainingMillis();
-            if (!round.tick()) throw new IllegalStateException("Preparation did not finish");
-        }
         Random actorRng = new Random(spec.actorSeed());
 
         int steps = 0;
@@ -169,8 +168,19 @@ public final class StrategyComparison {
         long optOpps = 0, volChoices = 0;
 
         try {
-            round.verifyOwnership();
+            tracker.verify(round, seats);
+            int automaticSteps = 0;
             while (round.winner().isEmpty() && !round.stalemate()) {
+                // 准备、公开过渡和无解时的唯一操作按服务端时钟完成，不消耗策略随机数。
+                if (tracker.automatic(round)) {
+                    clock[0] += round.remainingMillis();
+                    if (++automaticSteps > 256 || !tracker.observe(round, round::tick)) {
+                        throw new IllegalStateException("Automatic sequence did not advance");
+                    }
+                    tracker.verify(round, seats);
+                    continue;
+                }
+                automaticSteps = 0;
                 if (steps >= MAX_STEPS_PER_MATCH) {
                     throw new IllegalStateException("Exceeded MAX_STEPS_PER_MATCH=" + MAX_STEPS_PER_MATCH);
                 }
@@ -195,7 +205,7 @@ public final class StrategyComparison {
                 if (shouldTimeout(decision, actorRng)) {
                     long remaining = view.table().orElseThrow().remainingMillis();
                     clock[0] += remaining;
-                    if (!round.tick()) throw new IllegalStateException("Timeout tick did not fire");
+                    if (!tracker.observe(round, round::tick)) throw new IllegalStateException("Timeout tick did not fire");
                     timeouts++;
                     tracker.after(actions, null, handBefore, round.handSize(seat));
                 } else {
@@ -205,17 +215,11 @@ public final class StrategyComparison {
                     StepChoice choice = chooseLegalAction(strategy, round, seat, decision, handBefore, actorRng);
                     if (choice.action() == PLAY) tracker.playing(round.hand(seat), choice.cardIds());
                     if (choice.action() == DRAW && normalWindow && canPlay) volChoices++;
-                    Result res = executeChoice(round, actor, window, choice);
+                    Result res = tracker.observe(round, () -> executeChoice(round, actor, window, choice));
                     if (res == REJECTED) throw new IllegalStateException("Legal choice rejected: " + choice);
                     tracker.after(actions, choice.action(), handBefore, round.handSize(seat));
                 }
-                int sumHands = 0;
-                for (int s : seats.clockwise()) sumHands += round.handSize(s);
-                int expectedHands = initialTotal + tracker.gained - tracker.removed;
-                if (sumHands != expectedHands) {
-                    throw new IllegalStateException("Hand conservation mismatch: actual=" + sumHands + " expected=" + expectedHands);
-                }
-                round.verifyOwnership();
+                tracker.verify(round, seats);
                 steps++;
             }
 
@@ -239,6 +243,13 @@ public final class StrategyComparison {
             bucket.timeoutDraws += tracker.timeoutDraws;
             bucket.ordinary += tracker.ordinary;
             bucket.lightning += tracker.lightning;
+            bucket.wheel += tracker.wheel;
+            bucket.wheel0 += tracker.wheel0;
+            bucket.wheel2 += tracker.wheel2;
+            bucket.wheel4 += tracker.wheel4;
+            bucket.wheel8 += tracker.wheel8;
+            bucket.wheelSodaHits += tracker.wheelSodaHits;
+            bucket.wheelSodaDraws += tracker.wheelSodaDraws;
             bucket.totalTimeouts += timeouts;
             bucket.peakSum += tracker.peak;
             if (tracker.peak > bucket.maxPeak) bucket.maxPeak = tracker.peak;
@@ -333,6 +344,8 @@ public final class StrategyComparison {
             case CHOOSE_COLOR -> round.chooseColor(actor, window, choice.color());
             case ACCEPT_LIGHTNING -> round.acceptLightning(actor, window);
             case ACCEPT_PENALTY -> round.acceptPenalty(actor, window);
+            // 新版 PASS_EMPTY 只在自动窗口出现，旧版没有该枚举值。
+            default -> throw new IllegalStateException("Unexpected manual action: " + choice.action());
         };
     }
 

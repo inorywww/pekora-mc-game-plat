@@ -693,7 +693,7 @@ public class PersistenceAndSeatControlTest {
         room.join(P1, 0);
         room.join(P2, 2);
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
-        var game = ColorCardsGame.start(room.members(), RoundRandom.seeded(seed, seats), () -> now);
+        var game = ColorCardsGame.start(room.members(), RoundRandom.seeded(seed, seats, StandardDeck.CURRENT), () -> now);
         now += 2_000L;
         assertTrue(game.tick());
         return game;
@@ -704,11 +704,11 @@ public class PersistenceAndSeatControlTest {
         room.join(P1, 0);
         room.join(P2, 2);
         var ids = new ArrayList<>(prefixIds);
-        for (Card card : StandardDeck.cards()) {
+        for (Card card : StandardDeck.CURRENT.contents()) {
             if (!ids.contains(card.id())) ids.add(card.id());
         }
         var seats = room.members().stream().map(GameRoom.Member::seatId).toList();
-        var random = RoundRandom.scripted(42L, seats, ids, seats.get(0), lightningStrikes);
+        var random = RoundRandom.scripted(42L, seats, ids, seats.get(0), lightningStrikes, StandardDeck.CURRENT);
         var game = ColorCardsGame.start(room.members(), random, () -> now);
         now += 2_000L;
         assertTrue(game.tick());

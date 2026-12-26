@@ -8,7 +8,7 @@
 
 在含历史提交 `6c447d8` 的完整仓库运行 [`./scripts/colorcards/compare`](../../scripts/colorcards/compare)。需要 Bash、Git、tar 和 JDK 17，Mac 自动选择 17。脚本隔离编译旧引擎和当前工作区引擎，不切换分支，不依赖 `.local`、Gradle 构建产物或游戏客户端。独立于日常单元测试，模拟代码不进模组 JAR。
 
-每版按 [5.0.5 策略和种子](../games/color_cards/history/stage-5-0.md#阶段-50-记录) 跑 5 × 10,000 局，旧版 A 组核对历史基线。仅退出码为 0 时使用 `build/colorcards-comparison/legacy.json` 和 `current.json`，按 strategy、players 对比。超限、牌归属或手牌守恒异常、未全部决胜或历史基线不符均失败。改玩法后先分析差异，保留旧基线。
+脚本分别加载历史 5.0.1、当前引擎的 v2 护盾牌组与 v3 转盘牌组。每版按 [5.0.5 策略和种子](../games/color_cards/history/stage-5-0.md#阶段-50-记录) 跑 5 × 10,000 局，旧版 A 组核对历史基线。仅退出码为 0 时使用 `build/colorcards-comparison/` 下的 `legacy.json`、`shield.json`、`current.json`，按 strategy、players 对比。对比转盘前后的回合数用后两份。`wheel0/2/4/8` 是各档停针次数，`wheel` 是转盘实际入手张数，`wheelSodaDraws` 已计入 `lightning`，不能重复相加。超限、牌归属或手牌守恒异常、未全部决胜或历史基线不符均失败。改玩法后先分析差异，保留旧基线。
 
 ### 常用命令
 
@@ -125,6 +125,26 @@ python3 -B scripts/lan/candidate/publish.py
 三端恢复的 `PASS` 只证明整局与重启流程完成。计时验收需在首次停服前的服务端日志中分别找到 `[TRIO] CLICK_PASS` 和 `[TRIO] PASS_3S`，并核对点击端截图。若前台没有遇到无解窗口，只记录实际覆盖的路径，另开新用例补验。
 
 四色牌在同一套隔离目录中另选全新用例名，先停掉使用 25566 的测试服。用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<用例名> -PtrioColors -Ppair=server runServer` 启动两人服。看到 `[TRIO-COLOR] FIXTURE_READY` 后保留相同参数，分别改为 `-Ppair=a runClient` 和 `-Ppair=b runClient` 启动两个中文客户端。首局固定牌序，连续两个无解席中 A 等 3 秒，B 用界面点击「摸牌」。保持 B 在前台，对比其 `screenshots/DRAW.png` 与 `DRAW_NEXT.png`，再核对两端 `PUBLIC_TIMER` 和服务器 `WAIT_3S` 与 `CLICK_DRAW`。整局结算后由客户端重新开局，出现 `[TRIO-COLOR] PASS` 且两端退出后，在控制台用 `stop` 停服。驱动仅在专用新世界生效，不进入发布包。
+
+#### 转盘双人陪练
+
+先保存并停止占用本机 25566 端口的测试服。另选新用例名，三个进程统一使用 `-Ptrio -PtrioTest=<新用例名> -PtrioColors -PtrioPractice`。沿用上面的专用世界、回环地址和简体中文检查。
+
+1. 用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<新用例名> -PtrioColors -PtrioPractice -Ppair=server runServer` 启动。看到 `FIXTURE_READY` 后，保留相同的用例和模式，改为 `-Ppair=b runClient`。
+2. B 端出现 `[WHEEL-PRACTICE] SEATED TableB` 后，再用 `-Ppair=a runClient` 启动玩家窗口。两端自动入座一次，TableB 当房主。TableA 的准备、出牌和重开由玩家操作。点「准备」开局，结算回房后再点「准备」可继续。
+3. 每局使用正常 124 张牌中的一副指定牌序。TableA 先手，起手七张含四张转盘。首局逐张打出可观察四种结果，最后一张手牌直接获胜的规则仍适用。后续轮换八副牌序。TableB 按本席合法动作优先出数字牌，主动选择等待约两秒，无解时使用正常自动操作。
+
+仅练习世界记录本次战绩。陪练不会自动退出，结束时退出两个练习窗口，在对应服务端控制台用 `stop` 保存停服。此模式不用于验证随机分布，也不计作完整人工验收。
+
+#### 转盘三端与重启测试
+
+沿用上述回环地址、专用新世界及中文客户端检查。各次测试换新用例名，只有恢复原局时沿用同一名字。两个模式分别运行，不能与 `-PtrioColors` 或 `-PtrioFarmers` 混用。
+
+- **三端观察**　使用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<新用例名> -PtrioWheel -Ppair=server runServer`。出现 `FIXTURE_READY` 后，保持同样的用例和模式，按 a、c、b 顺序分别用 `-Ppair=<角色> runClient` 启动。B 放在前台以显示手牌和头像。A、B 实际入座，C 重载资源并旁观。服务端载入五份受控局面，A 逐局按本席令牌出牌。按同一局 ID 对照三端 `[W-19]` 中的停针、两批落点及开放决定，截图位于各自 `screenshots/`。`HOLD` 位于停针后 1.1～1.35 秒，第一批已到手，汽水尚未传递。仅以服务端 `[W-19] PASS` 和三个客户端正常退出作为自动完成依据。最后用 `stop` 正常停服。
+- **自适应截图**　沿用三端观察步骤，在服务端和各客户端的 `-PtrioWheel` 后加 `-PtrioWheelViews`。相同的转盘 +8 和汽水 +8 牌例重复八次。B 自动切换专用测试窗口和视野，第一局先等原版进服提示消失，再由 A 出牌。按 B 端 `[W-19] VIEW` 中的局号与实际帧缓冲尺寸查找 `<局号>_DEAL.png`。高分屏按输出像素核对，勿把窗口逻辑尺寸当作截图分辨率。
+- **重启恢复**　仅用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<新用例名> -PtrioRecovery -Ppair=server runServer`，不连客户端。驱动在实体桌上分配测试席位，载入护盾版牌局，第一批发到 13 张、停针满 1.1 秒后全员离席。出现 `[W-20] RESTART_READY` 时用 `stop` 正常停服。重新执行相同命令，核对 `RESTORED_PAUSED` 的局号、时间与张数，再检查第二批到 21 张、换人、旧操作失效、结算去重与拆桌。看到 `[W-20] PASS` 后用 `stop` 停服。
+- 上述自动化驱动只在 `src/pair/trioTest/java` 编译。源目录的测试存档仅供读入专用世界。运行结束后在不加任何 `-Ppair` 或 `-Ptrio` 参数的情况下干净构建，检查发布包排除驱动。
+
 
 ### 固定试玩与热更新
 

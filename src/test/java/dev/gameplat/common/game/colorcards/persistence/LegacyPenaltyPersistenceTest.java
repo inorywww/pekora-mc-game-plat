@@ -44,8 +44,8 @@ public class LegacyPenaltyPersistenceTest {
         ids.addAll(List.of(lightning ? "red/9/1" : "red/draw_two/2",
                 "green/1/1", "green/2/1", drawDefense ? "red/reverse/1" : "green/3/1",
                 "yellow/1/1", "yellow/2/1", "yellow/3/1"));
-        for (Card card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
-        var random = RoundRandom.scripted(7, List.of(8, 3), ids, 8, List.of(BLUE, RED));
+        for (Card card : StandardDeck.CURRENT.contents()) if (!ids.contains(card.id())) ids.add(card.id());
+        var random = RoundRandom.scripted(7, List.of(8, 3), ids, 8, List.of(BLUE, RED), StandardDeck.CURRENT);
         var session = SessionFixture.start(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
                 Map.of(), random, () -> now, () -> {});
         now += 2000;

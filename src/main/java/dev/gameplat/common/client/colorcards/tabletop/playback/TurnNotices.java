@@ -24,7 +24,8 @@ public final class TurnNotices {
             // 罚摸跨洗牌时也可能只剩一张。只给独立的普通摸牌显示 +1。
             boolean penalty = false;
             for (var event : action.events()) {
-                if (event instanceof CardEffect.PenaltyAccepted || event instanceof LightningEffect.Accepted) {
+                if (event instanceof CardEffect.PenaltyAccepted || event instanceof LightningEffect.Accepted
+                        || event instanceof CardEffect.WheelStopped) {
                     penalty = true;
                 } else if (event instanceof CardEffect.TurnPassed pass) {
                     show(view, pass.seat(), pass.bonus() ? Kind.DECLINE_BONUS : Kind.PASS, now);

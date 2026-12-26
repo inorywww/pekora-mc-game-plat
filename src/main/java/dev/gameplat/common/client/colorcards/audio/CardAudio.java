@@ -74,9 +74,11 @@ public final class CardAudio {
                 false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true);
     }
 
-    static SoundInstance spatial(CardCue cue, Key key, float gain) {
+    static SoundInstance spatial(TableSounds.Tone tone, Key key, float gain) {
+        var cue = tone.sample();
         Vec3 p = Vec3.atCenterOf(key.center());
-        return new SimpleSoundInstance(cue.id, cue.source, cue.volume * gain, 1, SoundInstance.createUnseededRandom(),
+        return new SimpleSoundInstance(cue.id, cue.source, cue.volume * tone.gain() * gain, tone.pitch(),
+                SoundInstance.createUnseededRandom(),
                 false, 0, SoundInstance.Attenuation.LINEAR, p.x, p.y, p.z, false);
     }
 

@@ -49,4 +49,22 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 | 报单与终局 | RingBadge 在头像旁短暂弹出感叹号。RoundEffects 保留最后一张牌背的金边，约 1 秒内播放胜者落冠、树叶、纸屑和花朵。平局只收束银白环。[ClientTabletops](../../../../src/main/java/dev/gameplat/common/client/ClientTabletops.java) 只给镜头 6 格内最近两张播放中的桌子保留完整装饰。无世界实体或光源 |
 | 界面 | [UiMotion](../../../../src/main/java/dev/gameplat/common/client/ui/UiMotion.java) 共用 160 毫秒过渡。房间侧栏滑动最多 12 个 GUI 单位，榜单淡入，ManagePanel 向下展开，[SettlementPanel](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/SettlementPanel.java) 在终局进度 72% 时从 95% 放大。无播放帧时预留 80 毫秒接收桌面更新，积压时最多等 1.2 秒，返回按钮和 Esc 立即生效。按压只改变按钮绘制，选牌和取消沿用 HandReorder 的 180 毫秒插值 |
 
-修改后复跑桌面播放、手牌和输入测试，并以双端抓帧核对实际遮挡。保持桌心上界 1.75 格，特效不改变光照、玩家视角或服务端时钟。
+修改后复跑桌面播放、手牌和输入测试，并以双端抓帧核对实际遮挡。上述飞牌和特效仍按 1.75 格上界检查，特效不改变光照、玩家视角或服务端时钟。
+
+### 桌心转盘
+
+[WheelRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelRenderer.java) 从弃牌堆上方浮出盘面，各端用本机镜头朝向绘制，指针固定在十二点方向。第一人称在本桌入座时，[WheelPlacement](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelPlacement.java) 按世界投影的竖轴换算半径和悬浮高度，目标直径为画高的 36%，圆心距顶约 27%，正常观看时指针距顶至少 5%。不需要按分辨率或 GUI 缩放分别制作素材。
+
+同一局的同一次转盘只在浮出时取一次座位视线，盘心始终位于桌心正上方。环顾时不会追随准星。极窄视野或非标准眼高优先避开满牌堆。旁观和第三人称采用固定的 0.48 格半径，圆心距桌心方块底部 1.70 格。四色牌桌渲染范围向上扩至 3.75 格以容纳宽视野下的指针，碰撞和交互边界不变。
+
+[WheelMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelMotion.java) 只读取公开阶段和经过时间。前 300 毫秒留给出牌，随后顺时针快转，第二秒减速。临停时格色与数字淡入木色，八组辐条和铆钉保持对称。收到服务端格号后，命中格正对指针，中央苹果换成结果。+0 用亮绿，+2 用米白，+4 用黄，+8 用红并轻震盘面。盘心数字显示 1.5 秒。前 1350 毫秒保持盘面大小，最后 150 毫秒收回。第一批飞牌仍在停针后 850 毫秒内完成。传递和判定汽水时不画盘面。
+
+[WheelFace](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelFace.java) 使用项目自绘几何与 5×7 数字字形，沿用项目授权。仅在运行时取用原版白色混凝土底材，无独立盘面 PNG。[转盘牌](table.md#转盘牌与旧版护盾)缺图时动画仍可显示。调整图形或节奏后重新构建，运行 `WheelPlacementTest`、`WheelMotionTest` 和 `WheelRendererTest`，再从座位和旁观视角检查飞牌与指针遮挡。
+
+[离屏六帧](../../../assets/color_cards/wheel-preview.png)依次展示转动、减速及四档落点，由绘制顶点采样，不含世界光照或镜头遮挡。
+
+[TableSounds](../../../../src/main/java/dev/gameplat/common/client/colorcards/audio/TableSounds.java) 沿用本项目的 `sounds/color_cards/shield.ogg` 木质短敲，按原有授权和方块音量播放。过格跟随盘面实际转速，增益 0.22 倍、音高 2 倍。停针按 +0、+2、+4、+8 分别用 0.72、0.72、0.85、1 倍增益和 1.62、1.25、1、0.72 倍音高。资源包替换木盾样音也会影响转盘，移除覆盖即可还原。
+
+[TableMix](../../../../src/main/java/dev/gameplat/common/client/colorcards/audio/TableMix.java) 按桌和局分开取样，跳帧不追补旧敲击。+0 只有停针声。跨洗牌仍只响一次摸牌声，汽水命中另响喷发和第二批摸牌声。沿用原有音效和距离衰减，不新增音频或注册项。
+
+实机复查后，旋转和停针期间由盘面直接显示结果，同时保留桌上的汽水瓶，暂时隐藏重复的席前加牌数字与瓶子文字。第一批飞牌沿摸牌堆一侧绕行，起落位置和时长保持不变。传瓶开始后恢复汽水文字和通常的飞行路线。

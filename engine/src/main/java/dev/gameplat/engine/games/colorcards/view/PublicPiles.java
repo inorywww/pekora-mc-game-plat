@@ -11,7 +11,7 @@ public record PublicPiles(int stockSize, int discardSize, CardKind kind, int num
         boolean wild = kind == CardKind.WILD || kind == CardKind.WILD_DRAW_FOUR;
         boolean validColor = switch (kind) {
             case WILD, WILD_DRAW_FOUR, SHIELD -> true;
-            case LIGHTNING -> faceColor == CardColor.NONE;
+            case LIGHTNING, WHEEL -> faceColor == CardColor.NONE;
             default -> faceColor != CardColor.NONE;
         };
         if (faceColor == null || !validColor || (awaitingColor && (!wild || faceColor != CardColor.NONE))) {

@@ -43,7 +43,7 @@ record RingPreview(CardKind kind, int targetIndex, boolean clockwise, int amount
         // 本人固定在 0，反向下家在末尾。双人反转只提示方向，不承诺下一行动者。
         int next = clockwise ? 1 : seats.clockwise().size() - 1;
         return switch (kind) {
-            case REVERSE, SKIP, LIGHTNING -> Optional.of(new RingPreview(kind, next, clockwise, 0));
+            case REVERSE, SKIP, LIGHTNING, WHEEL -> Optional.of(new RingPreview(kind, next, clockwise, 0));
             case DRAW_TWO, WILD_DRAW_FOUR -> Optional.of(new RingPreview(kind, next, clockwise,
                     kind == CardKind.DRAW_TWO ? 2 : 4));
             default -> Optional.empty();
@@ -69,7 +69,7 @@ record RingPreview(CardKind kind, int targetIndex, boolean clockwise, int amount
                 g.fill(x - i, y + i, x - i + 2, y + i + 2, 0xDCFF996E);
             }
         } else {
-            String label = "+" + amount;
+            String label = kind == CardKind.WHEEL ? "+?" : "+" + amount;
             int half = font.width(label) / 2 + 2;
             g.fill(x - half, y - 5, x + half, y + 5, 0xCB201819);
             g.drawCenteredString(font, label, x, y - 4, 0xEFFFCD9A);

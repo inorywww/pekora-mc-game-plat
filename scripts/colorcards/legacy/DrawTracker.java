@@ -9,6 +9,10 @@ final class DrawTracker extends DrawCounts {
     static final boolean LEGACY = true;
     static final int HAND_SIZE = 7;
 
+    static RoundRandom deal(long seed, RoundSeats seats) {
+        return RoundRandom.seeded(seed, seats.clockwise());
+    }
+
     ColorCardsRound start(UUID id, RoundSeats seats, RoundRandom random, LongSupplier clock) {
         return new ColorCardsRound(id, seats, random, clock);
     }

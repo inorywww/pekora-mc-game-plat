@@ -29,8 +29,8 @@ public class PreparationTest {
             ids.add("red/" + n + "/1");
         }
         ids.add(top);
-        for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
-        var random = RoundRandom.scripted(42, List.of(8, 3), ids, 8, List.of());
+        for (var card : StandardDeck.CURRENT.contents()) if (!ids.contains(card.id())) ids.add(card.id());
+        var random = RoundRandom.scripted(42, List.of(8, 3), ids, 8, List.of(), StandardDeck.CURRENT);
         return ColorCardsGame.start(List.of(new Member(A, 0, 8), new Member(B, 2, 3)), random, () -> now);
     }
 

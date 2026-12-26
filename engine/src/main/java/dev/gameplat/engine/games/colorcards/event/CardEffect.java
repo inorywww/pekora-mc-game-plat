@@ -3,6 +3,7 @@ package dev.gameplat.engine.games.colorcards.event;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.rules.DrawPenalty;
+import dev.gameplat.engine.games.colorcards.rules.Wheel;
 
 import java.util.Objects;
 
@@ -63,6 +64,20 @@ public sealed interface CardEffect extends PublicAction.Event {
         public PenaltyAccepted {
             validateSeat(seat);
             validatePenalty(amount);
+        }
+    }
+
+    /** 开始旋转时仅公布目标，停稳后才公布格号和实际摸牌事件。 */
+    record WheelStarted(int source, int target) implements CardEffect {
+        public WheelStarted {
+            validateRoute(source, target);
+        }
+    }
+
+    record WheelStopped(int target, int sector) implements CardEffect {
+        public WheelStopped {
+            validateSeat(target);
+            if (!Wheel.validSector(sector)) throw new IllegalArgumentException("Invalid wheel sector");
         }
     }
 

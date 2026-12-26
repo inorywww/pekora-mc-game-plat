@@ -35,8 +35,8 @@ public class PublicTabletopStateTest {
 
     private ColorCardsSession deal(List<String> prefix, CardColor... rolls) {
         var ids = new ArrayList<>(prefix);
-        for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
-        var random = RoundRandom.scripted(7, List.of(20, 10), ids, 20, List.of(rolls));
+        for (var card : StandardDeck.CURRENT.contents()) if (!ids.contains(card.id())) ids.add(card.id());
+        var random = RoundRandom.scripted(7, List.of(20, 10), ids, 20, List.of(rolls), StandardDeck.CURRENT);
         return SessionFixture.start(new UUID(1, 0), List.of(new Member(A, 1, 20), new Member(B, 3, 10)),
                 Map.of(), random, () -> now, () -> {});
     }

@@ -30,7 +30,8 @@ public final class PenaltyLandings {
         var first = new PlaybackFrame(batch, action, index, 1, 0, duration);
         // 同一批可能含上一家主动摸牌。只有过渡席的自动摸牌要等飞牌落地。
         boolean automatic = after.turn().filter(t -> t.transitionMillis() > 0 && t.seat() == draw.seat()).isPresent();
-        boolean waitForLanding = automatic || SceneSampler.sample(after, Optional.of(first)).drawNotice().isPresent();
+        boolean wheel = after.turn().flatMap(t -> t.wheel()).filter(w -> w.target() == draw.seat()).isPresent();
+        boolean waitForLanding = wheel || automatic || SceneSampler.sample(after, Optional.of(first)).drawNotice().isPresent();
         var seatTimes = times.computeIfAbsent(draw.seat(), ignored -> new ArrayList<>());
         for (int i = 0; i < draw.count(); i++) {
             // 与 Cue.elapsed 的向下取整互逆，队列加速时也在牌背落地的第一帧出现。
@@ -40,13 +41,30 @@ public final class PenaltyLandings {
         }
     }
 
-    /** 私人快照和公开批次必须在最终张数及新增数量上完全吻合，否则直接显示。 */
-    public List<Long> forSeat(int seat, int total, int added) {
+    private List<Long> matching(int seat, int total) {
         var arrivals = times.get(seat);
-        if (arrivals == null || arrivals.size() != added
+        if (arrivals == null || arrivals.size() > total
                 || after.hands().stream().noneMatch(h -> h.seat() == seat && h.count() == total)) {
             return List.of();
         }
-        return List.copyOf(arrivals);
+        return arrivals;
+    }
+
+    /** 头像与本人手牌使用相同的落点，跨洗牌时也不能提前撤销报单金边。 */
+    public int visibleCount(int seat, int total, long now) {
+        int count = total;
+        for (long at : matching(seat, total)) if (at > now) count--;
+        return count;
+    }
+
+    /** 接替时仅延迟尚未落地的尾部牌，已到手的牌直接作为基线。 */
+    public List<Long> pending(int seat, int total, long now) {
+        return matching(seat, total).stream().filter(at -> at > now).toList();
+    }
+
+    /** 私人快照和公开批次必须在最终张数及新增数量上完全吻合，否则直接显示。 */
+    public List<Long> forSeat(int seat, int total, int added) {
+        var arrivals = matching(seat, total);
+        return arrivals.size() == added ? List.copyOf(arrivals) : List.of();
     }
 }

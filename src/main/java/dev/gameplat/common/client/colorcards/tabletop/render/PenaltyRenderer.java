@@ -34,10 +34,11 @@ final class PenaltyRenderer {
     }
 
     void drawLightningState(TabletopLayout layout, TabletopScene.LightningState state,
-                            Optional<TabletopScene.LightningCheck> check, boolean paused,
+                            Optional<TabletopScene.LightningCheck> check, boolean paused, boolean showLabel,
                             long nowMillis, PoseStack pose, MultiBufferSource buffers,
                             int light, int overlay) {
         LightningEffects.drawLightning(layout, state, check, paused, nowMillis, pose, buffers, light, overlay);
+        if (!showLabel) return;
         var style = state.style();
         Vec3 point = LightningEffects.lightningPoint(layout, state).add(0, 0.245, 0);
         Component label = lightningLabel(style);

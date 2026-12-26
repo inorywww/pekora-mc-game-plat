@@ -71,14 +71,20 @@
 | --- | ---: | --- |
 | 数字牌 | 40 | 每色 0～9。6 和 9 加下划线 |
 | 彩色功能牌 | 16 | 反转用首尾相接的弧形双箭头，跳过用禁止符号，摸二用 +2，同色清空用三张叠牌配向右箭头 |
-| 无色特殊牌 | 4 | 万能变色用四色四叶草，万能摸四用 +4，护盾保留白色盾牌，汽水用冒泡的苹果汽水瓶 |
+| 无色特殊牌 | 5 | 万能变色用四色四叶草，万能摸四用 +4，汽水用冒泡的苹果汽水瓶。新版转盘用八格木盘，旧版护盾保留白色盾牌 |
 | 桌面颜色变体 | 12 | 万能变色、万能摸四、防御护盾各做四色底图，保留原符号。仅按[公开展示色](../interaction.md#四色牌公共信息)切换，手牌保留无色 |
 | 牌背 | 1 | 红白格纹配像素苹果，所有四色牌共用 |
 | 隐藏面 | 1 | 浅色苹果水印，与实际手牌无关 |
 
-已接入[整套基础牌与牌背](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards)。进入 `scripts/assets/` 运行 `python3 -B -m cards.deck`，用[原创模板与角标](../../../../scripts/assets/cards)生成 60 张基础牌、12 张显色变体、1 张牌背和 1 张隐藏面，追加 `--check` 可逐字节复核。与桌布共用[像素苹果](../../../../scripts/assets/pixel.py)，未引入第三方字体或图案。资源包按下节路径覆盖单张 PNG，禁用后恢复内置牌面。汽水沿用 `none/lightning.png`，缺图时手牌使用 `EffectIcons.drawSoda` 和本地化牌名。
+已接入[整套基础牌与牌背](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards)。进入 `scripts/assets/` 运行 `python3 -B -m cards.deck`，用[原创模板与角标](../../../../scripts/assets/cards)生成 61 张基础牌、12 张显色变体、1 张牌背和 1 张隐藏面，追加 `--check` 可逐字节复核。与桌布共用[像素苹果](../../../../scripts/assets/pixel.py)，未引入第三方字体或图案。资源包按下节路径覆盖单张 PNG，禁用后恢复内置牌面。汽水沿用 `none/lightning.png`，缺图时手牌使用 `EffectIcons.drawSoda` 和本地化牌名。
 
-共 74 张内置贴图。所有可见牌值的正面都要画左上角标及旋转 180° 的右下角标，补齐概念图遗漏的符号。手牌重叠至 18 GUI 单位步进时检查左上角可读性。牌面不写说明，沿用本地化悬停提示。
+共 75 张内置贴图。所有可见牌值的正面都要画左上角标及旋转 180° 的右下角标，补齐概念图遗漏的符号。手牌重叠至 18 GUI 单位步进时检查左上角可读性。牌面不写说明，沿用本地化悬停提示。
+
+### 转盘牌与旧版护盾
+
+v1（122 张）和 v2（124 张）保留 [none/shield.png](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/shield.png)。v3（124 张）用四张转盘替换四张护盾，手牌、飞牌和桌面顶牌共用 [none/wheel.png](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/wheel.png)，无需显色变体。每副牌各用 60 种正面。
+
+[symbols.py](../../../../scripts/assets/cards/symbols.py) 用项目原创图元在 72×104 像素炭黑底上绘制八格木盘、苹果、铆钉和指针，角标为 `+?`，沿用项目授权。移除单张覆盖图后按 F3 + T 恢复内置图。内置图也缺失时，中文手牌显示「转／转盘」，英文为「+?／Wheel」，世界薄牌使用双向本地化牌名。旧局护盾的贴图与文字独立回退。替换牌图不会改变[桌心转盘动画](feedback.md#桌心转盘)或落点。
 
 状态反馈由程序叠加。悬停上移放大并浅色描边，选中抬高并加暖金细边和微光，多选标序号。不可出时降低亮度，非法点击短暂闪红，新牌淡入高亮。沿用现有命中、等待和出牌逻辑，资源缺失时保留程序绘制回退。
 
@@ -93,10 +99,10 @@
 | 收牌淡入与高光 | [HandArrival](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandArrival.java) 配合 [OpeningDeal](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/OpeningDeal.java) 在发牌牌背临近本人席位最后 40%（约 100 毫秒）平滑淡入个人手牌；罚摸由 [PenaltyLandings](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/PenaltyLandings.java) 按实际飞行落点逐张入手，本人有决策或动画中断时立即展示。新摸牌按 `card.id()` 抬高 8 像素并由 [CardFaceRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 叠加金白高光共 600 毫秒（无新增外部贴图，程序卡面与自定义 PNG 均直接生效，关闭重开界面不误亮） |
 | 出牌离手淡出 | [HandDeparture](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandDeparture.java) 仅在服务端确认手牌移除后，从上一帧显示坐标向上抬起 26 像素并在 220 毫秒内经 [CardFaceRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 淡出（仅绘制不拦截点击，无新增外部贴图）；世界 300 毫秒席位飞出翻面复用上方 `TabletopScene` 与 `CardMotion` |
 | 选牌状态机 | [HandSelection](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandSelection.java) 保留逐张点选顺序，排序不改变序号；取消中间牌导致组合失效时保留选择、禁用出牌并提示原因，换回合或超时自动清除 |
-| 牌面资源路径 | [CardTextures](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardTextures.java) 按 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png` 查找正面覆盖图，`<color>` 为 `red`、`yellow`、`blue`、`green`、`none`，`<face>` 为 `0`～`9`、`reverse`、`skip`、`draw_two`、`clear_color`、`wild`、`wild_draw_four`、`shield`、`lightning`。同牌面的所有副本共享同一路径（旧局 122 张、新局 124 张均共用 60 种正面） |
+| 牌面资源路径 | [CardTextures](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardTextures.java) 按 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png` 查找正面覆盖图，`<color>` 为 `red`、`yellow`、`blue`、`green`、`none`，`<face>` 为 `0`～`9`、`reverse`、`skip`、`draw_two`、`clear_color`、`wild`、`wild_draw_four`、`shield`、`wheel`、`lightning`。同牌面的所有副本共享同一路径 |
 | 牌背资源路径 | `assets/pekora_game_plat/textures/gui/color_cards/card_back.png` |
 | 推荐规格与回退 | 推荐 PNG 尺寸为 **72×104 px**（或 36×52、144×208 等 9:13 比例）。[CardFaceRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 在原布局矩形内拉伸绘制存在覆盖图的牌，缺失某张图时按牌回退程序绘制；禁用遮罩、悬停边框与选中金色边框/序号徽章独立叠加在最上层 |
-| 程序卡面文字本地化 | 程序回退绘制的特殊牌角标/中央文字与牌背标记通过语言键 `gui.pekora_game_plat.color_cards.card_{corner,center}_*` 及 `card_back_mark` 跟随游戏语言渲染（简体中文为 `反/反转`、`跳/跳过`、`清/清空`、`变/变色`、`盾/护盾`、`汽/汽水`、牌背 `牌`，数字 `0`～`9` 与 `+2`/`+4` 保持符号；英语保留对应缩写）。文字由项目代码绘制，移除资源包重载后优先使用内置 PNG，仍缺图时显示回退文字 |
+| 程序卡面文字本地化 | 语言键 `gui.pekora_game_plat.color_cards.card_{corner,center}_*` 及 `card_back_mark` 跟随游戏语言。简体中文使用 `反/反转`、`跳/跳过`、`清/清空`、`变/变色`、`盾/护盾`、`转/转盘`、`汽/汽水`、牌背 `牌`。数字 `0`～`9` 与 `+2`/`+4` 保持符号。移除资源包重载后优先使用内置 PNG，仍缺图时显示回退文字 |
 | 重载刷新 | [ClientResourceRegistration](../../../../src/main/java/dev/gameplat/forge/client/ClientResourceRegistration.java) 监听资源重载（F3 + T）自动清空路径存在性缓存，切换或移除资源包无需改代码或重建对局 |
 
 ## 后续制作清单
@@ -106,7 +112,7 @@
 | 对象 | 原型与正式素材 | 需要补录或验证 |
 | --- | --- | --- |
 | 房间与对局 UI | 已接入浅深底板、按钮、状态图标、等待提示和成绩单 | 普通、悬停、按下、禁用状态，文字安全区和长名称处理 |
-| 四色牌正面 | 已内置 60 种基础牌面和 12 张桌面显色变体 | 牌面宽高比、资源键、选中偏移、缺图时按牌回退。选中与禁用反馈独立绘制 |
+| 四色牌正面 | 已内置 61 种基础牌面和 12 张桌面显色变体 | 牌面宽高比、资源键、选中偏移、缺图时按牌回退。选中与禁用反馈独立绘制 |
 | 牌背、牌堆和公共桌面 | 个人手牌与世界模型共用外观映射，隐藏牌只展示牌背 | 正反面方向、厚度、堆叠间距、遮挡和远近可读性。资源包不得改变手牌可见权限 |
 | 正式桌椅与装饰 | 按 6-B 定稿浅木、奶油白桌布、红白格椅面和装饰 | 四向模型、粒子、物品显示、旧存档、碰撞、坐姿和牌面高度 |
 | 音效 | [10 种原创田园音效](feedback.md#田园音效设计)，桌面声跟随方块音量，提醒跟随玩家音量 | 声音事件、触发时机、音量和来源。音效与动画不决定规则结果 |

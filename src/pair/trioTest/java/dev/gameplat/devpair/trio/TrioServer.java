@@ -54,16 +54,16 @@ public final class TrioServer {
         level.getChunkAt(CENTER);
         restoring = has("checkpoint");
         if (!restoring && level.isEmptyBlock(CENTER)) {
-            placeTable(level, CENTER, COLOR_PAIR ? "color_cards_table" : "doudizhu_table");
-            if (!COLOR_PAIR) placeTable(level, COLORS, "color_cards_table");
+            placeTable(level, CENTER, COLOR_TABLE ? "color_cards_table" : "doudizhu_table");
+            if (!COLOR_TABLE) placeTable(level, COLORS, "color_cards_table");
         }
-        if (!(level.getBlockEntity(CENTER) instanceof TableBlockEntity table) || !(COLOR_PAIR ? ColorCards.GAME : Doudizhu.GAME).equals(table.game())) {
+        if (!(level.getBlockEntity(CENTER) instanceof TableBlockEntity table) || !(COLOR_TABLE ? ColorCards.GAME : Doudizhu.GAME).equals(table.game())) {
             throw new IllegalStateException("Missing trio test table");
         }
         running = true;
     }
 
-    private static void placeTable(ServerLevel level, BlockPos center, String itemId) {
+    static void placeTable(ServerLevel level, BlockPos center, String itemId) {
         for (var pos : BlockPos.betweenClosed(center.offset(-4, -1, -4), center.offset(4, -1, 4))) {
             level.setBlockAndUpdate(pos.immutable(), Blocks.OAK_PLANKS.defaultBlockState());
         }
@@ -107,6 +107,18 @@ public final class TrioServer {
         if (!has("table")) {
             mark("table", table.tableId());
             LOG.info("{} FIXTURE_READY table={}", COLOR_PAIR ? "[TRIO-COLOR]" : "[TRIO]", table.tableId());
+        }
+        if (PRACTICE) {
+            if (table != null) WheelPracticeServer.tick(event.getServer().overworld(), table);
+            return;
+        }
+        if (RECOVERY) {
+            finished = WheelRecovery.tick(event.getServer().overworld(), table);
+            return;
+        }
+        if (WHEEL_TEST) {
+            finished = WheelServer.tick(event.getServer().overworld(), table);
+            return;
         }
         if (COLOR_PAIR) {
             finished = ColorPairServer.tick(event.getServer().overworld(), table);

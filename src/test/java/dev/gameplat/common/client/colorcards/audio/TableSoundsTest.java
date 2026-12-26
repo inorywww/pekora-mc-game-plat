@@ -45,7 +45,7 @@ public class TableSoundsTest {
         var track = new TableSounds();
         var out = new ArrayList<CardCue>();
         for (int ms = 0; ms <= 3000; ms += 50) {
-            playback.sample(ms).flatMap(track::poll).ifPresent(out::add);
+            playback.sample(ms).flatMap(track::poll).map(TableSounds.Tone::sample).ifPresent(out::add);
             assertTrue(playback.sample(ms).flatMap(track::poll).isEmpty());
         }
         return out;
@@ -59,6 +59,8 @@ public class TableSoundsTest {
         assertEquals(List.of(DRAW), sounds(new CardEffect.PenaltyAccepted(1, 12), new PublicAction.Drew(1, 4),
                 new PublicAction.Recycled(21), new PublicAction.Drew(1, 8)));
         assertTrue(sounds(number, new PublicAction.RoundEnded(OptionalInt.of(1))).isEmpty());
+        assertTrue(sounds(new PublicAction.Played(1, CardColor.NONE, CardKind.WHEEL, -1),
+                new PublicAction.RoundEnded(OptionalInt.of(1))).isEmpty());
     }
 
     @Test
@@ -67,8 +69,19 @@ public class TableSoundsTest {
         assertEquals(List.of(SHIELD), sounds(shield, new CardEffect.Shielded(1, ORDINARY)));
         assertEquals(List.of(SHIELD), sounds(shield, new CardEffect.Shielded(1, LIGHTNING)));
         assertEquals(List.of(SODA, DRAW), sounds(new LightningEffect.Accepted(1, 3), new PublicAction.Drew(1, 3)));
+        assertEquals(List.of(PLACE, SODA, DRAW), sounds(number, new LightningEffect.Passed(1, 2, true, 2),
+                new LightningEffect.Checked(2, CardColor.RED, CardColor.RED, 2),
+                new LightningEffect.Accepted(2, 2), new PublicAction.Drew(2, 2)));
         assertTrue(sounds(new LightningEffect.Passed(1, 2, true, 2),
                 new LightningEffect.Checked(2, CardColor.RED, CardColor.BLUE, 3)).isEmpty());
+    }
+
+    @Test
+    public void aNormalDrawThenDirectSodaPenaltyHasTwoPaperSoundsInOneAction() {
+        assertEquals(List.of(DRAW, SODA, DRAW), sounds(new PublicAction.Drew(1, 1),
+                new LightningEffect.Passed(1, 2, true, 3), new LightningEffect.Checked(2, CardColor.RED, CardColor.RED, 3),
+                new LightningEffect.Accepted(2, 3), new PublicAction.Drew(2, 1),
+                new PublicAction.Recycled(15), new PublicAction.Drew(2, 2)));
     }
 
     @Test
@@ -83,8 +96,8 @@ public class TableSoundsTest {
         assertTrue(playback.sample(2600).flatMap(a::poll).isEmpty());
         for (long t : List.of(2650L, 2950L)) {
             var frame = playback.sample(t).orElseThrow();
-            assertEquals(PLACE, a.poll(frame).orElseThrow());
-            assertEquals(PLACE, b.poll(frame).orElseThrow());
+            assertEquals(PLACE, a.poll(frame).orElseThrow().sample());
+            assertEquals(PLACE, b.poll(frame).orElseThrow().sample());
             assertTrue(a.poll(frame).isEmpty());
         }
         playback.interrupt();
@@ -101,7 +114,7 @@ public class TableSoundsTest {
         assertTrue(TabletopTracker.nearby(world, center.add(7.99, 0, 0), world, pos));
         assertFalse(TabletopTracker.nearby(world, center.add(8, 0, 0), world, pos));
         for (var cue : List.of(DRAW, PLACE, SODA, SHIELD)) {
-            var sound = CardAudio.spatial(cue, key, 1);
+            var sound = CardAudio.spatial(new TableSounds.Tone(cue), key, 1);
             assertEquals(SoundSource.BLOCKS, sound.getSource());
             assertEquals(SoundInstance.Attenuation.LINEAR, sound.getAttenuation());
             assertFalse(sound.isRelative());

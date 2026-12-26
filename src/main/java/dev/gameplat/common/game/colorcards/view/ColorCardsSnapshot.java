@@ -67,6 +67,7 @@ public record ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UU
                 && a.clockwise() == b.clockwise() && a.penalty() == b.penalty()
                 && a.lightningPower() == b.lightningPower() && a.lightningHit() == b.lightningHit()
                 && a.paused() == b.paused() && a.timer().equals(b.timer())
+                && ColorCardsTabletop.sameWheel(a.wheel(), b.wheel())
                 && ceilSeconds(a.remainingMillis()) == ceilSeconds(b.remainingMillis());
     }
 

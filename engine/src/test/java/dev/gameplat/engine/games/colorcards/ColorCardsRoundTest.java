@@ -72,8 +72,8 @@ public class ColorCardsRoundTest {
     }
 
     @Test
-    public void combinationAnnouncesOnceAndEveryKindCanFinishWithoutEffects() {
-        for (CardKind kind : CardKind.values()) {
+    public void combinationAnnouncesOnceAndEveryShieldDeckKindCanFinishWithoutEffects() {
+        for (CardKind kind : StandardDeck.CURRENT.contents().stream().map(Card::kind).distinct().toList()) {
             Card last = switch (kind) {
                 case NUMBER -> red(6);
                 case WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING -> new Card(NONE, kind, NO_NUMBER, 1);
@@ -152,10 +152,11 @@ public class ColorCardsRoundTest {
             order.add(b.get(i));
         }
         order.add(opening);
-        for (Card card : StandardDeck.cards()) {
+        for (Card card : StandardDeck.CURRENT.contents()) {
             if (!order.contains(card)) order.add(card);
         }
-        var random = RoundRandom.scripted(42, seats.clockwise(), order.stream().map(Card::id).toList(), 2, List.of());
+        var random = RoundRandom.scripted(42, seats.clockwise(), order.stream().map(Card::id).toList(), 2, List.of(),
+                StandardDeck.CURRENT);
         return RoundFixture.prepared(new UUID(1, 1), seats, random, time);
     }
 

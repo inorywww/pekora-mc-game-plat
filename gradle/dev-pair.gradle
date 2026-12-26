@@ -4,6 +4,16 @@ import java.nio.file.Files
 def trio = project.hasProperty('trio')
 def automated = project.hasProperty('trioTest')
 def colorPair = project.hasProperty('trioColors')
+def practice = project.hasProperty('trioPractice')
+if (practice && !colorPair) throw new GradleException('-PtrioPractice 仅用于 -PtrioColors 的双人转盘陪练。')
+def wheel = project.hasProperty('trioWheel')
+def wheelViews = project.hasProperty('trioWheelViews')
+if (wheelViews && !wheel) throw new GradleException('-PtrioWheelViews 仅用于 -PtrioWheel 三端转盘联调。')
+def recovery = project.hasProperty('trioRecovery')
+if ((wheel || recovery) && (!automated || colorPair || project.hasProperty('trioFarmers')
+        || (recovery && (wheel || project.findProperty('pair') != 'server')))) {
+    throw new GradleException('转盘专项仅用于独立的 -Ptrio -PtrioTest 用例，恢复测试仅启动服务端。')
+}
 if (colorPair && (!automated || project.hasProperty('trioFarmers'))) {
     throw new GradleException('-PtrioColors 仅用于 -Ptrio -PtrioTest=新用例名 的四色牌双人专项。')
 }
@@ -44,6 +54,10 @@ if (automated) {
     sourceSets.main.java.srcDir('src/pair/trioTest/java')
     launch.property 'pekora.trio.test', testId
     launch.property 'pekora.trio.colors', colorPair.toString()
+    launch.property 'pekora.trio.practice', practice.toString()
+    launch.property 'pekora.trio.wheel', wheel.toString()
+    launch.property 'pekora.trio.wheelViews', wheelViews.toString()
+    launch.property 'pekora.trio.recovery', recovery.toString()
     launch.property 'pekora.trio.farmers', project.hasProperty('trioFarmers').toString()
     launch.property 'pekora.trio.role', role
 }

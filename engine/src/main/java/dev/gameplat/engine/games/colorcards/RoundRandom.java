@@ -4,6 +4,7 @@ import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.DeckOrder;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.Wheel;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,22 +21,31 @@ public final class RoundRandom {
     private long shuffleSeed;
     private long lightningSeed;
     private long colorChoiceSeed;
+    private final StandardDeck deck;
+    private long wheelSeed;
     private final List<Card> initialDeck;
     private final int firstSeat;
     private final Supplier<CardColor> scriptedLightning;
 
     private RoundRandom(List<Integer> seats, long shuffleSeed, long lightningSeed, long colorChoiceSeed,
-                        List<Card> initialDeck, int firstSeat, Supplier<CardColor> scriptedLightning) {
+                        long wheelSeed, StandardDeck deck, List<Card> initialDeck, int firstSeat,
+                        Supplier<CardColor> scriptedLightning) {
         this.seats = List.copyOf(seats);
         this.shuffleSeed = shuffleSeed;
         this.lightningSeed = lightningSeed;
         this.colorChoiceSeed = colorChoiceSeed;
+        this.deck = deck;
+        this.wheelSeed = deck == StandardDeck.WHEEL ? wheelSeed : 0;
         this.initialDeck = initialDeck;
         this.firstSeat = firstSeat;
         this.scriptedLightning = scriptedLightning;
     }
 
     public static RoundRandom seeded(long seed, List<Integer> seats) {
+        return seeded(seed, seats, StandardDeck.NEW_GAME);
+    }
+
+    public static RoundRandom seeded(long seed, List<Integer> seats, StandardDeck deck) {
         validateSeats(seats);
         // 洗牌、先手和闪电分开保存种子，回收牌堆和导出快照不会改变后续随机流。
         Random source = new Random(seed);
@@ -45,29 +55,38 @@ public final class RoundRandom {
         long choiceSeed = source.nextLong();
         Random initRng = new Random(initialShuffleSeed);
         long nextShuffleSeed = initRng.nextLong();
-        List<Card> deck = shuffled(StandardDeck.cards(), initRng);
-        return new RoundRandom(seats, nextShuffleSeed, strikesSeed, choiceSeed, deck, first, null);
+        // 新随机流追加在最后，不能挤占旧版先手、洗牌和选色的抽取。
+        return new RoundRandom(seats, nextShuffleSeed, strikesSeed, choiceSeed, source.nextLong(),
+                deck, shuffled(deck.contents(), initRng), first, null);
     }
 
     public static RoundRandom scripted(long shuffleSeed, List<Integer> seats, List<String> ids,
                                        int firstSeat, List<CardColor> strikes) {
+        return scripted(shuffleSeed, seats, ids, firstSeat, strikes, StandardDeck.NEW_GAME);
+    }
+
+    public static RoundRandom scripted(long shuffleSeed, List<Integer> seats, List<String> ids,
+                                       int firstSeat, List<CardColor> strikes, StandardDeck deck) {
         validateSeats(seats);
         if (!seats.contains(firstSeat) || !COLORS.containsAll(strikes)) {
             throw new IllegalArgumentException("Invalid first seat or lightning color");
         }
         Iterator<CardColor> script = List.copyOf(strikes).iterator();
-        return new RoundRandom(seats, shuffleSeed, shuffleSeed, shuffleSeed, DeckOrder.fromIds(ids), firstSeat, () -> {
-            // 用完即报错，避免测试多做了一次判定却仍然通过。
-            if (!script.hasNext()) {
-                throw new IllegalStateException("Lightning script exhausted");
-            }
-            return script.next();
-        });
+        return new RoundRandom(seats, shuffleSeed, shuffleSeed, shuffleSeed, shuffleSeed,
+                deck, DeckOrder.fromIds(ids, deck), firstSeat, () -> {
+                    // 用完即报错，避免测试多做了一次判定却仍然通过。
+                    if (!script.hasNext()) {
+                        throw new IllegalStateException("Lightning script exhausted");
+                    }
+                    return script.next();
+                });
     }
 
-    static RoundRandom restored(List<Integer> seats, long shuffleSeed, long lightningSeed, long colorChoiceSeed) {
+    static RoundRandom restored(List<Integer> seats, long shuffleSeed, long lightningSeed, long colorChoiceSeed,
+                                long wheelSeed, StandardDeck deck) {
         validateSeats(seats);
-        return new RoundRandom(seats, shuffleSeed, lightningSeed, colorChoiceSeed, List.of(), seats.get(0), null);
+        return new RoundRandom(seats, shuffleSeed, lightningSeed, colorChoiceSeed, wheelSeed,
+                deck, List.of(), seats.get(0), null);
     }
 
     private static void validateSeats(List<Integer> seats) {
@@ -91,6 +110,20 @@ public final class RoundRandom {
 
     long colorChoiceSeed() {
         return colorChoiceSeed;
+    }
+
+    StandardDeck deck() {
+        return deck;
+    }
+
+    long wheelSeed() {
+        return wheelSeed;
+    }
+
+    int nextWheelSector() {
+        Random rng = new Random(wheelSeed);
+        wheelSeed = rng.nextLong();
+        return rng.nextInt(Wheel.SECTORS);
     }
 
     public List<Card> initialDeck() {

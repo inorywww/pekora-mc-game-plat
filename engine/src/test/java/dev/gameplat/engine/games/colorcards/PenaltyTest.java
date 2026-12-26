@@ -154,10 +154,10 @@ public class PenaltyTest {
     @Test
     public void automaticPenaltyUsesOnlyAvailableCardsAndNeverReopens() {
         // 先手 A 的 62 张牌全是数字牌，B 保留摸四。摸空后只有旧顶牌能回收。
-        var numbers = StandardDeck.cards().stream()
+        var numbers = StandardDeck.CURRENT.contents().stream()
                 .filter(c -> c.kind() == CardKind.NUMBER && !c.id().equals("red/9/1"))
                 .limit(62).map(Card::id).toList();
-        var others = StandardDeck.cards().stream().map(Card::id)
+        var others = StandardDeck.CURRENT.contents().stream().map(Card::id)
                 .filter(id -> !numbers.contains(id) && !id.equals("red/9/1")).toList();
         var order = new ArrayList<String>();
         for (int i = 0; i < others.size(); i++) {

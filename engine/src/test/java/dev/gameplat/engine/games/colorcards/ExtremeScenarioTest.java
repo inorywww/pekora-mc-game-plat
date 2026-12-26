@@ -305,7 +305,7 @@ public class ExtremeScenarioTest {
         // B 余牌为 0 免除罚摸，闪电回收进弃牌堆使 canDraw() 立即恢复，B 摸回闪电打破摸空僵局！
         var members = List.of(A, B, D, C);
         var seats = new RoundSeats(members);
-        var all = new ArrayList<>(StandardDeck.cards());
+        var all = new ArrayList<>(StandardDeck.CURRENT.contents());
         Card opening = take(all, "red/9/1");
         Card bolt = take(all, "none/lightning/1");
         Card greenZero = take(all, "green/0/1");
@@ -350,7 +350,7 @@ public class ExtremeScenarioTest {
 
         // 闪电判定：D(YELLOW!=RED -> 3), C(YELLOW!=GREEN -> 4), A(YELLOW!=GREEN -> 5 并自动跳过 A), B(GREEN==GREEN 命中!)
         var random = RoundRandom.scripted(77L, seats.clockwise(), order, D.seatId(),
-                List.of(YELLOW, YELLOW, YELLOW, GREEN));
+                List.of(YELLOW, YELLOW, YELLOW, GREEN), StandardDeck.CURRENT);
         var round = RoundFixture.prepared(ROUND_ID, seats, random, time);
         var guard = new RoundGuard(ROUND_ID, seats, round, 200, 5_000L);
         guard.verifyState();
@@ -462,10 +462,10 @@ public class ExtremeScenarioTest {
             }
         }
         for (String id : afterDeal) addUnique(order, seen, id);
-        for (Card c : StandardDeck.cards()) {
+        for (Card c : StandardDeck.CURRENT.contents()) {
             if (seen.add(c.id())) order.add(c.id());
         }
-        var random = RoundRandom.scripted(42L, seats.clockwise(), order, firstSeat, strikes);
+        var random = RoundRandom.scripted(42L, seats.clockwise(), order, firstSeat, strikes, StandardDeck.CURRENT);
         return RoundFixture.prepared(ROUND_ID, seats, random, clock);
     }
 
@@ -477,15 +477,16 @@ public class ExtremeScenarioTest {
         Set<String> seen = new HashSet<>(dealt);
         seen.add(opening);
         order.addAll(dealt);
-        for (Card card : StandardDeck.cards()) {
+        for (Card card : StandardDeck.CURRENT.contents()) {
             if (order.size() == handSlots) break;
             if (seen.add(card.id())) order.add(card.id());
         }
         order.add(opening);
-        for (Card card : StandardDeck.cards()) {
+        for (Card card : StandardDeck.CURRENT.contents()) {
             if (!order.contains(card.id())) order.add(card.id());
         }
-        var random = RoundRandom.scripted(42L, seats.clockwise(), order, members.get(0).seatId(), strikes);
+        var random = RoundRandom.scripted(42L, seats.clockwise(), order, members.get(0).seatId(), strikes,
+                StandardDeck.CURRENT);
         return RoundFixture.prepared(ROUND_ID, seats, random, clock);
     }
 

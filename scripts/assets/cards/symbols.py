@@ -1,4 +1,6 @@
 """主符号和角标用不同的像素网格，保持缩小后的笔画。"""
+from math import atan2, cos, pi, sin
+
 from pixel import APPLE, FRUIT, tone
 
 GLYPHS = {
@@ -72,6 +74,7 @@ CORNERS = {
     "reverse": ("....#..", ".#####.", "#...###", ".......", "###...#", ".#####.", "..#...."),
     "wild": (".##.##.", "###.###", ".#####.", "..###..", ".#####.", "###.###", ".##.##."),
     "shield": ("...#...", ".#####.", "##...##", "##...##", ".##.##.", "..###..", "...#..."),
+    "wheel": (".....##.", "....#..#", ".#.....#", "###...#.", ".#...#..", "........", ".....#.."),
     "lightning": (".###.", "..#.#", ".###.", "#####", "#...#", "#####", ".###."),
 }
 
@@ -194,6 +197,41 @@ def soda(card):
         card.rect(x, y, x+2, y+2, "fff3cb")
 
 
+def wheel(card):
+    # 以正上方为第零格，与桌面转盘相同。小图用撞色分隔格子，中央共用苹果图元。
+    sectors = ("df4540", "3697d1", "6ab748", "ffb724", "3697d1", "6ab748", "3697d1", "ffb724")
+    for y in range(-25, 26, 2):
+        for x in range(-25, 26, 2):
+            if x*x+y*y <= 26**2:
+                card.rect(x+35, y+55, x+37, y+57, "231b21")
+    for y in range(-25, 26, 2):
+        for x in range(-25, 26, 2):
+            radius = x*x+y*y
+            if radius > 26**2:
+                continue
+            angle = (atan2(x, -y) * 4 / pi + .5) % 8
+            if radius > 24**2:
+                color = "fff2d4"
+            elif radius > 20**2:
+                color = "a35929" if y < 0 else "76361f"
+            elif radius < 8**2:
+                color = "fff1cf"
+            elif radius > 18**2 or radius < 10**2 or abs(angle - round(angle)) < .08:
+                color = "542921"
+            else:
+                color = sectors[int(angle)]
+            card.rect(x+35, y+51, x+37, y+53, color)
+    for i in range(8):
+        angle = (i + .5) * pi / 4
+        x, y = 36 + 2*round(11*sin(angle)), 52 - 2*round(11*cos(angle))
+        card.rect(x-2, y-2, x+2, y+2, "db8c27")
+        card.rect(x-2, y-2, x, y, "fff1a2")
+    card.stamp(APPLE, FRUIT, 31, 46)
+    centered(card, (".kkkkkk.", "kggggggk", "kwrrrrgk", ".krrrgk.",
+                    ".kwrrgk.", "..krgk..", "...kk..."),
+             dict(k="552920", g="ffe497", r="ed4842", w="fff6dc"), 2, 20)
+
+
 def symbol(card, kind, shade):
     if kind in GLYPHS:
         lines = GLYPHS[kind]
@@ -213,6 +251,8 @@ def symbol(card, kind, shade):
         relief(card, lines, 2, 23, shade)
     elif kind == "shield":
         relief(card, SHIELD, 2, 27, shade)
+    elif kind == "wheel":
+        wheel(card)
     elif kind == "wild":
         clover(card)
     elif kind == "lightning":

@@ -45,6 +45,7 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
         if (tabletop.isEmpty() && !actions.isEmpty()) throw new IllegalArgumentException("Actions on removal");
         if (tabletop.isPresent()) PublicActionCodec.validate(tabletop.get(), actions);
         tabletop.ifPresent(view -> {
+            WheelCodec.validate(view);
             if (!key.tableId().equals(view.tableId()) || !key.roundId().equals(view.roundId())) {
                 throw new IllegalArgumentException("Mismatched tabletop identity");
             }
@@ -100,6 +101,9 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
                 out.writeEnum(bolt.targetColor());
                 out.writeBoolean(bolt.hit());
             });
+            if (piles.kind() == CardKind.WHEEL) {
+                WheelCodec.write(out, turn.wheel(), view.hands().stream().map(Hand::seat).toList());
+            }
         });
         PublicActionCodec.write(out, view, actions);
     }
@@ -149,7 +153,9 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
             Optional<PublicTurn.Bolt> bolt = in.readBoolean()
                     ? Optional.of(new PublicTurn.Bolt(in.readVarInt(), in.readEnum(CardColor.class), in.readBoolean()))
                     : Optional.empty();
-            turn = Optional.of(new PublicTurn(seat, preparing, clockwise, penalty, bolt, transitionMillis));
+            turn = Optional.of(new PublicTurn(seat, preparing, clockwise, penalty, bolt, transitionMillis,
+                    kind == CardKind.WHEEL ? WheelCodec.read(in, hands.stream().map(Hand::seat).toList())
+                            : Optional.empty()));
         }
         var view = new ColorCardsTabletop(key.tableId(), key.roundId(), phase, piles, hands, turn);
         return new TabletopUpdate(sequence, key, Optional.of(view), PublicActionCodec.read(in, view), opening);

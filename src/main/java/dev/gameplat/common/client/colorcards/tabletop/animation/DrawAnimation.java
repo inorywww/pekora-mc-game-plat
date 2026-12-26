@@ -8,6 +8,7 @@ import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Event;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Recycled;
+import dev.gameplat.engine.games.colorcards.rules.Wheel;
 
 import java.util.List;
 
@@ -60,6 +61,9 @@ public final class DrawAnimation {
         } else if (events.get(index) instanceof LightningEffect.Accepted bolt) {
             seat = bolt.seat();
             limit = Math.min(available, bolt.power());
+        } else if (events.get(index) instanceof CardEffect.WheelStopped stop) {
+            seat = stop.target();
+            limit = Wheel.amount(stop.sector());
         } else return 0;
 
         int actual = 0;

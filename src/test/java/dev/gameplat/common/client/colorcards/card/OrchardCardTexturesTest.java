@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -32,7 +33,8 @@ public class OrchardCardTexturesTest {
     public void standardFacesAndBackHaveDistinctPrintedCentersAndCorrectColors() throws IOException {
         var centers = new HashSet<IntBuffer>();
         centers.add(center(read(CardTextures.backLocation())));
-        for (var card : StandardDeck.cards()) {
+        var faces = Arrays.stream(StandardDeck.values()).flatMap(d -> d.contents().stream()).distinct().toList();
+        for (var card : faces) {
             if (card.copy() != 1) continue;
             var image = read(CardTextures.faceLocation(card));
             assertTrue("重复的牌面图案 " + card.id(), centers.add(center(image)));
@@ -50,7 +52,7 @@ public class OrchardCardTexturesTest {
                 assertEquals(card.id(), base >> shift & 255, pixel >> shift & 255, 8);
             }
         }
-        assertEquals(61, centers.size());
+        assertEquals(62, centers.size());
     }
 
     @Test
@@ -144,7 +146,8 @@ public class OrchardCardTexturesTest {
     }
 
     private static Card card(String face) {
-        return StandardDeck.cards().stream().filter(c -> c.id().equals(face + "/1")).findFirst().orElseThrow();
+        return Arrays.stream(StandardDeck.values()).flatMap(d -> d.contents().stream())
+                .filter(c -> c.id().equals(face + "/1")).findFirst().orElseThrow();
     }
 
     private static BufferedImage read(ResourceLocation location) throws IOException {

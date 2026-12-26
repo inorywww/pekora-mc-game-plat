@@ -53,7 +53,7 @@ final class RoundPersistence {
         }
         RoundSeats seats = RoundSeats.restore(clockwise, operators, save.seatHistory());
         RoundRandom random = RoundRandom.restored(seats.clockwise(),
-                save.shuffleSeed(), save.lightningSeed(), save.colorChoiceSeed());
+                save.shuffleSeed(), save.lightningSeed(), save.colorChoiceSeed(), save.wheelSeed(), deck);
 
         List<Card> stock = new ArrayList<>(save.stock().size());
         for (String cardId : save.stock()) stock.add(resolveCard(index, cardId));
@@ -131,6 +131,8 @@ final class RoundPersistence {
 
         RoundState state = new RoundState(random, turns, zones, decisions, lightning, colors,
                 pending, penalty, stalemate, winner);
+        state.wheel = save.pendingWheel().orElse(null);
+        WheelSnapshotValidation.validate(state, save);
         if (!settled) {
             DecisionTimeout openKind = decisions.currentTimeout().orElseThrow(() ->
                     new SnapshotException(SnapshotException.Reason.CORRUPTED, "Active round missing decision timeout"));
@@ -155,6 +157,7 @@ final class RoundPersistence {
                     "Penalty window conflicts with available defenses");
         }
         boolean valid = switch (openKind) {
+            case WHEEL_SPIN, WHEEL_DEAL, WHEEL_PASS, WHEEL_SODA -> state.wheel != null;
             case ADVANCE -> state.pending() == null && expectedResponse == PenaltyResponse.NONE;
             case AFTER_EFFECT -> state.pending() == null && !state.turns.bonus()
                     && (!state.turns.current().skipped() || state.lightning.hit())
@@ -245,7 +248,9 @@ final class RoundPersistence {
                 state.random.lightningSeed(),
                 state.random.colorChoiceSeed(),
                 state.stalemate(),
-                state.winner()
+                state.winner(),
+                state.random.wheelSeed(),
+                Optional.ofNullable(state.wheel)
         );
     }
 }

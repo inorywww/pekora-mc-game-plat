@@ -521,7 +521,7 @@ public class FixedDeckRegressionTest {
     private ColorCardsGame deal(List<Member> members, List<List<String>> hands, List<String> afterDeal,
                                 int firstSeat, List<CardColor> strikes) {
         assertEquals(members.size(), hands.size());
-        List<String> order = new ArrayList<>(StandardDeck.cards().size());
+        List<String> order = new ArrayList<>(StandardDeck.CURRENT.contents().size());
         Set<String> seen = new HashSet<>();
         for (int round = 0; round < 7; round++) {
             for (List<String> hand : hands) {
@@ -530,11 +530,11 @@ public class FixedDeckRegressionTest {
             }
         }
         for (String id : afterDeal) addUnique(order, seen, id);
-        for (Card card : StandardDeck.cards()) {
+        for (Card card : StandardDeck.CURRENT.contents()) {
             if (seen.add(card.id())) order.add(card.id());
         }
         List<Integer> seats = members.stream().map(Member::seatId).toList();
-        var random = RoundRandom.scripted(42L, seats, order, firstSeat, strikes);
+        var random = RoundRandom.scripted(42L, seats, order, firstSeat, strikes, StandardDeck.CURRENT);
         var game = ColorCardsGame.start(members, random, () -> now);
         now += 2_000L;
         assertTrue(game.tick());

@@ -117,7 +117,7 @@ public record CardHandLayout(HandPages pages, List<Slot> slots) {
             case CLEAR_COLOR -> 4;
             case WILD -> 5;
             case WILD_DRAW_FOUR -> 6;
-            case SHIELD -> 7;
+            case SHIELD, WHEEL -> 7;
             case LIGHTNING -> 8;
         };
     }

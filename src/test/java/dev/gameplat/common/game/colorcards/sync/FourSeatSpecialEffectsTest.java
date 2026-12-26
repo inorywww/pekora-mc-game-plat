@@ -58,12 +58,12 @@ public class FourSeatSpecialEffectsTest {
             ids.add(handD.get(i));
         }
         ids.add("red/9/1");
-        for (var card : StandardDeck.cards()) if (!ids.contains(card.id())) ids.add(card.id());
+        for (var card : StandardDeck.CURRENT.contents()) if (!ids.contains(card.id())) ids.add(card.id());
 
         var members = List.of(new Member(A, 0, 10), new Member(B, 1, 20), new Member(C, 2, 30), new Member(D, 3, 40));
         var names = Map.of(A, "A", B, "B", C, "C", D, "D");
         // 闪电依次在 D 判定未中（BLUE != GREEN -> 威力 3）、在 C 判定命中（GREEN == GREEN）
-        var random = RoundRandom.scripted(5232L, List.of(10, 20, 30, 40), ids, 10, List.of(BLUE, GREEN));
+        var random = RoundRandom.scripted(5232L, List.of(10, 20, 30, 40), ids, 10, List.of(BLUE, GREEN), StandardDeck.CURRENT);
         var session = SessionFixture.start(TABLE, members, names, random, () -> now, () -> {});
 
         var tracker = new TabletopTracker();

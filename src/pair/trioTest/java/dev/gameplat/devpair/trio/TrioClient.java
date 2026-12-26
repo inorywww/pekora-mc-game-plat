@@ -65,6 +65,7 @@ public final class TrioClient {
     private static String pending;
     private static int captureAt;
     private static int nextClick;
+    private static boolean practiceSeated;
     private static long lastWindow = -1;
     private static long roomRevision;
     private static boolean settled;
@@ -76,9 +77,13 @@ public final class TrioClient {
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || ++ticks % 4 != 0) return;
+        if (event.phase != TickEvent.Phase.END) return;
+        ticks++;
+        if (ticks < 4 || (!WHEEL_TEST && ticks % 4 != 0)) return;
         var mc = Minecraft.getInstance();
         if (ticks == 4) verify();
+        // A 首次入座后完全交还玩家，起身、准备、出牌和重开均不代操作。
+        if (PRACTICE && practiceSeated && ROLE.equals("a")) return;
         if (mc.screen instanceof DisconnectedScreen) {
             if (reconnectC && has("offline-c") || reloading && has("restored")) {
                 LOG.info("[TRIO] RECONNECT {}", NAME);
@@ -98,7 +103,21 @@ public final class TrioClient {
             return;
         }
         if (!(mc.level.getBlockState(CENTER).getBlock() instanceof TableBlock table)
-                || !(COLOR_PAIR ? ColorCards.GAME : Doudizhu.GAME).equals(table.game())) return;
+                || !(COLOR_TABLE ? ColorCards.GAME : Doudizhu.GAME).equals(table.game())) return;
+        if (PRACTICE) {
+            practice(mc);
+            return;
+        }
+        if (WHEEL_TEST) {
+            if (!ROLE.equals("c") && !(mc.player.getVehicle() instanceof SeatEntity)) sit(mc);
+            else {
+                if (!has("observer") || ClientColorCards.current().isEmpty()) {
+                    ClientRoom.current().ifPresent(TrioClient::handleRoom);
+                }
+                WheelClient.tick(mc);
+            }
+            return;
+        }
         if (COLOR_PAIR) {
             if (!(mc.player.getVehicle() instanceof SeatEntity)) sit(mc);
             else if (!ColorPairClient.inGame(mc)) ClientRoom.current().ifPresent(TrioClient::handleRoom);
@@ -128,8 +147,33 @@ public final class TrioClient {
         }
     }
 
+    private static void practice(Minecraft mc) {
+        if (!(mc.player.getVehicle() instanceof SeatEntity)) {
+            if (ROLE.equals("b") || has("host-b")) sit(mc);
+            return;
+        }
+        if (!practiceSeated) {
+            var room = ClientRoom.current().orElse(null);
+            if (room == null || !read("table").equals(room.tableId().toString())
+                    || room.members().stream().noneMatch(m -> m.host() && m.name().equals("TableB"))
+                    || room.members().stream().noneMatch(m -> m.playerId().equals(mc.player.getUUID()))) return;
+            practiceSeated = true;
+            if (ROLE.equals("b")) mark("host-b", true);
+            LOG.info("[WHEEL-PRACTICE] SEATED {} action={}", NAME, room.action());
+        }
+        if (!ROLE.equals("b")) return;
+        var view = ClientColorCards.current().orElse(null);
+        if (view == null || !read("table").equals(view.tableId().toString())) return;
+        if (ClientColorCards.hasVisibleSettlement()) {
+            ClientColorCards.dismissSettlement();
+            ClientRoom.returnToTable(view.tableId());
+        } else if (view.personal().isPresent()) {
+            WheelPracticePlayer.tick(mc, view);
+        }
+    }
+
     private static void sit(Minecraft mc) {
-        if (ticks < nextClick || !ROLE.equals("a") && !has("host-a")) return;
+        if (ticks < nextClick || !PRACTICE && !ROLE.equals("a") && !has("host-a")) return;
         var chair = CENTER.relative(SIDES.get(NAME), 2);
         if (!(mc.level.getBlockState(chair).getBlock() instanceof GameChairBlock)
                 || mc.player.distanceToSqr(Vec3.atCenterOf(chair)) > 16) return;
@@ -140,9 +184,9 @@ public final class TrioClient {
     }
 
     private static void handleRoom(RoomView room) {
-        var game = COLOR_PAIR ? ColorCards.GAME : Doudizhu.GAME;
+        var game = COLOR_TABLE ? ColorCards.GAME : Doudizhu.GAME;
         if (!read("table").equals(room.tableId().toString()) || !room.game().equals(game.id())) return;
-        if (COLOR_PAIR && room.action() == RoomView.Action.START && !has("first")) return;
+        if (COLOR_TABLE && room.action() == RoomView.Action.START && !has("first")) return;
         if (ROLE.equals("a") && !has("host-a")) {
             if (room.members().stream().noneMatch(m -> m.host() && NAME.equals(m.name()) && m.chairIndex() == 3)) {
                 throw new IllegalStateException("Expected TableA in chair 3 as host");

@@ -2,6 +2,7 @@ package dev.gameplat.common.game.colorcards.view;
 
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
+import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,5 +37,22 @@ public record ColorCardsTabletop(UUID tableId, UUID roundId, Phase phase, Public
                 || (turn.isPresent() && hands.stream().noneMatch(hand -> hand.seat() == turn.get().seat()))) {
             throw new IllegalArgumentException("Invalid tabletop turn");
         }
+    }
+
+    /** 只忽略同一阶段的自然走时。暂停、恢复和进入新阶段时发送的仍是含精确进度的原快照。 */
+    public boolean sameSyncState(ColorCardsTabletop other) {
+        if (turn.isEmpty() || turn.get().wheel().isEmpty()) return equals(other);
+        if (other == null || other.turn.isEmpty() || phase != other.phase || !tableId.equals(other.tableId)
+                || !roundId.equals(other.roundId) || !piles.equals(other.piles) || !hands.equals(other.hands)) return false;
+        var a = turn.get();
+        var b = other.turn.get();
+        return a.seat() == b.seat() && a.preparing() == b.preparing() && a.clockwise() == b.clockwise()
+                && a.penalty() == b.penalty() && a.bolt().equals(b.bolt())
+                && a.transitionMillis() == b.transitionMillis() && sameWheel(a.wheel(), b.wheel());
+    }
+
+    static boolean sameWheel(Optional<PublicWheel> a, Optional<PublicWheel> b) {
+        if (a.isEmpty() || b.isEmpty()) return a.isEmpty() && b.isEmpty();
+        return a.get().stage() == b.get().stage() && a.get().withElapsed(b.get().elapsedMillis()).equals(b.get());
     }
 }

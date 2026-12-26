@@ -35,7 +35,7 @@ final class RoundViews {
         long remaining = round.publicRemainingMillis();
         var table = new Table(round.top(), round.colors(), round.stockSize(), round.turn().seat(),
                 round.clockwise(), round.penaltyAmount(), round.lightningPower(), round.awaitingLightning(),
-                remaining, round.paused(), timer);
+                remaining, round.paused(), timer, round.publicWheel());
         // 先核实绑定和在座状态，旁观路径只读取各席张数。
         var personal = seats.clockwise().stream()
                 .filter(seat -> seats.controls(viewer, seat) && round.seated(seat))
@@ -99,6 +99,6 @@ final class RoundViews {
         Optional<PublicTurn.Bolt> bolt = round.lightningPower() == 0 ? Optional.empty()
                 : Optional.of(new PublicTurn.Bolt(round.lightningPower(), round.colors().lightning(), round.awaitingLightning()));
         return Optional.of(new PublicTurn(round.turn().seat(), round.preparing(), round.clockwise(),
-                round.penaltyAmount(), bolt, round.transitionMillis()));
+                round.penaltyAmount(), bolt, round.transitionMillis(), round.publicWheel()));
     }
 }

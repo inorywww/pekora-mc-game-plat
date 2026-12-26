@@ -22,7 +22,7 @@ final class TableMix {
     private final Map<Key, TableSounds> tracks = new HashMap<>();
     private final Map<Key, SoundInstance> playing = new HashMap<>();
     private final Set<Key> sampled = new HashSet<>();
-    private final Map<Key, CardCue> pending = new HashMap<>();
+    private final Map<Key, TableSounds.Tone> cues = new HashMap<>();
 
     void tick(Minecraft mc, ResourceLocation dimension, Vec3 position, long now, MatchSounds.Frame local) {
         var output = mc.getSoundManager();
@@ -36,15 +36,9 @@ final class TableMix {
             return !output.isActive(entry.getValue());
         });
 
-        sampled.clear();
-        pending.clear();
-        ClientTabletops.visitFrames(dimension, now, (key, frame) -> {
-            sampled.add(key);
-            tracks.computeIfAbsent(key, ignored -> new TableSounds()).poll(frame).ifPresent(cue -> {
-                if (inRange(key, dimension, position, settled) && CardAudio.enabled(mc, cue)) pending.put(key, cue);
-            });
-        });
-        tracks.keySet().retainAll(sampled);
+        var pending = sample(dimension, now);
+        pending.entrySet().removeIf(e -> !inRange(e.getKey(), dimension, position, settled)
+                || !CardAudio.enabled(mc, e.getValue().sample()));
         if (pending.isEmpty()) return;
 
         // 同刻先选最近的两桌，再提交给音频引擎。被略过的声音不在以后补播。
@@ -57,13 +51,32 @@ final class TableMix {
             return true;
         });
         for (var key : nearest) {
-            var cue = pending.get(key);
-            if (cue == null) continue;
+            var tone = pending.get(key);
+            if (tone == null) continue;
             boolean foreground = local.prompt() != null || local.shared() != null;
-            var sound = CardAudio.spatial(cue, key, gain(nearest.size(), foreground));
+            var sound = CardAudio.spatial(tone, key, gain(nearest.size(), foreground));
             playing.put(key, sound);
             output.play(sound);
         }
+    }
+
+    /** 每刻先消费公开播放进度，再由混音器筛选可听范围。返回的缓存只在本刻有效。 */
+    Map<Key, TableSounds.Tone> sample(ResourceLocation dimension, long now) {
+        sampled.clear();
+        cues.clear();
+        // 指针在落牌动画结束后仍会旋转。同刻也有动作帧时，优先播放实际动作。
+        ClientTabletops.visitWheels(dimension, now, (key, wheel) -> {
+            sampled.add(key);
+            tracks.computeIfAbsent(key, ignored -> new TableSounds()).pointer(wheel)
+                    .ifPresent(tone -> cues.put(key, tone));
+        });
+        ClientTabletops.visitFrames(dimension, now, (key, frame) -> {
+            sampled.add(key);
+            tracks.computeIfAbsent(key, ignored -> new TableSounds()).poll(frame)
+                    .ifPresent(tone -> cues.put(key, tone));
+        });
+        tracks.keySet().retainAll(sampled);
+        return cues;
     }
 
     static boolean inRange(Key key, ResourceLocation dimension, Vec3 position, @Nullable Key settled) {
@@ -90,6 +103,6 @@ final class TableMix {
         playing.clear();
         tracks.clear();
         sampled.clear();
-        pending.clear();
+        cues.clear();
     }
 }

@@ -63,6 +63,10 @@ final class PublicEventCodec {
             e.winner().ifPresent(seat -> buf.writeByte(index(seat)));
         } else if (event instanceof TurnPassed e) {
             buf.writeByte(16).writeByte(index(e.seat())).writeBoolean(e.bonus());
+        } else if (event instanceof WheelStarted e) {
+            buf.writeByte(17).writeByte(index(e.source())).writeByte(index(e.target()));
+        } else if (event instanceof WheelStopped e) {
+            buf.writeByte(18).writeByte(index(e.target())).writeByte(e.sector());
         } else {
             throw new IllegalArgumentException("Unknown public event");
         }
@@ -87,6 +91,8 @@ final class PublicEventCodec {
             case 14 -> new Accepted(seat(), buf.readUnsignedByte());
             case 15 -> new RoundEnded(flag() ? OptionalInt.of(seat()) : OptionalInt.empty());
             case 16 -> new TurnPassed(seat(), flag());
+            case 17 -> new WheelStarted(seat(), seat());
+            case 18 -> new WheelStopped(seat(), buf.readUnsignedByte());
             default -> throw new IllegalArgumentException("Unknown public event tag");
         };
     }

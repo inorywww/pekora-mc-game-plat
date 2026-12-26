@@ -21,7 +21,13 @@ public record ColorCardsView(UUID roundId, List<Seat> seats, Optional<Table> tab
 
     public record Table(Card top, TableColors colors, int stockSize, int actingSeat,
                         boolean clockwise, int penalty, int lightningPower, boolean lightningHit,
-                        long remainingMillis, boolean paused, PublicTimer timer) {}
+                        long remainingMillis, boolean paused, PublicTimer timer, Optional<PublicWheel> wheel) {
+        public Table(Card top, TableColors colors, int stockSize, int actingSeat, boolean clockwise, int penalty,
+                     int lightningPower, boolean lightningHit, long remainingMillis, boolean paused, PublicTimer timer) {
+            this(top, colors, stockSize, actingSeat, clockwise, penalty, lightningPower, lightningHit,
+                    remainingMillis, paused, timer, Optional.empty());
+        }
+    }
 
     public record Personal(int seat, List<Card> hand, Optional<Decision> decision) {
         public Personal {

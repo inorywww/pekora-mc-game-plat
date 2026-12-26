@@ -11,6 +11,7 @@ import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
+import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
@@ -115,6 +116,20 @@ public final class ClientTabletops {
         });
     }
 
+    public static Optional<PublicWheel> wheelAt(ResourceLocation dimension, BlockPos center, long now) {
+        var playback = TABLES.get(new Location(dimension, center));
+        return playback == null ? Optional.empty() : playback.wheelAt(now);
+    }
+
+    public static void visitWheels(ResourceLocation dimension, long now, BiConsumer<TabletopUpdate.Key, PublicWheel> visitor) {
+        TABLES.forEach((location, playback) -> {
+            var table = playback.latest();
+            if (!location.dimension.equals(dimension) || table.phase() != ColorCardsTabletop.Phase.PLAYING) return;
+            playback.wheelAt(now).ifPresent(wheel -> visitor.accept(new TabletopUpdate.Key(
+                    dimension, location.center, table.tableId(), table.roundId()), wheel));
+        });
+    }
+
     public static Optional<PlaybackFrame> playbackAt(ResourceLocation dimension, BlockPos center) {
         return playbackAt(dimension, center, Util.getMillis());
     }
@@ -124,11 +139,40 @@ public final class ClientTabletops {
         return playback == null ? Optional.empty() : playback.sample(now);
     }
 
+    public static int visibleCount(ColorCardsSnapshot snapshot, ColorCardsSnapshot.SeatEntry entry, long now) {
+        return matching(snapshot).map(p -> p.visibleCount(entry.seat(), entry.remaining(), now))
+                .orElse(entry.remaining());
+    }
+
+    public static Optional<TabletopScene> alignedScene(ColorCardsSnapshot snapshot, long now) {
+        return matching(snapshot).filter(p -> p.awaitingBatch(now) || p.hasMotion(now)).map(p -> p.scene(now));
+    }
+
+    static void awaitBatch(ColorCardsSnapshot snapshot, long until, boolean earlyPenalty) {
+        if (snapshot.personal().isEmpty() || snapshot.table().filter(t -> !t.paused()).isEmpty()) return;
+        var personal = snapshot.personal().get();
+        int immediate = earlyPenalty && personal.decision().isEmpty() ? -1 : personal.seat();
+        matching(snapshot).ifPresent(p -> {
+            var counts = new HashMap<Integer, Integer>();
+            for (var hand : p.latest().hands()) {
+                if (hand.seat() == immediate) continue;
+                if (snapshot.seats().stream().anyMatch(s -> s.seat() == hand.seat() && s.remaining() > hand.count())) {
+                    counts.put(hand.seat(), hand.count());
+                }
+            }
+            p.awaitBatch(until, counts);
+        });
+    }
+
     static Optional<PenaltyLandings> landings(ColorCardsSnapshot snapshot) {
+        return matching(snapshot).map(TabletopPlayback::landings);
+    }
+
+    private static Optional<TabletopPlayback> matching(ColorCardsSnapshot snapshot) {
         var playback = TABLES.get(new Location(snapshot.dimension(), snapshot.center()));
         if (playback == null || !playback.latest().tableId().equals(snapshot.tableId())
                 || !playback.latest().roundId().equals(snapshot.roundId())) return Optional.empty();
-        return Optional.of(playback.landings());
+        return Optional.of(playback);
     }
 
     public static Optional<float[]> openingDealAlphas(ResourceLocation dimension, BlockPos center,

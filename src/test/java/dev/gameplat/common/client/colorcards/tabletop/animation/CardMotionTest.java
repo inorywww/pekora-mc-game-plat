@@ -133,6 +133,36 @@ public class CardMotionTest {
         assertFalse(sample(draw, 1).equals(sample(draw, .8f), EPS));
     }
 
+    @Test
+    public void wheelDrawsCurveToTheStockSideWithoutMovingEitherEndpoint() {
+        for (var facing : Direction.Plane.HORIZONTAL) {
+            var layout = TabletopLayout.forFacing(facing);
+            var stock = layout.stock().anchor().base().subtract(layout.discard().anchor().base());
+            for (int chair = 0; chair < 4; chair++) {
+                var hand = new Hand(13, chair, Optional.empty(), 13);
+                for (float t : List.of(0f, .5f, 1f)) {
+                    var draw = CardFlight.draw(hand, 6, 40, t);
+                    var normal = sample(draw.motion(layout), t);
+                    var original = new PoseStack();
+                    draw.apply(layout, original, false);
+                    assertTrue(normal.equals(original.last().pose(), EPS));
+                    var curved = new PoseStack();
+                    draw.apply(layout, curved, true);
+                    var matrix = curved.last().pose();
+                    if (t != .5f) {
+                        assertTrue(normal.equals(matrix, EPS));
+                    } else {
+                        var offset = center(matrix).sub(center(normal));
+                        assertEquals(0, offset.y, EPS);
+                        assertTrue(offset.x * stock.x + offset.z * stock.z > 0);
+                        var axis = layout.hand(chair).outward();
+                        assertEquals(0, offset.x * axis.getStepX() + offset.z * axis.getStepZ(), EPS);
+                    }
+                }
+            }
+        }
+    }
+
     private static Matrix4f sample(CardMotion motion, float progress) {
         var pose = new PoseStack();
         motion.apply(pose, progress);

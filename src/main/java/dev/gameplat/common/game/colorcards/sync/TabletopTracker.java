@@ -48,7 +48,7 @@ public final class TabletopTracker {
         });
         visible.forEach((key, frame) -> {
             var view = frame.view();
-            if (!frame.actions().isEmpty() || !view.equals(previous.get(key))) {
+            if (!frame.actions().isEmpty() || !view.sameSyncState(previous.get(key))) {
                 send.accept(new TabletopUpdate(++sequence, key, Optional.of(view), frame.actions(), frame.opening()));
                 previous.put(key, view);
             }

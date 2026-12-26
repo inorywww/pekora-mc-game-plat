@@ -38,6 +38,21 @@ public class TableColorsTest {
     }
 
     @Test
+    public void wheelGivesFreePlayWithoutChangingSodaColorOrAllowingAnotherSoda() {
+        var wheel = new Card(NONE, WHEEL, NO_NUMBER, 1);
+        var soda = new Card(NONE, LIGHTNING, NO_NUMBER, 1);
+        var blue = red.afterChoice(new Card(NONE, WILD, NO_NUMBER, 1), BLUE);
+        var free = blue.afterPlay(wheel);
+        assertEquals(new TableColors(NONE, BLUE), free);
+        assertEquals(free, blue.afterPlay(soda).afterPlay(wheel));
+        assertTrue(SinglePlay.matches(wheel, free, redFive, true));
+        assertFalse(SinglePlay.matches(wheel, free, soda, true));
+        assertEquals(red, free.afterPlay(redFive));
+        assertThrows(IllegalArgumentException.class, () -> blue.afterChoice(wheel, GREEN));
+        assertThrows(IllegalArgumentException.class, () -> TableColors.opening(wheel));
+    }
+
+    @Test
     public void defensiveShieldPreservesBothColorsAndStackedDrawTwoRecolors() {
         assertEquals(red, red.afterDefense(shield));
         TableColors free = red.afterPlay(shield);

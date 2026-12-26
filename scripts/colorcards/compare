@@ -24,5 +24,8 @@ for version in legacy current; do
     find "$src" -name '*.java' > "$tmp/sources"
     "${java_bin}javac" --release 17 -encoding UTF-8 -d "$tmp/$version" @"$tmp/sources" \
         scripts/colorcards/DrawCounts.java "$driver" scripts/colorcards/"$version"/*.java
+    if [[ $version == current ]]; then
+        "${java_bin}java" -Xmx512m -Dcompare.shield=true -cp "$tmp/$version" dev.gameplat.engine.games.colorcards.StrategyComparison "$out/shield.json"
+    fi
     "${java_bin}java" -Xmx512m -cp "$tmp/$version" dev.gameplat.engine.games.colorcards.StrategyComparison "$out/$version.json"
 done

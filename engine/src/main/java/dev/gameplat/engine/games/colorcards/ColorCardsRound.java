@@ -10,6 +10,8 @@ import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.games.colorcards.view.PublicWheel;
+import dev.gameplat.engine.games.colorcards.view.PublicWheel.Stage;
 
 import java.util.List;
 import java.util.Optional;
@@ -92,6 +94,27 @@ final class ColorCardsRound {
         return state.decisions.transitionMillis();
     }
 
+    Optional<PublicWheel> publicWheel() {
+        var wheel = state.wheel;
+        if (wheel == null) return Optional.empty();
+        Stage stage = switch (state.decisions.currentTimeout().orElseThrow()) {
+            case WHEEL_SPIN -> Stage.SPIN;
+            case WHEEL_DEAL -> Stage.DEAL;
+            case WHEEL_PASS -> Stage.PASS;
+            case WHEEL_SODA -> Stage.SODA;
+            default -> throw new IllegalStateException("Missing wheel transition");
+        };
+        var turn = state.turns.current();
+        boolean passed = stage == Stage.PASS || stage == Stage.SODA;
+        int source = passed ? state.turns.previousSeat() : turn.seat();
+        long id = passed ? turn.number() - 1 : turn.number();
+        // 格号仅在第一批发牌时公开。停针之前连旁观快照也不能包含服务器已抽定的格号。
+        int sector = stage == Stage.SPIN ? -1 : wheel.sector();
+        int elapsed = stage.durationMillis() - Math.toIntExact(remainingMillis());
+        return Optional.of(new PublicWheel(id, source, wheel.target(), stage, elapsed,
+                sector, wheel.power(), wheel.rolled()));
+    }
+
     boolean transitioning() {
         return state.decisions.transitioning();
     }
@@ -122,6 +145,10 @@ final class ColorCardsRound {
         if (expired.isEmpty()) return false;
         int seat = state.turns.current().seat();
         switch (expired.get()) {
+            case WHEEL_SPIN -> flow.stopWheel();
+            case WHEEL_DEAL -> flow.afterWheelDraw();
+            case WHEEL_PASS -> flow.resolveWheelSoda();
+            case WHEEL_SODA -> flow.finishWheel();
             case ADVANCE -> flow.advance(false);
             case RESUME_TURN, AFTER_EFFECT -> flow.resumeTurn(state.decisions.blocked());
             case BLOCKED -> flow.afterBlocked(state.decisions.blocked());

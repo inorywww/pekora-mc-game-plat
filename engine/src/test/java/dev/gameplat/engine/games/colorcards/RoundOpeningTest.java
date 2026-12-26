@@ -68,24 +68,37 @@ public class RoundOpeningTest {
     @Test
     public void colorlessOpeningReshufflesEntireUndealtStockUntilColored() {
         RoundSeats seats = new RoundSeats(MEMBERS.subList(0, 2));
-        for (CardKind kind : List.of(WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING)) {
-            List<Card> deck = withOpening(2, kind);
-            RoundRandom control = scripted(seats, deck);
-            List<Card> stock = deck.subList(14, deck.size());
-            do {
-                stock = control.reshuffle(stock);
-            } while (stock.get(0).color() == NONE);
-
-            RoundOpening start = RoundOpening.deal(ROUND, seats, scripted(seats, deck));
-            assertEquals(stock.get(0), start.zones().top().orElseThrow());
-            assertNotEquals(NONE, start.colors().current());
-            assertEquals(7, start.zones().hand(0).size());
-            assertEquals(7, start.zones().hand(2).size());
-            List<Card> rest = start.zones().draw(0, 124);
-            assertEquals(stock.subList(1, stock.size()), rest);
-            assertTrue(rest.contains(deck.get(14)));
-            start.zones().verifyOwnership();
+        for (var version : StandardDeck.values()) {
+            for (Card card : version.contents()) {
+                if (card.color() == NONE) checkReshuffle(seats, version, card);
+            }
         }
+    }
+
+    private static void checkReshuffle(RoundSeats seats, StandardDeck version, Card opening) {
+        var deck = new ArrayList<>(version.contents());
+        Collections.swap(deck, deck.indexOf(opening), 14);
+        var ids = deck.stream().map(Card::id).toList();
+        var control = RoundRandom.scripted(19, seats.clockwise(), ids, 2, List.of(), version);
+        List<Card> stock = deck.subList(14, deck.size());
+        do {
+            stock = control.reshuffle(stock);
+        } while (stock.get(0).color() == NONE);
+
+        var random = RoundRandom.scripted(19, seats.clockwise(), ids, 2, List.of(), version);
+        var start = RoundOpening.deal(ROUND, seats, random);
+        var zones = start.zones();
+        assertEquals(version, zones.deck);
+        assertEquals(stock.get(0), zones.top().orElseThrow());
+        assertNotEquals(NONE, start.colors().current());
+        assertEquals(7, zones.handSize(0));
+        assertEquals(7, zones.handSize(2));
+        assertEquals(1, zones.discardPileSize());
+        assertEquals(deck.size() - 15, zones.stockSize());
+        var rest = zones.draw(0, deck.size());
+        assertEquals(stock.subList(1, stock.size()), rest);
+        assertTrue(rest.contains(opening));
+        zones.verifyOwnership();
     }
 
     @Test

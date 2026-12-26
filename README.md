@@ -2,7 +2,7 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～4 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已在 `feature/doudizhu` 通过[三人联机验收](docs/games/doudizhu/stage8.md#玩家最终验收)，使用麦田丰收牌桌，可点选、拖选，等待出牌时按住左 Alt 预选。房间内可查看[净积分榜](docs/games/doudizhu/scoring.md#接替结算与排名)。当前分支的[两款游戏计时专项](docs/common/gameplay.md#自动操作与公开展示)采用四色牌协议 v16、斗地主 v3，需两端同时更新。
+**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～4 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已在 `feature/doudizhu` 通过[三人联机验收](docs/games/doudizhu/stage8.md#玩家最终验收)，使用麦田丰收牌桌，可点选、拖选，等待出牌时按住左 Alt 预选。房间内可查看[净积分榜](docs/games/doudizhu/scoring.md#接替结算与排名)。当前分支已接入[四色牌转盘](docs/games/color_cards/rules.md#转盘)和[两款游戏的自动操作](docs/common/gameplay.md#自动操作与公开展示)。四色牌协议 v18、斗地主 v3，需两端同时更新。
 
 **版本与实测**　主分支 `main` 的工程版本为 `0.1.0-SNAPSHOT`，四色牌协议 v15。干净 Forge 47.4.20 已验证双人对局与第三人接替。仅排除 SeedGen 的《剑与王国》隔离副本已完成[双机首局和重开](docs/compatibility/history/paired.md#双机联合试玩)，并复验[左 Alt](docs/compatibility/history/paired.md#左-alt-联合复验)和[罚摸动画](docs/compatibility/history/paired.md#罚摸动画联合复验)。完整组合仍有[保存退出异常](docs/compatibility/history/launch.md#后续整合包处理)。主线的[过渡时间调整](docs/games/color_cards/history/feedback.md#过渡时间调优)和当前分支的[计时专项](docs/common/verification.md#两款游戏计时专项)分别记录。实际节奏待玩家反馈，面板服兼容性按[朋友自用清单](docs/compatibility/stage7.md#朋友自用实测清单)另验。
 

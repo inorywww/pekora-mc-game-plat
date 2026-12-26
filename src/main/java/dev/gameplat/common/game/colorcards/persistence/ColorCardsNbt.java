@@ -2,9 +2,11 @@ package dev.gameplat.common.game.colorcards.persistence;
 
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.OpenDecision;
+import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.PendingWheel;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.PendingWild;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.SeatState;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
@@ -70,6 +72,12 @@ public final class ColorCardsNbt {
     private static final String KEY_SHUFFLE_SEED = "ShuffleSeed";
     private static final String KEY_LIGHTNING_SEED = "LightningSeed";
     private static final String KEY_COLOR_CHOICE_SEED = "ColorChoiceSeed";
+    private static final String KEY_WHEEL_SEED = "WheelSeed";
+    private static final String KEY_PENDING_WHEEL = "PendingWheel";
+    private static final String KEY_TARGET = "Target";
+    private static final String KEY_SECTOR = "Sector";
+    private static final String KEY_ROLLED = "Rolled";
+    private static final String KEY_POWER = "Power";
     private static final String KEY_STALEMATE = "Stalemate";
     private static final String KEY_WINNER = "Winner";
     private static final String KEY_ANNOUNCE_SEQ = "AnnounceSeq";
@@ -156,6 +164,17 @@ public final class ColorCardsNbt {
         tag.putLong(KEY_SHUFFLE_SEED, save.shuffleSeed());
         tag.putLong(KEY_LIGHTNING_SEED, save.lightningSeed());
         tag.putLong(KEY_COLOR_CHOICE_SEED, save.colorChoiceSeed());
+        if (save.formatVersion() == ColorCardsSave.versionForDeck(StandardDeck.WHEEL)) {
+            tag.putLong(KEY_WHEEL_SEED, save.wheelSeed());
+            save.pendingWheel().ifPresent(wheel -> {
+                CompoundTag p = new CompoundTag();
+                p.putInt(KEY_TARGET, wheel.target());
+                p.putInt(KEY_SECTOR, wheel.sector());
+                p.putString(KEY_ROLLED, colorKey(wheel.rolled()));
+                p.putInt(KEY_POWER, wheel.power());
+                tag.put(KEY_PENDING_WHEEL, p);
+            });
+        }
         tag.putBoolean(KEY_STALEMATE, save.stalemate());
         save.winner().ifPresent(w -> tag.putInt(KEY_WINNER, w));
         tag.putLong(KEY_ANNOUNCE_SEQ, session.announceSeq());
@@ -168,7 +187,11 @@ public final class ColorCardsNbt {
             throw new SnapshotException(Reason.CORRUPTED, "Missing FormatVersion");
         }
         int version = tag.getInt(KEY_FORMAT_VERSION);
-        ColorCardsSave.deckForVersion(version);
+        boolean wheelDeck = ColorCardsSave.deckForVersion(version) == StandardDeck.WHEEL;
+        if (!wheelDeck && (tag.contains(KEY_WHEEL_SEED) || tag.contains(KEY_PENDING_WHEEL))) {
+            throw new SnapshotException(Reason.CORRUPTED, "Wheel data in a shield snapshot");
+        }
+        if (wheelDeck) validateWheelFields(tag);
         String gameId = requireString(tag, KEY_GAME_ID);
         if (!ColorCards.GAME.id().value().equals(gameId)) {
             throw new SnapshotException(Reason.CORRUPTED, "Unexpected GameId: " + gameId);
@@ -260,6 +283,13 @@ public final class ColorCardsNbt {
         long shuffleSeed = requireLong(tag, KEY_SHUFFLE_SEED);
         long lightningSeed = requireLong(tag, KEY_LIGHTNING_SEED);
         long colorChoiceSeed = requireLong(tag, KEY_COLOR_CHOICE_SEED);
+        long wheelSeed = wheelDeck ? requireLong(tag, KEY_WHEEL_SEED) : 0L;
+        Optional<PendingWheel> pendingWheel = Optional.empty();
+        if (tag.contains(KEY_PENDING_WHEEL)) {
+            CompoundTag p = tag.getCompound(KEY_PENDING_WHEEL);
+            pendingWheel = Optional.of(new PendingWheel(requireInt(p, KEY_TARGET), requireInt(p, KEY_SECTOR),
+                    parseColor(requireString(p, KEY_ROLLED)), requireInt(p, KEY_POWER)));
+        }
         boolean stalemate = tag.getBoolean(KEY_STALEMATE);
         OptionalInt winner = tag.contains(KEY_WINNER, Tag.TAG_INT)
                 ? OptionalInt.of(tag.getInt(KEY_WINNER)) : OptionalInt.empty();
@@ -270,8 +300,29 @@ public final class ColorCardsNbt {
                 version, roundId, seats, seatHistory, stock, discards, topCard, lightningCard,
                 currentColor, lightningColor, turnNumber, actingSeat, turnSkipped, clockwise, bonus,
                 penaltyAmount, lightningPower, lightningHit, pendingWild, drawnChoice, decisionSeq,
-                openDecision, shuffleSeed, lightningSeed, colorChoiceSeed, stalemate, winner);
+                openDecision, shuffleSeed, lightningSeed, colorChoiceSeed, stalemate, winner, wheelSeed, pendingWheel);
         return new Decoded(save, Map.copyOf(seatChairs), Map.copyOf(playerNames), announceSeq, announcedPlayer);
+    }
+
+    private static void validateWheelFields(CompoundTag tag) throws SnapshotException {
+        // 错误类型不能按缺省值读成「没有汽水」「没有待决」或「没有胜者」。旧档仍沿用原有缺省规则。
+        for (String key : List.of(KEY_TURN_SKIPPED, KEY_CLOCKWISE, KEY_BONUS, KEY_LIGHTNING_HIT, KEY_STALEMATE)) {
+            if (!tag.contains(key, Tag.TAG_BYTE) || (tag.getByte(key) != 0 && tag.getByte(key) != 1)) {
+                throw new SnapshotException(Reason.CORRUPTED, "Invalid boolean field: " + key);
+            }
+        }
+        requireTypeIfPresent(tag, KEY_PENDING_WHEEL, Tag.TAG_COMPOUND);
+        requireTypeIfPresent(tag, KEY_PENDING_WILD, Tag.TAG_COMPOUND);
+        requireTypeIfPresent(tag, KEY_OPEN_DECISION, Tag.TAG_COMPOUND);
+        requireTypeIfPresent(tag, KEY_DRAWN_CHOICE, Tag.TAG_STRING);
+        requireTypeIfPresent(tag, KEY_LIGHTNING_CARD, Tag.TAG_STRING);
+        requireTypeIfPresent(tag, KEY_WINNER, Tag.TAG_INT);
+    }
+
+    private static void requireTypeIfPresent(CompoundTag tag, String key, int type) throws SnapshotException {
+        if (tag.contains(key) && !tag.contains(key, type)) {
+            throw new SnapshotException(Reason.CORRUPTED, "Invalid field type: " + key);
+        }
     }
 
     private static ListTag writeStrings(List<String> values) {

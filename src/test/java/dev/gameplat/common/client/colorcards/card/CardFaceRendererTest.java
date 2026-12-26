@@ -47,6 +47,19 @@ public class CardFaceRendererTest {
         assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/wild/1")), "变色");
         assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/shield/1")), "盾");
         assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/shield/1")), "护盾");
+        var wheel = card("none/wheel/1");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(wheel), "转");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(wheel), "转盘");
+        assertCardLabel(en, CardFaceRenderer.cornerLabel(wheel), "+?");
+        assertCardLabel(en, CardFaceRenderer.centerLabel(wheel), "Wheel");
+        for (var lang : Set.of(zh, en)) {
+            var prefix = "gui.pekora_game_plat.color_cards.";
+            assertFalse(lang.get(prefix + "title_wheel").getAsString().isBlank());
+            var explanation = lang.get(prefix + "inspect_wheel").getAsString();
+            for (String value : Set.of("0", "2", "4", "8")) assertTrue(explanation.contains(value));
+            String shield = lang.get(prefix + "title_shield").getAsString();
+            assertFalse(lang.get(prefix + "inspect_lightning").getAsString().contains(shield));
+        }
         assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/lightning/1")), "汽");
         assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/lightning/1")), "汽水");
         assertEquals("5", CardFaceRenderer.cornerLabel(card("red/5/1")).getString());
@@ -92,6 +105,7 @@ public class CardFaceRendererTest {
     }
 
     private static Card card(String id) {
-        return StandardDeck.cards().stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
+        var deck = id.startsWith("none/shield/") ? StandardDeck.CURRENT : StandardDeck.WHEEL;
+        return deck.contents().stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
     }
 }

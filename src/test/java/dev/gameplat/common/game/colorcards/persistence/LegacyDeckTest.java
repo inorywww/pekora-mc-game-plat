@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.colorcards.persistence;
 
+import dev.gameplat.common.game.colorcards.stats.AccountingFixture;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
@@ -9,7 +10,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -23,6 +26,7 @@ import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.AC
 import static org.junit.Assert.*;
 
 public class LegacyDeckTest {
+    @Rule public TemporaryFolder temp = new TemporaryFolder();
     private static final UUID TABLE = new UUID(1, 0);
     private static final UUID A = new UUID(1, 1);
     private static final UUID B = new UUID(1, 2);
@@ -79,6 +83,8 @@ public class LegacyDeckTest {
                 now += 60_000;
                 assertFalse(session.tick());
                 match = ColorCardsNbt.write(session);
+                assertFalse(match.contains("WheelSeed"));
+                assertFalse(match.contains("PendingWheel"));
                 assertEquals(original, ColorCardsNbt.read(match));
             }
         }
@@ -95,10 +101,19 @@ public class LegacyDeckTest {
         stock.add(StringTag.valueOf("none/lightning/4"));
         var session = load(tag).activeSession().orElseThrow();
         checkDeck(session.exportSave(), 124, 4);
-        assertEquals(ColorCardsNbt.read(tag), ColorCardsNbt.read(ColorCardsNbt.write(session)));
+        var rewritten = ColorCardsNbt.write(session);
+        assertFalse(rewritten.contains("WheelSeed"));
+        assertFalse(rewritten.contains("PendingWheel"));
+        assertEquals(ColorCardsNbt.read(tag), ColorCardsNbt.read(rewritten));
         tag.putInt("FormatVersion", 1);
         assertPreserved(tag, Reason.CORRUPTED);
         tag.putInt("FormatVersion", 3);
+        tag.putLong("WheelSeed", 0);
+        assertPreserved(tag, Reason.CORRUPTED); // 同为 124 张，护盾不能混入转盘牌组。
+        tag.putInt("FormatVersion", 2);
+        assertPreserved(tag, Reason.CORRUPTED);
+        tag.remove("WheelSeed");
+        tag.putInt("FormatVersion", 4);
         assertPreserved(tag, Reason.UNSUPPORTED_VERSION);
         tag.putInt("FormatVersion", 2);
         stock.set(0, stock.get(1));
@@ -160,8 +175,21 @@ public class LegacyDeckTest {
     }
 
     @Test
-    public void restoredRoundSettlesOnceAndOnlyNextRoundUsesFourSodas() throws Exception {
-        var table = load(fixture("last-card"));
+    public void bothShieldDecksSettleOnceAndReopenWithWheelsWithoutLosingScores() throws Exception {
+        for (int version : List.of(1, 2)) checkRestart(version);
+    }
+
+    private void checkRestart(int version) throws Exception {
+        settlements = 0;
+        var savedMatch = fixture("last-card");
+        if (version == 2) {
+            savedMatch.putInt("FormatVersion", 2);
+            var stock = savedMatch.getList("Stock", Tag.TAG_STRING);
+            stock.add(StringTag.valueOf("none/lightning/3"));
+            stock.add(StringTag.valueOf("none/lightning/4"));
+        }
+        var scores = AccountingFixture.open(temp.newFolder());
+        var table = load(savedMatch);
         var session = table.activeSession().orElseThrow();
         session.updatePresence(A, SEATED);
         session.updatePresence(B, SEATED);
@@ -173,7 +201,10 @@ public class LegacyDeckTest {
         var result = session.view(null).settlement().orElseThrow();
         assertEquals(session.roundId(), result.roundId());
         assertTrue(result.entries().stream().anyMatch(e -> A.equals(e.player()) && e.outcome() == Settlement.Outcome.WIN));
-        checkDeck(session.exportSave(), 122, 2);
+        checkDeck(session.exportSave(), version == 1 ? 122 : 124, version == 1 ? 2 : 4);
+        assertEquals(version, session.exportSave().formatVersion());
+        scores.accounting().settle(session);
+        assertEquals(1, scores.data().totals().get(A).wins());
         assertFalse(table.hasActiveMatch());
         var saved = new CompoundTag();
         table.save(saved);
@@ -183,8 +214,16 @@ public class LegacyDeckTest {
                 Map.of(), 7L, () -> settlements++, () -> {});
         assertNotEquals(session.roundId(), next.roundId());
         assertFalse(next.play(A, token, last).accepted());
-        assertEquals(2, next.exportSave().formatVersion());
-        checkDeck(next.exportSave(), 124, 4);
+        var opened = next.exportSave();
+        assertEquals(3, opened.formatVersion());
+        checkDeck(opened, 124, 4);
+        var all = new ArrayList<>(opened.stock());
+        opened.seats().forEach(seat -> all.addAll(seat.hand()));
+        assertEquals(4, all.stream().filter(id -> id.startsWith("none/wheel/")).count());
+        assertFalse(all.stream().anyMatch(id -> id.startsWith("none/shield/")));
+        scores.accounting().settle(session);
+        assertEquals(1, scores.data().totals().get(A).games());
+        assertEquals(1, scores.data().totals().get(B).losses());
         assertEquals(1, settlements);
     }
 }

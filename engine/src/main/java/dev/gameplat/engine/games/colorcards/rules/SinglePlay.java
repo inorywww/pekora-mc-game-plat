@@ -12,7 +12,7 @@ public final class SinglePlay {
         return switch (candidate.kind()) {
             // 自由接色也不能绕过场上限一张的限制。
             case LIGHTNING -> !lightningActive;
-            case WILD, WILD_DRAW_FOUR, SHIELD -> true;
+            case WILD, WILD_DRAW_FOUR, SHIELD, WHEEL -> true;
             case NUMBER, REVERSE, SKIP, DRAW_TWO, CLEAR_COLOR ->
                     colors.current() == CardColor.NONE || candidate.color() == colors.current()
                     || sameSymbol(top, candidate);

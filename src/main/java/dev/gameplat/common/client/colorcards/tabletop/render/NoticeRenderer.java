@@ -19,8 +19,8 @@ final class NoticeRenderer {
         this.font = font;
     }
 
-    void draw(TabletopLayout layout, TabletopScene scene, PoseStack pose, MultiBufferSource buffers, int light) {
-        scene.drawNotice().ifPresent(notice -> drawNotice(layout, notice, pose, buffers, light));
+    void draw(TabletopLayout layout, TabletopScene scene, boolean showDrawLabel, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (showDrawLabel) scene.drawNotice().ifPresent(notice -> drawNotice(layout, notice, pose, buffers, light));
         scene.bonusNotice().ifPresent(notice -> drawBonusNotice(layout, notice, pose, buffers, light));
         scene.announceNotice().ifPresent(notice -> drawAnnounceNotice(layout, notice, pose, buffers, light));
         scene.comboNotice().ifPresent(notice -> drawComboNotice(layout, notice, pose, buffers, light));

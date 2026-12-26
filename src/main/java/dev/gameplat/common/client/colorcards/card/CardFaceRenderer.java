@@ -183,6 +183,7 @@ public final class CardFaceRenderer {
             case WILD -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_wild");
             case WILD_DRAW_FOUR -> Component.literal("+4");
             case SHIELD -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_shield");
+            case WHEEL -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_wheel");
             case LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.card_corner_lightning");
         };
     }
@@ -197,6 +198,7 @@ public final class CardFaceRenderer {
             case WILD -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_wild");
             case WILD_DRAW_FOUR -> Component.literal("+4");
             case SHIELD -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_shield");
+            case WHEEL -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_wheel");
             case LIGHTNING -> Component.translatable("gui.pekora_game_plat.color_cards.card_center_lightning");
         };
     }

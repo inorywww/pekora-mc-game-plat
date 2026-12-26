@@ -24,6 +24,20 @@ final class PlaybackTiming {
         return false;
     }
 
+    /** v3 的判色与喷发在同一动作内完成，仍须保留后面的洗牌和两段飞牌。 */
+    static boolean directSodaHit(List<PublicAction> actions) {
+        for (var action : actions) {
+            var events = action.events();
+            for (int i = 1; i < events.size(); i++) {
+                if (events.get(i - 1) instanceof LightningEffect.Checked check && check.hit()
+                        && events.get(i) instanceof LightningEffect.Accepted hit && check.seat() == hit.seat()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static int duration(List<PublicAction> actions) {
         int total = 0;
         for (var action : actions) {
@@ -75,7 +89,8 @@ final class PlaybackTiming {
     }
 
     private static int durationMillis(PublicAction.Event event) {
-        if (event instanceof CardEffect.TurnPassed) return 0;
+        if (event instanceof CardEffect.TurnPassed || event instanceof CardEffect.WheelStarted) return 0;
+        if (event instanceof CardEffect.WheelStopped) return 160;
         if (event instanceof PublicAction.Drew draw) return DrawAnimation.duration(draw.count());
         if (event instanceof PublicAction.Played) return TurnPacing.PLAY;
         if (event instanceof PublicAction.RoundEnded) return 1000;
