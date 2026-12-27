@@ -116,7 +116,7 @@
 - **光影与遮挡。** 在 [CF2 的 Mac 环境](#cf2-自验记录) 用单独的采样包固定公开演出，普通八席和定制 Photon 低预设八席各为一名真人与七名电脑。验证 +2、+6、+8、换席、蓄力、落雷、消散，实测同局关闭再开启光影和资源重载。前景树干与桌面正常遮挡，邻桌仅有公开雷道，离席后没有本桌雷云与天气。四个场景共 36 个采样点前后渲染状态一致。未针对斗地主飞机、炸弹、火箭复测光影。
 - **本机留图。** `run/automation/cf5/{plain,cycle,side,guest}/screenshots/` 共 40 张 1920×1120 图片。双端截图在 `run/trio/{a,b}/automation-cf5live01` 至 `04` 的 `screenshots/` 下，`01` 的 B 端有 `reconnected.png`，`04` 的 `pair0.png`、`pair1.png` 分别对照自动摸牌和不要。联调日志留在 `.local/cf5/`。所有联调进程均已退出。
 - **复建与审查。** 对照 HEAD 和未跟踪文件检查房间命中、协议及隐私、光影状态、报单与跳过的生命周期、读条与结算点击、测试和文档。校对[美术指南](../../../common/assets.md#两款游戏的个人读条)及同步清单。复建执行 `./scripts/gradle17 --offline clean build --rerun-tasks --continue`，主工程 1,105 项，引擎 400 项，无失败或跳过。`python3 -B -m unittest discover -s scripts/assets -p 'test_verify_jar.py'` 8 项通过。`python3 -B scripts/assets/verify_jar.py` 和解包检查通过，764 个类、255 份资源、229 对语言键，未混入联调或采样类。斗地主 v7 需双端同步更新，房间 v9、四色牌 v23 与存档版本不变。
-- **本地候选。** `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` 共 3,991,832 字节，SHA-256 `bc12b10a6a507b823837f83da64216241fae10c7800e20c201c333651b7e0887`。在隔离目录 `run/automation/cf5/packaged` 用本机 `python3 -B .local/cf5/smoke.py` 启动 Forge 47.4.20 与 Java 17。两端只装这一份 JAR，三处指纹一致。TableA 连入后收到两张牌桌和椅子，退出后独立服正常存盘停服。此项只验证装包、连接与注册，不代替完整对局。
+- **本地候选。** CF5 留存副本在 `.local/delivery/cf5-bc12b10a6a50/pekora_game_plat-0.1.0-SNAPSHOT.jar`，与当时双端实测包一致。 `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` 共 3,991,832 字节，SHA-256 `bc12b10a6a507b823837f83da64216241fae10c7800e20c201c333651b7e0887`。在隔离目录 `run/automation/cf5/packaged` 用本机 `python3 -B .local/cf5/smoke.py` 启动 Forge 47.4.20 与 Java 17。两端只装这一份 JAR，三处指纹一致。TableA 连入后收到两张牌桌和椅子，退出后独立服正常存盘停服。此项只验证装包、连接与注册，不代替完整对局。
 - **环境范围。** Mac 本地光影自验限于定制 Photon 低预设，Windows 由玩家另行复测。
 
 ### CF5.4 玩家最终验收

@@ -4,6 +4,13 @@
 
 ## 更新记录
 
+以下记录保留当时的分支和候选包。当前状态见[进度表](../../PROGRESS.md#现在到哪了)，源码合入不自动替换共享包或正式服。
+
+- 2026-12-28　`fix/color-cards-feedback` 从 `55ef1b8` 开出，[CF](../games/color_cards/plans/live-feedback.md#cf5-自验记录)、[CR 与入座视角](../games/color_cards/plans/last-card-storm.md#两款游戏入座视角)随 `b540912` 快进合入并推送至 `main`。此前交接中的“未推送”仅适用于当时的工作区。原 CF5 为 94 份改动，CR3 为 171 份，入座视角调整后为 175 份。CR3.4 仍单独记录。
+- 2026-12-27　`feature/game-feel` 的三个提交快进合入本地 `main`，合入点 `483d9b5`。当次未更新远端主线。[GF8.6 交付校验](../games/color_cards/history/game-feel.md#交付校验)的指纹前缀为 `4510b2906d04`。陪玩六组和两项试玩调整随 `f3e7125` 推送至 `feature/ai`，后续合入主线。陪玩版使用房间 v8、四色牌 v20、斗地主 v5，需同步更新两端。阶段 9 的 9.4.4 在合并后[另行确认](../common/verification.md#阶段-9-最终验收)，归档提交为 `55ef1b8`。
+- 2026-12-26　`feature/doudizhu` 的验收提交 `380fd2a` 快进合入本地 `main`。从此处建立 `feature/ai`。[斗地主合成版](../games/doudizhu/stage8.md#斗地主牌桌生存合成)共享候选 `f4212d0cbaa0` 通过 933 项测试。当时未替换共享候选或面板服。
+- 2026-12-25　[GitHub 仓库](https://github.com/inorywww/pekora-mc-game-plat)以 `main` 为主分支，`cursor/room-panel-input-00b2` 的 `8d7d4d2..2d10668` 共 30 个提交按原顺序快进合入。过渡调优版 `dcf581a67657` 与[等待手牌调整版](../compatibility/history/feedback.md#等待手牌调整版) `0c4b239c67ca` 均为四色牌协议 v15。
+
 - 2026-12-25　确认斗地主 8-A 和 8-B，整理[公共平台和游戏文档](../README.md)。进度表与看板保留当前状态，原编号和验收数据按阶段归档。
 - 2026-12-25　主线合并前复核 `8d7d4d2..2d10668` 和文档变更。运行 `./scripts/gradle17 --offline :test :engine:test --rerun-tasks --continue`，根工程 487、引擎 237 项全部通过，含 10,000 局随机模拟。核对过渡调优版 JAR，资源检查 7 项、候选交付 14 项、回环配对 5 项和临时目录同步测试通过。未重新启动游戏或部署，阶段 7 人工验收计数不变。
 
