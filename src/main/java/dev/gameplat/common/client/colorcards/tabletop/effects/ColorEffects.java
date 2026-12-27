@@ -64,7 +64,7 @@ public final class ColorEffects {
         }
     }
 
-    /** 选色确认后先铺开顶牌，再让同色徽记和光带扫过桌沿，复用原来的 0.4 秒。 */
+    /** 只按公开选色帧铺开顶牌和桌沿。装饰降级时仍显示牌面扩色。 */
     public static void drawColorSpread(TabletopLayout layout, int discardSize, TabletopScene.ColorSpread spread,
                                        boolean decorate, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         float progress = spread.progress();

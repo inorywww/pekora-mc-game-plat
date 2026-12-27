@@ -171,7 +171,7 @@ final class WheelClient {
             }
             return;
         }
-        if (capture != null && !capture.ready(mc)) return;
+        if (capture != null && !capture.ready(mc, prior == Stage.PASS || prior == Stage.SODA)) return;
         // 操作者可能先收到末牌请求的结算回执，再收到整桌终局。等世界包到齐才断言。
         if (view != null && view.settlement().isPresent()) return;
         var board = view == null ? null : view.table().orElseThrow();
@@ -300,7 +300,7 @@ final class WheelClient {
     private static void grab(Minecraft mc, String key) {
         String name = round + "_" + key + ".png";
         if (shots.add(name)) {
-            if (capture != null && key.equals("DEAL")) capture.verify(mc);
+            if (capture != null && (key.equals("DEAL") || key.equals("SODA"))) capture.verify(mc);
             Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(),
                     msg -> LOG.info("[W-19] FRAME {} {}", ROLE, name));
         }

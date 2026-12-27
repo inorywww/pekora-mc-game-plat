@@ -21,7 +21,7 @@ import java.util.UUID;
 
 /** 桌心弃牌堆上方的独立盘面，只旋转本地绘制坐标，不改变相机或玩家朝向。 */
 public final class WheelRenderer {
-    private static final ResourceLocation WHITE = ResourceLocation.tryParse("minecraft:textures/block/white_concrete.png");
+    private static final ResourceLocation WHITE = ResourceLocation.tryParse("minecraft:textures/misc/white.png");
     private final WheelPlacement.Anchor anchor = new WheelPlacement.Anchor();
 
     public void draw(PublicWheel wheel, TabletopLayout layout, int discards, BlockPos table, UUID round,

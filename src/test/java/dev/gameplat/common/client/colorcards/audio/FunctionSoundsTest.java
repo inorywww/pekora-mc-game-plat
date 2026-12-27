@@ -62,7 +62,8 @@ public class FunctionSoundsTest {
                 new CardEffect.PenaltySent(1, 2, CardKind.REVERSE, 2));
         assertEquals(COMPRESS, cue(defense, track, 300).orElseThrow());
         assertTrue(track.charging());
-        assertEquals(REBOUND, cue(defense, track, 800).orElseThrow());
+        assertTrue(cue(defense, track, 899).isEmpty());
+        assertEquals(REBOUND, cue(defense, track, 900).orElseThrow());
         assertFalse(track.charging());
 
         var opening = new TabletopPlayback();
@@ -89,14 +90,14 @@ public class FunctionSoundsTest {
         assertEquals(DRAW, cue(playback, track, 1600).orElseThrow());
         assertEquals(CATCH, track.landing(2000).orElseThrow().sample());
         assertTrue(cue(playback, track, 2000).isEmpty());
-        assertTrue(cue(playback, track, 2239).isEmpty());
-        assertEquals(STAMP, cue(playback, track, 2240).orElseThrow());
-        assertTrue(cue(playback, track, 2300).isEmpty());
+        assertTrue(cue(playback, track, 2319).isEmpty());
+        assertEquals(STAMP, cue(playback, track, 2320).orElseThrow());
+        assertTrue(cue(playback, track, 2370).isEmpty());
         var bypass = playback(after, skip, new CardEffect.PenaltySent(1, 2, CardKind.SKIP, 4));
         assertTrue(cue(bypass, track, 300).isEmpty());
-        assertTrue(cue(bypass, track, 479).isEmpty());
-        assertEquals(VAULT, cue(bypass, track, 480).orElseThrow());
-        assertTrue(cue(bypass, track, 540).isEmpty());
+        assertTrue(cue(bypass, track, 539).isEmpty());
+        assertEquals(VAULT, cue(bypass, track, 540).orElseThrow());
+        assertTrue(cue(bypass, track, 620).isEmpty()); // 主动跳过的落章点保持安静。
     }
 
     @Test
@@ -132,8 +133,8 @@ public class FunctionSoundsTest {
             var after = view(new PublicPiles(97, 2, kind, -1, RED, false), Phase.PLAYING, 0);
             playback.receive(after, List.of(action), 500);
             assertEquals(BLOOM, cue(playback, track, 500).orElseThrow());
-            if (kind == CardKind.WILD) assertTrue(cue(playback, track, 900).isEmpty());
-            else assertEquals(TENSION, cue(playback, track, 900).orElseThrow());
+            if (kind == CardKind.WILD) assertTrue(cue(playback, track, 1300).isEmpty());
+            else assertEquals(TENSION, cue(playback, track, 1300).orElseThrow());
             var end = playback(view(top, Phase.SETTLED, 0), wild, new PublicAction.RoundEnded(OptionalInt.of(1)));
             assertEquals(SLAM, cue(end, track, 240).orElseThrow());
             assertTrue(cue(end, track, 300).isEmpty());
@@ -154,9 +155,9 @@ public class FunctionSoundsTest {
             var track = new TableSounds();
             var wind = playback.sample(0).flatMap(track::poll).orElseThrow();
             if (extra == 0) assertEquals(WHIP, wind.sample());
-            else if (extra <= 2) assertEquals(new TableSounds.Tone(SWIRL, .58f, 1.36f), wind);
-            else if (extra <= 4) assertEquals(new TableSounds.Tone(SWIRL, .79f, 1.13f), wind);
-            else assertEquals(new TableSounds.Tone(SWIRL, 1, .96f), wind);
+            else if (extra <= 2) assertEquals(new TableSounds.Tone(SWIRL, .58f, 1.03f), wind);
+            else if (extra <= 4) assertEquals(new TableSounds.Tone(SWIRL, .79f, .76f), wind);
+            else assertEquals(new TableSounds.Tone(SWIRL, 1, .70f), wind);
             int flight = TurnPacing.clearLead(extra + 1);
             assertTrue(cue(playback, track, flight).isEmpty());
             assertTrue(cue(playback, track, flight + 239).isEmpty());
@@ -175,13 +176,19 @@ public class FunctionSoundsTest {
         assertEquals(SWIRL, cue(playback, track, 0).orElseThrow());
         assertTrue(cue(playback, track, 249).isEmpty());
         assertTrue(track.winding());
+        assertEquals(NONE, playback.impact(258).clearColor());
+        assertEquals(0, playback.impact(259).ageMillis());
+        assertEquals(20, playback.impact(279).ageMillis());
         assertTrue(playback.sample(280).isEmpty());
+        assertEquals(21, playback.impact(280).ageMillis());
+        assertEquals(22, playback.impact(281).ageMillis());
         assertEquals(SLAM, track.landing(280).orElseThrow().sample());
         assertFalse(track.winding());
         assertTrue(track.landing(300).isEmpty());
         var late = clear(8, 280, false);
         assertTrue(cue(late, track, 130).isEmpty());
         assertFalse(track.winding());
-        assertEquals(SLAM, cue(late, track, 250).orElseThrow());
+        assertTrue(cue(late, track, 258).isEmpty());
+        assertEquals(SLAM, cue(late, track, 259).orElseThrow());
     }
 }

@@ -82,8 +82,8 @@ def export(check, game="color_cards"):
         entry = {"name": f"{MOD}:{game}/{name}"}
         if game == "doudizhu" or name in WORLD:
             entry["attenuation_distance"] = 8
-        # 开局连续发牌和起始牌重拍紧跟入座，首次异步解码可能导致集中起音或重拍错位。
-        if game == "color_cards" and name in {"deal", "slam"}:
+        # 重载或靠近进行中的牌桌后，任一短音效都可能先响。避免甩风首次解码晚于落桌重拍。
+        if game == "color_cards":
             entry["preload"] = True
         event = {"sounds": [entry]}
         if game == "doudizhu":

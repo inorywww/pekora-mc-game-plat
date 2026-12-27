@@ -87,6 +87,21 @@ public class CardMotionTest {
     }
 
     @Test
+    public void clearingBacksLaunchInOrderAndAllArriveBeforeTheFaceHits() {
+        for (int extra : new int[] {1, 2, 3, 4, 5, 6, 19}) {
+            assertEquals(0, ClearAnimation.launchDelay(0, extra));
+            int last = 0;
+            for (int i = 1; i < extra; i++) {
+                int delay = ClearAnimation.launchDelay(i, extra);
+                assertTrue(delay > last);
+                last = delay;
+            }
+            float touch = ClearAnimation.sweepLead(extra + 1) + ClearAnimation.CLEAR_FLIGHT_MS * CardMotion.TOUCH;
+            assertTrue(last + ClearAnimation.BACK_FLIGHT_MS < touch);
+        }
+    }
+
+    @Test
     public void clearingBacksSpiralInFromEverySeatWithNoEndpointDriftOrOutOfBoundsCorners() {
         var bounds = TableBlockEntity.tabletopBounds(BlockPos.ZERO);
         for (var front : Direction.Plane.HORIZONTAL) {

@@ -8,8 +8,8 @@ import static org.junit.Assert.*;
 
 public class PortraitFrameTest {
     @Test
-    public void frontOfHeadFitsBothPortraitSizesWhilePanelSlidesAndScales() {
-        for (int size : new int[]{12, 16}) {
+    public void frontOfHeadFitsRingAndPanelPortraitsWhilePanelSlidesAndScales() {
+        for (int size : new int[]{12, 16, 20, 24}) {
             for (int scale : new int[]{1, 2, 3}) {
                 for (int slide : new int[]{0, 12}) {
                     var pose = new PoseStack();
@@ -30,5 +30,14 @@ public class PortraitFrameTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void settlingWinnerClipFollowsPanelScaleAndJump() {
+        var pose = new PoseStack();
+        pose.translate(12, 6, 0);
+        pose.scale(.95f, .95f, 1);
+        assertEquals(new PortraitFrame.Clip(107, 82, 122, 97),
+                PortraitFrame.clip(pose.last().pose(), 100, 84 - 4, 16));
     }
 }

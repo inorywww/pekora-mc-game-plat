@@ -89,12 +89,15 @@ public class PenaltyAnimationTest {
                 new Played(30, NONE, WILD_DRAW_FOUR, -1),
                 new ColorChosen(30, GREEN),
                 new PenaltySent(30, 40, WILD_DRAW_FOUR, 6)))), 1_000);
-        // 300ms 飞牌 + 400ms 选色 -> 1700ms 起播放 PenaltySent。
-        var spreading = playback.scene(1_500);
-        assertTrue(spreading.colorSpread().isPresent());
+        // 同批飞牌 300 毫秒、扩色 800 毫秒。第 2100 毫秒才开始送出牌摞。
+        assertTrue(playback.scene(1_299).colorSpread().isEmpty());
+        var spreading = playback.scene(1_700);
+        assertEquals(.5f, spreading.colorSpread().orElseThrow().progress(), 1e-5f);
         assertEquals(30, spreading.indicators().penaltySeat());
         assertEquals(2, spreading.indicators().penalty());
-        var p6 = playback.scene(1_900).penaltyEffect().orElseThrow();
+        assertTrue(playback.scene(2_099).penaltyEffect().isEmpty());
+        assertEquals(0f, playback.scene(2_100).penaltyEffect().orElseThrow().progress(), 0f);
+        var p6 = playback.scene(2_300).penaltyEffect().orElseThrow();
         assertTrue(p6.stacked());
         assertEquals(2, p6.previousAmount());
         assertEquals(6, p6.amount());
@@ -106,7 +109,7 @@ public class PenaltyAnimationTest {
                 new Played(40, NONE, WILD_DRAW_FOUR, -1),
                 new ColorChosen(40, BLUE),
                 new PenaltySent(40, 50, WILD_DRAW_FOUR, 10)))), 3_000);
-        var p10 = playback.scene(3_900).penaltyEffect().orElseThrow();
+        var p10 = playback.scene(4_300).penaltyEffect().orElseThrow();
         assertTrue(p10.stacked());
         assertEquals(6, p10.previousAmount());
         assertEquals(10, p10.amount());
@@ -128,6 +131,7 @@ public class PenaltyAnimationTest {
                 new Played(20, BLUE, REVERSE, -1),
                 new Reversed(20, 50, false, true),
                 new PenaltySent(20, 50, REVERSE, 12)))), 6_000);
+        assertEquals(600, playback.sample(6_300).orElseThrow().durationMillis());
         var rebound = playback.scene(7_000);
         assertFalse(rebound.penaltyEffect().orElseThrow().stacked());
         assertEquals(12, rebound.penaltyEffect().orElseThrow().amount());
@@ -136,6 +140,7 @@ public class PenaltyAnimationTest {
         playback.receive(s6, List.of(new PublicAction(List.of(
                 new Played(50, BLUE, SKIP, -1),
                 new PenaltySent(50, 40, SKIP, 12)))), 8_000);
+        assertEquals(800, playback.sample(8_300).orElseThrow().durationMillis());
         var bypass = playback.scene(8_600);
         assertFalse(bypass.penaltyEffect().orElseThrow().stacked());
         assertEquals(12, bypass.penaltyEffect().orElseThrow().amount());
@@ -143,8 +148,8 @@ public class PenaltyAnimationTest {
     }
 
     @Test
-    public void acceptingPenaltyConvergesToStockAndDrivesActualDrawCountIncludingShortfall() {
-        // 情况 A：足额接受 +6，400ms 收拢进摸牌堆后紧接 6 张罚摸飞牌。
+    public void acceptingPenaltyBreaksTheBandBeforeActualDrawsIncludingShortfall() {
+        // 情况 A：足额接受 +6，600ms 断带后紧接 6 张罚摸飞牌。
         var p1 = new TabletopPlayback();
         var b1 = fourPlayer(20, 6, 40, 2, RED, DRAW_TWO, -1);
         var a1 = fourPlayer(30, 0, 34, 2, RED, DRAW_TWO, -1);
@@ -152,15 +157,16 @@ public class PenaltyAnimationTest {
         p1.receive(a1, List.of(new PublicAction(List.of(
                 new PenaltyAccepted(20, 6), new Drew(20, 6)))), 0);
 
-        var converge = p1.scene(200).penaltyEffect().orElseThrow();
+        var converge = p1.scene(300).penaltyEffect().orElseThrow();
         assertEquals(PenaltyPhase.ACCEPT, converge.phase());
         assertEquals(0, converge.sourceChair());
         assertEquals(6, converge.amount());
         assertEquals(6, converge.actualDraw());
         assertEquals(0.5f, converge.progress(), 1e-4f);
-        assertTrue(p1.scene(200).flights().isEmpty());
+        assertTrue(p1.scene(599).flights().isEmpty());
 
-        var drawing = p1.scene(500);
+        assertEquals(40, p1.scene(599).piles().stockSize());
+        var drawing = p1.scene(700);
         assertTrue(drawing.penaltyEffect().isEmpty());
         assertFalse(drawing.flights().isEmpty());
         assertEquals(6, drawing.drawNotice().orElseThrow().count());
@@ -178,17 +184,17 @@ public class PenaltyAnimationTest {
         assertEquals(12, shortConverge.amount());
         assertEquals(5, shortConverge.actualDraw());
         assertTrue(shortConverge.style().capped());
-        assertEquals(5, p2.scene(450).drawNotice().orElseThrow().count());
+        assertEquals(5, p2.scene(650).drawNotice().orElseThrow().count());
 
-        // 情况 C：无牌可摸（账面 +4，实际 0 张），仅收拢后直接结束不飞假牌。
+        // 情况 C：无牌可摸（账面 +4，实际 0 张），只做断带不飞假牌。
         var p3 = new TabletopPlayback();
         var b3 = fourPlayer(20, 4, 0, 1, RED, DRAW_TWO, -1);
         var a3 = fourPlayer(30, 0, 0, 1, RED, DRAW_TWO, -1);
         p3.receive(b3, List.of(), 0);
         p3.receive(a3, List.of(new PublicAction(List.of(new PenaltyAccepted(20, 4)))), 0);
         assertEquals(0, p3.scene(200).penaltyEffect().orElseThrow().actualDraw());
-        assertTrue(p3.scene(400).penaltyEffect().isEmpty());
-        assertTrue(p3.scene(400).flights().isEmpty());
+        assertTrue(p3.scene(600).penaltyEffect().isEmpty());
+        assertTrue(p3.scene(600).flights().isEmpty());
     }
 
     @Test
@@ -201,16 +207,16 @@ public class PenaltyAnimationTest {
                 new Played(20, NONE, WILD_DRAW_FOUR, -1),
                 new ColorChosen(20, RED),
                 new PenaltySent(20, 30, WILD_DRAW_FOUR, 8)))), 0);
-        assertTrue(playback.scene(850).penaltyEffect().isPresent());
+        assertTrue(playback.scene(1_250).penaltyEffect().isPresent());
 
         var paused = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PAUSED, a.piles(), a.hands(), a.turn());
-        playback.receive(paused, List.of(), 900);
-        assertTrue(playback.scene(900).penaltyEffect().isEmpty());
+        playback.receive(paused, List.of(), 1_300);
+        assertTrue(playback.scene(1_300).penaltyEffect().isEmpty());
         assertEquals(8, playback.latest().turn().orElseThrow().penalty());
 
         var lateJoin = new TabletopPlayback();
-        lateJoin.receive(a, List.of(), 1_000);
-        assertTrue(lateJoin.scene(1_000).penaltyEffect().isEmpty());
+        lateJoin.receive(a, List.of(), 1_400);
+        assertTrue(lateJoin.scene(1_400).penaltyEffect().isEmpty());
         assertEquals(8, lateJoin.latest().turn().orElseThrow().penalty());
     }
 

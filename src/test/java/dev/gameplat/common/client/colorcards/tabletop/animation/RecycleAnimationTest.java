@@ -111,12 +111,13 @@ public class RecycleAnimationTest {
                 new Recycled(10),
                 new Drew(20, 4)))), 0);
 
-        // 0..400 PenaltyAccepted, 400..800 Drew(2), 800..1200 Recycled(10), 1200..1600 Drew(4)。
-        var firstDraw = playback.scene(500);
+        // 接受占前 600 ms，随后第一批摸牌、回收、第二批摸牌各 400 ms。
+        assertTrue(playback.scene(599).flights().isEmpty());
+        var firstDraw = playback.scene(700);
         assertTrue(firstDraw.recycleStack().isEmpty());
         assertEquals(6, firstDraw.drawNotice().orElseThrow().count());
 
-        var midRecycle = playback.scene(1_000);
+        var midRecycle = playback.scene(1_200);
         var stack = midRecycle.recycleStack().orElseThrow();
         assertEquals(10, stack.count());
         assertEquals(0.5f, stack.progress(), 1e-4f);
@@ -125,11 +126,12 @@ public class RecycleAnimationTest {
         assertEquals(BLUE, midRecycle.piles().faceColor());
         assertEquals(0, midRecycle.piles().stockSize());
 
-        var secondDraw = playback.scene(1_300);
+        var secondDraw = playback.scene(1_500);
         assertTrue(secondDraw.recycleStack().isEmpty());
         assertEquals(6, secondDraw.drawNotice().orElseThrow().count());
         assertFalse(secondDraw.flights().isEmpty());
         assertEquals(1, secondDraw.piles().discardSize());
+        assertEquals(after.piles(), playback.scene(1_800).piles());
     }
 
     @Test

@@ -364,7 +364,9 @@ public class TabletopDispatchTest {
         assertFalse(mid.flights().isEmpty());
         assertEquals(CardKind.NUMBER, mid.piles().kind());
         assertEquals(9, mid.piles().number());
-        var done = playback.scene(2_700L);
+        // 5 张牌背分批收拢，800 ms 动画的最后一张清空牌盖顶前仍保留旧牌。
+        assertEquals(CardKind.NUMBER, playback.scene(2_700L).piles().kind());
+        var done = playback.scene(2_900L);
         assertEquals(CardKind.CLEAR_COLOR, done.piles().kind());
         assertEquals(7, done.piles().discardSize());
     }

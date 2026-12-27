@@ -19,7 +19,7 @@ import java.util.function.IntPredicate;
 public record CardHandLayout(HandPages pages, List<Slot> slots) {
     public static final int CARD_WIDTH = 36;
     public static final int CARD_HEIGHT = 52;
-    public static final int DEFAULT_GAP = 4;
+    public static final int DEFAULT_GAP = 2;
     public static final int MIN_STEP = 18;
     public static final int SELECTED_LIFT = 12;
     public static final int HOVER_LIFT = 5;

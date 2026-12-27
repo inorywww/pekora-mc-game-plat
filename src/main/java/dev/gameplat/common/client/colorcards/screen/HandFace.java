@@ -4,6 +4,8 @@ import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout.Slot;
 import dev.gameplat.common.client.colorcards.hand.HandArrival.Visual;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.input.CardInputMode;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -11,6 +13,11 @@ import java.util.List;
 
 /** 放大只作用于绘制。命中、动画和跨页选择仍使用原始槽位。 */
 record HandFace(int x, int y, int width, int height, boolean bright, int badge) {
+    // 和本人立即执行按钮共用判定。等别人、选色、清空牌自动附带的数字牌都不属于自动倒计时。
+    static int waitShade(ColorCardsSnapshot snapshot) {
+        return CardInputMode.automatic(snapshot) ? 0x40808080 : 0;
+    }
+
     static HandFace of(Slot slot, boolean choosing, boolean multiple, float emphasis) {
         float scale = 1 + emphasis * .08f;
         int w = Math.round(slot.width() * scale);
@@ -30,7 +37,7 @@ record HandFace(int x, int y, int width, int height, boolean bright, int badge) 
     }
 
     void draw(GuiGraphics g, Font font, Slot slot, Visual visual, boolean hover, boolean compact,
-              HandSelection.Preview preview) {
+              HandSelection.Preview preview, int waitShade) {
         boolean automatic = preview.outcome().automatic().contains(slot.card().id());
         if (slot.selected()) {
             g.fill(x + 2, y + 4, x + width + 3, y + height + 5, 0x9027130C);
@@ -38,6 +45,10 @@ record HandFace(int x, int y, int width, int height, boolean bright, int badge) 
         }
         CardFaceRenderer.drawCard(g, font, slot.card(), x, y, width, height, bright || automatic,
                 slot.selected(), badge, hover, visual.alpha(), visual.highlight(), compact);
+        if (waitShade != 0) {
+            int alpha = Math.round((waitShade >>> 24) * visual.alpha());
+            g.fill(x, y, x + width, y + height, (alpha << 24) | (waitShade & 0xFFFFFF));
+        }
         if (visual.highlight() > 0 && !slot.selected()) {
             // 两道高光从顶边中央沿牌缘向下滑，避开角标与选牌金边。
             int distance = height + width / 2;

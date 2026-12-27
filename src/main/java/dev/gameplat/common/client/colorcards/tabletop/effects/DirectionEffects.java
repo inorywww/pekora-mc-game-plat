@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
@@ -91,41 +90,5 @@ public final class DirectionEffects {
         if (skip.bypass()) return;
         var out = buffers.getBuffer(RenderType.entityTranslucentCull(WHITE));
         SkipStamp.draw(layout, skip, decorate, pose, out, light, overlay);
-    }
-
-    static void sign(Vec3 point, float width, float height, int color, PoseStack pose, VertexConsumer out,
-                     int light, int overlay) {
-        pose.pushPose();
-        try {
-            pose.translate(point.x, point.y, point.z);
-            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-            pose.scale(width, height, 1);
-            drawForbiddenRing(pose.last(), out, light, overlay, color);
-        } finally {
-            pose.popPose();
-        }
-    }
-
-    private static void drawForbiddenRing(PoseStack.Pose frame, VertexConsumer out,
-                                          int light, int overlay, int color) {
-        float outerR = 0.145f;
-        float innerR = 0.105f;
-        int segments = 16;
-        for (int i = 0; i < segments; i++) {
-            double a0 = (Math.PI * 2.0 * i) / segments;
-            double a1 = (Math.PI * 2.0 * (i + 1)) / segments;
-            float ox0 = (float) (Math.cos(a0) * outerR), oy0 = (float) (Math.sin(a0) * outerR);
-            float ix0 = (float) (Math.cos(a0) * innerR), iy0 = (float) (Math.sin(a0) * innerR);
-            float ox1 = (float) (Math.cos(a1) * outerR), oy1 = (float) (Math.sin(a1) * outerR);
-            float ix1 = (float) (Math.cos(a1) * innerR), iy1 = (float) (Math.sin(a1) * innerR);
-            billboardQuad(frame, out, light, overlay, ix0, iy0, ox0, oy0, ox1, oy1, ix1, iy1, color);
-        }
-        // 中央 45° 斜杠。
-        float len = 0.115f;
-        float thick = 0.020f;
-        float d = (float) (len * 0.70710678);
-        float t = (float) (thick * 0.70710678);
-        billboardQuad(frame, out, light, overlay,
-                -d - t, d - t, -d + t, d + t, d + t, -d + t, d - t, -d - t, color);
     }
 }

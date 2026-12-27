@@ -45,6 +45,22 @@ public class SettlementRowTest {
     }
 
     @Test
+    public void identicallyNamedMaidsKeepTheirModelIdentityWhenTheWinnerMovesFirst() {
+        var round = UUID.randomUUID();
+        var entries = List.of(new Entry(8, A, LOSS, 2), new Entry(3, B, LOSS, 4), new Entry(9, C, WIN, 0));
+        var seats = List.of(new SeatEntry(8, A, "Alice", 2),
+                new SeatEntry(3, Optional.of(B), "CPU CAT", 4, ColorCardsSnapshot.SeatStatus.SEATED, true),
+                new SeatEntry(9, Optional.of(C), "CPU CAT", 0, ColorCardsSnapshot.SeatStatus.SEATED, true));
+        var snapshot = new ColorCardsSnapshot(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
+                UUID.randomUUID(), round, seats, Optional.empty(), Optional.empty(),
+                Optional.of(new Settlement(round, entries)), 0, Optional.empty());
+        var rows = SettlementRow.from(snapshot, A);
+        assertEquals(new SettlementRow(entries.get(2), "CPU CAT", false, true), rows.get(0));
+        assertEquals(new SettlementRow(entries.get(0), "Alice", true, false), rows.get(1));
+        assertEquals(new SettlementRow(entries.get(1), "CPU CAT", false, true), rows.get(2));
+    }
+
+    @Test
     public void replacementAloneGetsHighlightAndSpectatorsNeverInheritIt() {
         var snapshot = settled(List.of(new Entry(8, A, WIN, 0), new Entry(3, C, LOSS, 6)));
         assertTrue(SettlementRow.from(snapshot, B).stream().noneMatch(SettlementRow::local));

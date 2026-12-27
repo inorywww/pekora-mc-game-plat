@@ -83,7 +83,13 @@ final class PenaltyFrames {
             before |= !impacted;
             after |= impacted;
             if (!impacted && effect.progress() > .07f) capture.accept("BEFORE");
+            if (effect.progress() >= .36f) capture.accept("HIT");
         }
+        // 分别取绷带、碰撞、释放以及飞行中段，不能只从到达帧推断中间轨迹。
+        if (motion == PRESS && effect.progress() >= .85f) capture.accept(second ? "HELD_AGAIN" : "HELD");
+        if (motion == REFLECT && effect.progress() >= .36f) capture.accept(second ? "FAN_AGAIN" : "FAN");
+        if (motion == PASS && effect.progress() >= .63f) capture.accept("ARC");
+        if (motion == SNAP && effect.progress() >= .28f) capture.accept("BREAK");
         if (effect.progress() >= (motion == PRESS ? .72f : .48f)) {
             capture.accept(motion + (second && motion != SNAP ? "_AGAIN" : ""));
         }
@@ -97,7 +103,7 @@ final class PenaltyFrames {
     void verify() {
         var expected = switch (example) {
             case TWO, FOUR, SODA -> List.of(LAUNCH);
-            case RECOLOR, MAX -> List.of(STACK);
+            case RECOLOR, EIGHT, TEN, MAX -> List.of(STACK);
             case PASS -> List.of(PASS);
             case REFLECT_AUTO -> List.of(PRESS, REFLECT, SNAP);
             case REFLECT_TWICE -> List.of(PRESS, REFLECT, PRESS, REFLECT);

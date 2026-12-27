@@ -162,7 +162,9 @@ public final class CardMotion {
             float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle);
             center.x = to.center.x + x * cos - z * sin;
             center.z = to.center.z + z * cos + x * sin;
-            lift += wind.rise * arc * (1 - .18f * lane);
+            // 近席的牌背会透视放大。随风向内收窄并压低弧顶，避开减牌提示，起落时仍为实际牌宽。
+            scale *= 1 - .28f * arc;
+            lift += (wind.rise * (1 - .18f * lane) - .072f) * arc;
             rotation.rotateZ(arc * (.17f * wind.radians + lane * .28f));
         }
         if (recycling) {

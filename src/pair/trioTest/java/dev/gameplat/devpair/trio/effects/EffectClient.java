@@ -86,15 +86,23 @@ public final class EffectClient {
         var scene = ClientTabletops.sceneAt(dim, test.center, now).orElse(null);
         if (scene == null) return;
         var frame = ClientTabletops.playbackAt(dim, test.center, now).orElse(null);
+        if (frame != null && (scene.reverseEffect().isPresent() || scene.skipEffect().isPresent()
+                || scene.colorSpread().isPresent())) {
+            test.check(frame.durationMillis() == 800, "effect length");
+        }
         if (frame != null && frame.events().get(0) instanceof PublicAction.Played play) {
             test.check(play.kind() == test.example.kind && play.seat() == test.source, "unexpected public face");
             if (test.example.kind == CardKind.CLEAR_COLOR) {
+                int extra = test.example.extra;
+                test.check(frame.durationMillis() == (extra == 0 ? 300 : extra <= 2 ? 600 : 800), "clear length");
                 test.check(frame.events().size() == 2 && frame.events().get(1).equals(
                         new PublicAction.Cleared(test.source, test.example.extra + 1)), "public clear count");
             }
             test.played = true;
         }
         test.observe(mc, scene, now);
+        if (test.example.extra > 0 && ClientTabletops.impactAt(dim, test.center, now).clearColor() == test.example.color
+                && scene.roundEndEffect().isEmpty()) test.grab(mc, "WAVE");
     }
 
     private void observe(Minecraft mc, TabletopScene scene, long now) {
@@ -106,6 +114,7 @@ public final class EffectClient {
             before |= first;
             after |= !first;
             if (reverse.progress() >= .36f) grab(mc, "FLIP");
+            if (reverse.progress() >= .49f) grab(mc, "CROSS");
             if (reverse.progress() >= .78f) grab(mc, "RETURN");
         });
         scene.bonusNotice().ifPresent(notice -> {
@@ -119,6 +128,7 @@ public final class EffectClient {
             check(scene.stampedSeat() == (stamped ? target : -1), "avatar stamp");
             before |= !stamped;
             after |= stamped;
+            if (skip.progress() >= .24f) grab(mc, "FALL");
             if (stamped) grab(mc, "STAMP");
             if (skip.progress() > .75f) grab(mc, "RETURN");
         });
@@ -143,6 +153,7 @@ public final class EffectClient {
                     && clear.color() == example.color, "clear ribbon");
             ribbon = true;
             if (clear.progress() >= .37f) grab(mc, "SWIRL");
+            if (clear.progress() >= .59f) grab(mc, "WIND");
         });
         for (var card : scene.flights()) {
             if (card.kind() == CardFlight.FlightKind.CLEAR_BACK) {

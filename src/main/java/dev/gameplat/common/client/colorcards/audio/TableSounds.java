@@ -128,7 +128,7 @@ final class TableSounds {
         if (!first || frame.wallElapsedMillis() >= ONSET_WINDOW_MS) return Optional.empty();
         // 只响应公开效果。首翻反转没有 Reversed，防御跳过只发 PenaltySent。
         if (event instanceof CardEffect.Reversed reverse && !reverse.defense()
-                && !after.turn().map(PublicTurn::preparing).orElse(false)) return Optional.of(new Tone(CardCue.REVERSE));
+                && !after.turn().map(PublicTurn::preparing).orElse(false)) return Optional.of(new Tone(CardCue.REVERSE, 1, .72f));
         if (event instanceof CardEffect.ColorChosen) return Optional.of(new Tone(CardCue.BLOOM));
         if (block(event)) return Optional.of(new Tone(CardCue.SHIELD));
         if (event instanceof LightningEffect.Passed) return Optional.of(new Tone(CardCue.CLOUD));
@@ -143,11 +143,12 @@ final class TableSounds {
         return Optional.empty();
     }
 
+    // 约 572 毫秒的风声按档拉长到覆盖触桌点，结束仍由实际落牌帧切断。
     private static Tone swirl(int extra) {
         return switch (ClearAnimation.wind(extra)) {
-            case GUST -> new Tone(CardCue.SWIRL, .58f, 1.36f);
-            case SPIRAL -> new Tone(CardCue.SWIRL, .79f, 1.13f);
-            case TORNADO -> new Tone(CardCue.SWIRL, 1, .96f);
+            case GUST -> new Tone(CardCue.SWIRL, .58f, 1.03f);
+            case SPIRAL -> new Tone(CardCue.SWIRL, .79f, .76f);
+            case TORNADO -> new Tone(CardCue.SWIRL, 1, .70f);
             case NONE -> throw new IllegalArgumentException("Expected extra cards for swirl");
         };
     }

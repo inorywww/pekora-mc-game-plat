@@ -12,6 +12,8 @@ import static dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene
 
 /** 同一张 15×21 的像素牌面按行弯曲。图案与纸边共用曲面，蓄力时不会从牌面浮出来。 */
 final class DefenseCard {
+    private static final int SYMBOL = 0xFFF9D8;
+
     private DefenseCard() {}
 
     static void draw(PenaltyMesh mesh, TabletopLayout layout, PenaltyEffect effect, BundlePose bundle) {
@@ -44,37 +46,45 @@ final class DefenseCard {
             case PASS -> {
                 float launch = clamp((p - IMPACT) / .35f);
                 size = smooth(p / .16f) * (1 - smooth(launch));
-                at = from.add(0, -.114, 0);
-                tilt = -Math.PI / 2 - .42 * pulse(launch);
-                bend = -.034f * bundle.squash() + .05f * pulse(launch);
+                // 跳板先承重下沉，翘起的一端始终朝向实收席。板面反翘时牌摞已起飞。
+                at = from.add(0, -.110 - .026 * bundle.squash(), 0);
+                tilt = -Math.PI / 2 + .14 * bundle.squash() - .54 * pulse(launch);
+                bend = -.048f * bundle.squash() + .055f * pulse(launch);
             }
             default -> { return; }
         }
         if (size < .02) return;
+        // 在复合旋转前保存光照方向，箭头提亮仍与弯曲的印刷面共用顶点。
+        var ink = mesh.facingCamera();
         pose.pushPose();
         try {
             pose.translate(at.x, at.y, at.z);
             pose.mulPose(Axis.YP.rotation((float) yaw));
             pose.mulPose(Axis.XP.rotation((float) tilt));
             pose.scale(size, size, size);
-            sheet(mesh, effect, bend);
+            sheet(mesh, ink, effect, bend, bundle.squash());
         } finally {
             pose.popPose();
         }
     }
 
-    private static void sheet(PenaltyMesh mesh, PenaltyEffect effect, float bend) {
+    private static void sheet(PenaltyMesh mesh, PenaltyMesh ink, PenaltyEffect effect, float bend, float pressure) {
         double corner = effect.showpiece() ? .050 : .024;
+        boolean arrows = effect.motion() == PenaltyMotion.PRESS || effect.motion() == PenaltyMotion.REFLECT;
         for (int row = -10; row <= 10; row++) {
             int edge = Math.abs(row) == 10 ? 6 : 7;
             for (int col = -edge; col <= edge;) {
                 int first = col;
                 int rgb = print(effect, col++, row);
                 while (col <= edge && print(effect, col, row) == rgb) col++;
+                // 亮芯先沿箭杆出现，再随受力增大延展到两端的金色箭翼。
+                int distance = Math.abs(Math.abs(row) - 3);
+                boolean lit = arrows && rgb == SYMBOL && pressure > .04f + .22f * distance;
+                if (lit) rgb = distance == 0 ? 0xFFFFFC : HONEY;
                 // 卷角附近单独切分，纵向弧度由行间公共顶点决定。
                 for (int i = first; i < col;) {
                     int next = Math.abs(row) >= 7 ? i + 1 : col;
-                    mesh.quad(vertex(i, row, bend, corner), vertex(next, row, bend, corner),
+                    (lit ? ink : mesh).quad(vertex(i, row, bend, corner), vertex(next, row, bend, corner),
                             vertex(next, row + 1, bend, corner), vertex(i, row + 1, bend, corner), rgb);
                     i = next;
                 }
@@ -91,7 +101,7 @@ final class DefenseCard {
     private static int print(PenaltyEffect effect, int x, int y) {
         if (Math.abs(x) == 7 || Math.abs(y) == 10) return INK;
         if (Math.abs(x) == 6 || Math.abs(y) == 9) return CREAM;
-        if (symbol(effect, x, y)) return 0xFFF9D8;
+        if (symbol(effect, x, y)) return SYMBOL;
         if (symbol(effect, x, y - 1)) return 0x75402C;
         return edge(effect.color());
     }

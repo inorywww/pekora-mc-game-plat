@@ -29,7 +29,7 @@ public final class StormClock {
         int cards = table.hands().stream().filter(h -> h.seat() == target).findFirst().orElseThrow().count();
         if (turn.wheel().isPresent() || cards != 5 + example.second
                 || turn.penalty() != (example == WheelCase.COMBO ? 2 : 0)
-                || turn.bolt().map(b -> b.power()).orElse(0) != (example == WheelCase.SUMMON ? 3 : 0)) {
+                || turn.bolt().map(b -> b.power()).orElse(0) != example.retainedPower()) {
             throw new IllegalStateException("Wrong lightning result " + example + " " + turn);
         }
         long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime());

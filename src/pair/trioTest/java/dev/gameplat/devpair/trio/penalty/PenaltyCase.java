@@ -21,6 +21,8 @@ public enum PenaltyCase {
     TWO("red/draw_two/1", 0, 2, RED),
     FOUR("none/wild_draw_four/1", 0, 4, YELLOW),
     RECOLOR("none/wild_draw_four/1", 2, 6, YELLOW),
+    EIGHT("blue/draw_two/1", 6, 8, BLUE),
+    TEN("blue/draw_two/1", 8, 10, BLUE),
     MAX("blue/draw_two/1", 10, 12, BLUE),
     PASS("red/skip/1", 12, 12, RED),
     REFLECT_AUTO("red/reverse/1", 12, 12, RED),
@@ -71,6 +73,11 @@ public enum PenaltyCase {
     }
 
     private List<String> other() {
+        if (this == EIGHT || this == TEN) {
+            // 相同五张手牌，+8 时两种叠加都可用，+10 时只剩摸二。
+            return List.of("blue/reverse/1", "blue/skip/1", "green/draw_two/1",
+                    "none/wild_draw_four/1", "yellow/5/1");
+        }
         String defense = switch (this) {
             case FOUR, RECOLOR -> "yellow/skip/1";
             case MAX -> "blue/reverse/1";

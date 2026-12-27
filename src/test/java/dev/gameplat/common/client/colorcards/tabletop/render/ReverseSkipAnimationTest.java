@@ -35,16 +35,16 @@ public class ReverseSkipAnimationTest {
 
     @Test
     public void earlyDeclineCancelsBothQueuedAndVisibleBonusLabels() {
-        for (long at : List.of(400L, 1250L)) {
+        for (long at : List.of(400L, 1_099L, 1_250L)) {
             var playback = new TabletopPlayback();
             var after = twoPlayer(6, 7, false, 2, RED, REVERSE, -1);
             playback.receive(twoPlayer(7, 7, true, 1, RED, NUMBER, 5), List.of(), 0);
             playback.receive(after, List.of(new PublicAction(List.of(
                     new Played(20, RED, REVERSE, -1), new Reversed(20, 10, false, false),
                     new BonusGranted(20)))), 0);
-            assertEquals(at > 800, playback.scene(at - 1).bonusNotice().isPresent());
+            assertEquals(at > 1_100, playback.scene(at - 1).bonusNotice().isPresent());
             playback.receive(after, List.of(new PublicAction(List.of(new TurnPassed(20, true)))), at);
-            assertEquals(at < 800, playback.scene(at).reverseEffect().isPresent());
+            assertEquals(at < 1_100, playback.scene(at).reverseEffect().isPresent());
             assertTrue(playback.scene(at).bonusNotice().isEmpty());
             assertTrue(playback.scene(at + 999).bonusNotice().isEmpty());
             assertEquals(1, playback.notices(at + 999).size());
@@ -60,10 +60,10 @@ public class ReverseSkipAnimationTest {
                 new PublicAction(List.of(new Played(20, RED, REVERSE, -1),
                         new Reversed(20, 10, false, false), new BonusGranted(20))),
                 new PublicAction(List.of(new TurnPassed(20, true)))), 0);
-        assertTrue(playback.scene(550).reverseEffect().isPresent());
-        assertTrue(playback.scene(800).bonusNotice().isEmpty());
+        assertTrue(playback.scene(700).reverseEffect().isPresent());
         assertEquals(1, playback.notices(999).size());
         assertTrue(playback.notices(1000).isEmpty());
+        assertTrue(playback.scene(1_100).bonusNotice().isEmpty());
         assertTrue(playback.scene(1250).bonusNotice().isEmpty());
     }
 
@@ -78,14 +78,17 @@ public class ReverseSkipAnimationTest {
                 new PublicAction(List.of(new Played(10, RED, NUMBER, 3))),
                 new PublicAction(List.of(new Played(20, RED, REVERSE, -1),
                         new Reversed(20, 10, true, false), new BonusGranted(20)))), 0);
-        // 放弃不额外占用 400 ms，随后对家出牌，原席再次反转并获得新奖励。
-        assertTrue(playback.scene(800).bonusNotice().isEmpty());
-        assertTrue(playback.scene(1650).reverseEffect().orElseThrow().clockwise());
-        assertEquals(0, playback.scene(1900).bonusNotice().orElseThrow().chair());
+        // 放弃不额外占用 400 ms。首轮翻面后连出两张，再翻一次才亮新奖励。
+        assertTrue(playback.scene(1_100).bonusNotice().isEmpty());
+        assertTrue(playback.scene(1_700).reverseEffect().orElseThrow().clockwise());
+        assertFalse(playback.scene(2_099).visualClockwise());
+        assertTrue(playback.scene(2_100).visualClockwise());
+        assertTrue(playback.scene(2_499).bonusNotice().isEmpty());
+        assertEquals(0, playback.scene(2_500).bonusNotice().orElseThrow().chair());
     }
 
     @Test
-    public void activeReverseFlipsIn500msAndTwoPlayerBonusShowsInterruptibleNotice() {
+    public void activeReverseFlipsIn800msAndTwoPlayerBonusShowsInterruptibleNotice() {
         var playback = new TabletopPlayback();
         var before = twoPlayer(7, 7, true, 1, RED, NUMBER, 5);
         var after = twoPlayer(6, 7, false, 2, RED, REVERSE, -1);
@@ -103,10 +106,11 @@ public class ReverseSkipAnimationTest {
         assertTrue(playback.scene(150).bonusNotice().isEmpty());
 
         // 桌面与头像在翻转中点换向，追加出牌时箭头收回原席。
-        assertTrue(playback.scene(549).visualClockwise());
-        assertFalse(playback.scene(550).visualClockwise());
-        assertEquals(500, playback.sample(300).orElseThrow().durationMillis());
-        var midRev = playback.scene(550).reverseEffect().orElseThrow();
+        assertTrue(playback.scene(299).reverseEffect().isEmpty());
+        assertEquals(800, playback.sample(300).orElseThrow().durationMillis());
+        assertTrue(playback.scene(699).visualClockwise());
+        assertFalse(playback.scene(700).visualClockwise());
+        var midRev = playback.scene(700).reverseEffect().orElseThrow();
         assertFalse(midRev.clockwise());
         assertFalse(midRev.defense());
         assertTrue(midRev.returning());
@@ -115,8 +119,10 @@ public class ReverseSkipAnimationTest {
         assertEquals(2, midRev.targetChair());
         assertEquals(0.5f, midRev.progress(), 1e-4f);
 
-        // 800ms：双人反转奖励「额外出牌 ×1」亮起，停留 1500ms（后 300ms 淡出）。
-        var atBonus = playback.scene(800);
+        // 1100ms：双人反转奖励「额外出牌 ×1」亮起，停留 1500ms（后 300ms 淡出）。
+        assertTrue(playback.scene(1_099).reverseEffect().isPresent());
+        assertTrue(playback.scene(1_099).bonusNotice().isEmpty());
+        var atBonus = playback.scene(1_100);
         assertTrue(atBonus.reverseEffect().isEmpty());
         var bonus = atBonus.bonusNotice().orElseThrow();
         assertEquals(0, bonus.chair());
@@ -124,34 +130,34 @@ public class ReverseSkipAnimationTest {
         var label = (TranslatableContents) NoticeRenderer.bonusLabel().getContents();
         assertEquals("gui.pekora_game_plat.color_cards.reverse_bonus_notice", label.getKey());
 
-        assertEquals(1.0f, playback.scene(2_000).bonusNotice().orElseThrow().alpha(), 1e-4f);
-        assertEquals(0.5f, playback.scene(2_150).bonusNotice().orElseThrow().alpha(), 1e-4f);
-        assertTrue(playback.scene(2_300).bonusNotice().isEmpty());
+        assertEquals(1.0f, playback.scene(2_300).bonusNotice().orElseThrow().alpha(), 1e-4f);
+        assertEquals(0.5f, playback.scene(2_450).bonusNotice().orElseThrow().alpha(), 1e-4f);
+        assertTrue(playback.scene(2_600).bonusNotice().isEmpty());
 
         // 玩家在奖励提示余辉期间立刻执行下一次动作时，提示立即被打断。
         var p2 = new TabletopPlayback();
         p2.receive(before, List.of(), 0);
         p2.receive(after, List.of(action), 0);
-        assertTrue(p2.scene(900).bonusNotice().isPresent());
+        assertTrue(p2.scene(1_200).bonusNotice().isPresent());
         p2.receive(twoPlayer(5, 7, false, 3, RED, NUMBER, 3),
-                List.of(new PublicAction(List.of(new Played(20, RED, NUMBER, 3)))), 1_250);
-        assertTrue("下一独立动作开始时应立即打断奖励提示", p2.scene(1_250).bonusNotice().isEmpty());
+                List.of(new PublicAction(List.of(new Played(20, RED, NUMBER, 3)))), 1_550);
+        assertTrue("下一独立动作开始时应立即打断奖励提示", p2.scene(1_550).bonusNotice().isEmpty());
     }
 
     @Test
-    public void activeSkipLightsForbiddenSymbolFor600msAndDefersBehindLightning() {
-        // 情况 A：普通主动跳过，牌落地后在目标席亮起 600ms 禁止符号。
+    public void activeSkipStampsAtFortyPercentOf800msAndDefersBehindLightning() {
+        // 情况 A：牌落地后播放 800ms，木章触桌才点亮禁止标记。
         var p1 = new TabletopPlayback();
         var before = twoPlayer(7, 7, true, 1, BLUE, NUMBER, 4);
         var after = twoPlayer(6, 7, true, 2, BLUE, SKIP, -1);
         p1.receive(before, List.of(), 0);
         p1.receive(after, List.of(new PublicAction(List.of(
                 new Played(20, BLUE, SKIP, -1), new Skipped(20, 10)))), 0);
-        assertTrue(p1.scene(200).skipEffect().isEmpty());
-        assertEquals(600, p1.sample(300).orElseThrow().durationMillis());
-        assertEquals(-1, p1.scene(539).stampedSeat());
-        assertEquals(10, p1.scene(540).stampedSeat());
-        var midSkip = p1.scene(600).skipEffect().orElseThrow();
+        assertTrue(p1.scene(299).skipEffect().isEmpty());
+        assertEquals(800, p1.sample(300).orElseThrow().durationMillis());
+        assertEquals(-1, p1.scene(619).stampedSeat());
+        assertEquals(10, p1.scene(620).stampedSeat());
+        var midSkip = p1.scene(700).skipEffect().orElseThrow();
         assertEquals(0, midSkip.sourceChair());
         assertEquals(2, midSkip.targetChair());
         assertFalse(midSkip.bypass());
@@ -159,10 +165,11 @@ public class ReverseSkipAnimationTest {
         assertTrue(midSkip.clockwise());
         assertEquals(0, midSkip.amount());
         assertEquals(0.5f, midSkip.progress(), 1e-4f);
-        assertTrue(p1.scene(900).skipEffect().isEmpty());
-        assertEquals(-1, p1.scene(900).stampedSeat());
+        assertEquals(10, p1.scene(1_099).stampedSeat());
+        assertTrue(p1.scene(1_100).skipEffect().isEmpty());
+        assertEquals(-1, p1.scene(1_100).stampedSeat());
 
-        // 情况 B：目标席持有闪电时，出跳过牌先不触发禁止符号；等闪电防御完成后才播放 600ms 延后跳过。
+        // 情况 B：目标席持有闪电时，等闪电防御完成后再播放跳过。
         var p2 = new TabletopPlayback();
         p2.receive(before, List.of(), 0);
         p2.receive(after, List.of(new PublicAction(List.of(new Played(20, BLUE, SKIP, -1)))), 0);
@@ -176,14 +183,43 @@ public class ReverseSkipAnimationTest {
         // 500..800ms 护盾飞牌，800..1400ms 护盾挡雷：此时禁止符号仍未出现。
         assertTrue(p2.scene(650).skipEffect().isEmpty());
         assertTrue(p2.scene(1_100).skipEffect().isEmpty());
-        // 1400..2000ms（精确 600ms）：闪电解决后才亮起禁止符号。
-        assertEquals(600, p2.sample(1_400).orElseThrow().durationMillis());
-        var deferred = p2.scene(1_700).skipEffect().orElseThrow();
+        // 1400..2200ms：防御结束，落章时刻也相应后移。
+        assertTrue(p2.scene(1_399).skipEffect().isEmpty());
+        assertEquals(800, p2.sample(1_400).orElseThrow().durationMillis());
+        assertEquals(-1, p2.scene(1_719).stampedSeat());
+        assertEquals(10, p2.scene(1_720).stampedSeat());
+        var deferred = p2.scene(1_800).skipEffect().orElseThrow();
         assertEquals(0, deferred.sourceChair());
         assertEquals(2, deferred.targetChair());
         assertFalse(deferred.bypass());
         assertEquals(0.5f, deferred.progress(), 1e-4f);
-        assertTrue(p2.scene(2_000).skipEffect().isEmpty());
+        assertTrue(p2.scene(2_200).skipEffect().isEmpty());
+    }
+
+    @Test
+    public void fastFollowUpAndSkippedFramesDoNotReplayTheFlipOrLeaveAStampAfterInterrupt() {
+        var playback = new TabletopPlayback();
+        playback.receive(twoPlayer(7, 7, true, 1, RED, NUMBER, 5), List.of(), 0);
+        playback.receive(twoPlayer(6, 7, false, 2, RED, REVERSE, -1), List.of(
+                new PublicAction(List.of(new Played(20, RED, REVERSE, -1),
+                        new Reversed(20, 10, false, false), new BonusGranted(20)))), 0);
+        // 还在翻转时已经提交追加单牌，最新快照立即生效，桌面按动作顺序追赶。
+        var after = twoPlayer(5, 7, false, 3, RED, SKIP, -1);
+        playback.receive(after, List.of(new PublicAction(List.of(
+                new Played(20, RED, SKIP, -1), new Skipped(20, 10)))), 420);
+        assertEquals(after, playback.latest());
+        assertTrue(playback.scene(699).visualClockwise());
+        assertFalse(playback.scene(700).visualClockwise());
+        // 跨过奖励提示和第二张牌的飞行，直接采样落章之后的一帧。
+        var landed = playback.scene(2_200);
+        assertTrue(landed.reverseEffect().isEmpty());
+        assertTrue(landed.bonusNotice().isEmpty());
+        assertFalse(landed.skipEffect().orElseThrow().clockwise());
+        assertEquals(10, landed.stampedSeat());
+        playback.interrupt();
+        assertEquals(-1, playback.scene(2_201).stampedSeat());
+        assertFalse(playback.scene(2_201).visualClockwise());
+        assertTrue(playback.sample(2_202).isEmpty());
     }
 
     @Test
@@ -198,7 +234,8 @@ public class ReverseSkipAnimationTest {
         var reverse = playback.scene(520).reverseEffect().orElseThrow();
         assertFalse(reverse.returning());
         assertEquals(3, reverse.arrivalChair());
-        var scene = playback.scene(1450);
+        assertEquals(-1, playback.scene(1_719).stampedSeat());
+        var scene = playback.scene(1_720);
         var skip = scene.skipEffect().orElseThrow();
         assertFalse(skip.clockwise());
         assertEquals(40, scene.stampedSeat());
@@ -229,8 +266,8 @@ public class ReverseSkipAnimationTest {
                 new Reversed(30, 20, false, true),
                 new PenaltySent(30, 20, REVERSE, 6)))), 0);
 
-        assertEquals(500, playback.sample(300).orElseThrow().durationMillis());
-        var rev = playback.scene(550).reverseEffect().orElseThrow();
+        assertEquals(600, playback.sample(300).orElseThrow().durationMillis());
+        var rev = playback.scene(600).reverseEffect().orElseThrow();
         assertTrue(rev.defense());
         assertFalse(rev.clockwise());
         assertEquals(1, rev.sourceChair());
@@ -247,15 +284,15 @@ public class ReverseSkipAnimationTest {
         playback.receive(s2, List.of(new PublicAction(List.of(
                 new Played(20, GREEN, SKIP, -1),
                 new PenaltySent(20, 50, SKIP, 6)))), 2_000);
-        assertEquals(600, playback.sample(2_300).orElseThrow().durationMillis());
-        var bypass = playback.scene(2_600).skipEffect().orElseThrow();
+        assertEquals(800, playback.sample(2_300).orElseThrow().durationMillis());
+        var bypass = playback.scene(2_700).skipEffect().orElseThrow();
         assertTrue(bypass.bypass());
-        assertEquals(-1, playback.scene(2_600).stampedSeat());
+        assertEquals(-1, playback.scene(2_700).stampedSeat());
         assertEquals(6, bypass.amount());
         assertEquals(0, bypass.sourceChair());
         assertEquals(3, bypass.targetChair());
         assertEquals(0.5f, bypass.progress(), 1e-4f);
-        assertTrue(playback.scene(2_900).skipEffect().isEmpty());
+        assertTrue(playback.scene(3_100).skipEffect().isEmpty());
     }
 
     @Test

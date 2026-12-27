@@ -222,13 +222,17 @@ public class CardInputModeTest {
         }
         var draw = new Decision(TOKEN, Set.of(DRAW), List.of(), false, List.of());
         acting = 3;
+        assertFalse(automatic(snapshot(draw)));
         assertFalse(POINTER.allowsCardAction(snapshot(draw), A));
         acting = 8;
         paused = true;
         assertFalse(automatic(snapshot(draw)));
         assertFalse(POINTER.allowsCardAction(snapshot(draw), A));
         paused = false;
+        assertTrue(automatic(snapshot(draw)));
+        assertFalse(automatic(snapshot(null)));
         remaining = 0;
+        assertFalse(automatic(snapshot(draw)));
         assertFalse(POINTER.allowsCardAction(snapshot(draw), A));
     }
 

@@ -2,19 +2,21 @@
 
 ## 当前步骤与交接
 
-**当前进度**　2026-12-27 · `main` 已推送并核对远端 `91ee17e`，从该提交创建本地 `feature/game-feel`。阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)通过。阶段 9 仍有 9.4.4 的两处界面待实机确认。共享候选仍为 `f4212d0cbaa0`，面板服未更新。
+**当前进度**　2026-12-27 · `main` 已推送并核对远端 `91ee17e`，`feature/game-feel` 已推送至 `4378904`。阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)通过。阶段 9 仍有 9.4.4 的两处界面待实机确认。共享候选仍为 `f4212d0cbaa0`，面板服未更新。
 
 ## 当前计划 · 四色牌游玩反馈
 
-**本轮授权**　先审查并推送本地 `feature/game-feel` 的 GF1～GF8.5 与试玩调整计划，核对远端后开发 GF8-R1。仅推送调整前的版本，R1 留在本地。人工试玩集中在最后一组。
+**本轮授权**　先审查并推送当前 `feature/game-feel` 的 R1～R6 与 [R7 计划](docs/games/color_cards/plans/game-feel.md#gf8-r7-三组计划)，核对远端后开发第一组。主 Agent 负责审查、推送、渲染接线、集成和隔离验证。选色、素材和声音可并行。R7.1 的新改动保留在本地，R7.2 雷暴与第三组人工验收未开始。
 
 **已确认**　[F-A～F-G 首版 39 项](docs/games/color_cards/decisions.md#游玩反馈优化)与[移除局中主动旁观](docs/games/color_cards/decisions.md#移除局中主动旁观)。保留附近公开桌面。局外人步行、双手空着，潜行右键桌面只打开获授权的接替或清空管理项。开局前查房、本人归位和原权限不变。F-F.3 角色反应、室内雷云适配和新增平局演出暂缓。
 
-**当前步骤**　[GF1～7 和 GF8.1～5](docs/games/color_cards/history/game-feel.md#gf8-综合回归与验收) 自验及本地审查完成，累计 7/8 阶段、47/48 项。上次干净构建 1,345 项通过，脚本 8 项及验包通过。推送前以 `91ee17e` 为基线核对全部 319 个路径，含原 132 个未跟踪文件。推送后以远端分支提交作为调整基线。
+**当前步骤**　[GF1～7 和 GF8.1～5](docs/games/color_cards/history/game-feel.md#gf8-综合回归与验收) 自验及审查完成，累计 7/8 阶段、47/48 项。调整前已推送，回读确认 `origin/feature/game-feel` 为 `4378904`，远端 main 仍为 `91ee17e`。[GF8-R1 四项自验与审查](docs/games/color_cards/history/game-feel.md#gf8-r1-界面与女仆头像)、[GF8-R2 六项自验与审查](docs/games/color_cards/history/game-feel.md#gf8-r2-动画节奏与普通功能牌)、[GF8-R3 四项自验与复查](docs/games/color_cards/history/game-feel.md#gf8-r3-惩罚与反制)、[GF8-R4 五项自验与审查](docs/games/color_cards/history/game-feel.md#gf8-r4-转盘与闪电)、[GF8-R5 五项综合自验与审查](docs/games/color_cards/history/game-feel.md#gf8-r5-综合自验与审查)通过，调整进度 24/24 项。
 
-**下一步**　按[GF8 试玩调整六组计划](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划)推进，尚未开发。获准开发时从 **GF8-R1.1 操作按钮** 开始，默认一次一组。R1～R4 开发和自动验证，R5 综合回归、独立服联调、自验后审查，R6 才进行 GF8.6 人工验收。首轮带女仆的单客户端试玩已结束，未验收通过。下次试玩保留 `-PwithMaid`，启动时说明体验重点。退出音频报错和测试桌消失各出现过一次，原因未明，R5 复查。
+**当前停点**　[R6 已试玩并保存退出](docs/games/color_cards/history/game-feel.md#gf8-r6-最终人工验收)。三项反馈已形成 [R7 设计和四张参考图](docs/games/color_cards/decisions.md#gf8-r7-结算名变色与雷暴)。GF8-R7 未开发，0/3 组、开发与自验 0/18 项。GF8.6 保持未勾选。
 
-**上一轮基线**　合入主线前已审查从 `cb8a8fc` 开始的差异。`./scripts/gradle17 --offline clean build --rerun-tasks --continue` 通过 1,218 项，引擎 398 项、根工程 820 项，无失败、错误或跳过。`python3 -B scripts/assets/test_verify_jar.py` 通过 8 项，`python3 -B scripts/assets/verify_jar.py` 通过，JAR 指纹与[上次记录](docs/common/verification.md#阶段-9-玩家试玩)一致。未重新启动客户端或服务器。
+**下一步**　推送并核对远端后从[第一组 GF8-R7.1.1](docs/games/color_cards/plans/game-feel.md#第一组-结算与变色)开始，只移除四色牌结算女仆名后缀，再做独立选色动效和声音。第二组做持续雷暴与落雷。前两组仅隔离自验，第三组综合回归、独立服联调和审查通过后，最后再安排带车万女仆的简体中文单客户端试玩，列明体验重点。阶段 9 单独记录。
+
+**恢复基线**　先核对 `git status -sb -uall`、`git log -1 --oneline` 和 `git diff HEAD --stat`，保留 `4378904` 之上的 R1～R5 本地改动，含未跟踪文件。最近一次干净构建通过 1,390 项，见[版本、命令及未测范围](docs/games/color_cards/history/game-feel.md#gf8-r5-综合自验与审查)。本机 `.local/gf8r1` 至 `.local/gf8r5` 只供隔离测试使用。推送前已重跑干净构建，992＋398 项通过，JAR 检查和校验脚本 8 项通过，104 个非文档改动均与 R5 审查时的校验值一致。未同步试玩副本。
 
 德州扑克讨论暂缓，未开始开发。[11-A 八席长圆桌与场制](docs/games/texas_holdem/rules.md)和 [11-B 下注流程](docs/games/texas_holdem/rules.md#下注流程)均已确认。恢复时从 [11-C 比牌与结算](docs/games/texas_holdem/README.md#后续讨论)继续。后续游戏顺序不变。
 

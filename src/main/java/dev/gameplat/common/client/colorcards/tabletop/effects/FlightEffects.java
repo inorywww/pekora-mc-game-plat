@@ -7,6 +7,7 @@ import dev.gameplat.common.client.colorcards.tabletop.animation.CardMotion;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PileImpact;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.phys.Vec3;
@@ -25,6 +26,11 @@ public final class FlightEffects {
         float t = impact.progress();
         if (t >= 1) return;
         var center = layout.discard().anchor().base().add(0, PileProfile.of(count).height() + .017, 0);
+        if (impact.clearColor() != CardColor.NONE) {
+            ColorVortex.wave(pose.last(), buffers.getBuffer(RenderType.entityTranslucentCull(WHITE)),
+                    overlay, center, impact.clearColor(), t);
+            return;
+        }
         var out = buffers.getBuffer(RenderType.entityTranslucent(WHITE));
         float radius = .27f + (.29f * impact.strength()) * (1 - (1 - t) * (1 - t));
         int color = (Math.round(215 * (1 - t) * impact.strength()) << 24) | 0xFFFEED;

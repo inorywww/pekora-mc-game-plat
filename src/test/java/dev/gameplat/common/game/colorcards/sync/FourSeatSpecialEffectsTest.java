@@ -84,7 +84,7 @@ public class FourSeatSpecialEffectsTest {
         assertEquals(1, playback.scene(t + 450).penaltyEffect().orElseThrow().targetChair());
         t += 1_000L;
 
-        // 3) B(椅1) 叠万能 +4 并选绿色 -> 先 400ms 绿色扩色，再合并 +6 传给 C(椅2)。
+        // 3) B(椅1) 叠万能 +4 并选绿色 -> 先 800ms 绿色扩色，再合并 +6 传给 C(椅2)。
         play(session, B, "none/wild_draw_four/1");
         receiveNext(session, tracker, playback, t);
         assertTrue(playback.scene(t + 350).piles().awaitingColor());
@@ -93,11 +93,14 @@ public class FourSeatSpecialEffectsTest {
         assertTrue(session.chooseColor(B, bColorTok, GREEN).accepted());
         receiveNext(session, tracker, playback, t);
         assertEquals(GREEN, playback.scene(t + 200).colorSpread().orElseThrow().color());
-        var sent6 = playback.scene(t + 600).penaltyEffect().orElseThrow();
+        assertEquals(GREEN, playback.scene(t + 799).colorSpread().orElseThrow().color());
+        assertTrue(playback.scene(t + 799).penaltyEffect().isEmpty());
+        assertTrue(playback.scene(t + 800).colorSpread().isEmpty());
+        var sent6 = playback.scene(t + 1_000).penaltyEffect().orElseThrow();
         assertEquals(6, sent6.amount());
         assertTrue(sent6.stacked());
         assertEquals(2, sent6.targetChair());
-        t += 1_000L;
+        t += 1_400L;
 
         // 4) C(椅2) 打绿反转防御 -> 方向改为逆时针，+6 沿原路反弹回 B(椅1)。
         play(session, C, "green/reverse/1");

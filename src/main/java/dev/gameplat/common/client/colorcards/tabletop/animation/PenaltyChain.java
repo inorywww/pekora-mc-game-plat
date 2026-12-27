@@ -37,17 +37,25 @@ public record PenaltyChain(int amount, CardColor color, boolean used) {
 
     private PenaltyChain before(List<PublicAction> actions, int action, int event) {
         PenaltyChain state = this;
+        // 同批可能先跨色叠加，再由下家打出无色摸四。只在送出惩罚时确认窄边色，
+        // 否则本批最终快照的无色顶牌会使等待选色的牌摞退回更早的颜色。
+        CardColor edge = color;
         for (int i = 0; i < actions.size() && i <= action; i++) {
             var events = actions.get(i).events();
             int end = i == action ? event : events.size();
             for (int j = 0; j < end; j++) {
                 var current = events.get(j);
-                if (current instanceof CardEffect.PenaltySent sent) {
+                if (current instanceof PublicAction.Played played && played.color() != CardColor.NONE) {
+                    edge = played.color();
+                } else if (current instanceof CardEffect.ColorChosen chosen) {
+                    edge = chosen.color();
+                } else if (current instanceof CardEffect.PenaltySent sent) {
                     // 蓄力与弹回是同一次反制，只在第二段消耗机会。
-                    state = new PenaltyChain(sent.amount(), state.color, state.used || bigReturn(sent));
+                    state = new PenaltyChain(sent.amount(), edge, state.used || bigReturn(sent));
                 } else if (current instanceof CardEffect.PenaltyAccepted || current instanceof PublicAction.RoundEnded
                         || current instanceof CardEffect.Shielded shield && shield.use() == CardEffect.ShieldUse.ORDINARY) {
                     state = EMPTY;
+                    edge = CardColor.NONE;
                 }
             }
         }

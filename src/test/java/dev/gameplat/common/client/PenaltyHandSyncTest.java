@@ -70,19 +70,20 @@ public class PenaltyHandSyncTest {
         send(100, old + 4, new PenaltyAccepted(0, 4), new Drew(0, 4));
         sync(100, old + 4, false);
         assertEquals(old + 4, current().personal().orElseThrow().hand().size());
-        assertEquals(1, layout(749).pages().count());
-        assertFalse(ClientColorCards.handArrival().hasActiveHighlights(749));
+        // 100 ms 收包，600 ms 解开牌摞，第一张再飞行 250 ms。
+        assertEquals(1, layout(949).pages().count());
+        assertFalse(ClientColorCards.handArrival().hasActiveHighlights(949));
         for (int i = 0; i < 4; i++) {
-            int at = 750 + 50 * i;
+            int at = 950 + 50 * i;
             var id = CARDS.get(old + i).id();
             assertFalse(layout(at - 1).pages().handIds().contains(id));
             assertEquals(CARDS.subList(0, old + i + 1), visible(at));
             assertTrue(layout(at).pages().handIds().contains(id));
             assertEquals(1f, ClientColorCards.handArrival().highlightOf(id, at), 0);
         }
-        assertEquals(2, layout(900).pages().count());
-        assertEquals(0f, ClientColorCards.handArrival().highlightOf(CARDS.get(old).id(), 1350), 0);
-        assertTrue(ClientColorCards.handArrival().hasActiveHighlights(1350));
+        assertEquals(2, layout(1100).pages().count());
+        assertEquals(0f, ClientColorCards.handArrival().highlightOf(CARDS.get(old).id(), 1550), 0);
+        assertTrue(ClientColorCards.handArrival().hasActiveHighlights(1550));
     }
 
     @Test
@@ -109,9 +110,8 @@ public class PenaltyHandSyncTest {
         send(120, 9, new PenaltyAccepted(0, 2), new Drew(0, 2));
         sync(121, 9, false);
         sync(500, 9, false);
-        assertEquals(7, visible(769).size());
-        assertEquals(8, visible(770).size());
-        assertEquals(9, visible(920).size());
+        checkLanding(970, 8);
+        checkLanding(1120, 9);
     }
 
     @Test
@@ -148,10 +148,12 @@ public class PenaltyHandSyncTest {
         sync(0, 12, false);
         assertEquals(8, visible(0).size());
         assertTrue(visible(0).contains(CARDS.get(11)));
-        assertEquals(9, visible(650).size());
-        assertEquals(9, visible(1299).size());
-        assertEquals(10, visible(1300).size());
-        assertEquals(12, visible(1450).size());
+        assertEquals(8, visible(849).size());
+        assertEquals(9, visible(850).size());
+        assertEquals(9, visible(1499).size());
+        assertEquals(10, visible(1500).size());
+        assertEquals(11, visible(1575).size());
+        assertEquals(12, visible(1650).size());
     }
 
     @Test
@@ -176,14 +178,14 @@ public class PenaltyHandSyncTest {
         sync(0, 9, false);
         send(100, 11, new PenaltyAccepted(0, 2), new Drew(0, 2));
         sync(100, 11, false);
-        assertEquals(8, visible(650).size());
-        assertEquals(9, visible(800).size());
-        assertEquals(9, visible(1449).size());
-        assertEquals(10, visible(1450).size());
-        assertEquals(11, visible(1600).size());
-        assertFalse(ClientColorCards.handArrival().hasActiveHighlights(2200));
-        sync(2300, 11, false);
-        assertFalse(ClientColorCards.handArrival().hasActiveHighlights(2300));
+        assertEquals(8, visible(850).size());
+        assertEquals(9, visible(1000).size());
+        assertEquals(9, visible(1849).size());
+        assertEquals(10, visible(1850).size());
+        assertEquals(11, visible(2000).size());
+        assertFalse(ClientColorCards.handArrival().hasActiveHighlights(2600));
+        sync(2700, 11, false);
+        assertFalse(ClientColorCards.handArrival().hasActiveHighlights(2700));
     }
 
     @Test
@@ -203,9 +205,11 @@ public class PenaltyHandSyncTest {
         send(0, 7, Collections.nCopies(10, new Drew(1, 1)).toArray(PublicAction.Event[]::new));
         send(0, 9, new PenaltyAccepted(0, 2), new Drew(0, 2));
         sync(0, 9, false);
+        // 前 2500 ms 已占用，剩余 500 ms 按比例压缩为 300 ms 断带和 200 ms 发牌。
         for (int ms = 2750; ms <= 3000; ms++) {
             int landed = ClientTabletops.sceneAt(KEY.dimension(), KEY.center(), ms).orElseThrow()
                     .hands().get(0).count();
+            assertEquals("frame " + ms, ms < 2925 ? 7 : ms < 3000 ? 8 : 9, landed);
             assertEquals("frame " + ms, landed, visible(ms).size());
         }
         assertEquals(9, visible(3000).size());
@@ -236,8 +240,13 @@ public class PenaltyHandSyncTest {
         transition(1600, 13, 1700, new ColorChosen(1, CardColor.RED),
                 new PenaltySent(1, 0, CardKind.WILD_DRAW_FOUR, 4), new PenaltyAccepted(0, 4), new Drew(0, 4));
         sync(1600, 13, false);
-        checkLanding(2650, 10);
-        checkLanding(2800, 13);
+        // 800 ms 扩色完成才传牌，传递与接受共用 400 ms，最后留 400 ms 飞行。
+        assertEquals(9, visible(2800).size());
+        checkLanding(3050, 10);
+        checkLanding(3100, 11);
+        checkLanding(3150, 12);
+        checkLanding(3200, 13);
+        assertTrue(ClientTabletops.sceneAt(KEY.dimension(), KEY.center(), 3299).orElseThrow().flights().isEmpty());
         assertEquals(13, visible(3300).size());
     }
 
@@ -253,7 +262,8 @@ public class PenaltyHandSyncTest {
         send(1800, 19, Collections.nCopies(6, new Drew(1, 1)).toArray(PublicAction.Event[]::new));
         transition(1800, 21, 1100, new PenaltyAccepted(0, 2), new Drew(0, 2));
         sync(1800, 21, false);
-        checkLanding(2600, 21);
+        checkLanding(2650, 20);
+        checkLanding(2800, 21);
     }
 
     private void checkLanding(long at, int size) {

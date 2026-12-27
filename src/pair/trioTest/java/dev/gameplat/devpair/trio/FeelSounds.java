@@ -124,8 +124,11 @@ public final class FeelSounds {
         LOG.info("[GF5] AUDIO {} {} requests={} started={}", ROLE, example, requests, started);
         if (invalid != null) throw new IllegalStateException("Wrong route " + invalid);
         int reflections = example == PenaltyCase.REFLECT_TWICE ? 2 : example == PenaltyCase.REFLECT_AUTO ? 1 : 0;
+        int plays = example.accept() ? 0 : example == PenaltyCase.REFLECT_TWICE ? 2 : 1;
+        heard("whip", plays);
+        heard("slam", plays);
         heard("tension", example.launch());
-        heard("thud", example == PenaltyCase.RECOLOR);
+        heard("thud", example == PenaltyCase.RECOLOR || example == PenaltyCase.EIGHT || example == PenaltyCase.TEN);
         heard("clasp", example == PenaltyCase.MAX);
         heard("compress", reflections);
         heard("rebound", reflections);
@@ -195,7 +198,11 @@ public final class FeelSounds {
         var id = sound.getLocation();
         if (!id.getNamespace().equals(GamePlat.MOD_ID) || !id.getPath().startsWith(PREFIX)) return;
         String cue = id.getPath().substring(PREFIX.length());
-        counts.merge(cue, 1, Integer::sum);
+        int count = counts.merge(cue, 1, Integer::sum);
+        // 同帧起音也允许，但不能等到落桌后才补响这次出牌的甩风。
+        if (PENALTY && counts == started && cue.equals("slam") && started.getOrDefault("whip", 0) < count) {
+            invalid = "slam before whip";
+        }
         if (PUBLIC.contains(cue)) {
             if (sound.getSource() != SoundSource.BLOCKS || sound.isRelative()
                     || sound.getAttenuation() != SoundInstance.Attenuation.LINEAR

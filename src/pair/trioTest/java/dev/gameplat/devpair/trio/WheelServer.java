@@ -246,7 +246,7 @@ final class WheelServer {
             }
             int expected = 5 + (stage == Stage.SPIN ? 0 : example.first) + (stage == Stage.SODA ? example.second : 0);
             if (count != expected || stage != Stage.SPIN && Wheel.amount(wheel.sector()) != example.first
-                    || stage == Stage.SODA && board.lightningPower() != (example.second > 0 ? 0 : example.power + 1)) {
+                    || stage == Stage.SODA && board.lightningPower() != example.retainedPower()) {
                 throw new IllegalStateException("Bad wheel result " + wheel + " count=" + count);
             }
             LOG.info("[W-19] {} round={} {} elapsed={} sector={} rolled={} target={}",

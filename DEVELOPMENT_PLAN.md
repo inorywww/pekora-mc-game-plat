@@ -43,20 +43,30 @@
 - [x] GF5 惩罚与反制（6 项）。[叠加、反弹、转移、接受及汽水优先结算通过自动验证和三端联调](docs/games/color_cards/history/game-feel.md#gf5-惩罚与反制)。
 - [x] GF6 转盘与闪电（8 项）。[转盘停针、露天雷云、两批发牌与中断恢复通过自动验证和三端联调](docs/games/color_cards/history/game-feel.md#gf6-转盘与闪电)。
 - [x] GF7 报单与胜利（5 项）。[金色折角、末手重拍、四色折纸皇冠、烟花和成绩单通过自动验证和三端联调](docs/games/color_cards/history/game-feel.md#gf7-报单与胜利)。
-- [ ] GF8 综合回归与验收（6 项）。[GF8.1～5 独立服、兼容、画面、声音与审查](docs/games/color_cards/history/game-feel.md#gf8-综合回归与验收)完成。GF8.6 已完成首轮试玩，[调整设计](docs/games/color_cards/decisions.md#gf8-试玩调整)已确认。按下方六组计划实施，最终人工验收仍计入 GF8.6。
+- [ ] GF8 综合回归与验收（6 项）。[GF8.1～5 独立服、兼容、画面、声音与审查](docs/games/color_cards/history/game-feel.md#gf8-综合回归与验收)完成。GF8.6 已完成首轮试玩，[调整设计](docs/games/color_cards/decisions.md#gf8-试玩调整)已确认。R6 试玩留下三项反馈，接续 [GF8-R7](#gf8-r7-三组计划)。最后的玩家确认仍计入 GF8.6。
 
 ### GF8 试玩调整
 
-[六组详细任务与验收](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划) · 当前尚未开工。前五组共 24 个开发与自验子项，独立跟踪。第六组沿用 GF8.6，原验收总数仍为 48 项。
+[六组详细任务与验收](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划) · 已完成 R1～R5，进度 24/24。前五组共 24 个开发与自验子项，独立跟踪。R6 及 R7 的最终复验共用 GF8.6，原验收总数仍为 48 项。
 
 | 顺序 | 交付范围 | 完成条件 |
 | --- | --- | --- |
-| [GF8-R1](docs/games/color_cards/plans/game-feel.md#gf8-r1-界面与女仆头像) | 界面与女仆头像 | 按钮去投影、头像一致、自动操作灰化和牌距通过验证 |
-| [GF8-R2](docs/games/color_cards/plans/game-feel.md#gf8-r2-动画节奏与普通功能牌) | 动画节奏与普通功能牌 | 反转、跳过、变色、清空看得清，操作时限不变 |
-| [GF8-R3](docs/games/color_cards/plans/game-feel.md#gf8-r3-惩罚与反制) | 叠加、反弹、转移和接受 | 张数、方向、目标和实际发牌一致 |
-| [GF8-R4](docs/games/color_cards/plans/game-feel.md#gf8-r4-转盘与闪电) | 转盘精修、B+C 闪电 | 两批发牌正确，连续演出至多一次 C 档 |
-| [GF8-R5](docs/games/color_cards/plans/game-feel.md#gf8-r5-综合自验与审查) | 干净构建、独立服联调、画面和音效回归 | 自验通过后审查，修复、复测、复查并留存证据 |
-| [GF8-R6](docs/games/color_cards/plans/game-feel.md#gf8-r6-最终人工验收) | 唯一人工验收 | 玩家体验最终版本后明确确认通过 |
+| [GF8-R1](docs/games/color_cards/plans/game-feel.md#gf8-r1-界面与女仆头像) | 界面与女仆头像 | 按钮去投影、头像一致、自动操作灰化和牌距[自验通过](docs/games/color_cards/history/game-feel.md#gf8-r1-界面与女仆头像) |
+| [GF8-R2](docs/games/color_cards/plans/game-feel.md#gf8-r2-动画节奏与普通功能牌) | 动画节奏与普通功能牌 | 反转、跳过、变色和清空[自验通过](docs/games/color_cards/history/game-feel.md#gf8-r2-动画节奏与普通功能牌)，操作时限不变 |
+| [GF8-R3](docs/games/color_cards/plans/game-feel.md#gf8-r3-惩罚与反制) | 叠加、反弹、转移和接受 | 张数、方向、目标和实际发牌[自验通过](docs/games/color_cards/history/game-feel.md#gf8-r3-惩罚与反制) |
+| [GF8-R4](docs/games/color_cards/plans/game-feel.md#gf8-r4-转盘与闪电) | 转盘精修、B+C 闪电 | 两批发牌正确，连续演出至多一次 C 档，[自验通过](docs/games/color_cards/history/game-feel.md#gf8-r4-转盘与闪电) |
+| [GF8-R5](docs/games/color_cards/plans/game-feel.md#gf8-r5-综合自验与审查) | 干净构建、独立服联调、画面和音效回归 | [综合自验、修复复测与审查通过](docs/games/color_cards/history/game-feel.md#gf8-r5-综合自验与审查) |
+| [GF8-R6](docs/games/color_cards/plans/game-feel.md#gf8-r6-最终人工验收) | 带车万女仆的单客户端复验 | [已试玩并退出](docs/games/color_cards/history/game-feel.md#gf8-r6-最终人工验收)，三项反馈转 R7 |
+
+### GF8-R7 三组计划
+
+[已确认的设计与四张参考图](docs/games/color_cards/decisions.md#gf8-r7-结算名变色与雷暴) · [详细任务与验收](docs/games/color_cards/plans/game-feel.md#gf8-r7-三组计划)。未开发，0/3 组，开发与自验 0/18 项。只在第三组最后安排人工验收。
+
+| 顺序 | 交付范围 | 完成条件 |
+| --- | --- | --- |
+| [GF8-R7.1](docs/games/color_cards/plans/game-feel.md#第一组-结算与变色) | 结算与变色 | 女仆只显示原名，四种选色动作、声音各自可辨，试选仅本人可见可听 |
+| [GF8-R7.2](docs/games/color_cards/plans/game-feel.md#第二组-持续雷暴与落雷) | 持续雷暴与落雷 | 传递不变晴，风眼随威力形成，标准和增强表现均保留判定与两批发牌时序 |
+| [GF8-R7.3](docs/games/color_cards/plans/game-feel.md#第三组-综合回归与最终验收) | 综合回归与最终验收 | 干净构建、独立服联调、画面和性能自验通过后审查，修复复测后由玩家最终确认 GF8.6 |
 
 ## 四色牌转盘专项
 

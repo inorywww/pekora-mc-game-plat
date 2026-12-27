@@ -3,7 +3,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/draw",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -11,7 +12,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/place",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -19,49 +21,56 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/shield",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
   "color_cards.turn": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/turn"
+        "name": "pekora_game_plat:color_cards/turn",
+        "preload": true
       }
     ]
   },
   "color_cards.respond": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/respond"
+        "name": "pekora_game_plat:color_cards/respond",
+        "preload": true
       }
     ]
   },
   "color_cards.warning": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/warning"
+        "name": "pekora_game_plat:color_cards/warning",
+        "preload": true
       }
     ]
   },
   "color_cards.announce": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/announce"
+        "name": "pekora_game_plat:color_cards/announce",
+        "preload": true
       }
     ]
   },
   "color_cards.win": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/win"
+        "name": "pekora_game_plat:color_cards/win",
+        "preload": true
       }
     ]
   },
   "color_cards.end": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/end"
+        "name": "pekora_game_plat:color_cards/end",
+        "preload": true
       }
     ]
   },
@@ -104,56 +113,64 @@
   "color_cards.hover": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/hover"
+        "name": "pekora_game_plat:color_cards/hover",
+        "preload": true
       }
     ]
   },
   "color_cards.riffle": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/riffle"
+        "name": "pekora_game_plat:color_cards/riffle",
+        "preload": true
       }
     ]
   },
   "color_cards.select": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/select"
+        "name": "pekora_game_plat:color_cards/select",
+        "preload": true
       }
     ]
   },
   "color_cards.deselect": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/deselect"
+        "name": "pekora_game_plat:color_cards/deselect",
+        "preload": true
       }
     ]
   },
   "color_cards.invalid": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/invalid"
+        "name": "pekora_game_plat:color_cards/invalid",
+        "preload": true
       }
     ]
   },
   "color_cards.press": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/press"
+        "name": "pekora_game_plat:color_cards/press",
+        "preload": true
       }
     ]
   },
   "color_cards.petal": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/petal"
+        "name": "pekora_game_plat:color_cards/petal",
+        "preload": true
       }
     ]
   },
   "color_cards.settle": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/settle"
+        "name": "pekora_game_plat:color_cards/settle",
+        "preload": true
       }
     ]
   },
@@ -161,7 +178,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/whip",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -169,7 +187,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/tap",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -195,7 +214,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/stack",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -203,7 +223,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/catch",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -211,7 +232,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/recycle",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -219,7 +241,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/reverse",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -227,7 +250,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/stamp",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -235,7 +259,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/bloom",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -243,7 +268,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/swirl",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -251,7 +277,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/tension",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -259,7 +286,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/thud",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -267,7 +295,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/clasp",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -275,7 +304,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/compress",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -283,7 +313,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/rebound",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -291,7 +322,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/vault",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -299,7 +331,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/snap",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -307,7 +340,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/ratchet",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -315,7 +349,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/lock_zero",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -323,7 +358,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/lock_two",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -331,7 +367,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/lock_four",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -339,7 +376,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/lock_eight",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -347,7 +385,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/cloud",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -355,7 +394,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/charge",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -363,7 +403,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/fizzle",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -371,7 +412,8 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/thunder",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
@@ -379,14 +421,16 @@
     "sounds": [
       {
         "name": "pekora_game_plat:color_cards/thunder_short",
-        "attenuation_distance": 8
+        "attenuation_distance": 8,
+        "preload": true
       }
     ]
   },
   "color_cards.finish": {
     "sounds": [
       {
-        "name": "pekora_game_plat:color_cards/finish"
+        "name": "pekora_game_plat:color_cards/finish",
+        "preload": true
       }
     ]
   }

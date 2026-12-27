@@ -84,8 +84,9 @@ final class NoticeRenderer {
 
     static double clearHeight(int totalRemoved) {
         return switch (ClearAnimation.wind(totalRemoved - 1)) {
-            case NONE, GUST -> .52;
-            case SPIRAL -> .62;
+            case NONE -> .52;
+            case GUST -> .63;
+            case SPIRAL -> .69;
             case TORNADO -> .72;
         };
     }

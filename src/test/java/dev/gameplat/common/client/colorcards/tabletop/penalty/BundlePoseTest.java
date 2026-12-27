@@ -49,6 +49,13 @@ public class BundlePoseTest {
         assertTrue(BundlePose.sample(layout, after, PenaltyEffect.IMPACT).flip() < .25f);
         assertEquals(0, BundlePose.sample(layout, effect(STACK, .36f, 1, 3, 6, false), .36f).tremor(), 0);
         assertTrue(BundlePose.sample(layout, after, .36f).tremor() > .3f);
+        assertEquals(0, BundlePose.sample(layout, before, .29f).spread(), 0);
+        var loose = BundlePose.sample(layout, after, .46f);
+        assertTrue(loose.spread() > .3f);
+        assertTrue(loose.bind() < .8f);
+        var bound = BundlePose.sample(layout, after, .7f);
+        assertEquals(0, bound.spread(), 0);
+        assertEquals(1, bound.bind(), 0);
         var finalPose = BundlePose.sample(layout, after, 1);
         assertEquals(0, finalPose.tremor(), 0);
         assertEquals(1, finalPose.flip(), 0);

@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
 import javax.annotation.Nullable;
+import java.util.function.Supplier;
 
 import static dev.gameplat.common.client.colorcards.tabletop.lightning.StormFrame.ray;
 import static dev.gameplat.common.client.colorcards.tabletop.lightning.StormFrame.smooth;
@@ -32,7 +33,8 @@ public final class LightningModel {
     public static void draw(TabletopLayout layout, @Nullable TabletopScene.LightningState state,
                             @Nullable TabletopScene.LightningCheck check, @Nullable TabletopScene.LightningStrike strike,
                             double lift, boolean paused, boolean showLabel, boolean decorate, long nowMillis,
-                            PoseStack.Pose pose, VertexConsumer out, Quaternionf camera, int light, int overlay) {
+                            PoseStack.Pose pose, VertexConsumer out, Supplier<VertexConsumer> haloLayer,
+                            Quaternionf camera, int light, int overlay) {
         int chair = strike != null ? strike.chair() : state == null ? -1 : state.chair();
         if (chair < 0 || chair >= 4) return;
         var mesh = new StormMesh(pose, out, camera, light, overlay);
@@ -41,8 +43,12 @@ public final class LightningModel {
         double visible = smooth(.26, .84, frame.summon()) * (1 - frame.disperse());
         shadow(mesh, frame, visible, lift);
         CloudModel.draw(mesh, frame, card, decorate);
-        if (strike != null) StrikeModel.draw(mesh, frame, strike, strikeTarget(layout, strike).add(0, lift, 0), decorate);
-        if (showLabel && visible > .01) label(mesh, frame, visible);
+        if (showLabel && visible > .01) label(mesh, frame, visible, lift);
+        // 请求光晕层会提交前一层缓冲，因此最后再处理落雷。
+        if (strike != null) {
+            StrikeModel.draw(mesh, frame, strike, strikeTarget(layout, strike).add(0, lift, 0), decorate,
+                    () -> new StormMesh(pose, haloLayer.get(), camera, light, overlay));
+        }
     }
 
     private static void shadow(StormMesh mesh, StormFrame f, double opacity, double lift) {
@@ -63,7 +69,17 @@ public final class LightningModel {
                         (.19 + f.charge() * .095) * opacity);
             }
         }
-        if (f.charge() < .02) return;
+        if (f.charge() < .02 || opacity <= .005) return;
+        // 云底亮起时桌沿映出蓝紫色，不改变方块光照。光斑中心与雷尖抬升使用相同偏移。
+        var spot = foot.add(0, .009, 0);
+        var radius = .14 + .16 * f.charge();
+        double amount = opacity * f.charge() * (f.striking() ? .86 : .54);
+        for (int i = 0; i < 16; i++) {
+            var left = ray(Math.PI * i / 8).scale(radius);
+            var right = ray(Math.PI * (i + 1) / 8).scale(radius);
+            mesh.gradient(spot.add(left.scale(.05)), spot.add(right.scale(.05)),
+                    spot.add(right), spot.add(left), 0xBBE6FF, 0x663CFF, amount, 0);
+        }
         for (int i = -1; i <= 1; i += 2) {
             var a = foot.add(tangent.scale(.28 * i)).add(0, .027, 0);
             var b = a.add(tangent.scale(-.084 * i)).add(0, .052 * f.charge(), 0);
@@ -75,14 +91,30 @@ public final class LightningModel {
         }
     }
 
-    private static void label(StormMesh mesh, StormFrame frame, double alpha) {
-        var p = frame.label();
+    static Vec3 labelAnchor(StormMesh mesh, StormFrame frame, double lift) {
+        // 侧看时给主雷让出靠桌沿的一段，正对本席时继续往牌束的另一侧移。
+        var right = mesh.right();
+        double inward = -ray(frame.angle()).dot(right);
+        double beside = ray(frame.angle() - Math.PI / 2).dot(right);
+        double shift = .32 * inward + .14 * beside;
+        // 雷尖抬高后让数字越过电花。大俯角下逐渐收回，避免标牌从画面上沿消失。
+        double lookingDown = smooth(.35, .68, mesh.near().y);
+        double height = .045 + .42 * lift + .05 * frame.charge();
+        return frame.label().add(right.scale(shift)).add(0, height * (1 - lookingDown) - .22 * lookingDown, 0);
+    }
+
+    private static void label(StormMesh mesh, StormFrame frame, double alpha, double lift) {
+        var p = labelAnchor(mesh, frame, lift);
         double u = .019 + .002 * frame.release();
-        mesh.pixel(p, 0, 0, 0, 15 * u, 8 * u, 0x211632, alpha);
+        int rim = StormMesh.mix(0x876CB4, 0xBDE9FF, frame.charge());
+        mesh.pixel(p, 0, 0, 0, 17 * u, 9 * u, 0x180F31, alpha);
         for (int i = -1; i <= 1; i += 2) {
-            mesh.pixel(p, 0, i * 4.5 * u, 0, 13 * u, u, 0x211632, alpha);
+            mesh.pixel(p, 0, i * 5 * u, 0, 15 * u, u, 0x180F31, alpha);
+            mesh.pixel(p, 0, i * 4.6 * u, .002, 14 * u, .55 * u, rim, alpha);
+            mesh.pixel(p, i * 7.55 * u, 0, .002, .55 * u, 7.6 * u, rim, alpha);
+            mesh.pixel(p, i * 7.55 * u, 0, .003, u, 1.75 * u, 0xFFBF58, alpha);
         }
-        mesh.pixel(p, 0, 4.24 * u, .002, 12 * u, .5 * u, 0xA787E8, alpha);
+        mesh.pixel(p, 0, 0, .002, 14 * u, 8.5 * u, StormMesh.mix(0x271F46, 0x42367E, frame.charge()), alpha);
         glyph(mesh, p, -3.2, u, BOLT, 0xFFCD43, alpha);
         glyph(mesh, p, 3.2, u, NUMBERS[frame.style().power() - 2], 0xFFFBED, alpha);
     }

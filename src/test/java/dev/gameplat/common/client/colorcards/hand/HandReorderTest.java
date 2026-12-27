@@ -78,6 +78,11 @@ public class HandReorderTest {
         assertTrue(reorder.isAnimating(2_000L));
         assertEquals(slotOf(target3, "yellow/3/1").x(), slotOf(onAdd, "yellow/3/1").x());
         assertEquals(newRed5Copy2X, slotOf(onAdd, "red/5/2").x());
+        var settled = reorder.sample(ctx, target3, 2_000L + HandReorder.DURATION_MS);
+        var yellow = slotOf(settled, "yellow/3/1");
+        assertEquals(42, yellow.x() - slotOf(settled, "red/5/2").x());
+        assertEquals(42, slotOf(settled, "blue/5/1").x() - yellow.x());
+        assertEquals(yellow, settled.hitTest(yellow.x(), yellow.y()).orElseThrow());
     }
 
     @Test
@@ -86,7 +91,7 @@ public class HandReorderTest {
         var selection = new HandSelection();
         var ctx = new HandReorder.Context(TABLE_ID, ROUND_ID, 0, 560, 270);
 
-        // 先放 8 张牌，再移除右侧 4 张，让左侧留存牌整体向右大跨度平移（80px > 单牌宽 36px）。
+        // 先放 8 张牌，再移除右侧 4 张，让左侧留存牌向右平移超过一张牌的宽度。
         var initialHand = List.of(
                 card("red/5/1"), card("red/6/1"), card("red/7/1"), card("red/8/1"),
                 card("green/1/1"), card("green/2/1"), card("green/3/1"), card("green/4/1"));

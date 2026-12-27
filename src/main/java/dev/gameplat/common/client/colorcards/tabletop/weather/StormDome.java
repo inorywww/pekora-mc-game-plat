@@ -37,30 +37,51 @@ public final class StormDome {
 
     static void build(VertexConsumer out, Matrix4f pose, StormSky sky) {
         float k = sky.intensity();
-        // 渐变延伸到地平线下，低视距时也留在远裁剪面内。远云与视线同心，转头时固定在世界方位。
-        int haze = color(k, 91, 106, 149, .87f);
-        int high = color(k, 54, 45, 99, .94f);
+        // 地平线有一条冷色雾带，向上逐渐过渡到蓝紫云顶。相邻侧面的端点颜色共用。
+        int low = color(k, 72, 84, 136, .86f);
+        int horizon = color(k, 95, 107, 162, .87f);
+        int middle = color(k, 66, 71, 132, .93f);
+        int top = color(k, 48, 45, 92, .96f);
         for (int i = 0; i < 4; i++) {
             int x = (i == 0 || i == 3) ? 19 : -19;
             int z = i < 2 ? 19 : -19;
-            point(out, pose, x, -14, z, haze);
-            point(out, pose, -z, -14, x, haze);
-            point(out, pose, -z, 16, x, high);
-            point(out, pose, x, 16, z, high);
+            band(out, pose, x, z, -14, -.8f, low, horizon);
+            band(out, pose, x, z, -.8f, 4, horizon, middle);
+            band(out, pose, x, z, 4, 16, middle, top);
         }
-        tile(out, pose, 0, 16, 0, 19, 19, high);
-        // 两圈阶梯状低云从远处向天顶收拢，俯角与颜色随公开蓄电进度变化。
-        for (int i = 0; i < 28; i++) {
-            double a = i * Math.PI / 14;
-            float radius = 15 - (i % 2 == 0 ? 8 : 4) * sky.gather();
-            float x = (float) Math.cos(a) * radius;
-            float z = (float) Math.sin(a) * radius;
-            float y = 1.2f + (i * 7 % 5) * .59f;
-            int body = color(k, 42 + i % 3 * 8, 37, 71, .50f);
-            tile(out, pose, x, y, z, 2.9f, 1.6f, body);
-            tile(out, pose, x + .7f, y + .23f, z, 1.4f, 2.6f, body);
-            tile(out, pose, x, y - .08f, z, 1.8f, .9f, color(k, 125, 116, 169, .16f));
-        }
+        tile(out, pose, 0, 16, 0, 19, 19, top);
+        for (int i = 1; i < 28; i += 2) bank(out, pose, sky, i);
+        for (int i = 0; i < 28; i += 2) bank(out, pose, sky, i);
+    }
+
+    private static void band(VertexConsumer out, Matrix4f pose, int x, int z, float y, float h, int low, int high) {
+        point(out, pose, x, y, z, low);
+        point(out, pose, -z, y, x, low);
+        point(out, pose, -z, h, x, high);
+        point(out, pose, x, h, z, high);
+    }
+
+    private static void bank(VertexConsumer out, Matrix4f pose, StormSky sky, int i) {
+        // 两层云有不同的收拢速度。只使用本桌公开蓄电量，暂停和退席不残留旋转角。
+        boolean near = i % 2 == 0;
+        float k = sky.intensity(), gather = sky.gather();
+        double a = i * Math.PI / 14 + gather * (near ? .26 : .09);
+        float radius = near ? 14 - 7 * gather : 16 - 3 * gather;
+        float x = (float) Math.cos(a) * radius;
+        float z = (float) Math.sin(a) * radius;
+        float y = (near ? 3.1f : 1.45f) + (i * 7 % 5) * .39f;
+        float w = 2.25f + (i % 3) * .41f;
+        float d = 1.45f + (i % 4) * .32f;
+        float shift = (i % 3 - 1) * .65f;
+        // 远层偏蓝，近层的云腹压暗，仅在接近揭晓时露出一线银边。
+        int body = near ? color(k, 43, 43, 81, .62f) : color(k, 65, 66, 107, .52f);
+        int belly = color(k, 40, 38, 69, .50f);
+        int rim = color(k, 159, 171, 235, .07f + gather * .19f);
+        tile(out, pose, x + shift, y + .60f, z, .66f * w, 1.26f * d, body);
+        tile(out, pose, x, y, z, w, d, body);
+        tile(out, pose, x - shift, y - .16f, z, .76f * w, .68f * d, belly);
+        float lip = (i < 14 ? -.65f : .65f) * d;
+        tile(out, pose, x - shift, y - .17f, z + lip, .69f * w, .075f, rim);
     }
 
     private static int color(float k, int red, int green, int blue, float alpha) {

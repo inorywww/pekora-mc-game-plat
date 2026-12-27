@@ -8,11 +8,11 @@ import dev.gameplat.common.client.computer.PortraitFrame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.client.ForgeRenderTypes;
 
 import java.util.UUID;
 
@@ -43,7 +43,8 @@ final class MaidRoomPortrait {
         }
         var portrait = copyHead(model.getHead());
         if (portrait.cubes.isEmpty() && portrait.children.isEmpty()) return false;
-        var layer = RenderType.entityCutoutNoCull(info.getTexture());
+        // 小头像沿用贴图原色，避免世界模型的侧向光把深色头发和眼睛压成一片。
+        var layer = ForgeRenderTypes.getUnlitTranslucent(info.getTexture());
         PortraitFrame.draw(g, x, y, size, () -> portrait.render(g.pose(), g.bufferSource().getBuffer(layer),
                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY));
         return true;

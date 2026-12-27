@@ -144,7 +144,15 @@ public class StormSkyTest {
         var mesh = data.end();
         try {
             var bytes = mesh.vertexBuffer();
-            assertEquals((5 + 28 * 3) * 4, mesh.drawState().vertexCount());
+            // 三段天色、顶盖和两圈云。雾带亮于顶盖，云下银边必须比云腹更通透。
+            int skyFaces = 4 * 3 + 1;
+            int stride = DefaultVertexFormat.POSITION_COLOR.getVertexSize();
+            assertEquals((skyFaces + 28 * 4) * 4, mesh.drawState().vertexCount());
+            assertTrue((bytes.get(2 * stride + 14) & 255) > (bytes.get(12 * 4 * stride + 14) & 255));
+            for (int i = 0; i < 28; i++) {
+                int lip = (skyFaces + i * 4 + 3) * 4 * stride;
+                assertTrue((bytes.get(lip + 15) & 255) < (bytes.get(lip - 4 * stride + 15) & 255));
+            }
             for (int i = 0; i < mesh.drawState().vertexCount(); i++) {
                 int offset = i * DefaultVertexFormat.POSITION_COLOR.getVertexSize();
                 for (int j = 0; j < 3; j++) assertTrue(Math.abs(bytes.getFloat(offset + j * 4)) < 32);

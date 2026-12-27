@@ -40,7 +40,7 @@ final class PlaybackTiming {
     }
 
     /** 以首次判定为界单独分配时长。若整批同比缩放，后续是否发牌、是否洗牌会改变蓄电速度。 */
-    record Span(int total, int checkEnd, int ending) {
+    record Span(int total, int checkEnd, int ending, int minimum) {
         long at(int offset, long budget, int limit) {
             // 胜利音已按实际落冠时刻合成。积压时只压缩前面的动作，不能加速皇冠。
             if (ending > 0 && total > budget && budget > ending) {
@@ -55,13 +55,19 @@ final class PlaybackTiming {
     }
 
     static Span measure(List<PublicAction> actions) {
-        int total = 0, checkEnd = 0, ending = 0;
+        int total = 0, checkEnd = 0, ending = 0, minimum = 0;
         for (var action : actions) {
             var events = action.events();
             for (int i = 0; i < events.size();) {
                 int count = groupSize(events, i);
                 int duration = cueDuration(events, i, count);
                 total += duration;
+                // 估算整批最低预算，放慢的主动画计三分之一，其余计一半。实际时刻统一由 Span.at 分配。
+                var first = events.get(i);
+                boolean extended = first instanceof CardEffect.Skipped || first instanceof CardEffect.ColorChosen
+                        || first instanceof CardEffect.Reversed turn && !turn.defense()
+                        || count == 2 && events.get(i + 1) instanceof PublicAction.Cleared clear && clear.totalRemoved() > 1;
+                minimum += extended ? (duration + 2) / 3 : (duration + 1) / 2;
                 if (events.get(i) instanceof PublicAction.RoundEnded result && result.winner().isPresent()) {
                     ending = duration;
                 }
@@ -69,7 +75,7 @@ final class PlaybackTiming {
                 i += count;
             }
         }
-        return new Span(total, checkEnd, ending);
+        return new Span(total, checkEnd, ending, minimum);
     }
 
     static int groupSize(List<PublicAction.Event> events, int index) {
@@ -121,9 +127,14 @@ final class PlaybackTiming {
         if (event instanceof PublicAction.RoundEnded end) {
             return end.winner().isPresent() ? VictoryTiming.DURATION_MS : 1000;
         }
-        if (event instanceof CardEffect.Reversed || event instanceof LightningEffect.Checked) return 500;
-        if (event instanceof CardEffect.Skipped || event instanceof CardEffect.Shielded
-                || (event instanceof CardEffect.PenaltySent sent && sent.via() == CardKind.SKIP)) return 600;
+        // 主动效果从牌落桌或公开选色开始。防御反转分压拍、弹回两段，跳板一次完成越席。
+        if (event instanceof CardEffect.Reversed reverse) return reverse.defense() ? TurnPacing.SHORT_EFFECT : TurnPacing.FULL_EFFECT;
+        if (event instanceof CardEffect.Skipped || event instanceof CardEffect.ColorChosen) return TurnPacing.FULL_EFFECT;
+        if (event instanceof LightningEffect.Checked) return 500;
+        if (event instanceof CardEffect.PenaltySent sent) {
+            return sent.via() == CardKind.SKIP ? TurnPacing.FULL_EFFECT : TurnPacing.SHORT_EFFECT;
+        }
+        if (event instanceof CardEffect.Shielded || event instanceof CardEffect.PenaltyAccepted) return TurnPacing.SHORT_EFFECT;
         // 提示的余辉可独立延续，不把整个提示时长计入后续动作的等待时间。
         return 400;
     }

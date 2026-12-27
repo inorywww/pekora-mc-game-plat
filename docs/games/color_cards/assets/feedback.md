@@ -10,6 +10,8 @@
 
 ## 田园音效设计
 
+GF8-R5 将 `assets/pekora_game_plat/sounds.json` 中四色牌的 46 段短音效全部设为 `preload: true`。此前只有发牌与落桌重拍预加载，资源重载后第一次出牌的甩风可能晚于重拍。随包素材解码为单声道 16 位 PCM 约 1.33 MiB。生成入口 `scripts/assets/sounds/export.py`。资源包可沿用同名 OGG，若重写清单，建议保留短音效预加载和公共声的 8 格衰减。移除覆盖后用 F3 + T 恢复。
+
 6-F 试听版 v1 在本机 `.local/6f-preview-v1/`。运行目录内的 `python3 orchard.py` 可重新合成纸牌、功能牌、汽水与护盾、界面与提醒、报单与结算五组样音，输出 44.1 kHz、16 位单声道 WAV 和单项压缩包。试听顺序见 `试听顺序.txt`，另用系统工具转出 `orchard-all.m4a`。39 段均为项目原创程序合成，含变体与连播示例，未引用外部或原版录音。脚本和试听文件仅保留于本机，不随模组打包。
 
 **6-F 基础音效**　原版 10 种提示中，7 种原音沿用至今，汽水声在 GF6 移除，报单与胜利在 GF7 重制。39 段试听只作制作参考。保留的[基础音效](../../../../src/main/resources/assets/pekora_game_plat/sounds/color_cards)由 [orchard.py](../../../../scripts/assets/sounds/orchard.py) 按音名固定种子合成。格挡使用木盾声，通用结束使用中性和弦。无第三方录音或额外游戏依赖。
@@ -25,7 +27,7 @@
 
 **GF2 操作音**　新增 8 段 44.1 kHz 单声道 OGG Vorbis，约 0.11～0.24 秒。[生成脚本](../../../../scripts/assets/sounds/orchard.py)沿用试听版的选牌短滑音、按钮木扣和归位音色，用带通噪声合成纸纹。均为本项目原创，沿用项目授权，无需本机试听素材。悬停、抽出、推回、抽牌和落桌按本地播放次序轮换 1、1.035、0.97 倍音高。提醒始终用固定音高。
 
-**GF3 纸牌动作**　新增 7 段 44.1 kHz 单声道 OGG Vorbis，约 0.11～0.42 秒。沿用 `orchard.py` 的固定种子、纸边噪声和木桌敲击包络，均为项目原创合成，沿用项目授权。按实际碰撞和落点触发，低帧率时跳过错过的轻拍。开局按发牌时钟轻拨，起始牌重拍。GF8 为开局连续发牌 `color_cards.deal` 和起始牌重拍 `color_cards.slam` 启用 `preload`，减少首次解码引起的集中起音和重拍延迟。资源包替换这两项时建议保留预加载和 8 格衰减。每组出牌起一次甩风，组合前几张渐强，最后一张重拍。连摸按 2～4、5～8、9～12 张分别用轻拍、快拨和厚纸声，跨洗牌中间额外翻纸，整批只在最后收一次。
+**GF3 纸牌动作**　新增 7 段 44.1 kHz 单声道 OGG Vorbis，约 0.11～0.42 秒。沿用 `orchard.py` 的固定种子、纸边噪声和木桌敲击包络，均为项目原创合成，沿用项目授权。按实际碰撞和落点触发，低帧率时跳过错过的轻拍。开局按发牌时钟轻拨，起始牌重拍。每组出牌起一次甩风，组合前几张渐强，最后一张重拍。连摸按 2～4、5～8、9～12 张分别用轻拍、快拨和厚纸声，跨洗牌中间额外翻纸，整批只在最后收一次。
 
 **GF4 普通功能牌**　新增 4 段 44.1 kHz 单声道 OGG Vorbis，约 0.29～0.57 秒，由 `orchard.py` 固定种子合成，项目原创，沿用项目授权。声音从桌心发出，随方块音量在 8 格内衰减。清空无附带牌时用普通甩风和重拍，有附带时用旋风替代甩风。短风卷、小旋风、大龙卷的增益分别乘 0.58、0.79、1，音高分别乘 1.36、1.13、0.96。暂停、拆桌或丢失时间线时停止播放。
 
@@ -42,7 +44,7 @@
 | 方块 | `draw` 0.55、`place` 0.50、`shield` 0.61 | 桌心单声道，8 格线性衰减。同桌保留一层主动作和一层摸牌纸声。优先本桌，路人取最近两桌。两桌同时播放时非本桌新声乘 0.72，与本机提醒重合再乘 0.72 |
 | 方块 | `whip` 0.46、`tap` 0.48、`slam` 0.61 | 甩风、轻拍、重拍。单出和组合末张用 `slam`，旧 `place` 保留资源键 |
 | 方块 | `deal` 0.46、`stack` 0.47、`catch` 0.52、`recycle` 0.49 | 快拨、厚纸、末张收束与回收。均用原桌心位置和 8 格衰减 |
-| 方块 | `reverse` 0.52、`stamp` 0.58、`bloom` 0.50、`swirl` 0.59 | 主动反转、实际跳过木章触桌、变色确认、清空风起。旋风随重拍结束，未确认选色只用本人 `petal` |
+| 方块 | `reverse` 0.52、`stamp` 0.58、`bloom` 0.50、`swirl` 0.59 | 主动反转、实际跳过木章触桌、变色确认、清空风起。反转风声以 0.72 倍速播放，旋风按档调整音高，在重拍时切断，未确认选色只用本人 `petal` |
 | 方块 | `tension` 0.52、`thud` 0.55、`clasp` 0.55 | 首发、叠加撞击、扣上 MAX。桌心 8 格衰减，悬停时静音 |
 | 方块 | `compress` 0.51、`rebound` 0.62、`vault` 0.50、`snap` 0.58 | 防御反转压拍与回弹、跳板、断带。保留 GF3 末张收声，反制提醒只给决策者 |
 | 方块 | `ratchet` 0.43、`lock_zero` 0.58、`lock_two` 0.56、`lock_four` 0.61、`lock_eight` 0.68 | 机械拨片与独立停针音。+0 双响在同一文件内 |
@@ -71,14 +73,16 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 | --- | --- |
 | 触桌与高光 | [CardMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/CardMotion.java) 在 80% 时前缘触桌，88% 时压平，随后回弹 0.017 格。[PileRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/PileRenderer.java) 调整接触阴影和预告牌背。个人高光由 HandArrival 和 [HandFace](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/HandFace.java) 在 600 毫秒内沿边扫过 |
 | 轨迹与气浪 | [FlightEffects](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/FlightEffects.java) 沿实际曲线画短像素线。白色气浪最多保留 165 毫秒，组合末张带 4 片叶子。沿用本页的项目自绘几何和白色底材，省略装饰时保留牌面、飞行和落点 |
-| 反转与跳过 | [桌面特效目录](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects) 中的 TurnArrows 绘制 500 毫秒双弧箭与叶片，SkipStamp 绘制 600 毫秒木章、碎屑和越席光点。头像 RingBadge 在落章时覆盖 `textures/gui/common/skip.png`，缺图用像素方框和斜杠 |
-| 变色与清空 | ColorEffects 和 ColorBloom 负责 400 毫秒牌面扩色、四向徽记和桌沿光带。ColorMotif 绘制四色像素图案。ColorVortex 按附带数绘制 0～3 道风带。关闭装饰仍保留牌背轨迹与扩色。ThinCardModel 按原 UV 揭开指定色，缺图时仍有程序色块及符号。CloverMotion 只控制个人选色盘 |
-| 闪电 | [LightningEffects](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/LightningEffects.java) 调用[雷云与雷柱](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/lightning)。32×16 单位云体由 12～17 个方块拼成，威力 2～8 对应约 2～4 格宽，数字用 5×7 字形。低视角下按本人牌托上沿调整电光、云影与牌角的位置。其余视角落在目标椅前。沿用白色混凝土底材 |
-| 天空 | [StormSky 与 StormDome](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/weather) 在原版天空之后叠加渐变与两圈共 28 组方云，远雾逐渐偏冷。只对当前桌内在座玩家生效。以上均为原创程序几何，沿用项目授权，无需独立贴图。改动需重新构建，无有效牌局时保留原场景 |
-| 普通惩罚 | [PenaltyModel 与绘制组件](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/penalty) 在席前左侧画约 0.22×0.32 格的格纹牌摞、色边、弹力带和金属扣。PenaltyDigits 用朝镜头的 5×7 像素字形，数字与 MAX 独立。DefenseCard 用 15×21 单元弯曲反转和跳过牌面。均为代码原创，沿用项目授权。关闭装饰只省略火星、气浪和残影等细节。移除白底材质覆盖后按 F3 + T 恢复 |
+| 反转与跳过 | [桌面特效目录](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects) 中的 TurnArrows 绘制 金边双箭、交汇星光和定向风带，SkipStamp 绘制黄铜包边木章、印纹、气浪和越席光点。两段各 800 毫秒，换向在 400 毫秒，落章在 320 毫秒。头像 RingBadge 在落章时覆盖 `textures/gui/common/skip.png`，缺图用像素方框和斜杠 |
+| 变色与清空 | ColorEffects 和 ColorBloom 负责 800 毫秒扩色、桌布映色和桌沿光带。ColorMotif 绘制火环、麦穗、水冠和四叶草的像素细节。ColorVortex 按附带数绘制 0～3 道向内风带，清空牌触桌后按本次颜色展开 165 毫秒气浪。关闭装饰仍保留牌背轨迹与扩色。ThinCardModel 按原 UV 揭开指定色，缺图时仍有程序色块及符号。CloverMotion 只控制个人选色盘 |
+| 闪电 | [LightningEffects](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/LightningEffects.java) 调用[雷云与雷柱](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/lightning)。32×16 单位云体由 12～17 个方块拼成，威力 2～8 对应约 2～4 格宽，近桌由 CloudCharge 补云隙、边光和分叉。威力 8 命中时云腹卷出三臂旋涡。StrikeBolt 以 12 段连续白芯、蓝紫渐变外光画雷道，威力 5 起分叉。StrikeModel 在落点画电环、碎光和格纹牌角。满威力多一圈，紧接转盘 +8 时只保留首圈。威力牌用 5×7 字形，随蓄电点亮描边，按镜头角度错开雷道和席前电花。低视角下按本人牌托上沿调整电光、云影与牌角的位置。其余视角落在目标椅前。原版 `minecraft:textures/misc/white.png` 用作底材，云体、威力牌、落点和全部雷芯用 Forge 无方向光材质。最后用原版半透明自发光层统一画主雷与分叉的光晕，避免透明外缘切断雷芯。重建后生效，不修改世界光照 |
+| 天空 | [StormSky 与 StormDome](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/weather) 在原版天空之后叠加三段渐变与两圈共 28 组方云。每组有高低错层的轮廓、云腹和银边，随蓄电收拢，远雾逐渐偏冷。只对当前桌内在座玩家生效。以上均为原创程序几何，沿用项目授权，无需独立贴图。改动需重新构建，无有效牌局时保留原场景 |
+| 普通惩罚 | [PenaltyModel 与绘制组件](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/penalty) 在席前左侧画约 0.22×0.32 格的格纹牌摞、色边、弹力带和金属扣。R5 将常态牌心由桌面上方 0.397 格抬到 0.477 格，给反制按钮留空。俯视传递和反弹时按牌数与金属扣中较高的顶边限制高度。BundlePose 采样错页和收紧动作，BundleStrap 绘制扫光及断带卷曲，PenaltyImpact 负责随高度变淡的投影、+8 起橙红火星及 +12 金色火花。DefenseTrail 沿牌摞轨迹绘制接触圈、回弹扇形气浪和越席双弧。近处残影与本体重叠时淡至不绘制，避免残影写入深度遮挡数字。PenaltyDigits 用朝镜头的 5×7 像素字形，数字与 MAX 独立。DefenseCard 用 15×21 单元弯曲反转和跳过牌面。均为代码原创，沿用项目授权。省略装饰时保留牌面、张数、搭扣及断带动作。移除白底材质覆盖后按 F3 + T 恢复 |
 | 反制标记与旧局护盾 | [RingPenalty](../../../../src/main/java/dev/gameplat/common/client/colorcards/ring/RingPenalty.java) 用 MC 字体画「+N」，按头像大小和字宽避开计时框。ShieldEffects 保留银白清色环与蓝白盾弧，挡闪电不移除普通惩罚 |
 | 报单与终局 | [金色折角和四色纸皇冠](#报单和落冠)随公开事件绘制。平局只收束银白环。[ClientTabletops](../../../../src/main/java/dev/gameplat/common/client/ClientTabletops.java) 只给镜头 6 格内最近的两张有动态效果的桌子保留完整装饰。开局发牌、常驻雷云和落牌余光都参与排序，其余桌仍显示牌面和云体。无世界实体或光源 |
 | 界面 | [UiMotion](../../../../src/main/java/dev/gameplat/common/client/ui/UiMotion.java) 共用 160 毫秒过渡。房间侧栏滑动最多 12 个 GUI 单位，榜单淡入，ManagePanel 向下展开，[SettlementPanel](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/SettlementPanel.java) 在终局进度 72% 时从 95% 放大。无播放帧时预留 80 毫秒接收桌面更新，积压时胜利沿用 3 秒队列上限，平局上限仍为 1.2 秒，返回按钮和 Esc 立即生效。按压只改变按钮绘制，选牌在 180 毫秒内下压、弹起并回稳，取消约 120 毫秒回位 |
+
+GF8-R2 在 [OrchardDecor](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/OrchardDecor.java) 共用柔光、星芒和发光顶点。光带和光环使用固定向上的法线与满亮度，实体牌和木章保留环境受光。几何均为项目原创，沿用项目授权及原版白色混凝土底材，无需光影包。正常时长按上表，过渡不足时由客户端按剩余时间压缩或直接同步。
 
 修改后复跑桌面播放、手牌和输入测试，并以双端抓帧核对实际遮挡。普通飞牌和桌面特效按 1.75 格上界检查，雷云与转盘另按牌桌渲染范围检查。特效不改变世界光照、玩家视角或服务端时钟。
 
@@ -94,11 +98,11 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 同一局的同一次转盘只在浮出时取一次座位视线，盘心始终位于桌心正上方。环顾时不会追随准星。极窄视野或非标准眼高优先避开满牌堆。路过和第三人称采用固定的 0.48 格半径，圆心距桌心方块底部 1.70 格。四色牌桌渲染范围以桌心为中心向四周各延伸 5 格，高 6.5 格，覆盖宽视野下的指针以及各席上空的云团，碰撞和交互边界不变。
 
-[WheelMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelMotion.java) 只读取公开阶段和经过时间。前 300 毫秒留给出牌，随后木框弹起。指针随铆钉轻弹，第二秒逐渐减速，临停时八格淡到相同木色。收到服务端格号后亮格，盘心数字弹出。+0 亮绿四叶草展开，+2 米白数字轻跳，+4 黄字重落并抖出麦穗，+8 红字弹起，盘框受压，`WheelWave` 沿桌面撒出 48 块红金碎光。结果显示 1.5 秒，含最后 150 毫秒收回。第一批飞牌在停针后 850 毫秒内完成。传云和判定时盘面已收起。
+[WheelMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelMotion.java) 只读取公开阶段和经过时间。前 300 毫秒留给出牌，随后木框弹起。指针随铆钉轻弹，第二秒逐渐减速，临停时八格淡到相同木色。`WheelTrim` 负责木纹、黄铜高光、铆钉与指针投影。停针后命中格抬起，双侧辐条约 110 毫秒内向盘心亮起。`WheelPrize` 画 +0 翡翠四叶草和星光、+2 蓝白光弧和纸屑、+4 金色光波与麦穗、+8 红金星芒。+8 还会压下盘框，`WheelWave` 在桌面先后展开两道各 48 段的气浪，飞出 24 颗火星。结果显示 1.5 秒，含最后 150 毫秒收回。第一批飞牌在停针后 850 毫秒内完成。传云和判定时盘面已收起。
 
-[WheelFace](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelFace.java) 使用项目自绘几何与 5×7 数字字形，沿用项目授权。仅在运行时取用原版白色混凝土底材，无独立盘面 PNG。[转盘牌](table.md#转盘牌与旧版护盾)缺图时动画仍可显示。调整图形或节奏后重新构建，运行 `WheelPlacementTest`、`WheelMotionTest` 和 `WheelRendererTest`，再从座位和路人视角检查飞牌与指针遮挡。
+[WheelFace](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelFace.java) 使用项目自绘几何与 5×7 数字字形，沿用项目授权。仅在运行时取用原版 `minecraft:textures/misc/white.png` 底材，无独立盘面 PNG。[转盘牌](table.md#转盘牌与旧版护盾)缺图时动画仍可显示。调整图形或节奏后重新构建，运行 `WheelPlacementTest`、`WheelMotionTest`、`WheelRendererTest` 和 `WheelPrizeTest`，再从座位和路人视角检查飞牌与指针遮挡。
 
-[原版离屏六帧](../../../assets/color_cards/wheel-preview.png)依次展示转动、减速及四档落点，由绘制顶点采样，不含世界光照或镜头遮挡。
+[原版离屏六帧](../../../assets/color_cards/wheel-preview.png)是 GF8-R4 精修前的历史参考，依次展示转动、减速及四档落点，由绘制顶点采样，不含世界光照或镜头遮挡。
 
 [WheelSounds](../../../../src/main/java/dev/gameplat/common/client/colorcards/audio/WheelSounds.java) 和指针共用铆钉计数。三圈有 24 次过格，低帧率时合并经过的格子，不追补。停针后分别播放双响、木扣、厚木敲和低沉撞击。换声可按上表覆盖单个 OGG，旧局护盾继续使用独立的 `shield`。
 

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.PenaltyEffect;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.PenaltyMotion;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.PenaltyPhase;
 import dev.gameplat.common.client.colorcards.tabletop.style.PenaltyStyle;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import net.minecraft.world.phys.Vec3;
@@ -30,7 +31,7 @@ public final class PenaltyModel {
     public void steady(TabletopLayout layout, int chair, PenaltyStyle style, CardColor color, boolean paused,
                        float opacity, long now) {
         var state = BundlePose.steady(layout, chair, style.hover(now, paused), opacity);
-        bundle(state, style, color);
+        bundle(layout, state, style, color);
     }
 
     public void draw(TabletopLayout layout, PenaltyEffect effect) {
@@ -40,12 +41,13 @@ public final class PenaltyModel {
             DefenseCard.draw(mesh, layout, effect, state);
         }
         if (decorate) accents(layout, effect, state, style);
-        bundle(state, style, effect.shownColor());
+        bundle(layout, state, style, effect.shownColor());
     }
 
-    private void bundle(BundlePose state, PenaltyStyle style, CardColor color) {
+    private void bundle(TabletopLayout layout, BundlePose state, PenaltyStyle style, CardColor color) {
         if (state.size() < .02f || state.alpha() <= .02f) return;
         var visible = mesh.fade(state.alpha());
+        if (decorate) PenaltyImpact.shadow(visible, state, style, layout.discard().anchor().base().y);
         CardBundle.draw(visible, state, style, color, decorate);
         PenaltyDigits.draw(visible, camera, state, style, color, false);
     }
@@ -54,40 +56,35 @@ public final class PenaltyModel {
         float t = effect.progress();
         var at = seat(layout, effect.sourceChair());
         switch (effect.motion()) {
-            case STACK -> sparks(at, clamp((t - IMPACT) / .38f), style.capped() ? 12 : 6);
+            case STACK -> PenaltyImpact.collision(mesh, at, clamp((t - IMPACT) / .43f), style);
+            case PRESS -> DefenseTrail.draw(mesh, layout, effect, state, camera);
             case REFLECT -> {
-                sparks(at, clamp(t / .41f), effect.showpiece() ? 14 : 6);
+                DefenseTrail.draw(mesh, layout, effect, state, camera);
+                PenaltyImpact.sparks(mesh, at, clamp(t / .41f), effect.showpiece() ? 14 : 6, HONEY);
                 if (effect.showpiece()) {
                     // 只给第一次高倍率反弹加数字残影，延迟沿同一轨迹反采样，不另设时钟。
                     for (int i = 3; i > 0; i--) {
                         float age = t - i * .064f;
                         if (age <= 0) continue;
                         var ghost = sample(layout, effect, age);
-                        var faded = mesh.fade((.60 - i * .12) * pulse(t));
+                        var faded = mesh.fade((.60 - i * .12) * pulse(t)
+                                * DefenseTrail.echoVisibility(camera, state.center(), ghost.center()));
                         PenaltyDigits.draw(faded, camera, ghost, style, effect.shownColor(), true);
                     }
                     wave(layout, effect.sourceChair(), t, false);
                 }
             }
             case SNAP -> {
-                sparks(at, state.split(), effect.showpiece() ? 20 : 8);
+                // 防御末手获胜仅松开旧束带，冲击留给胜利演出。
+                if (effect.phase() == PenaltyPhase.RELEASE) return;
+                PenaltyImpact.snap(mesh, at, state.split(), effect.showpiece());
                 if (effect.showpiece()) wave(layout, effect.sourceChair(), state.split(), true);
             }
-            case PASS -> sparks(at.add(0, -.10, 0), clamp((t - IMPACT) / .36f), 5);
+            case PASS -> {
+                DefenseTrail.draw(mesh, layout, effect, state, camera);
+                PenaltyImpact.sparks(mesh, at.add(0, -.10, 0), clamp((t - IMPACT) / .36f), 5, HONEY);
+            }
             default -> { }
-        }
-    }
-
-    private void sparks(Vec3 center, float t, int count) {
-        if (t <= 0 || t >= 1) return;
-        double radius = .10 + .31 * (1 - (1 - t) * (1 - t));
-        var faded = mesh.fade(1 - t * t);
-        for (int i = 0; i < count; i++) {
-            double a = i * Math.PI * 2 / count;
-            double h = center.y + .15 * pulse(t) * Math.sin(5.7 * i);
-            double x = center.x + radius * Math.cos(a), z = center.z + radius * Math.sin(a);
-            double d = .032 * pulse(t) * (i % 2 == 0 ? 1 : .62);
-            faded.box(x, h, z, d, d * 1.6, d, CREAM, i % 3 == 0 ? 0xFC6322 : HONEY);
         }
     }
 
@@ -105,7 +102,7 @@ public final class PenaltyModel {
                 double h = .068 + .076 * pulse(t) * (1 - u);
                 var a0 = edgePoint(center, a, r, h);
                 var a1 = edgePoint(center, a + sign * .068, r, h);
-                var fade = mesh.fade(pulse(t) * (1 - u));
+                var fade = mesh.facingCamera().fade(pulse(t) * (1 - u));
                 fade.quad(a0, a1, a1.add(0, .061, 0), a0.add(0, .061, 0), CREAM);
                 fade.quad(a0, a1, a1.add(0, -.018, 0), a0.add(0, -.018, 0), HONEY);
             }

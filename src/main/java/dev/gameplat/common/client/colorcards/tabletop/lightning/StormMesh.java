@@ -30,6 +30,9 @@ final class StormMesh {
         return new Vec3(v.x, v.y, v.z);
     }
 
+    Vec3 right() { return right; }
+    Vec3 near() { return near; }
+
     void block(Vec3 base, double w, double h, double d, int rgb, double alpha) {
         // 固定明暗面与高亮云沿，夜晚保留紫黑层次。底面最暗，顶面最亮。
         var a = base.add(-w / 2, 0, -d / 2);
@@ -62,16 +65,50 @@ final class StormMesh {
 
     void arc(Vec3 a, Vec3 b, double width, double tip, int rgb, double alpha) {
         if (width < .001 || alpha < .005) return;
+        var side = normal(a, b);
+        var arc = new Arc(a, b, side.scale(width), side.scale(tip), rgb, alpha);
+        arc.core(this);
+        arc.halo(this);
+    }
+
+    Vec3 normal(Vec3 a, Vec3 b) {
         var side = b.subtract(a).cross(near).normalize();
-        if (side.lengthSqr() < .01) side = right;
-        var edge = side.scale(width);
-        var end = side.scale(tip);
-        face(a.add(edge), a.subtract(edge), b.subtract(end), b.add(end), 0x906AFF, alpha * .42);
-        var offset = near.scale(.002);
-        edge = edge.scale(.43);
-        end = end.scale(.43);
-        face(a.add(edge).add(offset), a.subtract(edge).add(offset),
-                b.subtract(end).add(offset), b.add(end).add(offset), rgb, alpha);
+        return side.lengthSqr() < .01 ? right : side;
+    }
+
+    // 分叉与主雷交会时共用同一组端点，先绘制所有亮芯，再统一叠加光晕。
+    record Arc(Vec3 a, Vec3 b, Vec3 base, Vec3 end, int rgb, double alpha) {
+        void core(StormMesh mesh) {
+            var u = base.scale(.31);
+            var v = end.scale(.31);
+            mesh.face(a.add(u), a.subtract(u), b.subtract(v), b.add(v), rgb, alpha);
+        }
+
+        void halo(StormMesh mesh) {
+            for (int sign = -1; sign <= 1; sign += 2) {
+                var x = a.add(base.scale(sign * .58));
+                var y = b.add(end.scale(sign * .58));
+                mesh.gradient(a.add(base.scale(sign * .31)), b.add(end.scale(sign * .31)), y, x,
+                        0xB8EEFF, 0x8078FF, alpha * .94, alpha * .78);
+                mesh.gradient(x, y, b.add(end.scale(sign)), a.add(base.scale(sign)),
+                        0x8078FF, 0x803FFF, alpha * .78, 0);
+            }
+        }
+    }
+
+    /** AB 是亮边，CD 是外缘，由顶点插值产生连续的颜色与透明度变化。 */
+    void gradient(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int inner, int outer, double innerAlpha, double outerAlpha) {
+        if (Math.max(innerAlpha, outerAlpha) < .005) return;
+        int start = argb(inner, innerAlpha);
+        int end = argb(outer, outerAlpha);
+        vertex(a, start, LightTexture.FULL_BRIGHT);
+        vertex(b, start, LightTexture.FULL_BRIGHT);
+        vertex(c, end, LightTexture.FULL_BRIGHT);
+        vertex(d, end, LightTexture.FULL_BRIGHT);
+    }
+
+    private static int argb(int rgb, double alpha) {
+        return ((int) (255 * Math.max(0, Math.min(1, alpha))) << 24) | rgb;
     }
 
     void shadow(Vec3 a, Vec3 b, Vec3 c, Vec3 d, double alpha) {
@@ -84,7 +121,7 @@ final class StormMesh {
 
     private void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int rgb, double alpha, int uv) {
         if (alpha < .005) return;
-        int argb = ((int) (255 * Math.min(1, alpha)) << 24) | rgb;
+        int argb = argb(rgb, alpha);
         vertex(a, argb, uv);
         vertex(b, argb, uv);
         vertex(c, argb, uv);

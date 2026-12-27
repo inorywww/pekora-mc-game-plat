@@ -7,7 +7,6 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.SceneSampler;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.TurnPacing;
-import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
@@ -117,8 +116,7 @@ public final class TabletopPlayback {
     private boolean continuous;
     private OpeningDeal opening;
     private long lastTouch = -1;
-    private int lastCount;
-    private boolean lastHeavy;
+    private PileImpact lastImpact = PileImpact.NONE;
     private ActiveBanner banner;
     private ActiveAnnounce announce;
 
@@ -229,22 +227,30 @@ public final class TabletopPlayback {
         expire(now);
         actions = cancelDeclinedBonuses(actions);
         var batch = new PlaybackFrame.Batch(before, view, actions, prior);
-        long start = queue.isEmpty() ? wheel.start(now) : queue.getLast().end();
         var span = PlaybackTiming.measure(actions);
         int natural = span.total();
         if (natural == 0) return;
+        // 报单和奖励的文字有独立寿命。若只剩这一个提示，下一手可以立即起飞。
+        if (queue.size() == 1 && queue.getFirst().start() <= now) {
+            var tail = queue.getFirst();
+            var event = tail.batch().actions().get(tail.action()).events().get(tail.event());
+            if (event instanceof PublicAction.AnnouncedOne || event instanceof CardEffect.BonusGranted) {
+                advanceBanner(queue.removeFirst());
+            }
+        }
+        long start = queue.isEmpty() ? wheel.start(now) : queue.getLast().end();
         int transition = view.turn().map(PublicTurn::transitionMillis).orElse(0);
         long available = (transition > 0 ? transition : TurnPacing.MAX) - (start - now);
         // 本次过渡包含动画，旧积压会挤掉新提示时，优先从上一份快照播放新批次。
         boolean victory = span.ending() > 0;
-        if (!queue.isEmpty() && (transition > 0 && natural > available * 2 || victory && natural > available)) {
+        if (!queue.isEmpty() && (transition > 0 && span.minimum() > available || victory && natural > available)) {
             clearQueue();
             start = now;
             available = transition > 0 ? transition : TurnPacing.MAX;
         }
         boolean hasPenalty = PlaybackTiming.hasPenalty(actions);
         boolean timedEffect = victory || wheelPhase || (transition > 0 && PlaybackTiming.directLightningHit(actions));
-        if (!timedEffect && (natural > available * 2 || (natural > available && transition == 0 && !hasPenalty))) {
+        if (!timedEffect && (span.minimum() > available || (natural > available && transition == 0 && !hasPenalty))) {
             clearQueue();
             return;
         }
@@ -350,8 +356,13 @@ public final class TabletopPlayback {
                     0, 1, true);
         }
         var active = sample(now).map(PileImpact::sample).orElse(PileImpact.NONE);
-        if (active != PileImpact.NONE || lastTouch < 0 || now >= lastTouch + PileImpact.LIFE) return active;
-        return PileImpact.at((int) (now - lastTouch), lastCount - 1, lastCount, lastHeavy);
+        if (active != PileImpact.NONE) {
+            // 末张触桌后的余波跨越动画边界。压缩播放也沿用实际触桌时间，避免切段时光圈回缩。
+            long touch = queue.getFirst().touchTime();
+            return now < touch ? active : active.atAge((int) (now - touch));
+        }
+        if (lastTouch < 0 || now >= lastTouch + PileImpact.LIFE) return PileImpact.NONE;
+        return lastImpact.atAge((int) (now - lastTouch));
     }
 
     public Optional<OpeningBeat> openingBeat(long now) {
@@ -374,8 +385,8 @@ public final class TabletopPlayback {
             var events = done.batch().actions().get(done.action()).events();
             if (events.get(done.event()) instanceof PublicAction.Played play) {
                 lastTouch = done.touchTime();
-                lastCount = events.get(done.event() + done.count() - 1) instanceof PublicAction.Cleared ? 1 : done.count();
-                lastHeavy = play.kind() != CardKind.NUMBER;
+                var tail = events.get(done.event() + done.count() - 1);
+                lastImpact = PileImpact.contact(0, done.count() - 1, done.count(), play, tail);
             }
             advanceBanner(done);
         }

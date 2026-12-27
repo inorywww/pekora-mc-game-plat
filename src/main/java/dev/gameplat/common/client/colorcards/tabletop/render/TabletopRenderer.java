@@ -20,6 +20,7 @@ import dev.gameplat.common.client.colorcards.tabletop.wheel.WheelRenderer;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -32,8 +33,10 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
     private final PileRenderer cards;
     private final NoticeRenderer notices;
     private final WheelRenderer wheels = new WheelRenderer();
+    private final LightningEffects lightning;
 
-    public TabletopRenderer(BlockEntityRendererProvider.Context context) {
+    public TabletopRenderer(BlockEntityRendererProvider.Context context, LightningEffects lightning) {
+        this.lightning = lightning;
         var font = context.getFont();
         cards = new PileRenderer(font);
         notices = new NoticeRenderer(font);
@@ -63,8 +66,9 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         var latestOpt = ClientTabletops.at(level.dimension().location(), table.getBlockPos());
         // 保持透明绘制顺序：静态牌堆、手牌背、特效、短提示，最后覆盖飞牌。
         cards.drawPiles(layout, scene, impact, pose, buffers, light, overlay);
-        // 末手的冲击由四色纸带接管，保留顶牌下压，避免再叠一次日常落牌碎光。
-        if (decorate && scene.roundEndEffect().isEmpty() && scene.flights().stream().noneMatch(f -> f.winning())) {
+        // 末手省略日常碎光。清空收风仍在触桌时出同色气浪，进入终局后交给纸带。
+        if (decorate && scene.roundEndEffect().isEmpty() && (impact.clearColor() != CardColor.NONE
+                || scene.flights().stream().noneMatch(f -> f.winning()))) {
             FlightEffects.impact(layout, scene.piles().discardSize(), impact, pose, buffers, light, overlay);
         }
         boolean paused = latestOpt.map(v -> v.phase() == ColorCardsTabletop.Phase.PAUSED).orElse(false);
@@ -93,7 +97,7 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         }
         var wheel = ClientTabletops.wheelAt(level.dimension().location(), table.getBlockPos(), nowMillis);
         boolean showLabels = wheel.filter(WheelMotion::replacesLabels).isEmpty();
-        LightningEffects.draw(center, layout, scene, paused, showLabels, decorate, nowMillis, pose, buffers, light, overlay);
+        lightning.draw(center, layout, scene, paused, showLabels, decorate, nowMillis, pose, buffers, light, overlay);
         scene.colorSpread().ifPresent(spread -> ColorEffects.drawColorSpread(
                 layout, scene.piles().discardSize(), spread, decorate, pose, buffers, light, overlay));
         scene.shieldEffect().ifPresent(shield -> ShieldEffects.drawShieldEffect(layout, shield, pose, buffers, light, overlay));

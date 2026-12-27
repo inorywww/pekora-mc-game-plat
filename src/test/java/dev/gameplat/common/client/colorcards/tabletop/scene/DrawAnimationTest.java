@@ -110,17 +110,21 @@ public class DrawAnimationTest {
         var playback = start(view(7, 2, 5), view(13, 0, 1), new PenaltyAccepted(SEAT, 8),
                 new Drew(SEAT, 2), new Recycled(4), new Drew(SEAT, 4));
         var expected = new TabletopScene.DrawNotice(3, 6);
-        assertEquals(expected, playback.scene(400).drawNotice().orElseThrow());
-        var shuffle = playback.scene(800);
+        var beforeDraw = playback.scene(599);
+        assertTrue(beforeDraw.drawNotice().isEmpty());
+        assertTrue(beforeDraw.flights().isEmpty());
+        assertEquals(2, beforeDraw.piles().stockSize());
+        assertEquals(expected, playback.scene(600).drawNotice().orElseThrow());
+        var shuffle = playback.scene(1000);
         assertTrue(shuffle.flights().isEmpty());
         assertEquals(0, shuffle.piles().stockSize());
         assertEquals(9, shuffle.hands().get(0).count());
-        var second = playback.scene(1200);
+        var second = playback.scene(1400);
         assertEquals(expected, second.drawNotice().orElseThrow());
         assertEquals(3, second.piles().stockSize());
         assertEquals(1, second.piles().discardSize());
-        assertEquals(13, playback.scene(1600).hands().get(0).count());
-        assertTrue(playback.scene(1600).drawNotice().isEmpty());
+        assertEquals(13, playback.scene(1800).hands().get(0).count());
+        assertTrue(playback.scene(1800).drawNotice().isEmpty());
 
         var bolt = start(view(7, 3, 1), view(10, 0, 2), new LightningEffect.Accepted(SEAT, 2),
                 new Drew(SEAT, 2), new Drew(SEAT, 1));
@@ -132,8 +136,9 @@ public class DrawAnimationTest {
     public void shortfallShowsActualOneAndEmptyPenaltyDoesNotClaimRecycledBolt() {
         var shortfall = start(view(7, 1, 1), view(8, 0, 1),
                 new PenaltyAccepted(SEAT, 12), new Drew(SEAT, 1));
-        assertEquals(1, shortfall.scene(410).drawNotice().orElseThrow().count());
-        assertTrue(shortfall.scene(650).flights().isEmpty());
+        assertEquals(1, shortfall.scene(600).drawNotice().orElseThrow().count());
+        assertEquals(1, shortfall.scene(849).flights().size());
+        assertTrue(shortfall.scene(850).flights().isEmpty());
 
         var empty = start(view(7, 0, 1), view(8, 0, 1), new LightningEffect.Accepted(SEAT, 5),
                 new Recycled(1), new Drew(SEAT, 1));
@@ -145,7 +150,7 @@ public class DrawAnimationTest {
         assertTrue(automatic.drawNotice().isEmpty());
         // 闪电本身刚被回收时的普通摸牌不应在个人手牌里二次等待。
         assertEquals(List.of(Long.MIN_VALUE), empty.landings().forSeat(SEAT, 8, 1));
-        assertEquals(List.of(650L), shortfall.landings().forSeat(SEAT, 8, 1));
+        assertEquals(List.of(850L), shortfall.landings().forSeat(SEAT, 8, 1));
         assertEquals(1, automatic.piles().discardSize());
     }
 
@@ -183,12 +188,12 @@ public class DrawAnimationTest {
     public void lowFrameRateAndInterruptDoNotLeaveGhosts() {
         var after = view(19, 95, 1);
         var playback = start(view(7, 107, 1), after, new PenaltyAccepted(SEAT, 12), new Drew(SEAT, 12));
-        var last = playback.scene(1199);
+        var last = playback.scene(1399);
         assertEquals(18, last.hands().get(0).count());
         assertEquals(1, last.flights().size());
-        assertEquals(last, playback.scene(1199));
+        assertEquals(last, playback.scene(1399));
         playback.interrupt();
-        assertEquals(new TabletopScene(after.piles(), after.hands(), List.of()), playback.scene(1199));
+        assertEquals(new TabletopScene(after.piles(), after.hands(), List.of()), playback.scene(1399));
     }
 
     private static TabletopPlayback start(ColorCardsTabletop before, ColorCardsTabletop after, Event... events) {

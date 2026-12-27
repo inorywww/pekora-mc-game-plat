@@ -175,6 +175,16 @@ public final class PenaltyClient {
             var board = view.table().orElseThrow();
             check(me.decision().isPresent() == (me.seat() == turn.seat())
                     && board.timer().durationMillis() == (example.snap() ? 30000 : 15000), "private turn");
+            // 在接收席最终快照上检查整组合法操作，不能因缺少「接受」而跳过验证。
+            if (me.seat() == target && (example == PenaltyCase.EIGHT || example == PenaltyCase.TEN)) {
+                var decision = me.decision().orElseThrow();
+                var playable = decision.playable().stream().map(card -> card.kind()).toList();
+                check(decision.actions().contains(Action.ACCEPT_PENALTY) && !decision.automatic()
+                        && playable.containsAll(List.of(CardKind.DRAW_TWO, CardKind.REVERSE, CardKind.SKIP))
+                        && playable.contains(CardKind.WILD_DRAW_FOUR) == (example == PenaltyCase.EIGHT)
+                        && playable.size() == (example == PenaltyCase.EIGHT ? 4 : 3), "wrong stack or defense options");
+                LOG.info("[GF5] OPTIONS {} accept=true playable={}", example, playable);
+            }
             check(table.hands().stream().anyMatch(h -> h.seat() == me.seat() && h.count() == me.hand().size()),
                     "private hand");
         }

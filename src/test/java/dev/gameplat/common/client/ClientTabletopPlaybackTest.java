@@ -181,15 +181,15 @@ public class ClientTabletopPlaybackTest {
         var latest = view(1, 8, Phase.PLAYING);
         var penalty = new PublicAction(List.of(new CardEffect.PenaltyAccepted(10, 2), new Drew(10, 2)));
         send(1, A, before);
-        // 8 段共 6400 ms，超出两倍速上限。丢弃动画后下一批可以正常播放。
-        send(2, A, latest, penalty, penalty, penalty, penalty, penalty, penalty, penalty, penalty);
+        // 7 段共 7000 ms，超出两倍速上限。丢弃动画后下一批可以正常播放。
+        send(2, A, latest, penalty, penalty, penalty, penalty, penalty, penalty, penalty);
         assertTrue(ClientTabletops.playbackAt(WORLD, A, 0).isEmpty());
         assertSame(latest, ClientTabletops.at(WORLD, A).orElseThrow());
-        // 7 段罚摸和一次 400 ms 摸牌合计 6000 ms，恰好压到 3000 ms。
-        var drawTwo = new PublicAction(List.of(new Drew(10, 2)));
-        send(3, A, latest, penalty, penalty, penalty, penalty, penalty, penalty, penalty, drawTwo);
+        // 6 次断带各 600 ms，摸牌各 400 ms，合计 6000 ms，恰好压到 3000 ms。
+        send(3, A, latest, penalty, penalty, penalty, penalty, penalty, penalty);
         var last = ClientTabletops.playbackAt(WORLD, A, 2999).orElseThrow();
-        assertEquals(7, last.actionIndex());
+        assertEquals(5, last.actionIndex());
+        assertEquals(1, last.eventIndex());
         assertEquals(398, last.elapsedMillis());
         assertEquals(400, last.durationMillis());
         assertTrue(ClientTabletops.playbackAt(WORLD, A, 3000).isEmpty());

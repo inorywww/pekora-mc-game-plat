@@ -11,21 +11,33 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.function.Function;
 
 /** 只投影当前公开事件，附近玩家看到相同的云、云影与雷柱。 */
 public final class LightningEffects {
-    private LightningEffects() {}
+    private final RenderType layer;
+    private final RenderType haloLayer;
 
-    public static void draw(BlockPos table, TabletopLayout layout, TabletopScene scene, boolean paused, boolean showLabel,
-                            boolean decorate, long nowMillis, PoseStack pose, MultiBufferSource buffers,
-                            int light, int overlay) {
+    public LightningEffects(Function<ResourceLocation, RenderType> unlit) {
+        // 云团各面的颜色由模型控制，避免方向光再次压暗雷芯、外光和威力字样。
+        var white = ResourceLocation.tryParse("minecraft:textures/misc/white.png");
+        layer = unlit.apply(white);
+        // 仅光晕不写深度。主雷与分叉的亮芯均需挡住稍后绘制的原版远云。
+        haloLayer = RenderType.entityTranslucentEmissive(white, false);
+    }
+
+    public void draw(BlockPos table, TabletopLayout layout, TabletopScene scene, boolean paused, boolean showLabel,
+                     boolean decorate, long nowMillis, PoseStack pose, MultiBufferSource buffers,
+                     int light, int overlay) {
         if (scene.lightning().isEmpty() && scene.lightningStrike().isEmpty()) return;
         var camera = Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation();
-        var out = buffers.getBuffer(RenderType.entityTranslucent(EffectGeometry.WHITE));
+        var out = buffers.getBuffer(layer);
         LightningModel.draw(layout, scene.lightning().orElse(null), scene.lightningCheck().orElse(null),
                 scene.lightningStrike().orElse(null), trayLift(table, layout, scene), paused, showLabel, decorate, nowMillis,
-                pose.last(), out, camera, light, overlay);
+                pose.last(), out, () -> buffers.getBuffer(haloLayer), camera, light, overlay);
     }
 
     // 只有受击者自己的第一人称需要避让手牌。未遮挡、环顾、第三人称与其他席仍看到真实桌沿。

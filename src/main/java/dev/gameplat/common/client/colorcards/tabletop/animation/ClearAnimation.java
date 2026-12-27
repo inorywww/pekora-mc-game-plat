@@ -13,7 +13,7 @@ import java.util.List;
  * 清空牌本身延迟起飞并在最后翻面盖顶。
  */
 public final class ClearAnimation {
-    static final int BACK_FLIGHT_MS = 220;
+    static final int BACK_FLIGHT_MS = TurnPacing.FULL_EFFECT / 2;
     static final int CLEAR_FLIGHT_MS = TurnPacing.PLAY;
 
     private ClearAnimation() {}
@@ -53,6 +53,15 @@ public final class ClearAnimation {
         return sweepLead(totalRemoved) + CLEAR_FLIGHT_MS;
     }
 
+    // 小风卷逐张收。大牌组分成至多四波，波内稍微错开，末张在清空牌触桌前抵达。
+    static int launchDelay(int index, int extra) {
+        if (extra <= 1) return 0;
+        int span = duration(extra + 1) - BACK_FLIGHT_MS - TurnPacing.INTERVAL;
+        int waves = Math.min(4, extra);
+        int wave = index * waves / extra;
+        return Math.round(span * (.75f * wave / (waves - 1) + .25f * index / (extra - 1)));
+    }
+
     public record Transfer(int launched, int backsLanded, boolean clearLanded) {}
 
     public static Transfer sample(Hand beforeHand, int discardBefore, Played clearCard, Cleared cleared,
@@ -67,8 +76,7 @@ public final class ClearAnimation {
         int launched = 0;
         int backsLanded = 0;
         for (int i = 0; i < extra; i++) {
-            int delay = extra == 1 ? 0 : Math.round(i * (lead - 40) / (float) (extra - 1));
-            int age = elapsed - delay;
+            int age = elapsed - launchDelay(i, extra);
             if (age < 0) continue;
             launched++;
             if (age >= BACK_FLIGHT_MS) {

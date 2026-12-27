@@ -48,7 +48,7 @@ public final class TurnRing {
         for (int i = 0; i < layout.slots().size(); i++) {
             var slot = layout.slots().get(i);
             var entry = seats.clockwise().get(i);
-            RingPortrait.from(entry).draw(g, font, layout, slot);
+            RingPortrait.from(entry).draw(g, font, snapshot.center(), layout, slot);
             if (stamped == entry.seat()) RingBadge.stamp(g, slot, layout.faceSize());
             if (progress.isPresent() && progress.get().seat() == slot.seat()) {
                 var timer = progress.get().forViewer(snapshot);

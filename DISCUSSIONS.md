@@ -4,7 +4,8 @@
 
 ## 各游戏讨论
 
-- [x] [四色牌 GF8 试玩调整](docs/games/color_cards/decisions.md#gf8-试玩调整)六项及[其他功能牌特效](docs/games/color_cards/decisions.md#其他功能牌特效)四组设计均已确认。以 B 的精致程度为基准，少数关键事件使用 C 档。[六组计划](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划)尚未开工，人工验收只在最后一组进行。
+- [x] [四色牌 GF8-R7](docs/games/color_cards/decisions.md#gf8-r7-结算名变色与雷暴) 结算女仆原名、四种独立变色动作与声音、持续雷暴、风暴之眼和满威力落雷已确认。采用贴图、模型、局部着色器与离线素材混合制作，保留标准渲染回退。[三组计划](docs/games/color_cards/plans/game-feel.md#gf8-r7-三组计划)未开发。
+- [x] [四色牌 GF8 试玩调整](docs/games/color_cards/decisions.md#gf8-试玩调整)六项及[其他功能牌特效](docs/games/color_cards/decisions.md#其他功能牌特效)四组设计均已确认。以 B 的精致程度为基准，少数关键事件使用 C 档。[六组计划](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划)中 R1～R5 已通过自验与审查，R6 已试玩，三项反馈转入 R7。
 - [x] 游玩反馈优化方向。以 B（街机卡通风）为主，少数关键事件达到 C（更夸张的演出）。先优化四色牌，斗地主的具体表现留待后续。
 - [x] [四色牌 F-A 基础操作手感](docs/games/color_cards/decisions.md#f-a-基础操作手感) · 悬停、选中与取消、非法选择、蓄力甩牌、操作按钮共 5/5 项设计已确认。[GF2](docs/games/color_cards/plans/game-feel.md#gf2-手牌操作与声音基础)接入操作反馈与服务端确认，GF3 已接入飞行落桌。
 - [x] [四色牌 F-B 卡牌物理表现](docs/games/color_cards/decisions.md#f-b-卡牌物理表现) · 6/6 项设计已确认，[GF3](docs/games/color_cards/plans/game-feel.md#gf3-卡牌运动与发牌) 接入卡牌运动及 F-G.3 动作音。后续逐项注明[音效的听众](docs/games/color_cards/decisions.md#音效的听众)。

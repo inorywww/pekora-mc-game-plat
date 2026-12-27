@@ -18,6 +18,7 @@ import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 import java.util.UUID;
@@ -100,11 +101,11 @@ final class SettlementPanel {
             outcomeWidth = Math.max(outcomeWidth, font.width(outcome(row)));
         }
         for (int i = 0; i < rows.size(); i++) {
-            drawRow(g, box, rows.get(i), box.rowTop(i), remainingWidth, outcomeWidth, elapsed);
+            drawRow(g, box, snapshot.center(), rows.get(i), box.rowTop(i), remainingWidth, outcomeWidth, elapsed);
         }
     }
 
-    private void drawRow(GuiGraphics g, SettlementBox box, SettlementRow row, int top,
+    private void drawRow(GuiGraphics g, SettlementBox box, BlockPos center, SettlementRow row, int top,
                          int remainingWidth, int outcomeWidth, long elapsed) {
         int middle = top + box.rowHeight() / 2;
         int bottom = top + box.rowHeight() - 1;
@@ -121,7 +122,7 @@ final class SettlementPanel {
         } else {
             int y = middle - size / 2 - (winner ? winnerJump(elapsed) : 0);
             if (row.maid()) {
-                MaidPortrait.draw(g, font, box.portraitX(), y, size);
+                MaidPortrait.draw(g, font, center, row.result().player(), box.portraitX(), y, size);
                 name = MaidPortrait.label(name);
             } else if (ComputerPortrait.draw(g, name, box.portraitX(), y, size)) {
                 name = ComputerPortrait.settlementLabel(name);

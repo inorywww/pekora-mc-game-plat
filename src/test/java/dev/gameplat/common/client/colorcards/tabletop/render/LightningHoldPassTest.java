@@ -115,7 +115,7 @@ public class LightningHoldPassTest {
         assertEquals(1, waitingColor.lightning().orElseThrow().chair());
         assertEquals(3, waitingColor.lightning().orElseThrow().power());
 
-        // 3) B 确认选色绿色：先完成 400ms 扩色（雷云仍停在 B），再沿最新逆时针方向以威力 3 传回施放者 A。
+        // 3) B 确认绿色后先完成 800ms 扩色，雷云仍停在 B，随后按新方向传回 A。
         var sBackToA = twoSeats(20, false, 0, 2, GREEN, WILD, -1, false,
                 Optional.of(new PublicTurn.Bolt(4, GREEN, false)));
         playback.receive(sBackToA, List.of(new PublicAction(List.of(
@@ -123,15 +123,19 @@ public class LightningHoldPassTest {
                 new Passed(30, 20, false, 3),
                 new Checked(20, GREEN, YELLOW, 4)))), 1_700);
 
-        var duringSpread = playback.scene(1_900);
-        assertTrue(duringSpread.colorSpread().isPresent());
+        var duringSpread = playback.scene(2_100);
+        assertEquals(.5f, duringSpread.colorSpread().orElseThrow().progress(), 1e-4f);
         assertEquals(LightningPhase.HELD, duringSpread.lightning().orElseThrow().phase());
         assertEquals(1, duringSpread.lightning().orElseThrow().chair());
         assertEquals(3, duringSpread.lightning().orElseThrow().power());
 
-        var passingBack = playback.scene(2_300);
+        assertEquals(LightningPhase.HELD, playback.scene(2_499).lightning().orElseThrow().phase());
+        assertTrue(playback.scene(2_500).colorSpread().isEmpty());
+        assertEquals(LightningPhase.PASSING, playback.scene(2_500).lightning().orElseThrow().phase());
+        var passingBack = playback.scene(2_700);
         var backState = passingBack.lightning().orElseThrow();
         assertEquals(LightningPhase.PASSING, backState.phase());
+        assertEquals(.5f, backState.progress(), 1e-4f);
         assertFalse(backState.summoned());
         assertEquals(GREEN, passingBack.piles().faceColor());
         assertEquals(NONE, waitingColor.piles().faceColor());
@@ -141,7 +145,7 @@ public class LightningHoldPassTest {
         assertFalse("按最新逆时针方向传回施放者", backState.clockwise());
         assertEquals(3, backState.power());
 
-        var heldByCaster = playback.scene(3_100);
+        var heldByCaster = playback.scene(3_400);
         assertEquals(LightningPhase.HELD, heldByCaster.lightning().orElseThrow().phase());
         assertEquals(0, heldByCaster.lightning().orElseThrow().chair());
         assertEquals(4, heldByCaster.lightning().orElseThrow().power());
@@ -164,13 +168,13 @@ public class LightningHoldPassTest {
                 new Passed(40, 30, false, 4),
                 new Checked(30, RED, RED, 4)))), 0);
 
-        // 0..300(Played) / 300..800(Reversed) / 800..1200(PenaltySent) 期间雷云留在 C 席。
+        // 0..300(Played) / 300..900(Reversed) / 900..1500(PenaltySent) 期间雷云留在 C 席。
         assertEquals(2, playback.scene(150).lightning().orElseThrow().chair());
         assertEquals(2, playback.scene(550).lightning().orElseThrow().chair());
         assertEquals(2, playback.scene(1_000).lightning().orElseThrow().chair());
 
-        // 1200..1600ms：沿反转后的逆时针方向由 C 传向 B。
-        var passBack = playback.scene(1_400).lightning().orElseThrow();
+        // 1500..1900ms：沿反转后的逆时针方向由 C 传向 B。
+        var passBack = playback.scene(1_700).lightning().orElseThrow();
         assertEquals(LightningPhase.PASSING, passBack.phase());
         assertEquals(2, passBack.chair());
         assertEquals(1, passBack.targetChair());
@@ -184,14 +188,15 @@ public class LightningHoldPassTest {
         var sAfterSkip = threeSeats(20, true, 0, 3, RED, SKIP, -1,
                 Optional.of(new PublicTurn.Bolt(4, RED, true)));
 
-        skipPlayback.receive(sBeforeSkip, List.of(), 0);
-        skipPlayback.receive(sAfterSkip, List.of(new PublicAction(List.of(
+        var actions = List.of(new PublicAction(List.of(
                 new Played(30, RED, SKIP, -1),
                 new Passed(30, 40, true, 3),
                 new Checked(40, RED, GREEN, 4),
                 new Skipped(30, 40),
                 new Passed(40, 20, true, 4),
-                new Checked(20, RED, RED, 4)))), 0);
+                new Checked(20, RED, RED, 4))));
+        skipPlayback.receive(sBeforeSkip, List.of(), 0);
+        skipPlayback.receive(sAfterSkip, actions, 0);
 
         // 300..700: B -> C (威力 3)
         var leg1 = skipPlayback.scene(500).lightning().orElseThrow();
@@ -200,19 +205,44 @@ public class LightningHoldPassTest {
         assertEquals(2, leg1.targetChair());
         assertEquals(3, leg1.power());
 
-        // 1200..1800: Skipped 播放期间雷云以增强后的威力 4 悬停于 C 席。
-        var duringSkip = skipPlayback.scene(1_500);
-        assertTrue(duringSkip.skipEffect().isPresent());
+        // 1200..2000ms，先完成判定，再落章，增强后的雷云留在 C 席。
+        assertTrue(skipPlayback.scene(1_199).lightningCheck().isPresent());
+        assertTrue(skipPlayback.scene(1_199).skipEffect().isEmpty());
+        assertTrue(skipPlayback.scene(1_200).lightningCheck().isEmpty());
+        assertEquals(-1, skipPlayback.scene(1_519).stampedSeat());
+        assertEquals(40, skipPlayback.scene(1_520).stampedSeat());
+        var duringSkip = skipPlayback.scene(1_600);
+        assertEquals(.5f, duringSkip.skipEffect().orElseThrow().progress(), 1e-4f);
         assertEquals(LightningPhase.HELD, duringSkip.lightning().orElseThrow().phase());
         assertEquals(2, duringSkip.lightning().orElseThrow().chair());
         assertEquals(4, duringSkip.lightning().orElseThrow().power());
 
-        // 1800..2200: C -> A 回到施放者（威力 4）。
-        var leg2 = skipPlayback.scene(2_000).lightning().orElseThrow();
+        // 2000..2400ms，C 向施放者 A 传回威力 4 的雷云。
+        assertEquals(40, skipPlayback.scene(1_999).stampedSeat());
+        assertEquals(-1, skipPlayback.scene(2_000).stampedSeat());
+        var leg2 = skipPlayback.scene(2_200).lightning().orElseThrow();
         assertEquals(LightningPhase.PASSING, leg2.phase());
+        assertEquals(.5f, leg2.progress(), 1e-4f);
         assertEquals(2, leg2.chair());
         assertEquals(0, leg2.targetChair());
         assertEquals(4, leg2.power());
+
+        // 服务端只有 2 秒展示窗口时，保留第一次判定，再压缩跳过和传云，不能侵占新决策。
+        var bounded = new TabletopPlayback();
+        var turn = new PublicTurn(20, false, true, 0, sAfterSkip.turn().orElseThrow().bolt(), 2_000);
+        var transition = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PLAYING,
+                sAfterSkip.piles(), sAfterSkip.hands(), Optional.of(turn));
+        bounded.receive(sBeforeSkip, List.of(), 0);
+        bounded.receive(transition, actions, 0);
+        assertTrue(bounded.scene(1_199).lightningCheck().isPresent());
+        long skipEnd = bounded.sample(1_200).orElseThrow().endsAtMillis();
+        assertTrue(skipEnd > 1_200 && skipEnd < 2_000);
+        long stamp = 1_200 + (long) Math.ceil((skipEnd - 1_200) * .4);
+        assertEquals(-1, bounded.scene(stamp - 1).stampedSeat());
+        assertEquals(40, bounded.scene(stamp).stampedSeat());
+        assertEquals(LightningPhase.PASSING, bounded.scene(skipEnd).lightning().orElseThrow().phase());
+        assertTrue(bounded.scene(1_999).lightningCheck().isPresent());
+        assertTrue(bounded.sample(2_000).isEmpty());
     }
 
     @Test

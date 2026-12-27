@@ -109,7 +109,7 @@ public final class RoomPanel {
                                    BlockPos center, RoomView.Member member, boolean self) {
         int left = box.left() + PADDING;
         int size = box.rowHeight() >= 28 ? 16 : 12;
-        if (member.maid()) MaidPortrait.drawRoom(g, mc.font, center, member.playerId(), left, middle - size / 2, size);
+        if (member.maid()) MaidPortrait.draw(g, mc.font, center, member.playerId(), left, middle - size / 2, size);
         else PlayerPortrait.draw(g, member.playerId(), left, middle - size / 2, size);
         var status = label(member.host() ? "host" : member.ready() ? "ready" : "waiting");
         int edge = box.right() - PADDING;

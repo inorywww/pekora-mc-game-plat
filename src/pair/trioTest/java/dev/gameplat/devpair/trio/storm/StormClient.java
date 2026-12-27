@@ -78,7 +78,10 @@ public final class StormClient {
             spin = true;
             if (wheel.elapsedMillis() >= 1850) grab("HIDDEN");
         }
-        if (wheel.stage() != Stage.DEAL || frame == null) return;
+        if (wheel.stage() != Stage.DEAL) return;
+        if (wheel.elapsedMillis() >= 110) grab("PRIZE");
+        if (wheel.elapsedMillis() >= 1390) grab("FOLD");
+        if (frame == null) return;
         check(spin, "missing spin");
         // +0 单独保留停针提示。有牌时 Drew 与停针使用同一个起点，不能串入以前的 160 ms。
         if (example.first == 0) {
@@ -114,7 +117,7 @@ public final class StormClient {
                     "wrong check order");
             boolean reveal = bolt.progress() >= .5f;
             boolean hit = reveal && example.second > 0;
-            check(bolt.hit() == hit && bolt.powerAfter() == example.power + (reveal && !hit ? 1 : 0),
+            check(bolt.hit() == hit && bolt.powerAfter() == (reveal && !hit ? example.retainedPower() : example.power),
                     "early or wrong result");
             if (reveal) revealed = true;
             else charge = true;
@@ -162,7 +165,7 @@ public final class StormClient {
         check(scene.lightning().isPresent() == held, "wrong steady cloud");
         if (held) {
             var bolt = scene.lightning().orElseThrow();
-            check(bolt.power() == example.power + 1 && bolt.chair() == 0 && !bolt.hit(), "wrong held power");
+            check(bolt.power() == example.retainedPower() && bolt.chair() == 0 && !bolt.hit(), "wrong held power");
         }
         if (example == WheelCase.COMBO) {
             check(scene.penaltyOpacity() == 1 && scene.indicators().penalty() == 2, "unrestored penalty");

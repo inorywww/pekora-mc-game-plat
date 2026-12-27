@@ -28,17 +28,21 @@ final class WheelViews {
             // 原始下家截图看向桌底以上 1.25 格，便于同机同机位比较。
             new Profile(1708, 960, 70, (float) Math.toDegrees(Math.atan2(1.595 - 1.25, 2))));
 
+    private static final List<Float> DOWN = List.of(25f, 38f);
+
     private WheelViews() {}
 
     static int profiles() {
-        // 保留原八组截图机位。GF6 额外和第二组同规格比较背后视角。
-        return PROFILES.size() + (TrioRun.STORM ? 1 : 0);
+        // 原八组加同规格背后视角，另两组等盘面收起后才低头。
+        return PROFILES.size() + (TrioRun.STORM ? 1 + DOWN.size() : 0);
     }
 
     static final class Capture {
         private final UUID round;
         private final Profile profile;
         private final CameraType perspective;
+        private final float strikePitch;
+        private float pitch;
         private final long start = Util.getMillis();
         private long stableSince;
         private boolean ready;
@@ -47,7 +51,9 @@ final class WheelViews {
             this.round = round;
             int index = Integer.parseInt(TrioRun.read("view-" + round));
             boolean rear = index == PROFILES.size();
-            profile = PROFILES.get(rear ? 1 : index);
+            profile = PROFILES.get(index >= PROFILES.size() ? 1 : index);
+            pitch = profile.pitch();
+            strikePitch = index > PROFILES.size() ? DOWN.get(index - PROFILES.size() - 1) : pitch;
             perspective = rear ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON;
             mc.options.setCameraType(perspective);
             mc.options.fov().set(profile.fov());
@@ -58,10 +64,11 @@ final class WheelViews {
             GLFW.glfwSetWindowSize(window.getWindow(), w, h);
         }
 
-        boolean ready(Minecraft mc) {
+        boolean ready(Minecraft mc, boolean passing) {
             // 保留 lookAt 朝向桌心的水平角，单独设定俯角。
-            mc.player.setXRot(profile.pitch());
-            mc.player.xRotO = profile.pitch();
+            if (passing) pitch = strikePitch;
+            mc.player.setXRot(pitch);
+            mc.player.xRotO = pitch;
             if (ready) return true;
             long now = Util.getMillis();
             // 首次加入离线测试服会出现原版聊天安全提示，等它自然消失后再让 A 出牌。
@@ -84,14 +91,14 @@ final class WheelViews {
             var camera = mc.gameRenderer.getMainCamera();
             return window.getWidth() == profile.width() && window.getHeight() == profile.height()
                     && output.width == profile.width() && output.height == profile.height()
-                    && mc.options.fov().get() == profile.fov() && Math.abs(camera.getXRot() - profile.pitch()) < .01f
+                    && mc.options.fov().get() == profile.fov() && Math.abs(camera.getXRot() - pitch) < .01f
                     && Math.abs(camera.getYRot()) < .01f && mc.options.getCameraType() == perspective
                     && camera.isDetached() == (perspective == CameraType.THIRD_PERSON_BACK);
         }
 
         void verify(Minecraft mc) {
             if (!matches(mc)) throw new IllegalStateException("View changed before capture: " + describe(mc));
-            LogUtils.getLogger().info("[W-19] VIEW round={} {}", round, describe(mc));
+            LogUtils.getLogger().info("[W-19] VIEW round={} {} strikePitch={}", round, describe(mc), strikePitch);
         }
 
         private String describe(Minecraft mc) {

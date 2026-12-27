@@ -4,6 +4,8 @@
 
 [四色牌三种操作状态](../games/color_cards/interaction.md#操作与界面)用于确认布局，SVG 源图与 PNG 预览只存放在文档目录，不作为游戏贴图。
 
+[GF8-R7 雷暴参考图](../games/color_cards/decisions.md#gf8-r7-结算名变色与雷暴)位于 `docs/assets/color_cards/gf8-r7/`。四张 PNG 由图像生成工具基于本项目 R5 试玩截图制作，仅作视觉目标对照。实际验收需另采游戏画面，不把参考图打进 JAR。
+
 需要换桌布时看[桌面换肤示例](../games/color_cards/assets/table.md#桌面换肤示例)，制作准备界面时看[房间面板](#房间面板)。本文件维护资源位置、制作规格和验收方法。开发完成度与实测结果见[进度表](../../PROGRESS.md)。
 
 通用桌椅与房间面板在本页维护。卡牌贴图、动画和音效见[四色牌素材清单](../games/color_cards/README.md#素材与表现)。斗地主采用[麦田丰收资源](../games/doudizhu/assets.md#第五组-麦田丰收资源)，另见[桌面动效](../games/doudizhu/assets.md#8-f4-动画与特效)和[音效与替换](../games/doudizhu/assets.md#8-f5-音效)。
@@ -26,12 +28,13 @@
 | 斗地主桌面与界面 | [世界桌面](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java) · [本人手牌与状态](../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) · [操作与结算](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuScreen.java) | 项目原创牌背、中性面、皇冠、麦穗，复用田园控件。[三席圆环](../games/doudizhu/assets.md#8-r-三席圆环与公开提示)和成绩单按公开身份与本人结算绘制。[房间榜单](../../src/main/java/dev/gameplat/common/client/room/LeaderboardPanel.java)沿用四色牌的亚麻面板和前三名奖章，斗地主使用带正负号的净积分，缺图时保留文字名次。[等待手牌](../games/doudizhu/assets.md#第五组显示规格)等比缩小，选中金条绘制在牌下。见[规格、换肤和限制](../games/doudizhu/assets.md#第五组-麦田丰收资源) |
 | 桌游椅 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/game_chair.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/game_chair.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/game_chair.json) | [通用椅源工程](../../artwork/common/furniture/game_chair.bbmodel)。镂空靠背和椅腿共用桌架木纹，红白格坐垫用 `game_chair_cushion.png`（32×32）。独立摆放和配桌使用同一模型 |
 | 桌面外围八格 | [占位模型](../../src/main/resources/assets/pekora_game_plat/models/block/table_space.json) · [状态](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json) | 保持不可见，模型只指定粒子材质。换木材时检查边缘破坏粒子，避免重复绘制桌面 |
-| 转盘与闪电 | [72×104 牌面](../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/wheel.png) · [自适应盘面绘制](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelRenderer.java) | [牌面替换与缺图回退](../games/color_cards/assets/table.md)，[桌心转盘与声音](../games/color_cards/assets/feedback.md#桌心转盘)。旧局保留护盾贴图和独立木盾声。盘针、四档停针和雷云共 10 个原创音源，沿用项目授权 |
+| 转盘与闪电 | [72×104 牌面](../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/wheel.png) · [自适应盘面绘制](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelRenderer.java) · [雷云与落雷](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/lightning) | [牌面替换与缺图回退](../games/color_cards/assets/table.md)，[桌心转盘与声音](../games/color_cards/assets/feedback.md#桌心转盘)。[四档停针、旋涡云与威力牌](../games/color_cards/assets/feedback.md#田园动画与特效)均由代码绘制。旧局保留护盾贴图和独立木盾声。盘针、四档停针和雷云共 10 个原创音源，沿用项目授权 |
 | 报单与胜利 | [金色折角、四色纸皇冠与烟花](../games/color_cards/assets/feedback.md#报单和落冠) · [音源](../../scripts/assets/sounds/crown.py) | 项目原创程序几何与 44.1 kHz 单声道 OGG，沿用项目授权。音效可按键替换，图形修改需重新构建。保留房主图标及平局提示 |
 | 四色牌甩牌与收牌 | [本人离手与桌面薄牌](../games/color_cards/assets/table.md) · [触桌气浪和轨迹](../games/color_cards/assets/feedback.md) | 项目原创程序几何。沿用卡面、牌背及缺图回退，复用原版白色底材。修改轨迹与几何需重新编译 |
 | 雷云与落雷 | [72×104 闪电牌](../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/lightning.png) · [9×9 闪电](../../src/main/resources/assets/pekora_game_plat/textures/gui/common/lightning.png) | [程序雷云、雷柱与天空](../games/color_cards/assets/feedback.md#田园动画与特效)按席位绘制。牌面与图标由 `cards/symbols.py` 和 `ui/icons.py` 原创生成，沿用项目授权。资源包按原路径替换，缺图时程序绘制金色折线 |
-| 四色牌普通功能牌 | [反转、木章、四色徽记和旋风](../games/color_cards/assets/feedback.md#田园动画与特效) | 项目原创程序几何，沿用白色底材和项目授权。头像使用 `textures/gui/common/skip.png`，缺图绘制禁止标记。音效及图标可按原路径替换，移除覆盖用 F3 + T 恢复 |
-| 四色牌惩罚与反制 | [牌摞与球拍](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/penalty) · [头像标记](../../src/main/java/dev/gameplat/common/client/colorcards/ring/RingPenalty.java) · [音效清单](../games/color_cards/assets/feedback.md#田园音效设计) | 原创程序绘制，像素数字与 MAX 搭扣使用白底材质，形状由代码控制。七个原创短音可按路径覆盖，移除覆盖按 F3 + T 恢复，缺音仍显示动作。沿用项目授权 |
+| 四色牌音效 | [清单](../../src/main/resources/assets/pekora_game_plat/sounds.json) · Mac 导出脚本 `scripts/assets/sounds/export.py` · [分类与替换](../games/color_cards/assets/feedback.md#田园音效设计) | 项目原创 46 段 44.1 kHz 单声道 OGG，沿用项目授权。短音效统一预加载，公共声在桌心 8 格衰减，个人声仅本机。可同路径覆盖，移除后 F3 + T 恢复 |
+| 四色牌普通功能牌 | [金边双箭、木章、四色绽放和龙卷](../games/color_cards/assets/feedback.md#田园动画与特效) | 项目原创程序几何，沿用白色底材和项目授权。星光和风带局部提亮，不改变世界光照。头像使用 `textures/gui/common/skip.png`，缺图绘制禁止标记。音效及图标可按原路径替换，移除覆盖用 F3 + T 恢复 |
+| 四色牌惩罚与反制 | [牌摞、束带与反制轨迹](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/penalty) · [头像标记](../../src/main/java/dev/gameplat/common/client/colorcards/ring/RingPenalty.java) · [音效清单](../games/color_cards/assets/feedback.md#田园音效设计) | 原创程序绘制，像素数字与 MAX 搭扣使用白底材质，投影、跃动、残影及断带由代码控制，改动后重新构建。七个原创短音可按路径覆盖，移除覆盖按 F3 + T 恢复，缺音仍显示动作。沿用项目授权 |
 | 四色牌手牌与按钮 | [HandMotion](../../src/main/java/dev/gameplat/common/client/colorcards/screen/HandMotion.java) · [ButtonMotion](../../src/main/java/dev/gameplat/common/client/colorcards/screen/ButtonMotion.java) · [29 段音效与制作方式](../games/color_cards/assets/feedback.md#田园音效设计) | 原创程序绘制与合成，沿用项目授权。悬停约放大 8%，按钮光效随原布局绘制。沿用原牌面、按钮与声音资源包路径，移除覆盖再按 F3 + T 恢复，缺少单项声音时仍显示画面 |
 | 自动操作反馈 | [斗地主按钮](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuScreen.java) · [四色牌按钮](../../src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsUiLayout.java) · [四色牌席前文字](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java) | 项目原创程序绘制，沿用项目授权。本人沿用原有操作按钮和进度条，只显示动作名，席前文字 1 秒。语言文件可换文案，移除覆盖即恢复，无新增贴图或音效 |
 | 名称与提示 | [简体中文](../../src/main/resources/assets/pekora_game_plat/lang/zh_cn.json) · [英语](../../src/main/resources/assets/pekora_game_plat/lang/en_us.json) | 两份语言文件保持键名和占位参数一致。按钮文字单独翻译，避免烘焙进贴图 |
@@ -81,9 +84,9 @@
 
 工作图标由 [TabletopExtension](../../src/main/java/dev/gameplat/forge/compat/maid/TabletopExtension.java) 复用四色牌桌物品，模型沿用现有资源包，注册缺失时返回空图标。世界里的女仆外观、坐姿动画及贴图由玩家安装的模组负责。[SeatEntity](../../src/main/java/dev/gameplat/common/world/seat/SeatEntity.java) 将女仆的模型原点放在椅面下 1/16 格，真人高度保持原值。本项目不收录其模型、贴图或音效。
 
-准备房间由 [MaidRoomPortrait](../../src/main/java/dev/gameplat/forge/client/MaidRoomPortrait.java) 按成员 UUID 查找桌旁已加载的车万女仆，取当前基岩模型的头部与贴图。[PortraitFrame](../../src/main/java/dev/gameplat/common/client/computer/PortraitFrame.java) 将正脸放入 12×12 或 16×16 的头像框，随面板缩放并裁掉越界发饰。换装沿用车万女仆的模型包，不在桌游模组中缓存或分发。
+准备房间、四色牌局中圆环和结算由 [MaidRoomPortrait](../../src/main/java/dev/gameplat/forge/client/MaidRoomPortrait.java) 按桌心与女仆 UUID 查找已加载的实体，取当前基岩模型头部和贴图。用 Forge 的无方向光材质保留贴图原色。[PortraitFrame](../../src/main/java/dev/gameplat/common/client/computer/PortraitFrame.java) 跟随面板缩放和位移，裁掉越界发饰并清理头像框内的深度，避免遮住后画的角标。房间头像宽高为 12 或 16，圆环为 16、20 或 24，结算为 12～16，均按 GUI 单位计算。换装沿用车万女仆的模型包，本模组不缓存或分发模型与贴图。
 
-实体或模型不可用、没有头部、使用 GeckoLib 或 YSM 模型时，房间回退到文字标识。两款游戏的头像环与结算继续使用项目自绘的 [MaidPortrait](../../src/main/java/dev/gameplat/common/client/computer/MaidPortrait.java)。酒红底 `#80485E`，奶油色字居中，按头像尺寸留 2 像素余量缩放。名称和标识可在语言文件中替换 `gui.pekora_game_plat.maid_name`、`gui.pekora_game_plat.maid`。改绘制时保留文字身份，缺少额外模型时也能显示。恢复默认资源包即可还原译文。
+未装联动、实体或模型不可用、没有头部、使用 GeckoLib 或 YSM 模型时，回退到文字标识。斗地主局中的圆环和结算仍使用文字标识。文字由项目自绘，见 [MaidPortrait](../../src/main/java/dev/gameplat/common/client/computer/MaidPortrait.java)。酒红底 `#80485E`，奶油色字居中，按头像尺寸留 2 像素余量缩放。名称和标识可在语言文件中替换 `gui.pekora_game_plat.maid_name`、`gui.pekora_game_plat.maid`。改绘制时保留文字身份，缺少额外模型时也能显示。恢复默认资源包即可还原译文。
 
 ## 真人托管标牌
 

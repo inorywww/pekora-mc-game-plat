@@ -55,7 +55,7 @@ public class WheelMotionTest {
             assertEquals(.5, WheelMotion.sample(result.withElapsed(1425)).scale(), .001);
             assertEquals(0, WheelMotion.sample(result.withElapsed(1500)).scale(), 0);
         }
-        assertEquals(0xFF9AFF74, WheelFace.accent(0));
+        assertEquals(0xFFB6FF9A, WheelFace.accent(0));
         assertEquals(0xFFFFF6DE, WheelFace.accent(2));
         assertEquals(0xFFFFDD3E, WheelFace.accent(4));
         assertEquals(0xFFFF5B48, WheelFace.accent(8));

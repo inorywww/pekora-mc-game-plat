@@ -8,23 +8,23 @@ import net.minecraft.network.chat.Component;
 
 import java.util.UUID;
 
-/** 准备房间按实体身份绘制头像。可选模型不可用时，沿用局内和结算的女仆标识。 */
+/** 准备房间和四色牌按桌心与实体 UUID 查找当前模型。未安装或实体不可见时使用文字标识。 */
 public final class MaidPortrait {
     @FunctionalInterface
-    public interface RoomRenderer {
+    public interface ModelRenderer {
         boolean draw(GuiGraphics graphics, BlockPos center, UUID maid, int x, int y, int size);
     }
 
-    private static RoomRenderer roomRenderer;
+    private static ModelRenderer modelRenderer;
 
     private MaidPortrait() {}
 
-    public static void install(RoomRenderer renderer) {
-        roomRenderer = renderer;
+    public static void install(ModelRenderer renderer) {
+        modelRenderer = renderer;
     }
 
-    public static void drawRoom(GuiGraphics g, Font font, BlockPos center, UUID maid, int x, int y, int size) {
-        if (roomRenderer == null || !roomRenderer.draw(g, center, maid, x, y, size)) {
+    public static void draw(GuiGraphics g, Font font, BlockPos center, UUID maid, int x, int y, int size) {
+        if (modelRenderer == null || !modelRenderer.draw(g, center, maid, x, y, size)) {
             draw(g, font, x, y, size);
         }
     }

@@ -51,7 +51,6 @@ final class ButtonMotion {
         Pose pose = sample(button, hover, urgent, now);
         int x = button.x(), y = button.y(), w = button.width(), h = button.height();
         float cx = x + w * .5f, cy = y + h * .5f;
-        g.fill(x + 2, y + h - 2, x + w - 2, y + h + 3, 0x782A1208);
         g.pose().pushPose();
         try {
             g.pose().translate(cx, cy + pose.offset(), 0);

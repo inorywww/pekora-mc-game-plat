@@ -8,6 +8,19 @@ import static org.junit.Assert.*;
 
 public class ButtonMotionTest {
     @Test
+    public void buttonEndsAtItsBevelAndDisabledButtonsStayStill() {
+        var motion = new ButtonMotion();
+        for (var kind : java.util.List.of(ButtonKind.CLEAR_SELECTION, ButtonKind.CONFIRM_PLAY,
+                ButtonKind.ACCEPT_PENALTY, ButtonKind.PASS_EMPTY)) {
+            var button = new Button(kind, 120, 80, 78, 20, false);
+            assertTrue(button.contains(121, 99));
+            assertFalse(button.contains(121, 100));
+            assertEquals(new ButtonMotion.Pose(1, 0, 0), motion.sample(button, true, true, 1000));
+            assertEquals(new ButtonMotion.Pose(1, 0, 0), motion.sample(button, true, true, 1200));
+        }
+    }
+
+    @Test
     public void instantReleaseStillShowsPressAndNoStateLeaksToNeighbor() {
         var motion = new ButtonMotion();
         var play = new Button(ButtonKind.CONFIRM_PLAY, 120, 80, 78, 20, true);

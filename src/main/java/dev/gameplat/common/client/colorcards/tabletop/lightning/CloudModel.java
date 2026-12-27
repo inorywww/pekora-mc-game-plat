@@ -34,59 +34,69 @@ final class CloudModel {
     private CloudModel() {}
 
     static void draw(StormMesh mesh, StormFrame frame, Vec3 card, boolean decorate) {
-        if (frame.summon() < .63) summon(mesh, card, frame.summon());
+        if (frame.summon() < .63) summon(mesh, card, frame.summon(), decorate);
         double form = smooth(.14, .9, frame.summon());
         double opacity = form * (1 - frame.disperse());
         if (opacity <= .005) return;
-        var style = frame.style();
-        int storm = mix(0x555E74, 0x251543, (style.power() - 2) / 6.0);
-        int bottom = mix(storm, 0x9676DE, frame.charge() * .5);
-        double unit = style.width() / 32;
-        double tall = style.height() / 16 * (1 - frame.release() * .19);
-        double turn = (1 - form) * 2;
-        double shrink = (.47 + .53 * form) * (1 - frame.disperse() * .8);
+
+        // 先卷入云顶，再从云腹向外亮起。落雷在公开判定之后才有旋涡，转盘只影响落点的第二圈。
+        boolean vortex = frame.striking() && frame.style().capped();
+        double turn = vortex ? 1.18 * (1 - frame.charge()) + 1.42 * frame.disperse() : 0;
+        double unit = frame.style().width() / 32;
+        double tall = frame.style().height() / 16 * (1 - frame.release() * .19);
+        double scale = (.47 + .53 * form) * (1 - frame.disperse() * .8);
+        double gust = (1 - form) * 2 + turn;
+        double drift = 1 + .45 * frame.disperse() - (1 - form) * .35;
+        double power = (frame.style().power() - 2) / 6.;
+        int storm = mix(0x4E617D, 0x201439, power);
+        int lining = mix(0x88AFFF, 0xA286FF, power);
         for (int i = 0; i < (decorate ? BANKS.length : 12); i++) {
             var b = BANKS[i];
-            double x = (b.x * Math.cos(turn) - b.z * Math.sin(turn)) * unit;
-            double z = (b.z * Math.cos(turn) + b.x * Math.sin(turn)) * unit;
-            double drift = 1 + .45 * frame.disperse() - (1 - form) * .35;
-            var p = frame.cloud().add(x * drift, b.y * tall, z * drift);
-            mesh.block(p, b.w * unit * shrink, b.h * tall * shrink, b.d * unit * shrink,
-                    mix(i == 0 ? bottom : storm, 0xB3B7E0, b.tint), opacity);
+            // 各层以不同角速度卷动。静止时不改变两个最外沿的横向坐标，保持约 2～4 格宽。
+            double angle = gust * (1 - .054 * b.y);
+            double x = (b.x * Math.cos(angle) - b.z * Math.sin(angle)) * unit;
+            double z = (b.z * Math.cos(angle) + b.x * Math.sin(angle)) * unit;
+            double eddy = .5 + .5 * Math.cos(2 * frame.wave() + i * 2.38);
+            double lift = i == 0 ? 0 : (b.y + .36 * eddy) * tall;
+            var p = frame.cloud().add(x * drift, lift, z * drift);
+            double glint = (1 - Math.min(1, b.y / 7)) * (.28 + .46 * eddy) * frame.charge();
+            int tint = mix(mix(storm, 0xA8B7F2, b.tint), lining, glint);
+            double w = b.w * unit * scale, d = b.d * unit * scale, h = b.h * tall * scale;
+            mesh.block(p, w, h, d, tint, opacity);
+            if (!decorate || i < 4) continue;
+            // 云顶用偏冷的银边勾出高光。低处的亮线由云心发出，充电时沿着外沿移动。
+            if (b.y > 5) {
+                mesh.block(p.add(w * .04, h - tall * .11 * scale, 0), w * .82, tall * .66 * scale, d * .83,
+                        mix(tint, 0xC4DAFF, .33 + .15 * eddy), opacity);
+            } else {
+                double belt = (.26 + .67 * frame.charge()) * tall * scale;
+                var lower = p.add(w * (eddy - .5) * .16, -belt, 0);
+                mesh.block(lower, w * .78, belt + .006, d * .83, mix(tint, lining, .28 + glint * .70), opacity);
+            }
         }
-        arcs(mesh, frame, form, opacity, decorate);
+        CloudCharge.draw(mesh, frame, opacity, form, scale, vortex, turn, decorate);
     }
 
-    private static void summon(StormMesh mesh, Vec3 card, double t) {
-        var from = card.add(0, .192, 0);
-        double height = 2.12 * smooth(0, .34, t);
+    private static void summon(StormMesh mesh, Vec3 card, double t, boolean decorate) {
+        double progress = smooth(0, .34, t);
+        if (progress <= 0) return;
         double fade = 1 - smooth(.28, .63, t);
-        for (int i = 1; i <= 7 && height > 0; i++) {
-            var p = card.add(ray(i * 2.4).scale(.071 + i * .009)).add(0, .192 + height * i / 7, 0);
-            mesh.arc(from, p, .049, 0xFFEBA0, fade);
+        var from = card.add(0, .192, 0);
+        for (int i = 1; i <= 8; i++) {
+            double u = i / 8.;
+            var side = ray(i * 2.4 + t * 2);
+            var p = card.add(side.scale((.055 + u * .085) * progress)).add(0, .192 + progress * 2.12 * u, 0);
+            mesh.arc(from, p, .052, 0xFFF0BB, fade);
+            if (decorate && (i & 1) == 0) {
+                var fleck = p.add(side.scale(.085 * progress)).add(0, -.12 * progress, 0);
+                mesh.pixel(fleck, 0, 0, 0, .038, .038, 0xB6E5FF, fade * progress);
+            }
             from = p;
         }
-    }
-
-    private static void arcs(StormMesh mesh, StormFrame f, double form, double opacity, boolean decorate) {
-        double length = form * (1 - f.release() * .94) * (1 - f.disperse());
-        if (length < .08) return;
-        int count = decorate ? f.style().arcs() : Math.min(3, f.style().arcs());
-        for (int i = 0; i < count; i++) {
-            double a = i * (Math.PI * 2 / count) + Math.sin(f.wave()) * .18;
-            double pulse = .5 + .5 * Math.sin(f.wave() * 3 + 4 * i);
-            var outward = ray(a).scale(f.style().width() * length);
-            var tangent = ray(a + Math.PI / 2).scale(f.style().width() * length);
-            var p = f.cloud().add(outward.scale(.14)).add(0, -.022, 0);
-            var q = f.cloud().add(outward.scale(.29)).add(tangent.scale(.067)).add(0, -.064, 0);
-            var r = f.cloud().add(outward.scale(.32)).add(tangent.scale(-.023)).add(0, -.083, 0);
-            var s = f.cloud().add(outward.scale(.43 + .055 * pulse))
-                    .add(0, (.11 - .23 * f.charge()) * length, 0);
-            double w = .023 + .022 * f.charge();
-            double alpha = opacity * (.43 + .33 * pulse + .24 * f.charge());
-            mesh.arc(p, q, w, 0xD8E6FF, alpha);
-            mesh.arc(q, r, w, 0xF1EDFF, alpha);
-            mesh.arc(r, s, w * .7, 0xBBB6FF, alpha);
+        if (decorate) {
+            double flare = .15 * fade * progress;
+            mesh.pixel(from, 0, 0, .003, flare * 2.4, flare * .29, 0x9CB7FF, fade);
+            mesh.pixel(from, 0, 0, .004, flare * .29, flare * 2, 0xFFF4C6, fade);
         }
     }
 }

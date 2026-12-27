@@ -56,7 +56,7 @@ public class ClearAnimationTest {
         playback.receive(after, List.of(clearAction), 0);
 
         int duration = ClearAnimation.duration(6);
-        assertEquals(520, duration);
+        assertEquals(800, duration);
         assertEquals(duration, playback.sample(0).orElseThrow().durationMillis());
 
         var layout = TabletopLayout.forFacing(Direction.NORTH);
@@ -99,14 +99,14 @@ public class ClearAnimationTest {
         assertTrue(sawBackFlight);
         assertTrue(sawClearFlight);
 
-        // t=400ms：全部 5 张牌背已收拢进弃牌堆（discardSize=6），此时仅剩清空牌仍在空中、旧顶牌尚未更换。
-        var beforeFinalLand = playback.scene(400);
+        // t=720ms：全部 5 张牌背已收拢进弃牌堆（discardSize=6），此时仅剩清空牌仍在空中、旧顶牌尚未更换。
+        var beforeFinalLand = playback.scene(720);
         assertEquals(6, beforeFinalLand.piles().discardSize());
         assertEquals(NUMBER, beforeFinalLand.piles().kind());
         assertEquals(1, beforeFinalLand.flights().size());
         assertEquals(CLEAR_COLOR, beforeFinalLand.flights().get(0).face().orElseThrow().kind());
 
-        // t=520ms：清空牌最后落地盖顶，弃牌堆达 7 张，光带结束，总减牌数提示继续停留至 1500ms。
+        // t=800ms：清空牌最后落地盖顶，弃牌堆达 7 张，光带结束，总减牌数提示继续停留至 1500ms。
         var landed = playback.scene(duration);
         assertTrue(landed.flights().isEmpty());
         assertTrue(landed.clearRibbon().isEmpty());
@@ -167,17 +167,36 @@ public class ClearAnimationTest {
     }
 
     @Test
-    public void windGradesUseOnlyExtraCardsAndStopAtFinalTouchWithoutChangingPlaybackLength() {
+    public void windGradesUseOnlyExtraCardsAndStopAtFinalTouchWithinTwoDurations() {
         var grades = ClearAnimation.Wind.values();
         for (int extra : List.of(0, 1, 2, 3, 4, 5, 6, 20)) {
             assertEquals(grades[extra == 0 ? 0 : extra <= 2 ? 1 : extra <= 4 ? 2 : 3], ClearAnimation.wind(extra));
             int lead = TurnPacing.clearLead(extra + 1);
             int duration = ClearAnimation.duration(extra + 1);
+            assertEquals(extra == 0 ? 300 : extra <= 2 ? 600 : 800, duration);
             assertEquals(lead + TurnPacing.PLAY, duration);
             float touch = (lead + TurnPacing.PLAY * CardMotion.TOUCH) / duration;
             if (extra > 0) assertEquals(.5f, ClearAnimation.windProgress(extra, touch * .5f), 1e-5f);
             assertEquals(1, ClearAnimation.windProgress(extra, touch), 0);
             assertEquals(1, ClearAnimation.windProgress(extra, 1), 0);
+        }
+    }
+
+    @Test
+    public void colorWaveBeginsAtTouchAndFadesAfterTheTopChangesWithoutReusingTheBanner() {
+        for (int extra : List.of(0, 1, 2, 3, 4, 5, 15)) {
+            var playback = new TabletopPlayback();
+            playback.receive(view(20, 7, 80, 1, BLUE, NUMBER, 9), List.of(), 0);
+            playback.receive(view(19 - extra, 7, 80, 2 + extra, BLUE, CLEAR_COLOR, -1),
+                    List.of(new PublicAction(List.of(new Played(20, BLUE, CLEAR_COLOR, -1),
+                            new Cleared(20, extra + 1)))), 0);
+            int duration = ClearAnimation.duration(extra + 1);
+            int contact = duration - 60;
+            assertEquals(NONE, playback.impact(contact - 1).clearColor());
+            assertEquals(extra > 0 ? BLUE : NONE, playback.impact(contact).clearColor());
+            assertEquals(extra > 0 ? BLUE : NONE, playback.impact(duration + 30).clearColor());
+            assertEquals(NONE, playback.impact(contact + 165).clearColor());
+            assertTrue(playback.scene(contact + 165).clearNotice().isPresent());
         }
     }
 
@@ -240,6 +259,7 @@ public class ClearAnimationTest {
         // 下一独立动作到来，立即打断清空提示。
         playback.receive(s2, List.of(new PublicAction(List.of(new Drew(10, 1)))), 1_000);
         assertTrue(playback.scene(1_000).clearNotice().isEmpty());
+        assertTrue(playback.sample(1_000).orElseThrow().events().get(0) instanceof Drew);
 
         // 暂停与中断立即清理光带和提示并直接展示权威顶牌。
         playback.receive(s0, List.of(), 2_000);

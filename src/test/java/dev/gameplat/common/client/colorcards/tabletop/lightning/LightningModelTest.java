@@ -74,13 +74,50 @@ public class LightningModelTest {
                         var state = new LightningState(LightningPhase.PASSING, chair, (chair + 1) % 4,
                                 false, 8, false, t, summon);
                         LightningModel.draw(layout, state, null, null, 0, false, true, true, 700,
-                                new PoseStack().last(), new Probe(), camera, 0, 0);
+                                new PoseStack().last(), new Probe(), () -> { throw new AssertionError(); }, camera, 0, 0);
                     }
                     var strike = new LightningStrike(chair, StrikeOutcome.HAND_STRIKE, 8, 8, t, true);
                     LightningModel.draw(layout, null, null, strike, 0, false, true, true, 700,
-                            new PoseStack().last(), new Probe(), camera, 0, 0);
+                            new PoseStack().last(), new Probe(), Probe::new, camera, 0, 0);
                 }
             }
+        }
+    }
+
+    @Test
+    public void halosUseASeparateLayerAfterTheBadgeAndAllBoltCoresAreComplete() {
+        var solid = new Probe();
+        var glow = new Probe();
+        var strike = new LightningStrike(0, StrikeOutcome.HAND_STRIKE, 8, 8, .28f, true);
+        LightningModel.draw(NORTH, null, null, strike, 0, false, true, true, 0,
+                new PoseStack().last(), solid, () -> {
+                    assertTrue(solid.icon && solid.digit);
+                    assertTrue(solid.boltVertices > 0 && solid.secondRingVertices > 0);
+                    assertEquals(4 * 4, solid.forks);
+                    assertEquals(0, glow.count);
+                    return glow;
+                }, new Quaternionf(), 0, 0);
+        // 每段主雷两侧各三层外晕，每段分叉两侧各两层，另有三条二段细枝。
+        assertEquals((12 * 6 + (4 * 4 + 3 * 2) * 4) * 4, glow.count);
+        assertEquals(0, glow.boltVertices + glow.secondRingVertices + glow.forks);
+        assertFalse(glow.digit || glow.icon);
+    }
+
+    @Test
+    public void powerBadgeMovesAwayFromTheBoltAndClearsRaisedSparks() {
+        var hit = new LightningStrike(0, StrikeOutcome.HAND_STRIKE, 8, 8, .31f, true);
+        var frame = StormFrame.sample(NORTH, null, null, hit, false, 0);
+        var target = LightningModel.strikeTarget(NORTH, hit);
+        for (int yaw : new int[]{0, 90, 180, 270}) {
+            var camera = new Quaternionf().rotationY((float) Math.toRadians(yaw));
+            var mesh = new StormMesh(new PoseStack().last(), new Probe(), camera, 0, 0);
+            var label = LightningModel.labelAnchor(mesh, frame, .24);
+            assertTrue(Math.abs(label.subtract(target).dot(mesh.right())) > .45);
+            assertTrue(label.y - .105 > target.y + .24 + .30);
+            var downward = new StormMesh(new PoseStack().last(), new Probe(),
+                    camera.rotateX((float) Math.toRadians(38)), 0, 0);
+            var lower = LightningModel.labelAnchor(downward, frame, 0);
+            assertTrue(lower.y < frame.label().y && lower.y > target.y + .20);
         }
     }
 
@@ -108,13 +145,13 @@ public class LightningModelTest {
     private static Probe draw(LightningState state, LightningCheck check, LightningStrike strike, boolean pause, long ms) {
         var probe = new Probe();
         LightningModel.draw(NORTH, state, check, strike, 0, pause, true, true, ms,
-                new PoseStack().last(), probe, new Quaternionf(), 0, 0);
+                new PoseStack().last(), probe, () -> probe, new Quaternionf(), 0, 0);
         return probe;
     }
 
     private static final class Probe implements VertexConsumer {
         private long fingerprint;
-        private int count, boltVertices, secondRingVertices;
+        private int count, boltVertices, secondRingVertices, forks;
         private boolean corners, icon, digit;
         private double left = 10, right = -10;
 
@@ -136,6 +173,7 @@ public class LightningModelTest {
             int rgb = (r << 16) | (g << 8) | b;
             fingerprint = 31 * fingerprint + ((a << 24) | rgb);
             if (rgb == 0xFFFFDC) boltVertices++;
+            if (rgb == 0xDBF6FF) forks++;
             if (rgb == 0xCCCAFF) secondRingVertices++;
             corners |= rgb == 0xAD4139;
             icon |= rgb == 0xFFCD43;

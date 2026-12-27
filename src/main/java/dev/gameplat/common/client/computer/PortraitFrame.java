@@ -1,11 +1,14 @@
 package dev.gameplat.common.client.computer;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 
-/** 房间面板有自己的缩放与滑入位移，裁剪框则使用屏幕 GUI 坐标。 */
+/** 房间和结算面板有自己的缩放和位移，裁剪框则使用屏幕 GUI 坐标。 */
 public final class PortraitFrame {
     private PortraitFrame() {}
 
@@ -37,6 +40,8 @@ public final class PortraitFrame {
             position(pose, x, y, size);
             render.run();
             g.flush();
+            // 必须在头像裁剪仍生效时仅清框内深度，否则突出的发饰会挡住后绘的余牌角标与跳过印记。
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
         } finally {
             pose.popPose();
             g.disableScissor();

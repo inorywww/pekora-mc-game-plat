@@ -36,9 +36,7 @@ public class CardSoundsTest {
                 var bank = manifest.getAsJsonObject(key).getAsJsonArray("sounds");
                 assertEquals(1, bank.size());
                 var entry = bank.get(0).getAsJsonObject();
-                if (cue == CardCue.DEAL || cue == CardCue.SLAM) {
-                    assertTrue(key, entry.has("preload") && entry.get("preload").getAsBoolean());
-                }
+                assertTrue(key, entry.has("preload") && entry.get("preload").getAsBoolean());
                 String name = key.replace('.', '/');
                 assertEquals(GamePlat.MOD_ID + ":" + name, entry.get("name").getAsString());
                 if (cue.source == SoundSource.BLOCKS) assertEquals(8, entry.get("attenuation_distance").getAsInt());

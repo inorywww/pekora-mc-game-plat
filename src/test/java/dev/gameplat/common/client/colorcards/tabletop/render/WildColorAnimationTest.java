@@ -30,7 +30,7 @@ public class WildColorAnimationTest {
     private static final UUID ROUND_ID = new UUID(52, 240);
 
     @Test
-    public void wildShowsAwaitingRingThenSpreadsColorOver400msWithoutLingeringHalo() {
+    public void wildShowsAwaitingRingThenSpreadsColorOver800msWithoutLingeringHalo() {
         var playback = new TabletopPlayback();
         var s0 = playing(20, 0, 1, RED, NUMBER, 5, false);
         var sAwait = playing(20, 0, 2, NONE, WILD, -1, true);
@@ -48,11 +48,15 @@ public class WildColorAnimationTest {
         assertTrue(TabletopRenderer.showsWildColorRing(playback.latest(), awaiting));
         assertTrue(awaiting.colorSpread().isEmpty());
 
-        // 2) 确认选色为蓝：精确 400ms 牌内扩色，期间待选环立即收起，结束后切为蓝顶牌且无残留光环。
+        // 收到公开选色才从牌心扩到桌沿。扩色期间牌面底图仍处于无色状态。
+        assertTrue(TabletopRenderer.showsWildColorRing(playback.latest(), playback.scene(499)));
         playback.receive(sChosen, List.of(new PublicAction(List.of(new ColorChosen(20, BLUE)))), 500);
-        assertEquals(400, playback.sample(500).orElseThrow().durationMillis());
+        assertEquals(800, playback.sample(500).orElseThrow().durationMillis());
+        var start = playback.scene(500);
+        assertEquals(0f, start.colorSpread().orElseThrow().progress(), 0f);
+        assertFalse(TabletopRenderer.showsWildColorRing(playback.latest(), start));
 
-        var spreading = playback.scene(700);
+        var spreading = playback.scene(900);
         var spread = spreading.colorSpread().orElseThrow();
         assertEquals(BLUE, spread.color());
         assertEquals(0.5f, spread.progress(), 1e-4f);
@@ -60,7 +64,8 @@ public class WildColorAnimationTest {
         assertFalse("扩色期间不得继续显示待选四色环",
                 TabletopRenderer.showsWildColorRing(playback.latest(), spreading));
 
-        var confirmed = playback.scene(900);
+        assertEquals(799f / 800, playback.scene(1_299).colorSpread().orElseThrow().progress(), 1e-5f);
+        var confirmed = playback.scene(1_300);
         assertTrue(confirmed.colorSpread().isEmpty());
         assertEquals(BLUE, confirmed.piles().faceColor());
         assertFalse(confirmed.piles().awaitingColor());
@@ -69,7 +74,7 @@ public class WildColorAnimationTest {
     }
 
     @Test
-    public void wildDrawFourSpreadsColorFor400msBeforeTransferringPenalty() {
+    public void wildDrawFourSpreadsColorFor800msBeforeTransferringPenalty() {
         var playback = new TabletopPlayback();
         var sAwait = playing(20, 0, 2, NONE, WILD_DRAW_FOUR, -1, true);
         var sAfter = playing(30, 4, 2, GREEN, WILD_DRAW_FOUR, -1, false);
@@ -81,14 +86,20 @@ public class WildColorAnimationTest {
                 new ColorChosen(20, GREEN),
                 new PenaltySent(20, 30, WILD_DRAW_FOUR, 4)))), 100);
 
-        // 100..500ms：先完成 400ms 绿色牌内扩色，+4 惩罚尚未传递。
-        var midSpread = playback.scene(300);
-        assertEquals(GREEN, midSpread.colorSpread().orElseThrow().color());
-        assertTrue(midSpread.penaltyEffect().isEmpty());
-        assertFalse(TabletopRenderer.showsWildColorRing(playback.latest(), midSpread));
+        // 扩色的末帧仍不传递 +4。
+        for (int ms : new int[]{100, 500, 899}) {
+            var spreading = playback.scene(ms);
+            assertEquals(GREEN, spreading.colorSpread().orElseThrow().color());
+            assertTrue(spreading.penaltyEffect().isEmpty());
+            assertFalse(TabletopRenderer.showsWildColorRing(playback.latest(), spreading));
+        }
 
-        // 500..900ms：扩色完成、顶牌已变绿，随后传递 +4 惩罚。
-        var midPenalty = playback.scene(700);
+        // 第 900 毫秒换绿顶牌，同时开始 600 毫秒传递。
+        var transfer = playback.scene(900);
+        assertTrue(transfer.colorSpread().isEmpty());
+        assertEquals(GREEN, transfer.piles().faceColor());
+        assertEquals(0f, transfer.penaltyEffect().orElseThrow().progress(), 0f);
+        var midPenalty = playback.scene(1_200);
         assertTrue(midPenalty.colorSpread().isEmpty());
         assertEquals(GREEN, midPenalty.piles().faceColor());
         assertFalse(midPenalty.piles().awaitingColor());
@@ -99,8 +110,8 @@ public class WildColorAnimationTest {
         assertEquals(1, penalty.targetChair());
         assertFalse(TabletopRenderer.showsWildColorRing(playback.latest(), midPenalty));
 
-        // 900ms 后全部短暂动画结束，无残留光环。
-        var done = playback.scene(900);
+        assertEquals(.5f, penalty.progress(), 1e-5f);
+        var done = playback.scene(1_500);
         assertTrue(done.colorSpread().isEmpty());
         assertTrue(done.penaltyEffect().isEmpty());
         assertFalse(TabletopRenderer.showsWildColorRing(playback.latest(), done));
@@ -160,14 +171,17 @@ public class WildColorAnimationTest {
         var playback = new TabletopPlayback();
         playback.receive(sAwait, List.of(), 0);
         playback.receive(sChosen, List.of(new PublicAction(List.of(new ColorChosen(20, YELLOW)))), 0);
-        assertTrue(playback.scene(200).colorSpread().isPresent());
+        assertTrue(playback.scene(600).colorSpread().isPresent());
         var paused = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PAUSED,
                 sChosen.piles(), sChosen.hands(), sChosen.turn());
-        playback.receive(paused, List.of(), 250);
-        var pausedScene = playback.scene(250);
+        playback.receive(paused, List.of(), 650);
+        var pausedScene = playback.scene(650);
         assertTrue(pausedScene.colorSpread().isEmpty());
         assertEquals(YELLOW, pausedScene.piles().faceColor());
         assertFalse(TabletopRenderer.showsWildColorRing(playback.latest(), pausedScene));
+        playback.receive(sChosen, List.of(), 700);
+        assertTrue(playback.scene(700).colorSpread().isEmpty());
+        assertEquals(YELLOW, playback.scene(700).piles().faceColor());
     }
 
     private static ColorCardsTabletop playing(int actingSeat, int penalty, int discard,

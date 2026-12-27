@@ -38,7 +38,8 @@ final class HandPanel {
     private HandReorder.Context pageContext;
 
     record Sample(ColorCardsSnapshot snapshot, HandArrival.Frame frame, HandReorder.Context context, String hoveredCardId, long now,
-                  HandTransform transform, boolean choosing, HandSelection.Preview preview, Optional<DefensePreview> defense) {
+                  HandTransform transform, boolean choosing, int waitShade,
+                  HandSelection.Preview preview, Optional<DefensePreview> defense) {
         boolean multiple() { return preview.selected().size() > 1; }
     }
 
@@ -84,7 +85,8 @@ final class HandPanel {
         motion.update(handFrame.layout().slots(), hovered, pointer, now);
         feedback.sync(snapshot);
         return new Sample(snapshot, handFrame, handContext, hovered, now, transform,
-                personal.decision().filter(d -> !d.automatic()).isPresent(), preview, DefensePreview.from(snapshot, preview));
+                personal.decision().filter(d -> !d.automatic()).isPresent(), HandFace.waitShade(snapshot),
+                preview, DefensePreview.from(snapshot, preview));
     }
 
     void draw(GuiGraphics g, Font font, Sample sample) {
@@ -175,7 +177,7 @@ final class HandPanel {
                 g.pose().translate(-cx, -cy, 0);
             }
             face.draw(g, font, slot, sample.frame().visuals().get(index), over,
-                    !over && HandFace.covered(slots, index), sample.preview());
+                    !over && HandFace.covered(slots, index), sample.preview(), sample.waitShade());
             HandCorner.draw(g, face, fold);
             flash(g, face, id, sample.now());
             launch.present(sample.context(), sample.transform(), id, face.x() + dx, face.y() + dy,
