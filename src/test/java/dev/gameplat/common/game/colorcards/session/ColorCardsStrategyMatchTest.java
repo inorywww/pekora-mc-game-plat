@@ -5,9 +5,11 @@ import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
+import dev.gameplat.engine.room.ChairOrder;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -20,18 +22,23 @@ public class ColorCardsStrategyMatchTest {
     private static final UUID TABLE = new UUID(33, 0);
     private static final List<Member> SEATS = List.of(
             new Member(new UUID(33, 1), 0, 42), new Member(new UUID(33, 2), 1, 5),
-            new Member(new UUID(33, 3), 2, 60), new Member(new UUID(33, 4), 3, 13));
+            new Member(new UUID(33, 3), 2, 60), new Member(new UUID(33, 4), 3, 13),
+            new Member(new UUID(33, 5), 7, 17), new Member(new UUID(33, 6), 4, 72),
+            new Member(new UUID(33, 7), 6, 2), new Member(new UUID(33, 8), 5, 81));
     private long now;
     private int settlements;
 
     @Test
     public void allDecksAndPlayerCountsFinishWithoutTimingOutAnIllegalChoice() {
         for (var deck : StandardDeck.values()) {
-            for (int count = 2; count <= 4; count++) {
+            int max = deck == StandardDeck.WHEEL ? 8 : 4;
+            for (int count = 2; count <= max; count++) {
+                var members = SEATS.subList(0, count);
+                var clockwise = members.stream().sorted(Comparator.comparingInt(m -> ChairOrder.rank(m.chairIndex())))
+                        .map(Member::seatId).toList();
                 int longest = 0, wheels = 0;
                 for (int seed = 0; seed < 40; seed++) {
-                    var members = SEATS.subList(0, count);
-                    var random = RoundRandom.seeded(seed, members.stream().map(Member::seatId).toList(), deck);
+                    var random = RoundRandom.seeded(seed, clockwise, deck);
                     var game = ColorCardsSession.start(TABLE, members, Map.of(), random, () -> now, () -> settlements++);
                     var strategySeeds = new Random(910000L + seed);
                     for (var member : members) {
@@ -68,6 +75,6 @@ public class ColorCardsStrategyMatchTest {
                 else assertEquals(0, wheels);
             }
         }
-        assertEquals(360, settlements);
+        assertEquals(520, settlements);
     }
 }

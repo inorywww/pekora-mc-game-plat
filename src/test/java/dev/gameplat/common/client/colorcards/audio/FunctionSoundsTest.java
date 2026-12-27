@@ -14,6 +14,7 @@ import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -132,12 +133,42 @@ public class FunctionSoundsTest {
                     confirmed, new CardEffect.PenaltySent(1, 2, CardKind.WILD_DRAW_FOUR, 4)));
             var after = view(new PublicPiles(97, 2, kind, -1, RED, false), Phase.PLAYING, 0);
             playback.receive(after, List.of(action), 500);
-            assertEquals(BLOOM, cue(playback, track, 500).orElseThrow());
+            assertEquals(BLOOM_RED, cue(playback, track, 500).orElseThrow());
             if (kind == CardKind.WILD) assertTrue(cue(playback, track, 1300).isEmpty());
             else assertEquals(TENSION, cue(playback, track, 1300).orElseThrow());
             var end = playback(view(top, Phase.SETTLED, 0), wild, new PublicAction.RoundEnded(OptionalInt.of(1)));
             assertEquals(SLAM, cue(end, track, 240).orElseThrow());
             assertTrue(cue(end, track, 300).isEmpty());
+        }
+    }
+
+    @Test
+    public void confirmedColorsEachUseOneDistinctPublicSoundAndNeverReplayLate() {
+        Map.of(RED, BLOOM_RED, YELLOW, BLOOM_YELLOW, BLUE, BLOOM_BLUE, GREEN, BLOOM_GREEN).forEach((color, expected) -> {
+            var piles = new PublicPiles(97, 2, CardKind.WILD, -1, color, false);
+            var chosen = new CardEffect.ColorChosen(1, color);
+            var after = view(piles, Phase.PLAYING, 0);
+            var track = new TableSounds();
+            var playback = playback(after, chosen);
+            assertEquals(expected, cue(playback, track, 0).orElseThrow());
+            assertTrue(cue(playback, track, 430).isEmpty());
+            assertTrue(cue(playback(after, chosen), track, 150).isEmpty());
+            assertTrue(cue(playback(view(piles, Phase.PAUSED, 0), chosen), track, 0).isEmpty());
+            var interrupted = playback(after, chosen);
+            interrupted.interrupt();
+            assertTrue(cue(interrupted, track, 0).isEmpty());
+        });
+    }
+
+    @Test
+    public void colorSoundFollowsTheWholeAnimationSpanEvenWhenSampledBetweenTicks() {
+        var piles = new PublicPiles(97, 2, CardKind.WILD, -1, BLUE, false);
+        for (int span : List.of(800, 640, 400, 300)) {
+            var playback = playback(view(piles, Phase.PLAYING, span), new CardEffect.ColorChosen(1, BLUE));
+            var frame = playback.sample(25).orElseThrow();
+            var tone = new TableSounds().poll(frame).orElseThrow().follow(frame, 25);
+            assertEquals(BLOOM_BLUE, tone.sample());
+            assertEquals(Math.min(2f, 800f / span), tone.pitch(), .001f);
         }
     }
 

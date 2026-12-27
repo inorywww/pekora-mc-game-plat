@@ -171,8 +171,18 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
     }
 
     /** 画面不接收判定色。揭晓前威力和命中位也只能取蓄电前的值。 */
-    public record LightningCheck(int chair, int powerAfter, boolean hit, float progress) {
+    public record LightningCheck(int chair, int powerAfter, boolean hit, float progress, int powerBefore) {
         public static final float REVEAL = .5f;
+
+        public LightningCheck(int chair, int powerAfter, boolean hit, float progress) {
+            this(chair, powerAfter, hit, progress, powerAfter);
+        }
+
+        /** 数字在揭晓时切换，环境和云体再向新威力靠拢。满级未中仍须从 8 开始。 */
+        public float displayPower() {
+            float t = Math.min(1, release());
+            return powerBefore + (powerAfter - powerBefore) * t * t * (3 - 2 * t);
+        }
 
         public float release() {
             return Math.max(0, (progress - REVEAL) / (1 - REVEAL));

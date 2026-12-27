@@ -83,7 +83,7 @@ final class WheelRecovery {
                 var game = table.activeSession().orElseThrow();
                 var wheel = game.view(null).table().orElseThrow().wheel().orElseThrow();
                 // 在新增的半秒内暂停并重启，确认首批不重发，汽水仍等到收盘。
-                if (wheel.stage() == PublicWheel.Stage.SPIN
+                if (wheel.stage().spinning()
                         || wheel.stage() == PublicWheel.Stage.DEAL && wheel.elapsedMillis() < 1100) return false;
                 require(game.updatePresence(A, AWAY) && !paused(game)
                         && game.updatePresence(B, AWAY) && paused(game), "All-away pause");

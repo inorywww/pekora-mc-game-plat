@@ -54,7 +54,6 @@ public final class PlayLaunch {
     @Nullable private Release ready;
     @Nullable private PlaybackFrame active;
     private List<Source> sources = List.of();
-    private long frameTime = -1;
     private int width;
     private int height;
 
@@ -135,15 +134,6 @@ public final class PlayLaunch {
         active = null;
         sources = List.of();
         ready = null;
-    }
-
-    // 在同一次绘制里固定交接时刻，否则慢帧可能在世界层之后、HUD 之前跨过离手边界。
-    public void startFrame(long now) {
-        frameTime = now;
-    }
-
-    public long renderTime(long fallback) {
-        return hasRelease() && frameTime >= 0 ? frameTime : fallback;
     }
 
     public boolean hasRelease() {

@@ -7,6 +7,8 @@ import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.lightning.LightningModel;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
+import dev.gameplat.common.client.colorcards.tabletop.weather.StormSky;
+import dev.gameplat.common.client.colorcards.tabletop.weather.StormTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -16,28 +18,31 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Function;
 
-/** 只投影当前公开事件，附近玩家看到相同的云、云影与雷柱。 */
+/** 头顶云及云影仅在本桌入座时显示。命中的雷道作为公共桌面动作保留。 */
 public final class LightningEffects {
     private final RenderType layer;
     private final RenderType haloLayer;
 
     public LightningEffects(Function<ResourceLocation, RenderType> unlit) {
-        // 云团各面的颜色由模型控制，避免方向光再次压暗雷芯、外光和威力字样。
+        // 云团各面的颜色由模型控制，避免方向光再次压暗雷芯和外光。
         var white = ResourceLocation.tryParse("minecraft:textures/misc/white.png");
         layer = unlit.apply(white);
-        // 仅光晕不写深度。主雷与分叉的亮芯均需挡住稍后绘制的原版远云。
+        // 光晕和席前映光不写深度。主雷与分叉的亮芯均需挡住稍后绘制的远云。
         haloLayer = RenderType.entityTranslucentEmissive(white, false);
     }
 
-    public void draw(BlockPos table, TabletopLayout layout, TabletopScene scene, boolean paused, boolean showLabel,
+    public void draw(BlockPos table, TabletopLayout layout, TabletopScene scene, boolean paused,
                      boolean decorate, long nowMillis, PoseStack pose, MultiBufferSource buffers,
-                     int light, int overlay) {
+                     int overlay) {
         if (scene.lightning().isEmpty() && scene.lightningStrike().isEmpty()) return;
+        var cloud = !StormSky.onTable(table) ? LightningModel.Cloud.HIDDEN
+                : StormTextures.current().billow().isPresent() ? LightningModel.Cloud.SOFT : LightningModel.Cloud.GEOMETRY;
+        if (cloud == LightningModel.Cloud.HIDDEN && scene.lightningStrike().isEmpty()) return;
         var camera = Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation();
         var out = buffers.getBuffer(layer);
         LightningModel.draw(layout, scene.lightning().orElse(null), scene.lightningCheck().orElse(null),
-                scene.lightningStrike().orElse(null), trayLift(table, layout, scene), paused, showLabel, decorate, nowMillis,
-                pose.last(), out, () -> buffers.getBuffer(haloLayer), camera, light, overlay);
+                scene.lightningStrike().orElse(null), trayLift(table, layout, scene), paused, decorate, nowMillis, cloud,
+                pose.last(), out, () -> buffers.getBuffer(haloLayer), camera, overlay);
     }
 
     // 只有受击者自己的第一人称需要避让手牌。未遮挡、环顾、第三人称与其他席仍看到真实桌沿。

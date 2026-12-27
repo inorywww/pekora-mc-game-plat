@@ -58,6 +58,17 @@ public class SettlementRowTest {
         assertEquals(new SettlementRow(entries.get(2), "CPU CAT", false, true), rows.get(0));
         assertEquals(new SettlementRow(entries.get(0), "Alice", true, false), rows.get(1));
         assertEquals(new SettlementRow(entries.get(1), "CPU CAT", false, true), rows.get(2));
+        assertEquals("CPU CAT", rows.get(0).displayName());
+        assertEquals("Alice", rows.get(1).displayName());
+    }
+
+    @Test
+    public void onlyTheComputerUsesASpeciesLabelBeforeFitting() {
+        var winner = new Entry(3, B, WIN, 0);
+        for (var name : List.of("丰聪耳神子", LONG_NAME, "原名（女仆）", "CPU CAT")) {
+            assertEquals(name, new SettlementRow(winner, name, false, true).displayName());
+        }
+        assertNotEquals("CPU CAT", new SettlementRow(winner, "CPU CAT", false, false).displayName());
     }
 
     @Test

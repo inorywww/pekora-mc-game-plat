@@ -22,8 +22,7 @@ final class TurnArrows {
         double size = size(t);
         if (size < .01) return;
         var arrival = layout.hand(effect.arrivalChair());
-        var side = arrival.outward();
-        double angle = Math.atan2(side.getStepZ(), side.getStepX());
+        double angle = arrival.angle();
         var origin = layout.discard().anchor().base();
         double pile = PileProfile.of(discardSize).height();
         var at = center(origin, arrival.offset(0, .21, .19), pile, t);
@@ -33,7 +32,7 @@ final class TurnArrows {
             out = new OrchardDecor.Glow(out);
             OrchardDecor.glow(table, out, light, overlay, new Vec3(at.x, origin.y + .006, at.z),
                     .69 * size, (int) (size * 130) << 24 | 0xFFCB34);
-            wind(effect.clockwise(), angle, t, origin, table, out, light, overlay);
+            wind(effect.clockwise(), arrival, t, origin, table, out, light, overlay);
         }
         // 满堆时给下沿额外净空，竖起的箭面和光带仍须落在 1.75 格的渲染范围内。
         double lift = Math.max(0, pile - .07) * Math.sin(Math.PI * t);
@@ -76,28 +75,30 @@ final class TurnArrows {
         return (clockwise ? -1 : 1) * Math.PI * (2 + index * .12) * remaining;
     }
 
-    static Vec3 breeze(Vec3 origin, boolean clockwise, double angle, float t, int index) {
+    static Vec3 breeze(Vec3 origin, boolean clockwise, TabletopLayout.Anchor arrival, float t, int index) {
         double drift = 1 - smoothstep(clamp01((t - .68f) / .32f));
-        double radius = .7275 + (.125 + .045 * Math.sin(index * .9 + 7 * t)) * drift;
+        // 先在桌心附近绕行，最后一段才贴近目标席，避免扫过沿桌摆放的手牌。
+        double radius = arrival.radius() - .21;
+        radius += (.8525 + .045 * Math.sin(index * .9 + 7 * t) - radius) * drift;
         double y = .19 + (.065 * Math.cos(index * .87 + t * 10) - .066) * drift;
-        return ringPoint(origin, radius, angle + leafAngle(clockwise, t, index)).add(0, y, 0);
+        return ringPoint(origin, radius, arrival.angle() + leafAngle(clockwise, t, index)).add(0, y, 0);
     }
 
-    private static void wind(boolean clockwise, double angle, float t, Vec3 origin, PoseStack.Pose table,
+    private static void wind(boolean clockwise, TabletopLayout.Anchor arrival, float t, Vec3 origin, PoseStack.Pose table,
                              VertexConsumer out, int light, int overlay) {
         double strength = smoothstep(clamp01((t - .27f) / .19f)) * size(t);
         if (strength < .01) return;
-        Vec3 previous = breeze(origin, clockwise, angle, t, 0);
+        Vec3 previous = breeze(origin, clockwise, arrival, t, 0);
         OrchardDecor.spark(table, out, light, overlay, previous, .058 * strength, 0xFFFFFFB2);
         for (int i = 1; i <= 14; i++) {
-            Vec3 next = breeze(origin, clockwise, angle, t, i);
+            Vec3 next = breeze(origin, clockwise, arrival, t, i);
             double f = strength * (1 - i / 15.);
             double width = .036 * f;
             int lime = (int) (192 * f) << 24 | 0x92F24C;
             int honey = (int) (250 * f) << 24 | 0xFFED80;
             quad3d(table, out, light, overlay, previous.add(0, -width, 0), previous.add(0, width, 0),
                     next.add(0, width, 0), next.add(0, -width, 0), lime, honey);
-            double a = angle + leafAngle(clockwise, t, i);
+            double a = arrival.angle() + leafAngle(clockwise, t, i);
             var leaf = next.add(0, i % 2 == 0 ? .045 : -.038, 0);
             int shade = i % 3 == 0 ? 0xFFDE60 : i % 2 == 0 ? 0xBCF969 : 0x63CF78;
             OrchardDecor.leaf(table, out, light, overlay, leaf, a + (clockwise ? 1.25 : -1.25),

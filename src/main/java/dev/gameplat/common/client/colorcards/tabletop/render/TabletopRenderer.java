@@ -2,7 +2,7 @@ package dev.gameplat.common.client.colorcards.tabletop.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.client.ClientTabletops;
-import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.colorcards.hand.LocalThrow;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PileImpact;
 import dev.gameplat.common.client.colorcards.tabletop.effects.FlightEffects;
@@ -48,7 +48,7 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         var level = table.getLevel();
         // 同址换成另一种桌子时，旧桌面的移除包可能还在路上。
         if (level == null || table.isRemoved() || !ColorCards.GAME.equals(table.game())) return;
-        long nowMillis = ClientColorCards.playLaunch().renderTime(Util.getMillis());
+        long nowMillis = EffectFrame.time(Util.getMillis());
         var dimension = level.dimension().location();
         var center = table.getBlockPos();
         var cached = ClientTabletops.sceneAt(dimension, center, nowMillis);
@@ -97,7 +97,7 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         }
         var wheel = ClientTabletops.wheelAt(level.dimension().location(), table.getBlockPos(), nowMillis);
         boolean showLabels = wheel.filter(WheelMotion::replacesLabels).isEmpty();
-        lightning.draw(center, layout, scene, paused, showLabels, decorate, nowMillis, pose, buffers, light, overlay);
+        lightning.draw(center, layout, scene, paused, decorate, nowMillis, pose, buffers, overlay);
         scene.colorSpread().ifPresent(spread -> ColorEffects.drawColorSpread(
                 layout, scene.piles().discardSize(), spread, decorate, pose, buffers, light, overlay));
         scene.shieldEffect().ifPresent(shield -> ShieldEffects.drawShieldEffect(layout, shield, pose, buffers, light, overlay));

@@ -13,6 +13,7 @@ import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.PendingWild;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.SeatState;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
+import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -207,6 +208,9 @@ public final class ColorCardsNbt {
             throw new SnapshotException(Reason.CORRUPTED, "Missing Seats list");
         }
         ListTag seatsTag = tag.getList(KEY_SEATS, Tag.TAG_COMPOUND);
+        if (!ColorCards.GAME.supportsPlayerCount(seatsTag.size())) {
+            throw new SnapshotException(Reason.CORRUPTED, "Invalid seat count: " + seatsTag.size());
+        }
         List<SeatState> seats = new ArrayList<>(seatsTag.size());
         Map<Integer, Integer> seatChairs = new HashMap<>(seatsTag.size());
         Map<Integer, UUID> operators = new HashMap<>(seatsTag.size());
@@ -215,7 +219,7 @@ public final class ColorCardsNbt {
             CompoundTag s = seatsTag.getCompound(i);
             int seatId = requireInt(s, KEY_SEAT);
             int chair = requireInt(s, KEY_CHAIR);
-            if (chair < 0 || chair >= 4 || !usedChairs.add(chair)) {
+            if (chair < 0 || chair >= ChairOrder.CAPACITY || !usedChairs.add(chair)) {
                 throw new SnapshotException(Reason.CORRUPTED, "Invalid or duplicate chair index: " + chair);
             }
             Optional<UUID> operator = s.hasUUID(KEY_OPERATOR)

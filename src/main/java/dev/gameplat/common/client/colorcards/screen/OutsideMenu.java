@@ -33,15 +33,20 @@ final class OutsideMenu {
 
     Layout layout(int width, int height) {
         int count = view.seats().size() + (view.canClear() ? 1 : 0) + 1;
-        int w = Math.min(200, width - 24);
-        int h = 32 + count * (BUTTON_HEIGHT + 4);
+        int stride = BUTTON_HEIGHT + 4;
+        int columns = 32 + count * stride > height - 12 ? 2 : 1;
+        int w = Math.min(200 * columns, width - 24);
+        int seatRows = (view.seats().size() + columns - 1) / columns;
+        int h = 32 + (seatRows + count - view.seats().size()) * stride;
         int x = (width - w) / 2, y = (height - h) / 2;
         var buttons = new ArrayList<Button>(count);
         int row = y + 26;
-        for (var seat : view.seats()) {
-            buttons.add(new Button(ButtonKind.TAKE_OVER_SEAT, x + 10, row, w - 20, BUTTON_HEIGHT, true, seat.id()));
-            row += BUTTON_HEIGHT + 4;
+        int cell = (w - 16) / columns;
+        for (int i = 0; i < view.seats().size(); i++) {
+            buttons.add(new Button(ButtonKind.TAKE_OVER_SEAT, x + 10 + i % columns * cell,
+                    row + i / columns * stride, cell - 4, BUTTON_HEIGHT, true, view.seats().get(i).id()));
         }
+        row += seatRows * stride;
         if (view.canClear()) {
             buttons.add(new Button(ButtonKind.CLEAR_MATCH, x + 10, row, w - 20, BUTTON_HEIGHT, true));
             row += BUTTON_HEIGHT + 4;

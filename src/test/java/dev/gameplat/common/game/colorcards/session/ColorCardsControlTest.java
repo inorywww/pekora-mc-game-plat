@@ -208,12 +208,12 @@ public class ColorCardsControlTest {
             inputs.add(i);
             return new Simple(DRAW);
         }));
-        for (int time : List.of(5000, 6500, 7500, 8500)) {
+        for (int time : List.of(5000, 6000, 7500, 8500, 9500)) {
             expectAt(hit, time);
             assertEquals(2, inputs.size());
         }
         var history = hit.drainFrame().actions();
-        expectAt(hit, 11500);
+        expectAt(hit, 12500);
         assertEquals(3, inputs.size());
         var next = inputs.get(2);
         assertEquals(21, next.hand().size());

@@ -37,7 +37,7 @@ final class OrchardDecor {
         }
     }
 
-    /** 两片交叉的四芒星从四个席位都能看到，端点随透明度收尖。 */
+    /** 两片交叉的四芒星从各席位都能看到，端点随透明度收尖。 */
     static void spark(PoseStack.Pose frame, VertexConsumer out, int light, int overlay,
                       Vec3 at, double radius, int argb) {
         if (radius <= 0 || (argb >>> 24) < 4) return;

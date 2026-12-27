@@ -83,7 +83,7 @@ public class TabletopDispatchTest {
         flush(tracker);
         assertTrue(session.controls().assign(42, SeatControl.computer(WheelSessionFixture.A),
                 input -> new ColorCardsIntent.Play(List.of(WheelSessionFixture.WHEEL))));
-        for (int millis : List.of(3000, 5000, 6500, 7500, 8500)) {
+        for (int millis : List.of(3000, 5000, 6000, 7500, 8500, 9500)) {
             now = millis;
             assertTrue(session.serverTick());
         }

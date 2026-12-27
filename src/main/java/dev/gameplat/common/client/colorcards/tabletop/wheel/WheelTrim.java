@@ -4,7 +4,7 @@ import dev.gameplat.engine.games.colorcards.rules.Wheel;
 
 import static dev.gameplat.common.client.colorcards.tabletop.wheel.WheelFace.*;
 
-/** 木纹随盘转，黄铜的受光面朝左上。每一段木纹相同，落点揭晓时换格不会让盘框跳位。 */
+/** 木纹随盘转，黄铜的受光面朝左上。停针时不重排盘面。 */
 final class WheelTrim {
     private static final int BRONZE = 0xFFA04B22;
     private static final int AMBER = 0xFFE58825;
@@ -32,12 +32,12 @@ final class WheelTrim {
         m.arc(45.5f, 46.5f, -40, 53, .41f, CREAM);
         m.arc(38.8f, 40, -40, 180, .37f, AMBER);
         m.arc(38.8f, 40, 140, 60, .38f, CREAM);
-        if (!f.revealed() && f.clarity() > 0) {
-            // 扫光只随公开转速移动。临停时以一致亮度隐去，避免提前照亮中奖格。
+        if (!f.revealed()) {
+            // 扫光随盘面旋转，停稳后交给命中格高亮。
             float angle = 70 - f.rotation() * .61f;
-            m.arc(45.2f, 46.6f, angle, 36, .48f, mix(f.clarity(), AMBER, CREAM));
-            m.arc(43.7f, 46.6f, angle - 11, 6, .51f, mix(f.clarity(), MAPLE, 0xFFFFFFED));
-            m.arc(39, 40, angle - 9, 16, .52f, mix(f.clarity(), HONEY, CREAM));
+            m.arc(45.2f, 46.6f, angle, 36, .48f, CREAM);
+            m.arc(43.7f, 46.6f, angle - 11, 6, .51f, 0xFFFFFFED);
+            m.arc(39, 40, angle - 9, 16, .52f, CREAM);
         }
     }
 

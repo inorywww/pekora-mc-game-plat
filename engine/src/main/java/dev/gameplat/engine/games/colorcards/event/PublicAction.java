@@ -69,7 +69,7 @@ public record PublicAction(List<Event> events) {
     }
 
     public static void validateSeat(int seat) {
-        // 逻辑席位不等于桌边的 0～3 号椅位。
+        // 逻辑席位不受物理椅号上限约束。
         if (seat < 0) throw new IllegalArgumentException("Invalid seat");
     }
 }

@@ -30,6 +30,24 @@ public class SettlementLayoutTest {
     }
 
     @Test
+    public void everyResultStaysInOneVerticalListFromSmallWindowsToWidescreen() {
+        for (int width : new int[]{320, 427, 460, 525, 854, 1920}) {
+            for (int seats = 2; seats <= 8; seats++) {
+                for (int height : new int[]{240, 260, 347, 720}) {
+                    var box = ColorCardsUiLayout.settlementBox(width, height, seats);
+                    assertEquals(seats, box.rows());
+                    assertEquals(264, box.width());
+                    assertTrue(box.top() > 0 && box.bottom() < height);
+                    for (int i = 0; i < seats; i++) {
+                        assertEquals(box.rowTop(0) + i * box.rowHeight(), box.rowTop(i));
+                        assertTrue(box.rowTop(i) + box.rowHeight() < box.closeButton().y());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     public void reserveBothLocalizedColumnsBeforeClippingLongNames() throws Exception {
         for (String language : List.of("zh_cn", "en_us")) {
             String file = "/assets/pekora_game_plat/lang/" + language + ".json";

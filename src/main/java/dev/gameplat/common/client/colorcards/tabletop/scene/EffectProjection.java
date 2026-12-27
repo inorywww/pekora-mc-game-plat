@@ -12,6 +12,7 @@ import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
+import dev.gameplat.engine.room.ChairOrder;
 
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -110,8 +111,10 @@ final class EffectProjection {
     }
 
     private static int nextChair(ColorCardsTabletop before, int target, boolean clockwise) {
-        for (int step = 1; step < 4; step++) {
-            int chair = Math.floorMod(target + (clockwise ? step : -step), 4);
+        int start = ChairOrder.rank(target);
+        for (int step = 1; step < ChairOrder.CAPACITY; step++) {
+            int rank = Math.floorMod(start + (clockwise ? step : -step), ChairOrder.CAPACITY);
+            int chair = ChairOrder.at(rank);
             for (var hand : before.hands()) if (hand.chairIndex() == chair) return chair;
         }
         return -1;
@@ -192,11 +195,12 @@ final class EffectProjection {
             if (chair < 0) return false;
             // 未命中时在判定后半段立即展示增强后的威力，随后等待本席操作结束再传递。
             boolean revealed = frame.progress() >= LightningCheck.REVEAL;
-            int displayPower = revealed ? checked.powerAfter() : Math.max(LightningStyle.MIN_POWER, boltPower);
+            int previous = Math.max(LightningStyle.MIN_POWER, boltPower);
+            int displayPower = revealed ? checked.powerAfter() : previous;
             boolean displayHit = revealed && checked.hit();
             lightning = Optional.of(new LightningState(LightningPhase.HELD, chair, -1,
                     indicators.clockwise(), displayPower, displayHit, 0f, false));
-            lightningCheck = Optional.of(new LightningCheck(chair, displayPower, displayHit, frame.progress()));
+            lightningCheck = Optional.of(new LightningCheck(chair, displayPower, displayHit, frame.progress(), previous));
         } else if (active instanceof LightningEffect.Accepted accepted) {
             int chair = chairOf.applyAsInt(accepted.seat());
             if (chair < 0) return false;

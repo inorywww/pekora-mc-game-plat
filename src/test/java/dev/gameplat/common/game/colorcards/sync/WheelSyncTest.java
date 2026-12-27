@@ -135,7 +135,10 @@ public class WheelSyncTest {
         var spin = check(game, new PublicWheel(12, 42, 13, SPIN, 0, -1, 8, NONE), 5);
         assertEquals(initial, spin.tabletop().orElseThrow().piles().stockSize());
         assertTrue(spin.actions().get(0).events().contains(new WheelStarted(42, 13)));
-        var deal = advance(game, 2000, new PublicWheel(12, 42, 13, DEAL, 0, 0, 8, NONE), 13);
+        var slowing = advance(game, 2000, new PublicWheel(12, 42, 13, BRAKE, 0, 0, 8, NONE), 5);
+        assertTrue(slowing.actions().isEmpty());
+        assertEquals(initial, slowing.tabletop().orElseThrow().piles().stockSize());
+        var deal = advance(game, 1000, new PublicWheel(12, 42, 13, DEAL, 0, 0, 8, NONE), 13);
         assertEquals(List.of(new WheelStopped(13, 0), new Drew(13, 8)), deal.actions().get(0).events());
         assertEquals(initial - 8, deal.tabletop().orElseThrow().piles().stockSize());
         var pass = advance(game, 1500, new PublicWheel(12, 42, 13, PASS, 0, 0, 8, NONE), 13);
@@ -173,13 +176,13 @@ public class WheelSyncTest {
         var spin = bytes(hit, trackers.get(hit));
         assertArrayEquals(spin, bytes(zero, trackers.get(zero)));
         assertArrayEquals(spin, bytes(miss, trackers.get(miss)));
-        for (int t : List.of(2000, 3500)) {
+        for (int t : List.of(2000, 3000, 4500)) {
             now = t;
             assertTrue(hit.tick());
             assertTrue(miss.tick());
             assertArrayEquals(bytes(hit, trackers.get(hit)), bytes(miss, trackers.get(miss)));
         }
-        now = 4500;
+        now = 5500;
         assertTrue(hit.tick());
         assertTrue(miss.tick());
         assertNotEquals(hit.tabletop(), miss.tabletop());
@@ -213,7 +216,8 @@ public class WheelSyncTest {
         world(game);
         spin(game);
         check(game, new PublicWheel(12, 42, 13, SPIN, 0, -1, 0, NONE), 5);
-        var deal = advance(game, 2000, new PublicWheel(12, 42, 13, DEAL, 0, 2, 0, NONE), 5);
+        advance(game, 2000, new PublicWheel(12, 42, 13, BRAKE, 0, 2, 0, NONE), 5);
+        var deal = advance(game, 1000, new PublicWheel(12, 42, 13, DEAL, 0, 2, 0, NONE), 5);
         assertEquals(List.of(new WheelStopped(13, 2)), deal.actions().get(0).events());
         advance(game, 1500, null, 5);
     }
@@ -241,6 +245,9 @@ public class WheelSyncTest {
         assertTrue(next(game, NEARBY).isEmpty());
         now += 1375;
         assertTrue(game.tick());
+        world(game);
+        now += 1000;
+        assertTrue(game.tick());
         world(game); // 模拟这份发牌包丢失，下一份快照必须带齐第一批结果。
         now += 1499;
         assertFalse(game.tick());
@@ -254,7 +261,7 @@ public class WheelSyncTest {
         now++;
         assertTrue(game.tick());
         var pass = world(game);
-        assertEquals(resumed.sequence() + 2, pass.sequence());
+        assertEquals(resumed.sequence() + 3, pass.sequence());
         assertEquals(13, pass.tabletop().orElseThrow().hands().get(2).count());
         assertTrue(next(game, NEARBY).isEmpty());
         assertTrue(receive(null, nearby).get(0).tabletop().isEmpty());

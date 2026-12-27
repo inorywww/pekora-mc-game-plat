@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.audio;
 
+import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
@@ -25,7 +26,11 @@ public enum CardCue {
     RECYCLE("recycle", SoundSource.BLOCKS, .49f),
     REVERSE("reverse", SoundSource.BLOCKS, .52f),
     STAMP("stamp", SoundSource.BLOCKS, .58f),
-    BLOOM("bloom", SoundSource.BLOCKS, .50f),
+    BLOOM("bloom", SoundSource.BLOCKS, .50f), // 保留旧资源键，正常选色只播放对应颜色。
+    BLOOM_RED("bloom_red", SoundSource.BLOCKS, .50f),
+    BLOOM_YELLOW("bloom_yellow", SoundSource.BLOCKS, .50f),
+    BLOOM_BLUE("bloom_blue", SoundSource.BLOCKS, .50f),
+    BLOOM_GREEN("bloom_green", SoundSource.BLOCKS, .50f),
     SWIRL("swirl", SoundSource.BLOCKS, .59f),
     TENSION("tension", SoundSource.BLOCKS, .52f),
     THUD("thud", SoundSource.BLOCKS, .55f),
@@ -40,6 +45,7 @@ public enum CardCue {
     LOCK_FOUR("lock_four", SoundSource.BLOCKS, .61f),
     LOCK_EIGHT("lock_eight", SoundSource.BLOCKS, .68f),
     CLOUD("cloud", SoundSource.BLOCKS, .49f),
+    STORM_WIND("storm_wind", SoundSource.PLAYERS, .32f),
     CHARGE("charge", SoundSource.BLOCKS, .51f),
     FIZZLE("fizzle", SoundSource.BLOCKS, .49f),
     THUNDER("thunder", SoundSource.BLOCKS, .65f),
@@ -57,6 +63,16 @@ public enum CardCue {
     final SoundSource source;
     final float volume;
     final boolean gesture;
+
+    static CardCue bloom(CardColor color) {
+        return switch (color) {
+            case RED -> BLOOM_RED;
+            case YELLOW -> BLOOM_YELLOW;
+            case BLUE -> BLOOM_BLUE;
+            case GREEN -> BLOOM_GREEN;
+            case NONE -> throw new IllegalArgumentException("Missing confirmed color");
+        };
+    }
 
     // 变化只取决于本地播放次数，不编码手牌、合法动作或是否托管。
     static float pitch(int index) {

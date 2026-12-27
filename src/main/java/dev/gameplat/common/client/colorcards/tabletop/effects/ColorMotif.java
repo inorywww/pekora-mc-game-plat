@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.tabletop.effects;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.gameplat.common.client.colorcards.tabletop.bloom.BloomCanvas;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import net.minecraft.world.phys.Vec3;
 
@@ -47,16 +48,6 @@ enum ColorMotif {
             ".33132.",
             "..212..",
             "...1..."),
-    WAVE(0x135EB4, 0x168AF1, 0x51D9FF, 0xE6FFFF,
-            "....4444...",
-            "...433344..",
-            "..4322444..",
-            "..3221..4..",
-            ".43211....4",
-            ".32211...43",
-            "43222114432",
-            ".222233322.",
-            "..1111111.."),
     DROP(0x155ABA, 0x1B8AFF, 0x52D9FF, 0xE8FFFF,
             "...3...",
             "...3...",
@@ -109,13 +100,12 @@ enum ColorMotif {
         }
     }
 
-    static ColorMotif bloom(CardColor color) {
-        return switch (color) {
-            case RED -> FLAME;
-            case YELLOW -> SUN;
-            case BLUE -> WAVE;
-            case GREEN -> CLOVER;
-            case NONE -> throw new IllegalArgumentException("Expected confirmed color");
+    static ColorMotif bloom(BloomCanvas.Icon icon) {
+        return switch (icon) {
+            case FIRE -> FLAME;
+            case SUN -> SUN;
+            case DROP -> DROP;
+            case FLOWER -> CLOVER;
         };
     }
 

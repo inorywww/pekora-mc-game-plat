@@ -5,7 +5,6 @@ import dev.gameplat.common.world.maid.MaidWork;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -20,13 +19,7 @@ public final class TableMaids {
     private TableMaids() {}
 
     public static List<TableSeats.Seat> chairs(Level level, BlockPos center) {
-        var front = level.getBlockState(center).getValue(TableBlock.FACING);
-        return TableSeats.at(center, front, pos -> {
-            if (!level.hasChunkAt(pos)) return false;
-            var state = level.getBlockState(pos);
-            return state.getBlock() instanceof TableSeats.Chair block
-                    && pos.relative(block.facing(state), TableSpaceBlock.RADIUS + 1).equals(center);
-        });
+        return TableSeats.at(level, center);
     }
 
     public static int availableMask(TableBlockEntity table, List<TableSeats.Seat> seats, @Nullable TableMount joining) {
@@ -83,9 +76,7 @@ public final class TableMaids {
         var level = table.getLevel();
         var center = table.getBlockPos();
         // 只有在所有可能放椅的位置都加载后才能认定预留椅被拆。
-        for (var side : Direction.Plane.HORIZONTAL) {
-            if (!level.hasChunkAt(center.relative(side, TableSpaceBlock.RADIUS + 1))) return;
-        }
+        if (!TableSeats.allLoaded(level, center)) return;
         int mask = availableMask(table, chairs(level, center), null);
         var excess = room.excessMaids(mask);
         if (excess.isEmpty()) return;

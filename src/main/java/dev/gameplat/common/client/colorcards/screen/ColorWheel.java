@@ -16,16 +16,18 @@ import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
 
 /** 扇区的内缘、分隔线和外缘共用同一套 GUI 坐标。 */
 final class ColorWheel {
-    private static final List<CardColor> COLORS = List.of(RED, YELLOW, BLUE, GREEN);
+    private static final List<CardColor> COLORS = List.of(RED, YELLOW, GREEN, BLUE);
 
     private ColorWheel() {}
 
     // 等待服务端选色令牌，选中手里的万能牌时还不能选色。
     static Optional<Decision> decision(ColorCardsSnapshot snapshot) {
         return snapshot.personal().flatMap(me -> me.decision().filter(d ->
-                d.actions().contains(Action.CHOOSE_COLOR) && d.token().seat() == me.seat()
+                d.actions().contains(Action.CHOOSE_COLOR) && !d.colorChoices().isEmpty()
+                        && d.token().number() > 0 && d.token().seat() == me.seat()
                         && d.token().roundId().equals(snapshot.roundId())
-                        && snapshot.table().filter(t -> !t.paused() && t.actingSeat() == me.seat()).isPresent()));
+                        && snapshot.table().filter(t -> !t.paused() && t.actingSeat() == me.seat()
+                                && t.timer().hasDecision() && t.remainingMillis() > 0).isPresent()));
     }
 
     static Optional<CardColor> choice(Wheel wheel, Decision decision, double x, double y) {
@@ -49,32 +51,61 @@ final class ColorWheel {
         return Optional.of(y < 0 ? (x < 0 ? RED : YELLOW) : (x < 0 ? BLUE : GREEN));
     }
 
-    static void draw(GuiGraphics g, Wheel wheel, List<CardColor> choices, int mouseX, int mouseY, boolean enabled,
-                     float t, @javax.annotation.Nullable CardColor picked) {
-        var hovered = enabled ? hit(wheel, mouseX, mouseY).orElse(NONE) : NONE;
-        for (var color : COLORS) {
-            boolean active = picked != null || enabled && choices.contains(color);
-            boolean hot = active && color == hovered;
-            int dx = color == RED || color == BLUE ? -1 : 1;
-            int dy = color == RED || color == YELLOW ? -1 : 1;
-            float alpha = picked == null ? 1 : 1 - (color == picked ? t * t * t : Math.min(1, t * 2));
+    static void draw(GuiGraphics g, Wheel wheel, List<CardColor> choices, CardColor hovered,
+                     CardColor picked, long elapsed, long hoverAge) {
+        boolean closing = picked != NONE;
+        float t = closing ? CloverMotion.releaseProgress(elapsed) : hoverAge % 850 / 850f;
+        for (int i = 0; i < COLORS.size(); i++) {
+            var color = COLORS.get(i);
+            boolean hot = color == hovered;
+            boolean active = closing || choices.contains(color);
+            // 先留出选中颜色的轮廓，随后让位给碎片。其他三叶提前收回。
+            float collapse = closing ? Math.min(1, color == picked ? t * t * 2.5f : t * 3) : 0;
+            float alpha = 1 - collapse;
             if (alpha <= .01f) continue;
-            int radius = Math.round(outer(wheel, hot) * (picked != null && color != picked
-                    ? 1 - .20f * t : CloverMotion.scale(t, picked != null)));
+            float scale = closing ? 1 - .55f * collapse : hot ? 1 : CloverMotion.bloom(elapsed, i);
+            int radius = Math.round(outer(wheel, hot || color == picked) * scale);
+            var origin = color == picked ? exitOrigin(wheel, radius, color) : wheel;
             if (alpha < 1) g.setColor(1, 1, 1, alpha);
-            int hole = inner(wheel);
-            // 底盘保留完整的原扇区，叶片只作装饰。悬停扩大外缘，不扩大点击范围。
-            g.drawManaged(() -> wedge(g, wheel, dx, dy, radius, hole, hot ? 0xFFFFCE52 : 0xEA492715));
-            boolean painted = leaf(color).draw(g, dx < 0 ? wheel.x() - radius : wheel.x(),
-                    dy < 0 ? wheel.y() - radius : wheel.y(), radius);
-            g.drawManaged(() -> {
-                if (!painted) wedge(g, wheel, dx, dy, radius - 1, hole + 1, CardFaceRenderer.fillColor(color));
-                if (!active || hot) wedge(g, wheel, dx, dy, radius - 1, hole + 1, hot ? 0x36FFFFFF : 0x90000000);
-                int d = (radius + hole) / 3;
-                symbol(g, color, wheel.x() + dx * d, wheel.y() + dy * d, Math.min(4, radius / 8));
-            });
-            if (alpha < 1) g.setColor(1, 1, 1, 1);
+            try {
+                drawLeaf(g, origin, color, radius, active, hot);
+            } finally {
+                if (alpha < 1) g.setColor(1, 1, 1, 1);
+            }
         }
+        if (closing || hovered != NONE) {
+            g.drawManaged(() -> PetalEffects.draw(wheel, closing ? picked : hovered, closing, t,
+                    (x, y, argb) -> g.fill(x, y, x + 1, y + 1, argb)));
+        }
+    }
+
+    // 叶片缩小后腾出的空间刚好够它往外移动。补回符号离中心距离的变化，让星光留在原地。
+    static Wheel exitOrigin(Wheel wheel, int radius, CardColor color) {
+        int travel = outer(wheel, true) - radius;
+        int correction = (outer(wheel, true) + inner(wheel)) / 3 - (radius + inner(wheel)) / 3;
+        return switch (color) {
+            case RED -> new Wheel(wheel.x() - correction, wheel.y() - travel, wheel.radius());
+            case YELLOW -> new Wheel(wheel.x() + correction, wheel.y() - correction, wheel.radius());
+            case BLUE -> new Wheel(wheel.x() - correction, wheel.y() + travel, wheel.radius());
+            case GREEN -> new Wheel(wheel.x() + travel, wheel.y() + correction, wheel.radius());
+            case NONE -> wheel;
+        };
+    }
+
+    private static void drawLeaf(GuiGraphics g, Wheel wheel, CardColor color, int radius, boolean active, boolean hot) {
+        int dx = color == RED || color == BLUE ? -1 : 1;
+        int dy = color == RED || color == YELLOW ? -1 : 1;
+        int hole = inner(wheel);
+        // 悬停和展开均只改变图形，点击始终按原始扇区计算。
+        g.drawManaged(() -> wedge(g, wheel, dx, dy, radius, hole, hot ? 0xFFFFCE52 : 0xEA492715));
+        boolean painted = leaf(color).draw(g, dx < 0 ? wheel.x() - radius : wheel.x(),
+                dy < 0 ? wheel.y() - radius : wheel.y(), radius);
+        g.drawManaged(() -> {
+            if (!painted) wedge(g, wheel, dx, dy, radius - 1, hole + 1, CardFaceRenderer.fillColor(color));
+            if (!active || hot) wedge(g, wheel, dx, dy, radius - 1, hole + 1, hot ? 0x36FFFFFF : 0x90000000);
+            int d = (radius + hole) / 3;
+            symbol(g, color, wheel.x() + dx * d, wheel.y() + dy * d, Math.min(4, radius / 8));
+        });
     }
 
     static UiIcon leaf(CardColor color) {

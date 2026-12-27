@@ -9,6 +9,7 @@ import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
@@ -47,7 +48,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
 
     public enum Panel { KEEP, OPEN, CLOSE }
 
-    private static final int MAX_SEATS = 4;
+    private static final int MAX_SEATS = ColorCards.GAME.maxPlayers();
     private static final int MAX_CARDS = StandardDeck.SIZE;
     private static final int MAX_COLORS = 4;
 
@@ -159,7 +160,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         var tableId = in.readUUID();
         var roundId = in.readUUID();
 
-        int seatCount = checkRange(in.readVarInt(), 2, MAX_SEATS, "seatCount");
+        int seatCount = checkRange(in.readVarInt(), ColorCards.GAME.minPlayers(), MAX_SEATS, "seatCount");
         var seats = new ArrayList<SeatEntry>(seatCount);
         for (int i = 0; i < seatCount; i++) {
             int seatId = in.readVarInt();
@@ -215,7 +216,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         Optional<Settlement> settlement = Optional.empty();
         if (in.readBoolean()) {
             UUID settledRound = in.readUUID();
-            int entryCount = checkRange(in.readVarInt(), 2, MAX_SEATS, "settlementCount");
+            int entryCount = checkRange(in.readVarInt(), ColorCards.GAME.minPlayers(), MAX_SEATS, "settlementCount");
             var entries = new ArrayList<Settlement.Entry>(entryCount);
             for (int i = 0; i < entryCount; i++) {
                 int seat = in.readVarInt();

@@ -38,6 +38,7 @@ public final class StormClient {
     private final WheelCase example;
     private final String role;
     private final boolean views;
+    private final SkyProbe weather;
     private final long started = Util.getMillis();
     private final Set<String> shots = new HashSet<>();
     private boolean spin, locked, passed, charge, revealed, struck, dealt, darkened, launched;
@@ -49,6 +50,7 @@ public final class StormClient {
         this.example = example;
         this.role = role;
         this.views = views;
+        weather = new SkyProbe(role, example);
     }
 
     public static void begin(BlockPos center, UUID round, WheelCase example, String role, boolean views) {
@@ -76,7 +78,12 @@ public final class StormClient {
         if (wheel.stage() == Stage.SPIN) {
             check(wheel.sector() < 0 && wheel.rolled() == CardColor.NONE && !locked, "early sector");
             spin = true;
-            if (wheel.elapsedMillis() >= 1850) grab("HIDDEN");
+            if (wheel.elapsedMillis() >= 1850) grab("FAST");
+        }
+        if (wheel.stage() == Stage.BRAKE) {
+            check(spin && !locked && wheel.rolled() == CardColor.NONE, "early draw during braking");
+            if (wheel.elapsedMillis() >= 500) grab("BRAKE");
+            if (wheel.elapsedMillis() >= 920) grab("BEFORE_STOP");
         }
         if (wheel.stage() != Stage.DEAL) return;
         if (wheel.elapsedMillis() >= 110) grab("PRIZE");
@@ -97,8 +104,12 @@ public final class StormClient {
     }
 
     private void sample(TabletopScene scene, PublicWheel wheel) {
-        boolean sky = StormSky.active();
+        var atmosphere = StormSky.current();
+        weather.sample(scene, atmosphere, Util.getMillis());
+        boolean sky = atmosphere.intensity() > 0;
         if (role.equals("c") || example.power == 0) check(!sky, "sky without seat or cloud");
+        check(StormSky.onTable(center) == sky, "seat cloud visibility");
+        if (sky) check(!StormSky.onTable(center.east(6)), "neighbor cloud visible");
         scene.penaltyEffect().ifPresent(effect -> {
             check(example == WheelCase.COMBO && !passed && effect.amount() == 2, "wrong penalty");
             launched = true;
@@ -110,6 +121,9 @@ public final class StormClient {
             check(wheel == null || wheel.stage() == Stage.PASS, "wrong wheel transfer");
             check(launched == (example == WheelCase.COMBO), "launch order");
             passed = true;
+            if (!cloud.summoned() && cloud.progress() > .12f) grab("PASS_EARLY");
+            if (!cloud.summoned() && cloud.progress() > .33f) grab("PASS_MID");
+            if (!cloud.summoned() && cloud.progress() > .79f) grab("PASS_LATE");
             if (cloud.progress() > .52f) grab(cloud.summoned() ? "SUMMON" : "CLOUD");
         });
         scene.lightningCheck().ifPresent(bolt -> {
@@ -123,7 +137,11 @@ public final class StormClient {
             else charge = true;
             if (sky) darkened = true;
             if (bolt.progress() > .18f && !reveal) grab("CHARGE");
+            if (bolt.progress() > .36f && !reveal) grab("CHARGE_LATE");
+            if (example.power >= 6 && bolt.progress() >= .44f) grab("IN_CLOUD");
+            if (example.power >= 6 && bolt.progress() >= .58f) grab("IN_CLOUD_FADE");
             if (reveal && !hit) grab("MISS");
+            if (bolt.progress() > .85f && !hit) grab("MISS_LATE");
         });
         scene.lightningStrike().ifPresent(strike -> {
             check(revealed && strike.chair() == 0 && strike.actualDraw() == example.second
@@ -131,8 +149,16 @@ public final class StormClient {
             if (example == WheelCase.COMBO) check(scene.penaltyOpacity() == .38f
                     && scene.indicators().penalty() == 2, "lost concurrent penalty");
             struck = true;
+            if (strike.progress() >= .19f) grab("MAIN");
             if (strike.progress() > .28f) grab("STRIKE");
+            if (strike.power() >= 5 && strike.progress() >= .43f) grab("REFLASH");
+            if (strike.power() == 8 && strike.progress() >= .61f) grab("REFLASH_2");
         });
+        if (revealed && scene.lightningCheck().isEmpty() && example.second == 0
+                && scene.lightning().isPresent()) grab("MISS_HELD");
+        if (struck && dealt && scene.lightningStrike().isEmpty() && sky && atmosphere.visibility() < .50f) {
+            grab("RECOVERY");
+        }
         for (var flight : scene.flights()) {
             if (flight.kind() != FlightKind.DRAW) continue;
             check(flight.face().isEmpty() && flight.hand().chairIndex() == 0, "wrong private flight");
@@ -158,7 +184,9 @@ public final class StormClient {
                 "incomplete sequence");
         check(struck == (example.second > 0) && struck == dealt && count == 5 + example.first + example.second,
                 "wrong final draw");
-        boolean active = StormSky.active();
+        var finalSky = StormSky.current();
+        weather.verify(finalSky);
+        boolean active = finalSky.intensity() > 0;
         check(darkened == (cloud && !role.equals("c")) && active == (held && !role.equals("c")), "wrong local sky");
         var mc = Minecraft.getInstance();
         var scene = ClientTabletops.sceneAt(mc.level.dimension().location(), center).orElseThrow();
@@ -183,6 +211,11 @@ public final class StormClient {
         if (views && !(role.equals("b") && stage.equals("STRIKE")) || !shots.add(stage)) return;
         String name = (views ? round.toString() : "GF6_" + example) + "_" + stage + ".png";
         var mc = Minecraft.getInstance();
+        var sky = StormSky.current();
+        var scene = ClientTabletops.sceneAt(mc.level.dimension().location(), center).orElseThrow();
+        LOG.info("[GF6] SAMPLE {} {} {} intensity={} power={} flash={} visibility={} strike={}",
+                role, example, stage, sky.intensity(), sky.power(), sky.flash(), sky.visibility(),
+                scene.lightningStrike().map(TabletopScene.LightningStrike::progress).orElse(-1f));
         Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), msg -> LOG.info("[GF6] FRAME {} {}", role, name));
     }
 

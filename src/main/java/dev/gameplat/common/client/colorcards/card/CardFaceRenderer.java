@@ -4,6 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -47,7 +49,7 @@ public final class CardFaceRenderer {
             if (custom.isPresent()) {
                 g.blit(custom.get(), x, y, 0, 0, width, height, width, height);
             } else {
-                drawProceduralFace(g, font, card, x, y, width, height, compact);
+                drawProceduralFace(g, font, card, card.color(), x, y, width, height, compact);
             }
 
             if (!interactive) {
@@ -105,17 +107,27 @@ public final class CardFaceRenderer {
         }
     }
 
-    private static void drawProceduralFace(GuiGraphics g, Font font, Card card, int x, int y, int width, int height,
-                                           boolean compact) {
-        int bg = fillColor(card.color());
-        int border = borderColor(card.color());
+    public static void drawTop(GuiGraphics g, Font font, PublicPiles top, int x, int y, int width, int height) {
+        var card = CardTextures.textureCard(top);
+        var face = CardTextures.tabletopLocation(card, top.faceColor());
+        if (CardTextures.resolve(Minecraft.getInstance().getResourceManager(), face).isPresent()) {
+            g.blit(face, x, y, 0, 0, width, height, width, height);
+        } else {
+            drawProceduralFace(g, font, card, top.faceColor(), x, y, width, height, false);
+        }
+    }
+
+    private static void drawProceduralFace(GuiGraphics g, Font font, Card card, CardColor color,
+                                           int x, int y, int width, int height, boolean compact) {
+        int bg = fillColor(color);
+        int border = borderColor(color);
         g.fill(x, y, x + width, y + height, bg);
         drawOutline(g, x, y, width, height, border);
         if (width >= 18 && height >= 24) {
             g.fill(x + 2, y + 2, x + width - 2, y + height - 2, 0x1A000000);
         }
 
-        if (card.kind() == CardKind.WILD || card.kind() == CardKind.WILD_DRAW_FOUR) {
+        if (color == CardColor.NONE && (card.kind() == CardKind.WILD || card.kind() == CardKind.WILD_DRAW_FOUR)) {
             drawWildQuadrants(g, x + 3, y + 3, width - 6, height - 6);
         }
 

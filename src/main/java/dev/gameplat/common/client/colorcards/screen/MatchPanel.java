@@ -23,14 +23,14 @@ record MatchPanel(Font font, int width, boolean looking, ButtonMotion motion) {
         var choice = ColorWheel.decision(snapshot);
         if (choice.isPresent()) {
             defense.filter(d -> d.before().active())
-                    .ifPresent(d -> DecisionOverlay.penalty(g, font, d, 8));
+                    .ifPresent(d -> DecisionOverlay.penalty(g, font, d, CurrentCard.hintY(g)));
             return;
         }
         var buttons = ColorCardsUiLayout.actionButtons(width, handLayout.baseY(), snapshot, preview);
         if (!buttons.isEmpty()) {
             // 矮窗口的提示若压住回正视线，移至顶部空白处。
             int statusY = buttons.get(0).y() - 14;
-            if (statusY < g.guiHeight() / 2 + 12) statusY = 8;
+            if (statusY < g.guiHeight() / 2 + 12) statusY = CurrentCard.hintY(g);
             boolean hoveringPlay = !looking && buttons.stream().anyMatch(button ->
                     button.kind() == ButtonKind.CONFIRM_PLAY && button.contains(mouseX, mouseY));
             boolean lightning = table.lightningHit();

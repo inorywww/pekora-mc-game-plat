@@ -2,13 +2,14 @@
 
 [返回目录](../README.md)
 
-**2～4 人个人战，已可游玩。** 阶段 4～6 和实服反馈专项已完成，后续以维护和朋友实测为主。与斗地主统一[临时收起与恢复](../../common/gameplay.md#对局中临时收起)列入 [8-R 第一组](../doudizhu/feedback.md#第一组-输入与离座)，已通过[阶段 8 最终验收](../doudizhu/stage8.md#玩家最终验收)。
+**2～8 人个人战，沿用原桌。** 阶段 4～6 和实服反馈专项已完成，后续以维护和朋友实测为主。与斗地主统一[临时收起与恢复](../../common/gameplay.md#对局中临时收起)列入 [8-R 第一组](../doudizhu/feedback.md#第一组-输入与离座)，已通过[阶段 8 最终验收](../doudizhu/stage8.md#玩家最终验收)。
 
 [首次试玩](play.md) · [玩法与判定](rules.md) · [界面与操作](interaction.md) · [联机实测清单](../../compatibility/stage7.md)
 
 ## 设计与实现
 
-- [游玩反馈优化](decisions.md#游玩反馈优化)首版设计 39/39 已确认。[GF1](plans/game-feel.md#gf1-移除主动旁观) 已移除局中主动旁观，保留公开桌面、开局前查房、本人归位和按权限管理。联机需两端使用四色牌 v21。
+- [八人扩容](decisions.md#八人扩容)保留四个正座，增加朝向桌心的四个角座。见[摆椅示意](play.md#试玩桌椅)。
+- [游玩反馈优化](decisions.md#游玩反馈优化)首版设计 39/39 已确认。[GF1](plans/game-feel.md#gf1-移除主动旁观) 已移除局中主动旁观，保留公开桌面、开局前查房、本人归位和按权限管理。联机需两端同时更新至房间 v9、四色牌 v23。
 - [决定与变更](decisions.md)保留 4A、5、6 及实服反馈专项的讨论编号。
 - [实现与数据同步](implementation.md)记录协议、旧存档、公开事件和私牌边界。
 - [测试与调优](history/feedback.md#过渡时间调优)区分自动回归与实际体验。
@@ -23,7 +24,7 @@
 
 | 阶段 | 开发计划 | 验收记录 |
 | --- | --- | --- |
-| GF | [游玩反馈优化](plans/game-feel.md) · 8 阶段 48 项 | [GF1](history/game-feel.md#gf1-移除主动旁观)、[GF2](history/game-feel.md#gf2-手牌操作与声音基础)、[GF3](history/game-feel.md#gf3-卡牌运动与发牌)、[GF4](history/game-feel.md#gf4-普通功能牌)、[GF5](history/game-feel.md#gf5-惩罚与反制)、[GF6](history/game-feel.md#gf6-转盘与闪电) 与 [GF7](history/game-feel.md#gf7-报单与胜利) 自动验证通过，[GF8.1～5 自验及审查](history/game-feel.md#gf8-综合回归与验收)完成，累计 47/48 项。三段样音已试听确认，GF8.6 已首轮试玩，按[六组计划](plans/game-feel.md#gf8-试玩调整六组计划)调整，[R1 自验](history/game-feel.md#gf8-r1-界面与女仆头像)、[R2 自验](history/game-feel.md#gf8-r2-动画节奏与普通功能牌)、[R3 自验](history/game-feel.md#gf8-r3-惩罚与反制)、[R4 自验](history/game-feel.md#gf8-r4-转盘与闪电)、[R5 综合自验与审查](history/game-feel.md#gf8-r5-综合自验与审查)通过，调整进度 24/24，[R6 已试玩](history/game-feel.md#gf8-r6-最终人工验收)，[R7 三组计划](plans/game-feel.md#gf8-r7-三组计划)未开发，GF8.6 待最终复验 |
+| GF | [游玩反馈优化](plans/game-feel.md) · 8 阶段 48 项 | [GF1](history/game-feel.md#gf1-移除主动旁观)、[GF2](history/game-feel.md#gf2-手牌操作与声音基础)、[GF3](history/game-feel.md#gf3-卡牌运动与发牌)、[GF4](history/game-feel.md#gf4-普通功能牌)、[GF5](history/game-feel.md#gf5-惩罚与反制)、[GF6](history/game-feel.md#gf6-转盘与闪电) 与 [GF7](history/game-feel.md#gf7-报单与胜利) 自动验证通过，[GF8.1～5 自验及审查](history/game-feel.md#gf8-综合回归与验收)完成，累计 48/48 项。三段样音已试听确认，GF8.6 首轮试玩后，按[六组计划](plans/game-feel.md#gf8-试玩调整六组计划)调整，[R1 自验](history/game-feel.md#gf8-r1-界面与女仆头像)、[R2 自验](history/game-feel.md#gf8-r2-动画节奏与普通功能牌)、[R3 自验](history/game-feel.md#gf8-r3-惩罚与反制)、[R4 自验](history/game-feel.md#gf8-r4-转盘与闪电)、[R5 综合自验与审查](history/game-feel.md#gf8-r5-综合自验与审查)通过，调整进度 24/24，[R6 已试玩](history/game-feel.md#gf8-r6-最终人工验收)，[R7 三组计划](plans/game-feel.md#gf8-r7-三组计划)中[结算与变色](history/game-feel.md#gf8-r71-结算与变色)、[分档雷暴与云内细闪](history/game-feel.md#gf8-r72-分档雷暴与云内闪电)及[八人桌与综合回归](history/game-feel.md#gf8-r73-综合回归)自验通过，累计 18/18 项，[GF8.6 玩家最终验收](history/game-feel.md#gf86-玩家最终验收)通过 |
 | W | [转盘与汽水](plans/wheel.md) · 3 组 22 项 | [自动回归和独立服联调](history/wheel.md#第三组--自动回归与独立服)通过，[W-22 玩家验收通过](history/wheel.md#玩家最终验收)，共 22/22 项 |
 | 4 | [牌局引擎、联网、存档与结算](plans/stage-4.md) | [引擎与联机](history/stage-4.md) |
 | 5.0 | [摸牌新规与旧局迁移](plans/stage-5-0.md) | [摸牌与迁移](history/stage-5-0.md) |

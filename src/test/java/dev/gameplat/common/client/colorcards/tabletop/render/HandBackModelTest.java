@@ -52,9 +52,9 @@ public class HandBackModelTest {
     @Test
     public void everySeatShowsWatermarkToHolderAndGinghamToCenter() {
         for (var front : Direction.Plane.HORIZONTAL) {
-            for (int chair = 0; chair < 4; chair++) {
+            for (int chair = 0; chair < 8; chair++) {
                 var anchor = forFacing(front).hand(chair);
-                var outward = new Vector3f(anchor.outward().getStepX(), 0, anchor.outward().getStepZ());
+                var outward = new Vector3f((float) anchor.outward().x, 0, (float) anchor.outward().z);
                 var pose = new PoseStack();
                 HandFan.forCount(7).get(0).apply(pose, anchor);
                 var builder = new BufferBuilder(2048);

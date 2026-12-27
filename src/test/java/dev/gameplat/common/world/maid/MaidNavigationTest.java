@@ -2,6 +2,7 @@ package dev.gameplat.common.world.maid;
 
 import dev.gameplat.common.world.maid.MaidNavigation.Candidate;
 import dev.gameplat.common.world.table.TableSeats;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
@@ -59,6 +60,19 @@ public class MaidNavigationTest {
     }
 
     @Test
+    public void nearerCornerWinsAndKeepsBothOuterApproachesBeforeTheSideGaps() {
+        var center = START.east(3).north(3);
+        var options = TableSeats.positions(center, NORTH, ColorCards.GAME).stream()
+                .map(seat -> new Candidate(center, seat)).toList();
+        var tried = new ArrayList<Candidate>();
+        assertTrue(MaidNavigation.choose(ORIGIN, options, tried::add));
+        var seat = tried.get(0).seat();
+        assertEquals(6, seat.index());
+        assertEquals(center.south(2).west(2), seat.chair());
+        assertEquals(List.of(SOUTH, WEST, NORTH, EAST), seat.bearing().approaches());
+    }
+
+    @Test
     public void blockedChairFallsBackAtSameTableThenOtherTableAndStopsAtSuccess() {
         var first = chair(NEAR, WEST);
         var second = chair(NEAR, EAST);
@@ -92,7 +106,7 @@ public class MaidNavigationTest {
 
     @Test
     public void noReachablePathLeavesAllChairsAvailableForNextSearch() {
-        var room = new GameRoom(Doudizhu.GAME, TableSeats.CAPACITY);
+        var room = new GameRoom(Doudizhu.GAME, TableSeats.capacity(Doudizhu.GAME));
         var revision = room.startRevision();
         var options = List.of(chair(NEAR, NORTH), chair(NEAR, EAST), chair(NEAR, WEST));
         var tried = new ArrayList<Candidate>();

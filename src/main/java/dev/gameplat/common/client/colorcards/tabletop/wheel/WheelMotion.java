@@ -11,36 +11,50 @@ public final class WheelMotion {
 
     private WheelMotion() {}
 
-    /** 牌落桌后匀速旋转，再用一秒线性减速。声音按累计角度经过铆钉的时刻触发。 */
-    public static float rotationDegrees(int elapsedMillis) {
-        if (elapsedMillis <= LANDING_MS) return 0;
-        if (elapsedMillis < 1_000) return (elapsedMillis - LANDING_MS) * .9f;
-        float remaining = Math.max(0, 2_000 - elapsedMillis) / 1_000f;
-        return 1080 - 450 * remaining * remaining;
+    private static final int FAST_STEPS = 3 * Wheel.SECTORS;
+    private static final int FAST_MS = Stage.SPIN.durationMillis() - LANDING_MS;
+    private static final int MIN_BRAKE_STEPS = Wheel.SECTORS / 2;
+    public static final int MAX_STEPS = FAST_STEPS + MIN_BRAKE_STEPS + Wheel.SECTORS - 1;
+
+    private static int stopSteps(int sector) {
+        // 只向前走，至少再转半圈，选中扇区中心最终落在正上方。
+        int first = FAST_STEPS + MIN_BRAKE_STEPS;
+        return first + Math.floorMod(-sector - first, Wheel.SECTORS);
     }
 
-    /** 每个扇区两侧有铆钉，首个越过指针只需转半格。 */
-    public static int crossed(int elapsedMillis) {
-        return (int) (rotationDegrees(elapsedMillis) / STEP + .5f);
+    /** 以扇区为单位。两段共用交接速度，按剩余路程选择减速曲线，末速度都为零。 */
+    private static double steps(PublicWheel wheel) {
+        int ms = wheel.elapsedMillis();
+        if (wheel.stage() == Stage.SPIN) return Math.max(0, ms - LANDING_MS) * (double) FAST_STEPS / FAST_MS;
+        int stop = stopSteps(wheel.sector());
+        if (wheel.stage() != Stage.BRAKE) return stop;
+        double t = (double) ms / wheel.durationMillis();
+        double speed = (double) FAST_STEPS * wheel.durationMillis() / FAST_MS;
+        double distance = stop - FAST_STEPS;
+        // 比匀减速走得短时先快减速，走得长时先慢减速。两支在 distance = speed / 2 时同为抛物线。
+        if (distance <= speed / 2) return stop - distance * Math.pow(1 - t, speed / distance);
+        double loss = speed - distance;
+        return FAST_STEPS + speed * t - loss * Math.pow(t, speed / loss);
     }
 
-    /** 盘心已有结果。收回后再显示闪电威力与第二批摸牌的席前文字。 */
+    /** 画面和拨片声读同一位置，避免跨段时重复敲击。 */
+    public static int crossed(PublicWheel wheel) {
+        return (int) (steps(wheel) + .5);
+    }
+
     public static boolean replacesLabels(PublicWheel state) {
-        return state.stage() == Stage.SPIN || state.stage() == Stage.DEAL;
+        return state.stage().spinning() || state.stage() == Stage.DEAL;
     }
 
-    // 未收到落点之前，最后一小段把数字和底色淡到同一种木色。
-    // 八组辐条和铆钉完全对称，揭晓时只需填回格号，无须瞬移盘面或猜测结果。
     static Frame sample(PublicWheel state) {
         int ms = state.elapsedMillis();
-        if (state.stage() == Stage.SPIN) {
-            float open = smooth((ms - LANDING_MS) / 220f);
-            // 铆钉正好到达时顶起，滑过约半格后落下。最后一格随角速度一起减缓。
-            float rotation = rotationDegrees(ms);
-            float delta = rotation / STEP + .5f - crossed(ms);
-            float kick = 1 - smooth(delta * 2);
+        if (state.stage().spinning()) {
+            float open = state.stage() == Stage.SPIN ? smooth((ms - LANDING_MS) / 220f) : 1;
+            double position = steps(state);
+            double offset = position + .5;
+            float kick = 1 - smooth((float) (offset - Math.floor(offset)) * 2);
             float spring = (float) Math.sin(open * Math.PI);
-            return new Frame(open, rotation, 1 - smooth((ms - 1560) / 250f), -1, 0, 0,
+            return new Frame(open, (float) (position * STEP), -1, 0, 0,
                     kick, 1 - open - .46f * spring, 0);
         }
         if (state.stage() != Stage.DEAL) return Frame.HIDDEN;
@@ -48,9 +62,9 @@ public final class WheelMotion {
         float shake = Wheel.amount(sector) == 8 && ms < 320
                 ? (float) (2.6 * Math.sin(ms * Math.PI / 50) * (1 - ms / 320f)) : 0;
         float pulse = ms < 250 ? (float) Math.sin(ms * Math.PI / 250) : 0;
-        // 收盘锚定结果阶段的最后 150 ms，飞牌落完后仍保留完整盘面。
-        return new Frame(smooth((state.durationMillis() - ms) / 150f), (Wheel.SECTORS - sector) * STEP,
-                smooth(ms / 100f), sector, shake, pulse, 0, 0, Math.min(1, ms / 620f));
+        // 仅在结果展示末尾收盘。停针沿用最后一帧的角度，格色和数字始终可见。
+        return new Frame(smooth((state.durationMillis() - ms) / 150f), stopSteps(sector) * STEP,
+                sector, shake, pulse, 0, 0, Math.min(1, ms / 620f));
     }
 
     private static float smooth(float t) {
@@ -58,9 +72,9 @@ public final class WheelMotion {
         return u * u * (3 - 2 * u);
     }
 
-    record Frame(float scale, float rotation, float clarity, int sector, float shake, float pulse,
+    record Frame(float scale, float rotation, int sector, float shake, float pulse,
                  float kick, float tilt, float scatter) {
-        static final Frame HIDDEN = new Frame(0, 0, 0, -1, 0, 0, 0, 0, 0);
+        static final Frame HIDDEN = new Frame(0, 0, -1, 0, 0, 0, 0, 0);
 
         boolean revealed() { return sector >= 0; }
 

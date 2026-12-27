@@ -52,7 +52,7 @@ public class WheelSoundsTest {
     private static ColorCardsTabletop view(Key key, Phase phase, PublicWheel wheel) {
         boolean hit = wheel.rolled() == RED;
         var bolt = hit ? Optional.<PublicTurn.Bolt>empty() : Optional.of(new PublicTurn.Bolt(8, RED, false));
-        int cards = 5 + (wheel.stage() == SPIN ? 0 : Wheel.amount(wheel.sector())) + (hit ? 8 : 0);
+        int cards = 5 + (wheel.stage().spinning() ? 0 : Wheel.amount(wheel.sector())) + (hit ? 8 : 0);
         var turn = new PublicTurn(wheel.actingSeat(), false, true, 0, bolt, wheel.durationMillis(), Optional.of(wheel));
         return new ColorCardsTabletop(key.tableId(), key.roundId(), phase,
                 new PublicPiles(116 - cards, hit ? 2 : 1, CardKind.WHEEL, -1, NONE, false),
@@ -71,8 +71,9 @@ public class WheelSoundsTest {
         var spin = wheel(SPIN, -1, NONE);
         var clicks = new ArrayList<Integer>();
         float previousGain = 0;
-        for (int ms = 0; ms <= 2000; ms += 50) {
-            var sample = spin.withElapsed(ms);
+        var brake = wheel(Stage.BRAKE, 0, NONE);
+        for (int ms = 0; ms <= 3000; ms += 50) {
+            var sample = ms <= 2000 ? spin.withElapsed(ms) : brake.withElapsed(ms - 2000);
             var sound = track.pointer(sample);
             if (sound.isPresent()) {
                 clicks.add(ms);
@@ -83,9 +84,9 @@ public class WheelSoundsTest {
             assertTrue(track.pointer(sample).isEmpty());
         }
         assertEquals(350, clicks.get(0).intValue());
-        assertEquals(14, clicks.stream().filter(t -> t <= 1000).count());
-        assertEquals(8, clicks.stream().filter(t -> t > 1000 && t <= 1500).count());
-        assertEquals(2, clicks.stream().filter(t -> t > 1500).count());
+        assertEquals(24, clicks.stream().filter(t -> t <= 2000).count());
+        assertEquals(8, clicks.stream().filter(t -> t > 2000).count());
+        assertTrue(clicks.get(31) - clicks.get(30) > clicks.get(25) - clicks.get(24));
         assertTrue(track.pointer(spin.withElapsed(1600)).isEmpty());
         assertTrue(track.pointer(spin.withElapsed(2000)).isEmpty());
         assertTrue(track.pointer(wheel(DEAL, 0, NONE)).isEmpty());
@@ -133,14 +134,14 @@ public class WheelSoundsTest {
     @Test
     public void twoDrawsAreSeparateAndEachBatchSoundsOnceEvenAcrossRecycleAndDuplicateUpdates() {
         var track = new TableSounds();
-        var spin = wheel(SPIN, -1, NONE);
+        var brake = wheel(Stage.BRAKE, 0, NONE);
         var deal = wheel(DEAL, 0, NONE);
         var pass = wheel(PASS, 0, NONE);
         var storm = wheel(SODA, 0, RED);
         var first = new PublicAction.Event[]{new WheelStopped(3, 0), new PublicAction.Drew(3, 2),
                 new PublicAction.Recycled(32), new PublicAction.Drew(3, 6)};
-        checkEight(new Tone(LOCK_EIGHT), stage(track, spin, deal, first));
-        assertTrue(stage(track, spin, deal, first).isEmpty());
+        checkEight(new Tone(LOCK_EIGHT), stage(track, brake, deal, first));
+        assertTrue(stage(track, brake, deal, first).isEmpty());
         assertEquals(List.of(new Tone(CLOUD)), stage(track, deal, pass, new LightningEffect.Passed(8, 3, true, 8)));
         var hit = new PublicAction.Event[]{new LightningEffect.Checked(3, RED, RED, 8),
                 new LightningEffect.Accepted(3, 8), new PublicAction.Drew(3, 1),
@@ -149,22 +150,21 @@ public class WheelSoundsTest {
         assertEquals(new Tone(CHARGE), second.get(0));
         checkEight(new Tone(THUNDER_SHORT), second.subList(1, second.size()));
         assertTrue(stage(track, pass, storm, hit).isEmpty());
-        assertTrue(stage(track, spin, deal, first).isEmpty());
+        assertTrue(stage(track, brake, deal, first).isEmpty());
     }
 
     @Test
     public void zeroHasAResultButNoPaperSoundAndAMissNeverBursts() {
         var track = new TableSounds();
-        var spin = wheel(SPIN, -1, NONE);
         assertEquals(List.of(new Tone(LOCK_ZERO)),
-                stage(track, spin, wheel(DEAL, 2, NONE), new WheelStopped(3, 2)));
+                stage(track, wheel(Stage.BRAKE, 2, NONE), wheel(DEAL, 2, NONE), new WheelStopped(3, 2)));
         assertEquals(List.of(new Tone(CHARGE), new Tone(FIZZLE)), stage(track, wheel(PASS, 2, NONE),
                 wheel(SODA, 2, BLUE), new LightningEffect.Checked(3, RED, BLUE, 8)));
-        var two = stage(new TableSounds(), spin, wheel(DEAL, 1, NONE),
+        var two = stage(new TableSounds(), wheel(Stage.BRAKE, 1, NONE), wheel(DEAL, 1, NONE),
                 new WheelStopped(3, 1), new PublicAction.Drew(3, 2));
         assertEquals(List.of(LOCK_TWO, DRAW, TAP, CATCH), two.stream().map(Tone::sample).toList());
         assertEquals(.25f, two.get(1).gain(), 0);
-        var four = stage(new TableSounds(), spin, wheel(DEAL, 3, NONE),
+        var four = stage(new TableSounds(), wheel(Stage.BRAKE, 3, NONE), wheel(DEAL, 3, NONE),
                 new WheelStopped(3, 3), new PublicAction.Drew(3, 4));
         assertEquals(List.of(LOCK_FOUR, DRAW, TAP, TAP, TAP, CATCH), four.stream().map(Tone::sample).toList());
     }
@@ -193,7 +193,7 @@ public class WheelSoundsTest {
         ClientTabletops.connect(connection);
         for (boolean recycle : List.of(false, true)) {
             var key = new Key(WORLD, BlockPos.ZERO, UUID.randomUUID(), UUID.randomUUID());
-            show(key, Phase.PLAYING, wheel(SPIN, -1, NONE));
+            show(key, Phase.PLAYING, wheel(Stage.BRAKE, 0, NONE));
             var events = new ArrayList<PublicAction.Event>();
             events.add(new WheelStopped(3, 0));
             if (recycle) events.add(new PublicAction.Recycled(111));

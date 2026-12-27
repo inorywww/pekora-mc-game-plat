@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.audio;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
+import dev.gameplat.common.client.colorcards.tabletop.weather.StormSky;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate.Key;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -17,6 +18,7 @@ import javax.annotation.Nullable;
 /** 操作声即时触发，提醒与公共桌面由客户端刻驱动。声音均不回传服务器。 */
 public final class CardAudio {
     private static final TableMix TABLES = new TableMix();
+    private static final LocalLoop WIND = new LocalLoop(CardCue.STORM_WIND);
     private static final MatchSounds MATCH = new MatchSounds();
     private static MatchSounds.Frame last = MatchSounds.Frame.QUIET;
     private static final GestureSounds GESTURES = new GestureSounds();
@@ -46,7 +48,10 @@ public final class CardAudio {
         boolean settle = ClientColorCards.handArrival().takeSettle(now);
         local(mc, frameNow, now);
         if (settle && frameNow.key() != null && !frameNow.finished()) gesture(CardCue.SETTLE);
-        TABLES.tick(mc, dimension, position, now, frameNow, now < priorityUntil || frameNow.shared() != null);
+        boolean priority = now < priorityUntil || frameNow.shared() != null;
+        // 轻风只跟随本席天色，换目标、传递或判定都不重启。提醒时降低风声，避免盖住短促提示。
+        WIND.update(mc, frameNow.key(), StormSky.current().intensity() * (priority ? .55f : 1));
+        TABLES.tick(mc, dimension, position, now, frameNow, priority);
     }
 
     /** 只由本机交互触发，不影响本席提醒与全桌通知的实例。 */
@@ -141,5 +146,7 @@ public final class CardAudio {
         last = MatchSounds.Frame.QUIET;
         MATCH.reset();
         TABLES.clear(output);
+        WIND.clear(output);
+        StormSky.clear();
     }
 }

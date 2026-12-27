@@ -16,6 +16,7 @@ public enum DecisionTimeout {
     RESUME_TURN("same_turn", 0),
     BLOCKED("blocked", 0),
     WHEEL_SPIN("wheel_spin", Stage.SPIN.durationMillis(), false),
+    WHEEL_BRAKE("wheel_brake", Stage.BRAKE.durationMillis(), false),
     WHEEL_DEAL("wheel_deal", Stage.DEAL.durationMillis(), false),
     WHEEL_PASS("wheel_pass", Stage.PASS.durationMillis(), false),
     WHEEL_SODA("wheel_soda", Stage.SODA.durationMillis(), false),
@@ -54,7 +55,10 @@ public enum DecisionTimeout {
     }
 
     boolean wheel() {
-        return this == WHEEL_SPIN || this == WHEEL_DEAL || this == WHEEL_PASS || this == WHEEL_SODA;
+        return switch (this) {
+            case WHEEL_SPIN, WHEEL_BRAKE, WHEEL_DEAL, WHEEL_PASS, WHEEL_SODA -> true;
+            default -> false;
+        };
     }
 
     boolean legacyPenalty() {

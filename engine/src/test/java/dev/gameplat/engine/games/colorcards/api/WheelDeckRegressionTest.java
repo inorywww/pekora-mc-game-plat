@@ -85,6 +85,8 @@ public class WheelDeckRegressionTest {
         play(game, B, "none/wheel/1");
         checkPhase(game, Stage.SPIN, 6);
         advance(game, 2_000);
+        checkPhase(game, Stage.BRAKE, 6);
+        advance(game, 1_000);
         checkPhase(game, Stage.DEAL, 14);
         advance(game, 1_500);
         checkPhase(game, Stage.PASS, 14);

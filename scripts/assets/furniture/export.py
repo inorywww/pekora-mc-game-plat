@@ -1,4 +1,4 @@
-"""从 Blockbench 工程导出 1.20.1 轴对齐方块模型。"""
+"""从 Blockbench 工程导出 1.20.1 家具方块模型。"""
 import argparse
 import base64
 import json
@@ -7,6 +7,16 @@ from pathlib import Path
 from pixel import ASSETS
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def diagonal_part(part):
+    # 保持椅面高度不变。水平边长 14 × 0.8，转 45° 后仍在一格内，与 ChairShape 对齐。
+    def scale(coords):
+        x, y, z = coords
+        return [round(8 + (x - 8) * 0.8, 4), y, round(8 + (z - 8) * 0.8, 4)]
+
+    return {"from": scale(part["from"]), "to": scale(part["to"]),
+            "rotation": {"origin": [8, 8, 8], "axis": "y", "angle": -45}, "faces": part["faces"]}
 
 
 def export(name, category, check=False):
@@ -43,6 +53,12 @@ def export(name, category, check=False):
     model = {"parent": "minecraft:block/block", "textures": textures}
     if data.get("display"):
         model["display"] = data["display"]
+    write_model(name, model, parts, project, check)
+    if name == "game_chair":
+        write_model("game_chair_diagonal", model, [diagonal_part(part) for part in parts], project, check)
+
+
+def write_model(name, model, parts, project, check):
     header = json.dumps(model, ensure_ascii=False, indent=2).removesuffix("\n}")
     body = ",\n    ".join(json.dumps(part, separators=(",", ":")) for part in parts)
     output = ASSETS.parent / "models/block" / f"{name}.json"

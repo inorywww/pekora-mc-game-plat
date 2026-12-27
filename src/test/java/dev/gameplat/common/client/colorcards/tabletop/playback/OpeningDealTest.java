@@ -11,6 +11,7 @@ import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
+import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.core.Direction;
 import org.joml.Vector3f;
 import org.junit.Test;
@@ -32,7 +33,8 @@ public class OpeningDealTest {
 
     private static ColorCardsTabletop view(int mask, int first, Phase phase, int size) {
         var hands = new ArrayList<Hand>();
-        for (int chair = 0; chair < 4; chair++) {
+        for (int rank = 0; rank < ChairOrder.CAPACITY; rank++) {
+            int chair = ChairOrder.at(rank);
             if ((mask & (1 << chair)) != 0) {
                 hands.add(new Hand(20 - chair, chair, Optional.of(new UUID(1, chair)), 7));
             }
@@ -46,6 +48,44 @@ public class OpeningDealTest {
     public void dealsClockwiseFromEveryStarterWithoutCompressingEmptyChairs() {
         verifyDeals(122);
         verifyDeals(124);
+    }
+
+    @Test
+    public void largerTablesKeepEveryOpeningFlightAndLocalFadeInThePreparationWindow() {
+        for (int mask : List.of(0b10101101, 0b11101101, 0b11111101, 0xff)) {
+            int seats = Integer.bitCount(mask);
+            for (int first = 0; first < seats; first++) {
+                var view = view(mask, first, Phase.PLAYING);
+                var opening = new OpeningDeal(view, START);
+                var beat = opening.beat(START);
+                assertEquals(7 * seats, beat.total());
+                assertTrue(beat.revealAtMillis() + 300 <= 1900);
+                var seen = new int[seats];
+                for (long now = START; now < START + beat.revealAtMillis(); now += 10) {
+                    var scene = opening.sample(view.piles(), now).orElseThrow();
+                    int total = scene.piles().stockSize() + scene.flights().size();
+                    for (var hand : scene.hands()) total += hand.count();
+                    assertEquals(124, total);
+                    for (var flight : scene.flights()) {
+                        int index = 124 - flight.pileSize();
+                        int position = (first + index) % seats;
+                        assertEquals(view.hands().get(position), flight.hand());
+                        assertEquals(index / seats, flight.slot());
+                        assertTrue(flight.progress() >= 0 && flight.progress() < 1);
+                        var fade = opening.seatFadeAlphas(flight.hand().seat(), now).orElseThrow();
+                        if (flight.progress() < .60f) assertEquals(0, fade[flight.slot()], 0);
+                        if (flight.progress() > .90f) assertTrue(fade[flight.slot()] > .80f);
+                        seen[position] |= 1 << flight.slot();
+                    }
+                }
+                var flip = opening.sample(view.piles(), START + beat.revealAtMillis()).orElseThrow();
+                assertEquals(view.hands(), flip.hands());
+                assertEquals(124 - 1 - 7 * seats, flip.piles().stockSize());
+                assertTrue(flip.flights().isEmpty());
+                for (int observed : seen) assertEquals(0b1111111, observed);
+                assertTrue(opening.isFinished(START + 1900));
+            }
+        }
     }
 
     @Test

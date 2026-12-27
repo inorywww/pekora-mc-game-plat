@@ -36,22 +36,21 @@ public class LightningHoldPassTest {
     private static final UUID ROUND_ID = new UUID(52, 260);
 
     @Test
-    public void powerLadderThickensCloudAndAddsArcsBeforeBranching() {
+    public void powerLadderStaysOverOneChairAndBranchesFromFive() {
         double width = 0, height = 0;
-        int arcs = 0;
         for (int power = 2; power <= 8; power++) {
             var style = LightningStyle.of(power);
             assertTrue(style.width() > width);
             assertTrue(style.height() > height);
-            assertTrue(style.arcs() > arcs);
+            assertTrue(style.width() <= 2.2 && style.height() < 1);
             assertEquals(power >= 5, style.branches() > 0);
             assertEquals(power == 8, style.capped());
             width = style.width();
             height = style.height();
-            arcs = style.arcs();
         }
-        assertEquals(2, LightningStyle.of(2).width(), 0);
-        assertEquals(4, LightningStyle.of(8).width(), 0);
+        assertEquals(1.4, LightningStyle.of(2).width(), .0001);
+        assertEquals(1.8, LightningStyle.of(6).width(), .0001);
+        assertEquals(2.2, LightningStyle.of(8).width(), .0001);
     }
 
     @Test

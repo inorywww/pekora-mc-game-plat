@@ -26,9 +26,10 @@ public final class RingTrack {
             int y = mid + (int) Math.round(Math.cos(angle) * radius);
             g.fill(x, y, x + 1, y + 1, 0xA1FFEAC3);
         }
-        // 与 2、3、4 席错开，避免所有箭头同时滑到头像边缘。
-        for (int i = 0; i < 7; i++) {
-            double angle = (arrows + i / 7.0) * 2 * Math.PI;
+        // 箭头数与席数互质，避免同时滑入头像下方。
+        int arrowsPerTurn = layout.slots().size() == 7 ? 9 : 7;
+        for (int i = 0; i < arrowsPerTurn; i++) {
+            double angle = (arrows + (double) i / arrowsPerTurn) * 2 * Math.PI;
             g.pose().pushPose();
             g.pose().translate(mid - Math.sin(angle) * radius, mid + Math.cos(angle) * radius, 0);
             g.pose().mulPose(Axis.ZP.rotation((float) (clockwise ? angle : angle + Math.PI)));

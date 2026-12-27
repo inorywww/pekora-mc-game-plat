@@ -145,10 +145,17 @@ public class WheelClientTest {
         for (int stock : List.of(3, 11, 40)) {
             begin(3, 8, 5, stock);
             waiting(Stage.SPIN);
+            for (int ms : List.of(0, 120, 300, 1999)) {
+                assertEquals(frame(ms).piles(), ClientTabletops.visiblePiles(view, now + ms).orElseThrow());
+            }
             assertEquals(-1, ClientTabletops.wheelAt(WORLD, POS, now + 1999).orElseThrow().sector());
             assertEquals(5, frame(1999).hands().get(2).count());
             assertEquals(0, frame(1999).lightning().orElseThrow().chair());
             advance(2000);
+            waiting(Stage.BRAKE);
+            assertEquals(5, frame(999).hands().get(2).count());
+            assertTrue(frame(999).flights().isEmpty());
+            advance(1000);
             waiting(Stage.DEAL);
             assertEquals(0, frame(0).lightning().orElseThrow().chair());
             assertEquals(1, frame(0).flights().size());
@@ -191,6 +198,7 @@ public class WheelClientTest {
     public void zeroHasNoFlightAndSingleCardBadgeOnlyClearsOnLanding() throws Exception {
         begin(10, 8, 1, 40);
         advance(2000);
+        advance(1000);
         for (int tick : List.of(0, 250, 1000, 1499)) {
             assertTrue(frame(tick).flights().isEmpty());
             assertTrue(frame(tick).hands().get(2).oneCardLeft());
@@ -206,6 +214,7 @@ public class WheelClientTest {
         for (int stock : List.of(3, 10)) {
             begin(3, 8, 5, stock, true);
             advance(2000);
+            advance(1000);
             int first = Math.min(stock + 1, 8);
             checkBatch(5, first, 850, first < 8);
             advance(1500);
@@ -231,6 +240,7 @@ public class WheelClientTest {
             dispatch(false);
             assertTrue(view.personal().isEmpty());
             advance(2000);
+            advance(1000);
             now += elapsed;
             game.updatePresence(B, Presence.SEATED);
             dispatch(false);
@@ -250,7 +260,8 @@ public class WheelClientTest {
     @Test
     public void lateAndRepeatedUpdatesCannotReplayOrDisplaceTheNextTable() throws Exception {
         begin(3, 0, 5, 40);
-        now += 2000;
+        advance(2000);
+        now += 1000;
         assertTrue(game.tick());
         now += 520;
         var late = dispatch(true);
@@ -279,8 +290,9 @@ public class WheelClientTest {
         for (var player : List.of(A, B, C)) game.updatePresence(player, Presence.SEATED);
         dispatch(false);
         assertEquals(825, ClientTabletops.wheelAt(WORLD, POS, now + 100).orElseThrow().elapsedMillis());
-        sequence++;
         advance(1275);
+        sequence++;
+        advance(1000);
         assertTrue(frame(0).flights().isEmpty());
         assertEquals(13, frame(0).hands().get(2).count());
         assertTrue(ClientTabletops.playbackAt(WORLD, POS, now).isEmpty());
@@ -299,7 +311,8 @@ public class WheelClientTest {
     @Test
     public void lateStopDuringTheExtraHoldDoesNotRepeatTheDealOrOpenEarly() throws Exception {
         begin(3, 0, 5, 3);
-        now += 2000;
+        advance(2000);
+        now += 1000;
         assertTrue(game.tick());
         now += 1200;
         dispatch(true);

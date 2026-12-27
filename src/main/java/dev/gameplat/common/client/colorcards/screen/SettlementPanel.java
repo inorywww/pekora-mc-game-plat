@@ -31,6 +31,13 @@ final class SettlementPanel {
     private long receivedAt;
     private long openedAt;
     private Font font;
+    // 只认上一帧真正绘出的按钮，避免庆典期间点到尚未出现的控件。
+    private ColorCardsUiLayout.Button visibleButton;
+
+    boolean canReturn(ColorCardsSnapshot snapshot, double x, double y) {
+        return visibleButton != null && snapshot.tableId().equals(table) && snapshot.roundId().equals(round)
+                && visibleButton.contains(x, y);
+    }
 
     static void close(ColorCardsSnapshot snapshot) {
         ClientColorCards.dismissSettlement();
@@ -52,23 +59,36 @@ final class SettlementPanel {
             receivedAt = now;
             openedAt = -1;
         }
-        var box = ColorCardsUiLayout.settlementBox(g.guiWidth(), g.guiHeight(), snapshot.settlement().orElseThrow().entries().size());
-        // 成绩单不挡住桌上的落冠。短暂衔接期间仍显示原位置的退出按钮，绝不推迟输入。
-        if (openedAt < 0 && !celebrating(snapshot, now - receivedAt)) openedAt = now;
-        if (openedAt >= 0) {
-            float t = UiMotion.progress(openedAt, now);
-            float scale = .95f + .05f * t;
-            g.pose().pushPose();
-            try {
-                g.pose().translate(g.guiWidth() * (1 - scale) / 2, g.guiHeight() * (1 - scale) / 2, 0);
-                g.pose().scale(scale, scale, 1);
-                UiMotion.fade(g, t, 0, () -> draw(g, box, snapshot, viewer, now - openedAt));
-            } finally {
-                g.pose().popPose();
-            }
+        visibleButton = null;
+        if (openedAt < 0) {
+            if (celebrating(snapshot, now - receivedAt)) return;
+            openedAt = now;
         }
-        drawButton(font, g, box.closeButton(), buttonLabel(box.closeButton(), snapshot),
-                box.closeButton().contains(mouseX, mouseY));
+        var box = ColorCardsUiLayout.settlementBox(g.guiWidth(), g.guiHeight(),
+                snapshot.settlement().orElseThrow().entries().size());
+        float t = UiMotion.progress(openedAt, now);
+        float scale = .95f + .05f * t;
+        float dx = g.guiWidth() * (1 - scale) / 2, dy = g.guiHeight() * (1 - scale) / 2;
+        g.pose().pushPose();
+        try {
+            g.pose().translate(dx, dy, 0);
+            g.pose().scale(scale, scale, 1);
+            UiMotion.fade(g, t, 0, () -> {
+                draw(g, box, snapshot, viewer, now - openedAt);
+                var button = box.closeButton();
+                visibleButton = scaledButton(button, scale, dx, dy);
+                drawButton(font, g, button, buttonLabel(button, snapshot), visibleButton.contains(mouseX, mouseY));
+            });
+        } finally {
+            g.pose().popPose();
+        }
+    }
+
+    static ColorCardsUiLayout.Button scaledButton(ColorCardsUiLayout.Button button, float scale, float dx, float dy) {
+        if (scale == 1) return button;
+        return new ColorCardsUiLayout.Button(button.kind(), Math.round(button.x() * scale + dx),
+                Math.round(button.y() * scale + dy), Math.round(button.width() * scale),
+                Math.round(button.height() * scale), button.enabled());
     }
 
     private boolean celebrating(ColorCardsSnapshot view, long elapsed) {
@@ -115,23 +135,18 @@ final class SettlementPanel {
         if (winner) WinnerSeal.draw(g, box, top, elapsed);
 
         int size = box.portraitSize();
-        String name = row.name();
         if (row.result().player() == null) {
             g.fill(box.portraitX(), middle - 1, box.portraitX() + size, middle + 1, UiText.MUTED);
-            name = Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString();
         } else {
             int y = middle - size / 2 - (winner ? winnerJump(elapsed) : 0);
             if (row.maid()) {
                 MaidPortrait.draw(g, font, center, row.result().player(), box.portraitX(), y, size);
-                name = MaidPortrait.label(name);
-            } else if (ComputerPortrait.draw(g, name, box.portraitX(), y, size)) {
-                name = ComputerPortrait.settlementLabel(name);
-            } else {
+            } else if (!ComputerPortrait.draw(g, row.name(), box.portraitX(), y, size)) {
                 PlayerPortrait.draw(g, row.result().player(), box.portraitX(), y, size);
             }
         }
         int available = box.nameWidth(remainingWidth, outcomeWidth);
-        name = UiText.fit(font, name, available);
+        String name = UiText.fit(font, row.displayName(), available);
         int y = middle - 4;
         g.drawString(font, name, box.nameX(), y, UiText.INK, false);
         int color = switch (row.result().outcome()) {

@@ -93,10 +93,25 @@ public class RingPenaltyTest {
     public void badgeKeepsTimersVisibleAtAllGuiScales() {
         var mark = new RingPenalty(A, 12, BLUE, 1);
         for (int scale : new int[]{2, 3, 4}) {
-            for (int seats = 2; seats <= 4; seats++) {
-                var layout = RingLayout.arrange(List.of(A, B, C, D).subList(0, seats), true,
+            for (int seats = 2; seats <= 8; seats++) {
+                var layout = RingLayout.arrange(List.of(A, B, C, D, 12, 13, 14, 15).subList(0, seats), true,
                         RingLayout.Order.CLOCKWISE, scale * 160, scale * 120);
                 for (var slot : layout.slots()) {
+                    if (seats >= 5) {
+                        int x = RingPenalty.inset(layout, slot.x(), 24);
+                        int y = RingPenalty.top(layout, slot, 13, false);
+                        int active = RingPenalty.top(layout, slot, 13, true);
+                        for (int target : new int[]{1, seats - 1}) {
+                            int preview = (2 * layout.center() + layout.slots().get(target).y()) / 3;
+                            assertTrue(active + 13 < preview - 5);
+                        }
+                        int pad = layout.faceSize() / 2 + 6;
+                        for (var other : layout.slots()) {
+                            assertTrue(x + 24 <= other.x() - pad || x >= other.x() + pad
+                                    || y + 13 <= other.y() - pad || y >= other.y() + pad);
+                        }
+                        continue;
+                    }
                     int x = mark.left(layout, slot, 24);
                     assertTrue(x >= 2);
                     int radius = layout.faceSize() / 2 + 6;

@@ -151,12 +151,84 @@ public class RoomPanelTest {
         var original = new RoomRows(colors);
         assertEquals(FIRST, original.occupant(0));
         assertEquals(SECOND, original.occupant(1));
-        assertEquals("empty", original.emptySeatKey(2));
-        assertEquals(HOST, original.occupant(3));
-        assertEquals("missing", new RoomRows(room(ColorCards.GAME, 0b1011, NONE, HOST)).emptySeatKey(2));
+        assertEquals(HOST, original.occupant(2));
+        assertEquals(3, RoomRows.count(colors));
         assertEquals("start", RoomPanel.actionKey(colors, true));
         assertTrue(RoomPanel.hasLeaderboard(colors));
         assertArrayEquals(new Object[]{3, 4}, ((TranslatableContents) RoomPanel.count(colors).getContents()).getArgs());
+    }
+
+    @Test
+    public void eighthChairSurvivesTheWireAndRowsFollowTheTableRatherThanTheIdentifier() {
+        var members = java.util.stream.IntStream.range(0, 8)
+                .mapToObj(i -> new RoomView.Member(new UUID(1, i), "P" + i, i, i == 7, i != 7))
+                .toArray(RoomView.Member[]::new);
+        var full = room(ColorCards.GAME, 255, START, members);
+        var rows = new RoomRows(roundTrip(full));
+        assertFalse(full.canFill());
+        var order = new int[]{0, 4, 1, 5, 2, 6, 3, 7};
+        for (int i = 0; i < order.length; i++) assertEquals(members[order[i]], rows.occupant(i));
+        var sparse = roundTrip(room(ColorCards.GAME, 129, FILL_ONLY, members[7]));
+        assertTrue(sparse.canFill());
+        assertEquals(1, RoomRows.count(sparse));
+        assertEquals(members[7], new RoomRows(sparse).occupant(0));
+        assertArrayEquals(new Object[]{1, 2}, ((TranslatableContents) RoomPanel.count(sparse).getContents()).getArgs());
+        for (var bad : List.of(room(ColorCards.GAME, 256, NONE), room(Doudizhu.GAME, 16, NONE),
+                room(ColorCards.GAME, 255, NONE, HOST, HOST), room(ColorCards.GAME, 15, NONE, members[7]))) {
+            assertThrows(IllegalArgumentException.class, () -> roundTrip(bad));
+        }
+    }
+
+    private static RoomView roundTrip(RoomView view) {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            new RoomUpdate(Optional.of(view), RoomUpdate.Panel.OPEN).encode(buffer);
+            var received = RoomUpdate.decode(buffer).view().orElseThrow();
+            assertEquals(view, received);
+            assertEquals(0, buffer.readableBytes());
+            return received;
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
+    public void onlySeatedMembersTakeSpaceEvenWhenSeatsAreSparseOrTheRoomIsEmpty() {
+        var maid = new RoomView.Member(SECOND.playerId(), "小雪", 4, false, true, true);
+        var sparse = room(ColorCards.GAME, 0b10111101, START, HOST, maid, FIRST);
+        assertArrayEquals(new Object[]{3, 6}, ((TranslatableContents) RoomPanel.count(sparse).getContents()).getArgs());
+        var rows = new RoomRows(sparse);
+        assertEquals(FIRST, rows.occupant(0));
+        assertEquals(maid, rows.occupant(1));
+        assertEquals(HOST, rows.occupant(2));
+        assertEquals(List.of(HOST, maid, FIRST), sparse.members());
+        var empty = room(ColorCards.GAME, 0, NONE);
+        assertArrayEquals(new Object[]{0, 0}, ((TranslatableContents) RoomPanel.count(empty).getContents()).getArgs());
+        assertEquals(0, RoomPanelLayout.fit(320, 240, empty).rows());
+    }
+
+    @Test
+    public void zeroThroughEightMembersFitWithoutPlaceholderRowsAtEveryScale() {
+        for (int n = 0; n <= 8; n++) {
+            var members = java.util.stream.IntStream.range(0, n)
+                    .mapToObj(i -> new RoomView.Member(new UUID(1, i), "P" + i, i, i == 0, i != 0))
+                    .toArray(RoomView.Member[]::new);
+            var view = room(ColorCards.GAME, 255, n == 0 ? NONE : n == 1 ? FILL_ONLY : START, members);
+            for (int[] size : new int[][]{{320, 240}, {427, 240}, {854, 323}, {854, 324}, {1920, 1080}}) {
+                var box = RoomPanelLayout.fit(size[0], size[1], view);
+                assertEquals(n, box.rows());
+                assertTrue(box.bottom() * box.scale() <= size[1] - 42);
+                assertTrue(box.left() >= 0);
+                for (int i = 0; i < n; i++) {
+                    assertNotNull(new RoomRows(view).occupant(i));
+                    assertTrue(box.rowTop(i) + box.rowHeight() < box.buttonTop());
+                    for (int j = 0; j < i; j++) {
+                        assertTrue(box.rowLeft(i) >= box.rowRight(j) || box.rowTop(i) >= box.rowTop(j) + box.rowHeight());
+                    }
+                }
+                assertEquals(n > 0 && n < 8, box.onFill(box.fillLeft() * box.scale(), box.buttonTop() * box.scale()));
+            }
+        }
     }
 
     @Test
@@ -166,7 +238,7 @@ public class RoomPanelTest {
             for (int capacity : new int[]{0, 2, 32}) {
                 var bad = new RoomView(view.dimension(), view.center(), view.tableId(), view.game(),
                         capacity, view.chairMask(), view.members(), view.action(), view.actionRevision());
-                assertEquals(game.maxPlayers(), RoomPanelLayout.fit(320, 240, bad).rows());
+                assertEquals(RoomRows.count(view), RoomPanelLayout.fit(320, 240, bad).rows());
             }
         }
     }
@@ -177,10 +249,10 @@ public class RoomPanelTest {
             for (var game : List.of(Doudizhu.GAME, ColorCards.GAME)) {
                 var view = room(game, 0b1111, START, HOST, FIRST, SECOND);
                 var box = RoomPanelLayout.fit(size[0], size[1], view);
-                assertEquals(game.maxPlayers(), box.rows());
+                assertEquals(RoomRows.count(view), box.rows());
                 int left = (box.left() + RoomPanelLayout.PADDING) * box.scale();
                 int right = (box.right() - RoomPanelLayout.PADDING) * box.scale();
-                int endOfRows = box.rowTop(game.maxPlayers() - 1) + box.rowHeight();
+                int endOfRows = box.rowTop(box.rows() - 1) + box.rowHeight();
                 int top = (endOfRows + RoomPanelLayout.PADDING) * box.scale();
                 int bottom = top + RoomPanelLayout.BUTTON_HEIGHT * box.scale();
                 assertFalse(box.onButton(left, top - 1));

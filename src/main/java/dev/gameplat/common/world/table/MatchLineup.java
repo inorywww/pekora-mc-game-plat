@@ -31,12 +31,13 @@ record MatchLineup(List<Member> members, Map<UUID, String> names, ComputerRoster
         var members = new ArrayList<>(players);
         var labels = new HashMap<>(names);
         int free = chairMask;
-        if (players.isEmpty() || chairMask >>> TableSeats.CAPACITY != 0) {
+        int capacity = TableSeats.capacity(game);
+        if (players.isEmpty() || chairMask >>> capacity != 0) {
             throw new IllegalArgumentException("Invalid starting room");
         }
         for (Member player : players) {
             int chair = 1 << player.chairIndex();
-            if (player.chairIndex() < 0 || player.chairIndex() >= TableSeats.CAPACITY || (free & chair) == 0
+            if (player.chairIndex() < 0 || player.chairIndex() >= capacity || (free & chair) == 0
                     || player.seatId() < 0 || seats.get(player.seatId()) || !names.containsKey(player.playerId())
                     || !participants.add(player.playerId())) {
                 throw new IllegalArgumentException("Missing or duplicate participant");

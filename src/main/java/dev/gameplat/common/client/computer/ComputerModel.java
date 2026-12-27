@@ -36,7 +36,7 @@ record ComputerModel(ModelPart root, List<ResourceLocation> textures, float scal
         var chair = seat.chair();
         pose.translate(chair.getX() - center.getX() + 0.5, CUSHION, chair.getZ() - center.getZ() + 0.5);
         // 原版模型面向 -Z，Y 轴向下。先对准椅面，再把各物种坐姿的承重点移到原点。
-        pose.mulPose(Axis.YP.rotationDegrees(180 - seat.facing().toYRot()));
+        pose.mulPose(Axis.YP.rotationDegrees(180 - seat.yaw()));
         pose.scale(-scale, -scale, scale);
         pose.translate(0, -seatY / 16, 0);
 

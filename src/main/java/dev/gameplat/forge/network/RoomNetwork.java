@@ -23,8 +23,8 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class RoomNetwork {
     static final class Protocol {
-        // v8 公开女仆身份，不下发主人信息。
-        static final String VERSION = "8";
+        // v9 扩展为八个椅位，旧端无法显示角座。
+        static final String VERSION = "9";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);

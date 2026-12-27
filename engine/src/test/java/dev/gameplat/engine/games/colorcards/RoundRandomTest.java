@@ -79,6 +79,8 @@ public class RoundRandomTest {
     @Test
     public void rejectsInvalidSeatsAndColorlessLightning() {
         assertThrows(IllegalArgumentException.class, () -> RoundRandom.seeded(1, List.of(1, 1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> RoundRandom.seeded(1, List.of(0, 1, 2, 3, 4, 5, 6, 7, 8)));
         assertThrows(IllegalArgumentException.class, () -> RoundRandom.seeded(1, List.of(0)));
         assertThrows(IllegalArgumentException.class, () -> RoundRandom.scripted(1, SEATS, ids, 2, List.of()));
         assertThrows(IllegalArgumentException.class, () -> RoundRandom.scripted(1, SEATS, ids, 1, List.of(NONE)));

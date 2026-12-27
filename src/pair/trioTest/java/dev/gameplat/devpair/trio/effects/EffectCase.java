@@ -15,6 +15,7 @@ public enum EffectCase {
     SKIP(CardKind.SKIP, RED),
     CHANGE(CardKind.WILD, BLUE),
     SAME(CardKind.WILD, RED),
+    PICK_GREEN(CardKind.WILD, GREEN),
     DRAW_FOUR(CardKind.WILD_DRAW_FOUR, YELLOW),
     TIMEOUT(CardKind.WILD, GREEN),
     CLEAR_0(RED, 0),

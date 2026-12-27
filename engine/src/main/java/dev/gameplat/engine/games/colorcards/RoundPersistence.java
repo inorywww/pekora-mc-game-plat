@@ -159,7 +159,7 @@ final class RoundPersistence {
                     "Penalty window conflicts with available defenses");
         }
         boolean valid = switch (openKind) {
-            case WHEEL_SPIN, WHEEL_DEAL, WHEEL_PASS, WHEEL_SODA -> state.wheel != null;
+            case WHEEL_SPIN, WHEEL_BRAKE, WHEEL_DEAL, WHEEL_PASS, WHEEL_SODA -> state.wheel != null;
             case ADVANCE -> state.pending() == null && expectedResponse == PenaltyResponse.NONE;
             case AFTER_EFFECT -> state.pending() == null && !state.turns.bonus()
                     && (!state.turns.current().skipped() || state.lightning.hit())

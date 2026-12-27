@@ -12,6 +12,7 @@ import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
 import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.room.ChairOrder;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -60,14 +61,14 @@ public final class TableBlockEntity extends BlockEntity {
 
     @Override
     public AABB getRenderBoundingBox() {
-        // 雷云可移动到任意席位，席心离桌心 2 格，满威力云宽约 4 格。只扩展渲染范围。
+        // 席心半径 2 格，满威力云半径约 1.1 格，另留出飘动、云尾和召唤升降的范围。
         if (ColorCards.GAME.equals(game)) return stormBounds(worldPosition);
         var bounds = tabletopBounds(worldPosition);
         return computerChairs().isEmpty() ? bounds : bounds.inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0);
     }
 
     static AABB stormBounds(BlockPos center) {
-        return new AABB(center).inflate(4.5, 0, 4.5).expandTowards(0, 5.5, 0);
+        return new AABB(center).inflate(3.5, 0, 3.5).expandTowards(0, 4.0, 0);
     }
 
     public static AABB tabletopBounds(BlockPos center) {
@@ -81,7 +82,7 @@ public final class TableBlockEntity extends BlockEntity {
         if (level == null || level.isClientSide || isRemoved()) {
             throw new IllegalStateException("Room requires a loaded server table");
         }
-        if (room == null) room = new GameRoom(game, TableSeats.CAPACITY);
+        if (room == null) room = new GameRoom(game, TableSeats.capacity(game));
         return room;
     }
 
@@ -247,9 +248,9 @@ public final class TableBlockEntity extends BlockEntity {
 
     public static GameRoom rebuildRoom(GameDefinition game, List<SeatedOccupant> seated,
                                        @Nullable UUID preferredHost) {
-        GameRoom next = new GameRoom(game, TableSeats.CAPACITY);
+        GameRoom next = new GameRoom(game, TableSeats.capacity(game));
         List<SeatedOccupant> ordered = new ArrayList<>(seated);
-        ordered.sort(Comparator.comparingInt(SeatedOccupant::chairIndex));
+        ordered.sort(Comparator.comparingInt(person -> ChairOrder.rank(person.chairIndex())));
         if (preferredHost != null) {
             for (int i = 0; i < ordered.size(); i++) {
                 if (ordered.get(i).playerId().equals(preferredHost)) {

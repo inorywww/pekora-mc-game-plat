@@ -2,6 +2,8 @@ package dev.gameplat.common.client.colorcards.tabletop.effects;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.gameplat.common.client.colorcards.tabletop.bloom.BloomAssets;
+import dev.gameplat.common.client.colorcards.tabletop.bloom.BloomCanvas;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.ClearRibbon;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
@@ -35,12 +37,12 @@ public class ColorEffectsTest {
 
     @Test
     public void fourConfirmedColorsEmitDistinctGeometryWithoutLeakingPoseOrLingeringAtTheEnd() {
-        assertEquals(ColorMotif.FLAME, ColorMotif.bloom(RED));
-        assertEquals(ColorMotif.SUN, ColorMotif.bloom(YELLOW));
+        assertEquals(ColorMotif.FLAME, ColorMotif.bloom(BloomCanvas.Icon.FIRE));
+        assertEquals(ColorMotif.SUN, ColorMotif.bloom(BloomCanvas.Icon.SUN));
         assertEquals(ColorMotif.WHEAT, ColorMotif.fragment(YELLOW));
-        assertEquals(ColorMotif.WAVE, ColorMotif.bloom(BLUE));
+        assertEquals(ColorMotif.DROP, ColorMotif.bloom(BloomCanvas.Icon.DROP));
         assertEquals(ColorMotif.DROP, ColorMotif.fragment(BLUE));
-        assertEquals(ColorMotif.CLOVER, ColorMotif.bloom(GREEN));
+        assertEquals(ColorMotif.CLOVER, ColorMotif.bloom(BloomCanvas.Icon.FLOWER));
         assertEquals(ColorMotif.LEAF, ColorMotif.fragment(GREEN));
         for (var front : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(front);
@@ -49,15 +51,18 @@ public class ColorEffectsTest {
             Set<Set<Integer>> palettes = new HashSet<>();
             for (var color : COLORS) {
                 var out = new Geometry();
-                ColorBloom.draw(layout, color, .5f, pose, out, 0, 0);
+                var materials = new ColorBloom.Materials(out, BloomAssets.EMPTY, texture -> {
+                    throw new AssertionError("Unexpected texture when assets are missing");
+                });
+                ColorBloom.draw(layout, 1, color, .5f, pose, materials, 0, 0);
                 assertSame(original, pose.last());
                 assertTrue(out.highest > 1.27);
                 assertTrue(out.radius > 1.3);
                 assertTrue(out.colors.contains(ColorEffects.clearTintRgb(color) & 0xFFFFFF));
                 assertTrue(palettes.add(out.colors));
                 int count = out.vertices;
-                ColorBloom.draw(layout, color, 0, pose, out, 0, 0);
-                ColorBloom.draw(layout, color, 1, pose, out, 0, 0);
+                ColorBloom.draw(layout, 1, color, 0, pose, materials, 0, 0);
+                ColorBloom.draw(layout, 1, color, 1, pose, materials, 0, 0);
                 assertEquals(count, out.vertices);
             }
         }

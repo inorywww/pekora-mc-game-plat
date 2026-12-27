@@ -13,6 +13,7 @@ import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -158,6 +159,12 @@ public final class ClientTabletops {
     public static int visibleCount(ColorCardsSnapshot snapshot, ColorCardsSnapshot.SeatEntry entry, long now) {
         return matching(snapshot).map(p -> p.visibleCount(entry.seat(), entry.remaining(), now))
                 .orElse(entry.remaining());
+    }
+
+    /** 私人快照可能先到，顶牌只取同桌同局的公开画面，开局翻牌落地前留空。 */
+    public static Optional<PublicPiles> visiblePiles(ColorCardsSnapshot snapshot, long now) {
+        if (snapshot.table().isEmpty()) return Optional.empty();
+        return matching(snapshot).map(p -> p.scene(now).piles()).filter(p -> p.discardSize() > 0);
     }
 
     public static Optional<TabletopScene> alignedScene(ColorCardsSnapshot snapshot, long now) {

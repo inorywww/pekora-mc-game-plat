@@ -9,13 +9,13 @@ import static org.junit.Assert.*;
 
 public class GameRegistryTest {
     @Test
-    public void colorCardsAcceptsTwoThroughFourPlayers() {
+    public void colorCardsAcceptsTwoThroughEightPlayers() {
         GameDefinition game = BuiltInGames.REGISTRY.find(new GameId("color_cards")).orElseThrow();
         assertFalse(game.supportsPlayerCount(1));
-        for (int count = 2; count <= 4; count++) {
+        for (int count = 2; count <= 8; count++) {
             assertTrue(game.supportsPlayerCount(count));
         }
-        assertFalse(game.supportsPlayerCount(5));
+        assertFalse(game.supportsPlayerCount(9));
     }
 
     @Test

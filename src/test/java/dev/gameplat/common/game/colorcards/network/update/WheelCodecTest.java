@@ -45,10 +45,11 @@ public class WheelCodecTest {
         assertEquals(8, LIGHTNING.ordinal());
         assertEquals(9, WHEEL.ordinal());
         assertProgress(START, 1, 4, 0, 2, 0, 1, 0);
-        assertProgress(STOP, 1, 4, 0, 2, 1, 2, 0, 0);
-        assertProgress(STOP.withElapsed(1500), 1, 4, 0, 2, 1, 0xdc, 11, 0, 0);
-        assertProgress(new PublicWheel(4, 42, 13, PASS, 5, 0, 8, NONE), 1, 4, 0, 2, 2, 5, 8, 0);
-        assertProgress(new PublicWheel(4, 42, 13, SODA, 6, 0, 8, GREEN), 1, 4, 0, 2, 3, 6, 8, 0, 3);
+        assertProgress(new PublicWheel(4, 42, 13, BRAKE, 5, 7, 0, NONE), 1, 4, 0, 2, 1, 5, 0, 7);
+        assertProgress(STOP, 1, 4, 0, 2, 2, 2, 0, 0);
+        assertProgress(STOP.withElapsed(1500), 1, 4, 0, 2, 2, 0xdc, 11, 0, 0);
+        assertProgress(new PublicWheel(4, 42, 13, PASS, 5, 0, 8, NONE), 1, 4, 0, 2, 3, 5, 8, 0);
+        assertProgress(new PublicWheel(4, 42, 13, SODA, 6, 0, 8, GREEN), 1, 4, 0, 2, 4, 6, 8, 0, 3);
         assertEvent(START, new WheelStarted(42, 13), 17, 0, 2);
         assertEvent(STOP, new WheelStopped(13, 0), 18, 2, 0);
     }
@@ -79,14 +80,15 @@ public class WheelCodecTest {
         rejectProgress(1, 4, 3, 2, 0, 1, 0);
         rejectProgress(1, 4, 0, 3, 0, 1, 0);
         rejectProgress(1, 4, 0, 0, 0, 1, 0);
-        rejectProgress(1, 4, 0, 2, 4, 1, 0);
-        rejectProgress(1, 4, 0, 2, 1, 0xdd, 11, 0, 0); // 停针后 1501 毫秒
-        rejectProgress(1, 4, 0, 2, 2, 0xe9, 7, 8, 0); // 传瓶仍只有 1000 毫秒
-        rejectProgress(1, 4, 0, 2, 1, 2, 8, 8);
-        rejectProgress(1, 4, 0, 2, 2, 5, 0, 0);
-        rejectProgress(1, 4, 0, 2, 3, 6, 9, 0, 0);
-        rejectProgress(1, 4, 0, 2, 3, 6, 8, 0, 4);
-        rejectProgress(1, 4, 0, 2, 3, 6, 8, 0, 255);
+        rejectProgress(1, 4, 0, 2, 1, 0xe9, 7, 0, 0); // 减速超时
+        rejectProgress(1, 4, 0, 2, 5, 1, 0);
+        rejectProgress(1, 4, 0, 2, 2, 0xdd, 11, 0, 0); // 停针后 1501 毫秒
+        rejectProgress(1, 4, 0, 2, 3, 0xe9, 7, 8, 0); // 传瓶仍只有 1000 毫秒
+        rejectProgress(1, 4, 0, 2, 2, 2, 8, 8);
+        rejectProgress(1, 4, 0, 2, 3, 5, 0, 0);
+        rejectProgress(1, 4, 0, 2, 4, 6, 9, 0, 0);
+        rejectProgress(1, 4, 0, 2, 4, 6, 8, 0, 4);
+        rejectProgress(1, 4, 0, 2, 4, 6, 8, 0, 255);
     }
 
     private void rejectProgress(int... bytes) {

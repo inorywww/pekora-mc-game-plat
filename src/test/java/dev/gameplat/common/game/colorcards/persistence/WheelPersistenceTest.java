@@ -107,6 +107,7 @@ public class WheelPersistenceTest {
         var wheel = new PendingWheel(3, 0, NONE, 8);
         var initial = session.exportSave();
         session = reloadMidway(session, "wheel_spin", wheel, 5);
+        session = reloadMidway(session, "wheel_brake", wheel, 5);
         var first = session.exportSave();
         assertNotEquals(initial.shuffleSeed(), first.shuffleSeed());
         assertEquals(initial.lightningSeed(), first.lightningSeed());
@@ -135,6 +136,8 @@ public class WheelPersistenceTest {
     public void previousOneSecondWheelDealKeepsItsRemainingTimeAndAlreadyDrawnCards() throws Exception {
         var session = spin(8, 3, 0);
         now += 2000;
+        assertTrue(session.tick());
+        now += 1000;
         assertTrue(session.tick());
         var first = session.exportSave();
         assertEquals(13, first.seats().get(1).hand().size());
@@ -174,6 +177,7 @@ public class WheelPersistenceTest {
             var stock = session.exportSave().stock();
             var wheel = new PendingWheel(3, 2, NONE, power);
             session = reloadMidway(session, "wheel_spin", wheel, 5);
+            session = reloadMidway(session, "wheel_brake", wheel, 5);
             session = reloadMidway(session, "wheel_deal", wheel, 5);
             if (power > 0) {
                 session = reloadMidway(session, "wheel_pass", wheel, 5);
@@ -266,6 +270,8 @@ public class WheelPersistenceTest {
     public void missingBottleAndRewrittenResultsCannotRestartSodaResolution() throws Exception {
         var session = spin(2, 10, 1);
         now += 2000;
+        assertTrue(session.tick());
+        now += 1000;
         assertTrue(session.tick());
         now += 1500;
         assertTrue(session.tick());

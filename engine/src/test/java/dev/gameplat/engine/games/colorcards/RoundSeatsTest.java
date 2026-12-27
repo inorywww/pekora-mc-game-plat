@@ -47,11 +47,37 @@ public class RoundSeatsTest {
     }
 
     @Test
+    public void cornersAlternateWithOriginalChairsInBothDirectionsAndSkipEmptyPlaces() {
+        var room = new GameRoom(ColorCards.GAME, 8);
+        for (int chair = 0; chair < 8; chair++) {
+            assertEquals(GameRoom.JoinResult.JOINED, room.join(new UUID(80, chair), chair));
+        }
+        var seats = new RoundSeats(room.members());
+        assertEquals(List.of(0, 4, 1, 5, 2, 6, 3, 7), seats.clockwise());
+        assertEquals(0, seats.next(7, true));
+        assertEquals(7, seats.next(0, false));
+        var turns = new TurnOrder(seats, 2);
+        turns.reverse();
+        assertFalse(turns.grantBonus());
+        assertEquals(5, turns.advance(true).seat());
+        assertEquals(1, turns.advance(false).seat());
+        assertFalse(turns.allBlocked(4));
+        assertTrue(turns.allBlocked(8));
+
+        assertTrue(room.leave(new UUID(80, 2)));
+        assertTrue(room.leave(new UUID(80, 6)));
+        var sparse = new RoundSeats(room.members());
+        assertEquals(List.of(0, 4, 1, 5, 3, 7), sparse.clockwise());
+        assertEquals(3, sparse.next(5, true));
+        assertEquals(5, sparse.next(3, false));
+    }
+
+    @Test
     public void rejectsAmbiguousOrInvalidAssignments() {
         Member first = new Member(a, 0, 0);
         assertThrows(IllegalArgumentException.class, () -> new RoundSeats(List.of(first)));
         for (Member invalid : List.of(new Member(b, 0, 1), new Member(b, 1, 0),
-                new Member(a, 1, 1), new Member(b, 4, 1), new Member(b, 1, -1))) {
+                new Member(a, 1, 1), new Member(b, 8, 1), new Member(b, -1, 1), new Member(b, 1, -1))) {
             assertThrows(IllegalArgumentException.class, () -> new RoundSeats(List.of(first, invalid)));
         }
     }

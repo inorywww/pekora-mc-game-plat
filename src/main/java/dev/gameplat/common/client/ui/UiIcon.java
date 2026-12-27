@@ -9,7 +9,7 @@ import java.util.Locale;
 /** 图标允许单独替换。缺图时由调用方保留原有符号或文字。 */
 public enum UiIcon {
     CROWN, READY, WAITING, GEAR, GOLD, SILVER, BRONZE,
-    TURN_TRACK, LIGHTNING, REVERSE, SKIP, STACK, SHIELD,
+    TURN_TRACK, LIGHTNING, STORM, REVERSE, SKIP, STACK, SHIELD,
     LEAF_RED, LEAF_YELLOW, LEAF_BLUE, LEAF_GREEN;
 
     final ResourceLocation texture = UiTexture.common(name().toLowerCase(Locale.ROOT));

@@ -39,7 +39,7 @@ public record PlaybackFrame(Batch batch, int actionIndex, int eventIndex, int ev
         }
     }
 
-    /** 威力和第一批的落点均已公开。转盘 +8 用过强化后，紧跟的满威力落雷只收去电环与低频尾音。 */
+    /** 威力和第一批的落点均已公开。转盘 +8 用过强化后，紧跟的满威力落雷减弱映光并收短雷声。 */
     public boolean lightningHighlight() {
         if (!(events().get(0) instanceof LightningEffect.Accepted hit)
                 || hit.power() != LightningPower.MAX) return false;

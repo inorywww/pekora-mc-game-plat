@@ -38,7 +38,8 @@ public class MatchLineupTest {
         assertTrue(direct.computers().bySeat().isEmpty());
         assertFalse(direct.computers().ranked());
         for (var game : List.of(ColorCards.GAME, Doudizhu.GAME)) {
-            var filled = MatchLineup.create(game, seated, names, 15, true, appearances, maids);
+            int mask = (1 << TableSeats.capacity(game)) - 1;
+            var filled = MatchLineup.create(game, seated, names, mask, true, appearances, maids);
             assertEquals(game.maxPlayers(), filled.members().size());
             assertEquals(seated, filled.members().subList(0, 2));
             assertEquals(game.maxPlayers() - 2, filled.computers().bySeat().size());
@@ -56,8 +57,8 @@ public class MatchLineupTest {
     @Test
     public void everyChairSubsetFillsOnlyItsOwnSeatsAndUsesAllSevenAppearancesAcrossGames() {
         var seen = EnumSet.noneOf(ComputerAppearance.class);
-        for (int i = 0; i < 64; i++) {
-            int mask = 9 + i % 7;
+        for (int mask = 9; mask <= 255; mask++) {
+            if ((mask & (1 << SOLO.chairIndex())) == 0) continue;
             var lineup = MatchLineup.create(ColorCards.GAME, List.of(SOLO), NAME, mask, true, appearances);
             var members = lineup.members();
             assertEquals(SOLO, members.get(0));
@@ -70,6 +71,10 @@ public class MatchLineupTest {
             seen.addAll(lineup.computers().bySeat().values());
         }
         assertEquals(EnumSet.allOf(ComputerAppearance.class), seen);
+        assertThrows(IllegalArgumentException.class, () ->
+                MatchLineup.create(Doudizhu.GAME, List.of(SOLO), NAME, 255, true, appearances));
+        assertThrows(IllegalArgumentException.class, () ->
+                MatchLineup.create(ColorCards.GAME, List.of(SOLO), NAME, 511, true, appearances));
     }
 
     @Test

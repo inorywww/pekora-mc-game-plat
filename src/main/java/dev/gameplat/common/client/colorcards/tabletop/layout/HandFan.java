@@ -62,13 +62,16 @@ public final class HandFan {
 
     public record Placement(double right, double outward, float roll, double lift) {
         public void apply(PoseStack pose, TabletopLayout.Anchor anchor) {
-            var foot = anchor.offset(right, -outward, 0);
+            // 角位收窄扇面间距和展开角，保持每张牌的尺寸、厚度和深度间隔。
+            float angle = anchor.diagonal() ? roll / 2 : roll;
+            double height = anchor.diagonal() ? CARD_WIDTH / 2 * Math.abs(Math.sin(Math.toRadians(angle))) : lift;
+            var foot = anchor.offset(anchor.diagonal() ? right / 2 : right, -outward, 0);
             pose.translate(foot.x, foot.y, foot.z);
-            pose.mulPose(Axis.YP.rotationDegrees(-anchor.outward().toYRot()));
+            pose.mulPose(Axis.YP.rotationDegrees(-anchor.yaw()));
             pose.mulPose(Axis.XP.rotationDegrees(TILT));
             // 按倾斜后的局部竖轴抬起低角，避免旋转后插入桌板。
-            pose.translate(0, lift, 0);
-            pose.mulPose(Axis.ZP.rotationDegrees(roll));
+            pose.translate(0, height, 0);
+            pose.mulPose(Axis.ZP.rotationDegrees(angle));
             pose.translate(0, CARD_HEIGHT / 2, 0);
         }
     }

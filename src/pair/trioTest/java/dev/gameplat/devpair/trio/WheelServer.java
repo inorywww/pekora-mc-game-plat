@@ -236,15 +236,16 @@ final class WheelServer {
             // 独立核对各段边界，防止第一批提前或汽水挤占结果展示。
             int startsAt = switch (stage) {
                 case SPIN -> 0;
-                case DEAL -> 2000;
-                case PASS -> 3500;
-                case SODA -> 4500;
+                case BRAKE -> 2000;
+                case DEAL -> 3000;
+                case PASS -> 4500;
+                case SODA -> 5500;
             };
             long started = now - spinStart - wheel.elapsedMillis();
             if (started < startsAt - 100 || started > startsAt + 800) {
                 throw new IllegalStateException("Wrong timing for " + stage + " at " + started + "ms");
             }
-            int expected = 5 + (stage == Stage.SPIN ? 0 : example.first) + (stage == Stage.SODA ? example.second : 0);
+            int expected = 5 + (stage.spinning() ? 0 : example.first) + (stage == Stage.SODA ? example.second : 0);
             if (count != expected || stage != Stage.SPIN && Wheel.amount(wheel.sector()) != example.first
                     || stage == Stage.SODA && board.lightningPower() != example.retainedPower()) {
                 throw new IllegalStateException("Bad wheel result " + wheel + " count=" + count);
@@ -254,7 +255,7 @@ final class WheelServer {
             return;
         }
         long elapsed = now - spinStart;
-        int expected = example.power == 0 ? 3500 : 5500;
+        int expected = example.power == 0 ? 4500 : 6500;
         if (elapsed < expected - 100 || elapsed > expected + 800
                 || stage != (example.power == 0 ? Stage.DEAL : Stage.SODA)
                 || count != 5 + example.first + example.second || board.remainingMillis() < 29_500

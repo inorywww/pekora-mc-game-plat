@@ -1,8 +1,12 @@
 {
   "variants": {
-    "facing=north": { "model": "pekora_game_plat:block/game_chair" },
-    "facing=east":  { "model": "pekora_game_plat:block/game_chair", "y": 90 },
-    "facing=south": { "model": "pekora_game_plat:block/game_chair", "y": 180 },
-    "facing=west":  { "model": "pekora_game_plat:block/game_chair", "y": 270 }
+    "facing=north,diagonal=false": { "model": "pekora_game_plat:block/game_chair" },
+    "facing=east,diagonal=false":  { "model": "pekora_game_plat:block/game_chair", "y": 90 },
+    "facing=south,diagonal=false": { "model": "pekora_game_plat:block/game_chair", "y": 180 },
+    "facing=west,diagonal=false":  { "model": "pekora_game_plat:block/game_chair", "y": 270 },
+    "facing=north,diagonal=true":  { "model": "pekora_game_plat:block/game_chair_diagonal" },
+    "facing=east,diagonal=true":   { "model": "pekora_game_plat:block/game_chair_diagonal", "y": 90 },
+    "facing=south,diagonal=true":  { "model": "pekora_game_plat:block/game_chair_diagonal", "y": 180 },
+    "facing=west,diagonal=true":   { "model": "pekora_game_plat:block/game_chair_diagonal", "y": 270 }
   }
 }

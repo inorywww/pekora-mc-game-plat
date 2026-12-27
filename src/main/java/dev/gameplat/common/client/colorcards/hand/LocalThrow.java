@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.hand;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.colorcards.tabletop.animation.CardFlight;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
@@ -38,7 +39,7 @@ public record LocalThrow(List<PlayLaunch.Source> sources, @Nullable PlaybackFram
                 || !mc.level.dimension().location().equals(state.dimension())) return null;
         var launch = ClientColorCards.playLaunch();
         if (!launch.hasRelease()) return null;
-        now = launch.renderTime(now);
+        now = EffectFrame.time(now);
         var camera = mc.gameRenderer.getMainCamera();
         if (camera.isDetached() || camera.getEntity() != mc.player || !MatchDisplay.mountedHere(mc, state)
                 || mc.options.hideGui || !mc.isWindowActive() || mc.getOverlay() != null

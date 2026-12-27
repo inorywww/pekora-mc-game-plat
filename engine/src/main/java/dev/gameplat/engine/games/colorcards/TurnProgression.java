@@ -99,6 +99,11 @@ final class TurnProgression {
         waitFor(DecisionTimeout.WHEEL_SPIN);
     }
 
+    void brakeWheel() {
+        // 同步最后一秒的减速轨迹。沿用已抽定的格号，不提前改变牌区或推进闪电。
+        waitFor(DecisionTimeout.WHEEL_BRAKE);
+    }
+
     void stopWheel() {
         var wheel = state.wheel;
         state.emit(new CardEffect.WheelStopped(wheel.target(), wheel.sector()));

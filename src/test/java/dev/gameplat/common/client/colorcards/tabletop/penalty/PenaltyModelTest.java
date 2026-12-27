@@ -44,7 +44,7 @@ public class PenaltyModelTest {
         var layout = TabletopLayout.forFacing(Direction.NORTH);
         var pose = new PoseStack();
         var base = pose.last();
-        for (int chair = 0; chair < 4; chair++) {
+        for (int chair = 0; chair < 8; chair++) {
             for (var side : Direction.Plane.HORIZONTAL) {
                 for (int pitch : new int[]{-10, 15, 50, 87}) {
                     var camera = camera(side, pitch);
@@ -201,14 +201,14 @@ public class PenaltyModelTest {
         var original = pose.last();
         for (var facing : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(facing);
-            for (int chair = 0; chair < 4; chair++) {
+            for (int chair = 0; chair < 8; chair++) {
                 var out = new View();
                 var model = new PenaltyModel(pose, out, 0, 0, camera(facing, 15), true);
                 for (var motion : PenaltyMotion.values()) {
                     int amount = motion == LAUNCH ? 4 : 12;
                     boolean large = motion == PRESS || motion == REFLECT || motion == SNAP;
                     for (int i = 0; i <= 20; i++) {
-                        model.draw(layout, effect(motion, i / 20f, chair, (chair + 1) % 4, amount, large));
+                        model.draw(layout, effect(motion, i / 20f, chair, chair < 4 ? (chair + 1) % 4 : (chair - 3) % 4, amount, large));
                         assertSame(original, pose.last());
                     }
                 }

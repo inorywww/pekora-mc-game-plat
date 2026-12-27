@@ -26,10 +26,10 @@ public class CardMotionTest {
     public void endpointsMatchStaticFanAndActualPileSurfacesForEveryFacing() {
         for (var front : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(front);
-            for (int chair = 0; chair < 4; chair++) {
+            for (int chair = 0; chair < 8; chair++) {
                 for (int count : List.of(1, 4, 7, 13, 100)) {
                     var hand = new Hand(20, chair, Optional.empty(), 14);
-                    int slot = chair * 3;
+                    int slot = chair * 3 % 12;
                     var fan = new PoseStack();
                     HandFan.forCount(hand.count()).get(slot).apply(fan, layout.hand(chair));
                     var draw = CardMotion.draw(layout, count, hand, slot);
@@ -56,7 +56,7 @@ public class CardMotionTest {
         var bounds = TableBlockEntity.tabletopBounds(BlockPos.ZERO);
         for (var front : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(front);
-            for (int chair = 0; chair < 4; chair++) {
+            for (int chair = 0; chair < 8; chair++) {
                 var hand = new Hand(8, chair, Optional.empty(), 7);
                 for (int slot : List.of(0, 3, 6)) {
                     for (int count : List.of(1, 110)) {
@@ -106,7 +106,7 @@ public class CardMotionTest {
         var bounds = TableBlockEntity.tabletopBounds(BlockPos.ZERO);
         for (var front : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(front);
-            for (int seat = 0; seat < 4; seat++) {
+            for (int seat = 0; seat < 8; seat++) {
                 var hand = new Hand(8, seat, Optional.empty(), 20);
                 for (int extra : List.of(1, 2, 3, 4, 5, 19)) {
                     for (int index : List.of(0, extra - 1)) {
@@ -198,7 +198,7 @@ public class CardMotionTest {
         for (var facing : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(facing);
             var stock = layout.stock().anchor().base().subtract(layout.discard().anchor().base());
-            for (int chair = 0; chair < 4; chair++) {
+            for (int chair = 0; chair < 8; chair++) {
                 var hand = new Hand(13, chair, Optional.empty(), 13);
                 for (float t : List.of(0f, .5f, 1f)) {
                     var draw = CardFlight.draw(hand, 6, 40, t);
@@ -214,9 +214,10 @@ public class CardMotionTest {
                     } else {
                         var offset = center(matrix).sub(center(normal));
                         assertEquals(0, offset.y, EPS);
-                        assertTrue(offset.x * stock.x + offset.z * stock.z > 0);
+                        assertTrue(offset.length() > .3f);
+                        assertTrue(offset.x * stock.x + offset.z * stock.z >= -EPS);
                         var axis = layout.hand(chair).outward();
-                        assertEquals(0, offset.x * axis.getStepX() + offset.z * axis.getStepZ(), EPS);
+                        assertEquals(0, offset.x * axis.x + offset.z * axis.z, EPS);
                     }
                 }
             }

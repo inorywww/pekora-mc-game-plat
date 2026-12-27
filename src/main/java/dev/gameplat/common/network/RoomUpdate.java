@@ -1,6 +1,9 @@
 package dev.gameplat.common.network;
 
 import dev.gameplat.engine.GameId;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;
@@ -44,13 +47,23 @@ public record RoomUpdate(Optional<RoomView> view, Panel panel) {
         int capacity = in.readVarInt();
         int mask = in.readVarInt();
         int count = in.readVarInt();
-        if (capacity < 1 || capacity > Integer.SIZE || count < 0 || count > capacity) {
+        // 斗地主最多三人，但正座仍可摆满四把；角位只在四色牌有效。
+        int chairs = game.equals(ColorCards.GAME.id()) ? ChairOrder.CAPACITY : ChairOrder.SIDES;
+        int limit = game.equals(Doudizhu.GAME.id()) ? Doudizhu.GAME.maxPlayers() : chairs;
+        if (capacity < 1 || capacity > limit || mask >>> chairs != 0 || count < 0 || count > capacity) {
             throw new IllegalArgumentException("Invalid room size");
         }
         var members = new ArrayList<RoomView.Member>(count);
+        int available = mask;
         for (int i = 0; i < count; i++) {
-            members.add(new RoomView.Member(in.readUUID(), in.readUtf(64), in.readVarInt(),
-                    in.readBoolean(), in.readBoolean(), in.readBoolean()));
+            var member = new RoomView.Member(in.readUUID(), in.readUtf(64), in.readVarInt(),
+                    in.readBoolean(), in.readBoolean(), in.readBoolean());
+            int chair = member.chairIndex();
+            if (chair < 0 || chair >= chairs || (available & (1 << chair)) == 0) {
+                throw new IllegalArgumentException("Invalid room chair");
+            }
+            available &= ~(1 << chair);
+            members.add(member);
         }
         var action = in.readEnum(RoomView.Action.class);
         return new RoomUpdate(Optional.of(new RoomView(dimension, center, tableId, game,

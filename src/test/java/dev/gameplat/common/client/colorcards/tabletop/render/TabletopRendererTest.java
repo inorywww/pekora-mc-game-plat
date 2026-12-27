@@ -28,7 +28,7 @@ public class TabletopRendererTest {
         for (var card : Arrays.stream(StandardDeck.values()).flatMap(d -> d.contents().stream()).toList()) {
             var piles = new PublicPiles(100, 1, card.kind(), card.number(), card.color(), false);
             assertEquals(CardTextures.faceLocation(card),
-                    CardTextures.tabletopLocation(PileRenderer.textureCard(piles), piles.faceColor()));
+                    CardTextures.tabletopLocation(CardTextures.textureCard(piles), piles.faceColor()));
             assertEquals(CardFaceRenderer.fillColor(card.color()), PileRenderer.fillColor(piles));
         }
     }
@@ -37,12 +37,12 @@ public class TabletopRendererTest {
     public void confirmedColorChangesOnlyWorldBackgroundAndTextureVariant() {
         for (var kind : new CardKind[]{CardKind.WILD, CardKind.WILD_DRAW_FOUR, CardKind.SHIELD}) {
             var neutral = new PublicPiles(100, 1, kind, -1, CardColor.NONE, kind != CardKind.SHIELD);
-            var original = PileRenderer.textureCard(neutral);
+            var original = CardTextures.textureCard(neutral);
             var path = CardTextures.faceLocation(original).getPath();
             assertEquals(CardFaceRenderer.fillColor(CardColor.NONE), PileRenderer.fillColor(neutral));
             for (var color : CardColor.values()) {
                 var piles = new PublicPiles(100, 1, kind, -1, color, false);
-                var symbol = PileRenderer.textureCard(piles);
+                var symbol = CardTextures.textureCard(piles);
                 assertEquals(original, symbol);
                 assertEquals(CardFaceRenderer.fillColor(color), PileRenderer.fillColor(piles));
                 var expected = path.replace("/none/", "/" + color.name().toLowerCase(java.util.Locale.ROOT) + "/");

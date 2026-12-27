@@ -9,6 +9,7 @@ import zlib
 
 import soundfile as sf
 
+import bloom
 import crown
 import doudizhu
 import orchard
@@ -21,7 +22,7 @@ MOD = next(s.split("=", 1)[1] for s in (ROOT / "gradle.properties").read_text().
 ASSETS = ROOT / "src/main/resources/assets" / MOD
 WORLD = {"place", "draw", "shield", "whip", "tap", "slam", "deal", "stack", "catch", "recycle",
          "reverse", "stamp", "bloom", "swirl", "tension", "thud", "clasp", "compress", "rebound", "vault", "snap",
-         *storm.CUES}
+         *storm.CUES, *bloom.CUES} - {storm.WIND}
 
 
 def stable_pages(data, name):
@@ -58,6 +59,13 @@ def verify(path, frames):
             raise ValueError(f"错误格式 {path}")
         samples = array("f", bytes(f.buffer_read(-1, "float32")))
     limit = 1.5 if path.stem in {"win", "finish"} else 1.2
+    if path.stem == storm.WIND:
+        limit = 4
+        if len(samples) != limit * RATE or abs(samples[0] - samples[-1]) > .01:
+            raise ValueError(f"循环风声接缝异常 {path}")
+    # 800 ms 显色中留出最后 100 ms，避免刻间起音延迟挤压摸四的传罚声。
+    if path.stem in bloom.CUES:
+        limit = .7
     if not 0.1*RATE <= len(samples) == frames <= limit*RATE:
         raise ValueError(f"音频长度异常 {path}")
     level = 20*log10(max(map(abs, samples)))
@@ -67,7 +75,7 @@ def verify(path, frames):
 
 
 def export(check, game="color_cards"):
-    banks = (doudizhu,) if game == "doudizhu" else (orchard, storm, crown)
+    banks = (doudizhu,) if game == "doudizhu" else (orchard, storm, crown, bloom)
     catalog = {name: bank.render for bank in banks for name in bank.CUES}
     if len(catalog) != sum(len(bank.CUES) for bank in banks):
         raise ValueError("音源名称重复")

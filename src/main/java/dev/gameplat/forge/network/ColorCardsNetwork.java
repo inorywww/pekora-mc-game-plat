@@ -31,8 +31,8 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
     static final class Protocol {
-        // v21 移除旁观结果和个人快照里的接替列表，局外管理单独绑定本次面板。
-        static final String VERSION = "21";
+        // v23 增加独立减速阶段，旧客户端会误读为停针，要求两端同时升级。
+        static final String VERSION = "23";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);

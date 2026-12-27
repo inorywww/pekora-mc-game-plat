@@ -56,6 +56,30 @@ public class SkipStampTest {
     }
 
     @Test
+    public void stampFitsBetweenTheStockAndTheCornerHand() {
+        var probe = new Probe();
+        var skip = new SkipEffect(1, 5, false, 0, STAMP, 2, true);
+        SkipStamp.draw(TABLE, skip, false, new PoseStack(), probe, 0, 0, new Quaternionf());
+        assertTrue(probe.brass > 0);
+        assertTrue(probe.inner > 1.01);
+        assertTrue(probe.outer < 1.225);
+    }
+
+    @Test
+    public void lightCrossesTheFrontThroughItsTwoCornerSeats() {
+        for (boolean clockwise : new boolean[]{true, false}) {
+            int from = clockwise ? 7 : 4;
+            int next = clockwise ? 4 : 7;
+            var skip = new SkipEffect(from, 0, false, 0, STAMP, next, clockwise);
+            var center = TABLE.discard().anchor().base();
+            var halfway = SkipStamp.leap(TABLE, skip, STAMP / 2).subtract(center);
+            assertEquals(Math.cos(Math.PI / 8), halfway.dot(TABLE.hand(0).outward()) / halfway.horizontalDistance(), .0001);
+            assertEquals(0, SkipStamp.leap(TABLE, skip, 1)
+                    .distanceTo(TABLE.hand(next).offset(0, .1475, .19)), .0001);
+        }
+    }
+
+    @Test
     public void completeAndReducedEffectsFitTheTableAndDoNotDrawForDefensiveTransfers() {
         for (int i = 1; i < 100; ++i) {
             for (boolean full : new boolean[]{true, false}) {
@@ -82,12 +106,18 @@ public class SkipStampTest {
     private static final class Probe implements VertexConsumer {
         int vertices, ink, brass;
         double lastX, lastY, top, width;
+        double inner = Double.MAX_VALUE, outer;
 
         @Override public VertexConsumer vertex(double x, double y, double z) {
             if (!(x >= -1 && x <= 2 && z >= -1 && z <= 2 && y >= .939 && y <= 1.75)) {
                 fail("跳过特效越界 " + x + ", " + y + ", " + z);
             }
             vertices++;
+            if (y < 1.14) {
+                double radius = Math.hypot(x - .5, z - .5);
+                inner = Math.min(inner, radius);
+                outer = Math.max(outer, radius);
+            }
             lastX = x;
             lastY = y;
             return this;

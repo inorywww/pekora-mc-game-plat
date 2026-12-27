@@ -13,8 +13,6 @@ import net.minecraft.core.BlockPos;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
-import dev.gameplat.engine.games.colorcards.card.Card;
-import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
@@ -76,7 +74,7 @@ final class PileRenderer {
         // 用指定色的同一张图从中心向外揭开，万能符号和角标不会被纯色遮住。
         scene.colorSpread().ifPresent(spread -> {
             if (piles.discardSize() == 0) return;
-            var texture = CardTextures.tabletopLocation(textureCard(piles), spread.color());
+            var texture = CardTextures.tabletopLocation(CardTextures.textureCard(piles), spread.color());
             CardTextures.resolve(Minecraft.getInstance().getResourceManager(), texture).ifPresent(image -> {
                 pose.pushPose();
                 layout.discard().apply(pose);
@@ -160,15 +158,6 @@ final class PileRenderer {
         pose.popPose();
     }
 
-    // 副本号仅满足共用贴图接口，不能从公共视图推断真实副本。牌型和符号保留原始身份，展示色单独传给贴图和底色。
-    static Card textureCard(PublicPiles piles) {
-        var color = switch (piles.kind()) {
-            case WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING, WHEEL -> CardColor.NONE;
-            default -> piles.faceColor();
-        };
-        return new Card(color, piles.kind(), piles.number(), 1);
-    }
-
     static int fillColor(@Nullable PublicPiles piles) {
         return piles == null ? ThinCardModel.BACK_FILL : CardFaceRenderer.fillColor(piles.faceColor());
     }
@@ -176,7 +165,7 @@ final class PileRenderer {
     private void drawBody(int count, @Nullable PublicPiles piles, boolean flying, PoseStack pose,
                           MultiBufferSource buffers, int light, int overlay) {
         var profile = PileProfile.of(count);
-        var face = piles == null ? null : textureCard(piles);
+        var face = piles == null ? null : CardTextures.textureCard(piles);
         var texture = piles == null ? CardTextures.resolveBack() : CardTextures.resolve(
                 Minecraft.getInstance().getResourceManager(), CardTextures.tabletopLocation(face, piles.faceColor()));
         int fill = fillColor(piles);

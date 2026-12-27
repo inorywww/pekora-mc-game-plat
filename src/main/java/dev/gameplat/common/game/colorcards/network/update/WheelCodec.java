@@ -5,6 +5,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.rules.LightningPower;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel;
@@ -28,7 +29,7 @@ final class WheelCodec {
         out.writeByte(wheel.stage().ordinal());
         out.writeVarInt(wheel.elapsedMillis());
         out.writeByte(wheel.power());
-        // 未揭示的字段不占字节，旋转期没有格号，传递结束前没有判色。
+        // 未揭示的字段不占字节，快转期没有格号，减速期同步停靠目标，传递结束前没有判色。
         if (wheel.stage() != Stage.SPIN) out.writeByte(wheel.sector());
         if (wheel.stage() == Stage.SODA) out.writeByte(wheel.rolled().ordinal());
     }
@@ -87,7 +88,8 @@ final class WheelCodec {
                                  int power, CardColor targetColor) {
         // 两路行序均为本局的顺时针席序。逻辑席号可以不连续，空椅不在行内。
         int source = seats.indexOf(wheel.source());
-        if (source < 0 || seats.size() < 2 || seats.size() > 4 || seats.stream().distinct().count() != seats.size()
+        if (source < 0 || !ColorCards.GAME.supportsPlayerCount(seats.size())
+                || seats.stream().distinct().count() != seats.size()
                 || seats.get(Math.floorMod(source + (clockwise ? 1 : -1), seats.size())) != wheel.target()
                 || acting != wheel.actingSeat()) {
             throw new IllegalArgumentException("Invalid wheel route");

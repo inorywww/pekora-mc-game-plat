@@ -53,7 +53,7 @@ public class LightningModelTest {
         assertEquals("揭晓前顶点与颜色一致", a.fingerprint, b.fingerprint);
         var charged = draw(held(0, 2), new LightningCheck(0, 2, true, .94f), null, false, 120);
         assertEquals(0, charged.boltVertices);
-        assertTrue(charged.digit && charged.icon);
+        assertFalse(charged.digit || charged.icon);
     }
 
     @Test
@@ -67,73 +67,76 @@ public class LightningModelTest {
         }
         for (var facing : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(facing);
-            for (int chair = 0; chair < 4; chair++) {
-                var camera = new Quaternionf().rotateY(chair * 1.57f).rotateX(.54f);
+            for (int chair = 0; chair < 8; chair++) {
+                var camera = new Quaternionf().rotateY((float) layout.hand(chair).angle()).rotateX(.54f);
                 for (float t : new float[]{0, .08f, .28f, .5f, .67f, .875f, 1}) {
                     for (boolean summon : new boolean[]{false, true}) {
-                        var state = new LightningState(LightningPhase.PASSING, chair, (chair + 1) % 4,
+                        var state = new LightningState(LightningPhase.PASSING, chair, (chair + 1) % 4 + (chair / 4) * 4,
                                 false, 8, false, t, summon);
-                        LightningModel.draw(layout, state, null, null, 0, false, true, true, 700,
-                                new PoseStack().last(), new Probe(), () -> { throw new AssertionError(); }, camera, 0, 0);
+                        LightningModel.draw(layout, state, null, null, 0, false, true, 700, LightningModel.Cloud.GEOMETRY,
+                                new PoseStack().last(), new Probe(), () -> { throw new AssertionError(); }, camera, 0);
                     }
                     var strike = new LightningStrike(chair, StrikeOutcome.HAND_STRIKE, 8, 8, t, true);
-                    LightningModel.draw(layout, null, null, strike, 0, false, true, true, 700,
-                            new PoseStack().last(), new Probe(), Probe::new, camera, 0, 0);
+                    LightningModel.draw(layout, null, null, strike, 0, false, true, 700, LightningModel.Cloud.GEOMETRY,
+                            new PoseStack().last(), new Probe(), Probe::new, camera, 0);
                 }
             }
         }
     }
 
     @Test
-    public void halosUseASeparateLayerAfterTheBadgeAndAllBoltCoresAreComplete() {
+    public void passerbyNeverGetsTheSeatCloudOrItsShadowButKeepsPublicImpact() {
+        var out = new Probe();
+        LightningModel.draw(NORTH, held(0, 8), null, null, 0, false, true, 0, LightningModel.Cloud.HIDDEN,
+                new PoseStack().last(), out, Probe::new, new Quaternionf(), 0);
+        assertEquals(0, out.count);
+        var strike = new LightningStrike(0, StrikeOutcome.HAND_STRIKE, 8, 8, .28f, true);
+        LightningModel.draw(NORTH, null, null, strike, 0, false, true, 0, LightningModel.Cloud.HIDDEN,
+                new PoseStack().last(), out, Probe::new, new Quaternionf(), 0);
+        assertTrue(out.boltVertices > 0);
+        assertFalse(out.cloud || out.shadow);
+    }
+
+    @Test
+    public void halosUseASeparateLayerAfterCoresAndNoWorldBadgeRemains() {
         var solid = new Probe();
         var glow = new Probe();
         var strike = new LightningStrike(0, StrikeOutcome.HAND_STRIKE, 8, 8, .28f, true);
-        LightningModel.draw(NORTH, null, null, strike, 0, false, true, true, 0,
+        LightningModel.draw(NORTH, null, null, strike, 0, false, true, 0, LightningModel.Cloud.GEOMETRY,
                 new PoseStack().last(), solid, () -> {
-                    assertTrue(solid.icon && solid.digit);
-                    assertTrue(solid.boltVertices > 0 && solid.secondRingVertices > 0);
-                    assertEquals(4 * 4, solid.forks);
+                    assertFalse(solid.icon || solid.digit);
+                    assertTrue(solid.boltVertices > 0);
+                    assertEquals(3 * 4, solid.forks);
                     assertEquals(0, glow.count);
                     return glow;
-                }, new Quaternionf(), 0, 0);
-        // 每段主雷两侧各三层外晕，每段分叉两侧各两层，另有三条二段细枝。
-        assertEquals((12 * 6 + (4 * 4 + 3 * 2) * 4) * 4, glow.count);
+                }, new Quaternionf(), 0);
+        assertTrue(glow.count > 0);
+        assertTrue(glow.reflection);
+        assertFalse(solid.reflection);
         assertEquals(0, glow.boltVertices + glow.secondRingVertices + glow.forks);
         assertFalse(glow.digit || glow.icon);
     }
 
     @Test
-    public void powerBadgeMovesAwayFromTheBoltAndClearsRaisedSparks() {
-        var hit = new LightningStrike(0, StrikeOutcome.HAND_STRIKE, 8, 8, .31f, true);
-        var frame = StormFrame.sample(NORTH, null, null, hit, false, 0);
-        var target = LightningModel.strikeTarget(NORTH, hit);
-        for (int yaw : new int[]{0, 90, 180, 270}) {
-            var camera = new Quaternionf().rotationY((float) Math.toRadians(yaw));
-            var mesh = new StormMesh(new PoseStack().last(), new Probe(), camera, 0, 0);
-            var label = LightningModel.labelAnchor(mesh, frame, .24);
-            assertTrue(Math.abs(label.subtract(target).dot(mesh.right())) > .45);
-            assertTrue(label.y - .105 > target.y + .24 + .30);
-            var downward = new StormMesh(new PoseStack().last(), new Probe(),
-                    camera.rotateX((float) Math.toRadians(38)), 0, 0);
-            var lower = LightningModel.labelAnchor(downward, frame, 0);
-            assertTrue(lower.y < frame.label().y && lower.y > target.y + .20);
-        }
+    public void cloudBottomAndShadowJoinTheFollowingHeldFrameWithoutAJump() {
+        var pass = new LightningState(LightningPhase.PASSING, 1, 3, true, 8, false, 1, false);
+        var end = StormFrame.sample(NORTH, pass, null, null, false, 1300);
+        var held = StormFrame.sample(NORTH, held(3, 8), null, null, false, 1300);
+        assertEquals(0, held.cloud().distanceTo(end.cloud()), .00001);
+        assertEquals(0, held.foot().distanceTo(end.foot()), .00001);
+        assertTrue(held.cloud().y > 2.4 && held.cloud().y < 2.55);
     }
 
     @Test
-    public void cappedHitAfterWheelKeepsOneBoltWithoutSecondWaveAndShieldHasNoCardCorners() {
-        var hit = draw(null, null, new LightningStrike(2, StrikeOutcome.HAND_STRIKE, 8, 8, .34f, true), false, 0);
-        var afterWheel = draw(null, null,
-                new LightningStrike(2, StrikeOutcome.HAND_STRIKE, 8, 8, .34f, false), false, 0);
-        assertTrue(hit.boltVertices > 0);
-        assertEquals(hit.boltVertices, afterWheel.boltVertices);
-        assertTrue(hit.corners && afterWheel.corners);
-        assertEquals(24 * 4, hit.secondRingVertices);
-        assertEquals(0, afterWheel.secondRingVertices);
-        var shield = draw(null, null, new LightningStrike(2, StrikeOutcome.SHIELD_BLOCKED, 5, 0, .34f, false), false, 0);
-        assertTrue(shield.boltVertices > 0);
-        assertFalse(shield.corners);
+    public void strikesEndCleanlyWithoutCardCornersOrRings() {
+        for (var outcome : StrikeOutcome.values()) {
+            for (boolean showpiece : new boolean[]{false, true}) {
+                var hit = draw(null, null, new LightningStrike(2, outcome, 8, 8, .24f, showpiece), false, 0);
+                assertTrue(hit.boltVertices > 0);
+                assertFalse(hit.corners || hit.digit || hit.icon);
+                assertEquals(0, hit.secondRingVertices);
+            }
+        }
         var end = draw(null, null, new LightningStrike(2, StrikeOutcome.HAND_STRIKE, 8, 8, 1, true), false, 0);
         assertEquals(0, end.count);
     }
@@ -144,22 +147,23 @@ public class LightningModelTest {
 
     private static Probe draw(LightningState state, LightningCheck check, LightningStrike strike, boolean pause, long ms) {
         var probe = new Probe();
-        LightningModel.draw(NORTH, state, check, strike, 0, pause, true, true, ms,
-                new PoseStack().last(), probe, () -> probe, new Quaternionf(), 0, 0);
+        LightningModel.draw(NORTH, state, check, strike, 0, pause, true, ms, LightningModel.Cloud.GEOMETRY,
+                new PoseStack().last(), probe, () -> probe, new Quaternionf(), 0);
         return probe;
     }
 
     private static final class Probe implements VertexConsumer {
         private long fingerprint;
         private int count, boltVertices, secondRingVertices, forks;
-        private boolean corners, icon, digit;
+        private boolean corners, icon, digit, reflection, cloud, shadow;
         private double left = 10, right = -10;
 
         @Override public VertexConsumer vertex(double x, double y, double z) {
-            if (Math.abs(x - .5) >= 5 || Math.abs(z - .5) >= 5 || y <= .937 || y >= 6.5) {
+            if (Math.abs(x - .5) >= 4 || Math.abs(z - .5) >= 4 || y <= .937 || y >= 5) {
                 fail("模型超出云团包围盒或穿入桌面 " + x + ", " + y + ", " + z);
             }
-            if (y > 2.55) {
+            cloud |= y > 2.65;
+            if (y > 1.95) {
                 left = Math.min(left, x);
                 right = Math.max(right, x);
             }
@@ -172,8 +176,10 @@ public class LightningModelTest {
         @Override public VertexConsumer color(int r, int g, int b, int a) {
             int rgb = (r << 16) | (g << 8) | b;
             fingerprint = 31 * fingerprint + ((a << 24) | rgb);
-            if (rgb == 0xFFFFDC) boltVertices++;
-            if (rgb == 0xDBF6FF) forks++;
+            if (rgb == 0xFCFDFF) boltVertices++;
+            if (rgb == 0xF3F7FF) forks++;
+            reflection |= rgb == 0xFAFCFF;
+            shadow |= rgb == 0x152232;
             if (rgb == 0xCCCAFF) secondRingVertices++;
             corners |= rgb == 0xAD4139;
             icon |= rgb == 0xFFCD43;

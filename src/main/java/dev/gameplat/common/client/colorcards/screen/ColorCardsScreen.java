@@ -33,7 +33,7 @@ import java.util.function.Consumer;
 public final class ColorCardsScreen extends Screen {
     private final Consumer<ColorCardsActionRequest> sendAction;
     private final ButtonMotion buttons = new ButtonMotion();
-    private final CloverMotion clover = new CloverMotion();
+    private final CloverMotion clover = ClientColorCards.display().clover;
     private final SettlementPanel settlement = new SettlementPanel();
     private final TurnRing ring = ClientColorCards.display().ring;
     private final HandSelection selection = ClientColorCards.display().selection;
@@ -112,12 +112,13 @@ public final class ColorCardsScreen extends Screen {
         boolean waiting = !table.paused() && snapshot.personal().orElseThrow().decision().isEmpty();
         var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, blocked,
                 waiting && controls.mode() == CardInputMode.FREE_LOOK);
+        CurrentCard.draw(g, font, snapshot, sample.now());
         if (!waiting && !manage.open()) {
             panel.renderActions(g, snapshot, table, sample, mouseX, mouseY);
         }
         if (!manage.open()) {
             clover.draw(g, sample.frame().layout().pages().area().wheel(), snapshot,
-                    ClientColorCards.alreadySubmitted(snapshot), mouseX, mouseY, !controls.looking(), Util.getMillis());
+                    ClientColorCards.alreadySubmitted(snapshot), mouseX, mouseY, !controls.looking(), sample.now());
         }
         hand.draw(g, font, sample);
         if (!waiting && !manage.open()) hand.drawNotice(g, font, sample);
@@ -134,8 +135,7 @@ public final class ColorCardsScreen extends Screen {
         selection.sync(snapshot);
 
         if (snapshot.settlement().isPresent()) {
-            var box = ColorCardsUiLayout.settlementBox(width, height, snapshot.settlement().get().entries().size());
-            if (box.closeButton().contains(mouseX, mouseY)) {
+            if (settlement.canReturn(snapshot, mouseX, mouseY)) {
                 closeSettlement();
             }
             return true;
@@ -174,10 +174,12 @@ public final class ColorCardsScreen extends Screen {
         if (choice.isPresent()) {
             var decision = choice.get();
             ColorWheel.choice(handLayout.pages().area().wheel(), decision, mouseX, mouseY)
-                    .ifPresent(color -> {
+                    .map(color -> ColorCardsActionRequest.chooseColor(snapshot.tableId(), decision.token(), color))
+                    .flatMap(ClientColorCards::prepare)
+                    .ifPresent(request -> {
+                        clover.pick(request.token(), request.color().orElseThrow(), Util.getMillis());
                         CardAudio.gesture(CardCue.PRESS);
-                        submit(ColorCardsActionRequest.chooseColor(snapshot.tableId(), decision.token(), color));
-                        clover.pick(snapshot.tableId(), decision.token(), color, Util.getMillis());
+                        sendAction.accept(request);
                     });
             return true;
         }

@@ -2,6 +2,7 @@ package dev.gameplat.forge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
 import dev.gameplat.common.client.colorcards.input.CardPressGuard;
 import dev.gameplat.common.client.colorcards.input.DiscardAim;
@@ -128,9 +129,12 @@ public final class CardWorldInput {
 
     @SubscribeEvent
     public static void render(TickEvent.RenderTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) return;
+        if (event.phase == TickEvent.Phase.END) {
+            EffectFrame.end();
+            return;
+        }
+        EffectFrame.begin(Util.getMillis());
         var mc = Minecraft.getInstance();
-        ClientColorCards.playLaunch().startFrame(Util.getMillis());
         DoudizhuClient.updateAim(mc);
         if (waiting(mc)) ClientColorCards.current().ifPresent(s -> AIM.update(mc, s.tableId(), s.roundId(),
                     () -> DiscardAim.target(mc, s)));

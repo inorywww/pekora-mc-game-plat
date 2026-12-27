@@ -1,10 +1,12 @@
 package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.network.RoomView;
-import dev.gameplat.common.world.table.TableSeats;
+import dev.gameplat.engine.room.ChairOrder;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
+import java.util.Comparator;
 
 /** 准备面板的行号仅用于显示，不回写服务端椅号或更改房主、准备状态。 */
 final class RoomRows {
@@ -12,11 +14,20 @@ final class RoomRows {
     private final int chairMask;
 
     static int count(RoomView room) {
-        return room.game().equals(Doudizhu.GAME.id()) ? Doudizhu.GAME.maxPlayers() : TableSeats.CAPACITY;
+        if (room.game().equals(Doudizhu.GAME.id())) return Doudizhu.GAME.maxPlayers();
+        return room.members().size();
     }
 
     RoomRows(RoomView room) {
-        var chairs = new RoomView.Member[TableSeats.CAPACITY];
+        int rows = count(room);
+        chairMask = room.chairMask();
+        if (!RoomPanel.isPoker(room)) {
+            // 只排序显示副本，不压缩实际椅号，也不把空椅算作准备成员。
+            members = room.members().toArray(RoomView.Member[]::new);
+            Arrays.sort(members, Comparator.comparingInt(m -> ChairOrder.rank(m.chairIndex())));
+            return;
+        }
+        var chairs = new RoomView.Member[ChairOrder.SIDES];
         int host = 0;
         for (var member : room.members()) {
             int index = member.chairIndex();
@@ -24,13 +35,6 @@ final class RoomRows {
             chairs[index] = member;
             if (member.host()) host = index;
         }
-        chairMask = room.chairMask() & ((1 << chairs.length) - 1);
-        int rows = count(room);
-        if (rows == chairs.length) {
-            members = chairs;
-            return;
-        }
-
         // 从房主开始逆时针排入座者，再补可用空椅和未放椅。四把椅子满三人时不列多余椅位。
         members = new RoomView.Member[rows];
         int row = 0;
@@ -46,8 +50,6 @@ final class RoomRows {
     }
 
     String emptySeatKey(int row) {
-        boolean placed = members.length == TableSeats.CAPACITY
-                ? (chairMask & (1 << row)) != 0 : row < Integer.bitCount(chairMask);
-        return placed ? "empty" : "missing";
+        return row < Integer.bitCount(chairMask) ? "empty" : "missing";
     }
 }

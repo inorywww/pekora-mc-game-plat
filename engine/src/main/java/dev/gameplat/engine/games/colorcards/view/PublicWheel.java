@@ -12,13 +12,17 @@ import java.util.Objects;
 public record PublicWheel(long turnId, int source, int target, Stage stage, int elapsedMillis,
                           int sector, int power, CardColor rolled) {
     public enum Stage {
-        SPIN, DEAL, PASS, SODA;
+        SPIN, BRAKE, DEAL, PASS, SODA;
+
+        public boolean spinning() {
+            return this == SPIN || this == BRAKE;
+        }
 
         public int durationMillis() {
             return switch (this) {
                 case SPIN -> CardTiming.EFFECT_MS;
                 case DEAL -> 1_500;
-                case PASS, SODA -> CardTiming.FEEDBACK_MS;
+                case BRAKE, PASS, SODA -> CardTiming.FEEDBACK_MS;
             };
         }
     }
@@ -46,7 +50,7 @@ public record PublicWheel(long turnId, int source, int target, Stage stage, int 
     }
 
     public int actingSeat() {
-        return stage == Stage.SPIN || stage == Stage.DEAL ? source : target;
+        return stage.spinning() || stage == Stage.DEAL ? source : target;
     }
 
     public PublicWheel withElapsed(int millis) {

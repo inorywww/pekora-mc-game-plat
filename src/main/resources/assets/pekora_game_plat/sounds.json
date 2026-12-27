@@ -433,5 +433,49 @@
         "preload": true
       }
     ]
+  },
+  "color_cards.bloom_red": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/bloom_red",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "color_cards.bloom_yellow": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/bloom_yellow",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "color_cards.bloom_blue": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/bloom_blue",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "color_cards.bloom_green": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/bloom_green",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "color_cards.storm_wind": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/storm_wind",
+        "preload": true
+      }
+    ]
   }
 }

@@ -46,13 +46,14 @@ public class MaidRoomTest {
     @Test
     public void everyChairMaskReservesPhysicalAndLogicalSpaceUntilFirstHumanJoins() {
         for (var game : List.of(ColorCards.GAME, Doudizhu.GAME)) {
-            for (int mask = 0; mask < 16; mask++) {
-                var room = new GameRoom(game, 4);
+            int positions = game == ColorCards.GAME ? 8 : 4;
+            for (int mask = 0; mask < (1 << positions); mask++) {
+                var room = new GameRoom(game, positions);
                 int chairs = Integer.bitCount(mask);
                 int capacity = Math.min(game.maxPlayers(), chairs);
                 int maxMaids = chairs >= game.minPlayers() ? capacity - 1 : 0;
                 int reserved = -1;
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < positions; i++) {
                     boolean present = (mask & (1 << i)) != 0;
                     boolean available = present && room.members().size() < maxMaids;
                     long before = room.startRevision();

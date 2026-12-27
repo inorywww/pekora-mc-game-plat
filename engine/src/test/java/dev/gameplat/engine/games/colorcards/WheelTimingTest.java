@@ -23,7 +23,7 @@ import static org.junit.Assert.*;
 
 public class WheelTimingTest {
     @Test
-    public void eachSectorStaysPrivateUntilTheStopAndLeavesAFullTurn() throws Exception {
+    public void eachSectorBrakesBeforeTheDealAndLeavesAFullTurn() throws Exception {
         int[] amounts = {8, 2, 0, 4, 2, 0, 2, 4};
         assertEquals(amounts.length, Wheel.SECTORS);
         for (int sector = 0; sector < amounts.length; sector++) {
@@ -45,7 +45,15 @@ public class WheelTimingTest {
             assertEquals(5, f.target().size());
             assertFalse(f.game.view(A).personal().orElseThrow().decision().isPresent());
             assertEquals(CardKind.WHEEL, f.game.publicPiles().kind());
-            var result = f.step(2000);
+            assertEquals(-1, f.game.publicTurn().orElseThrow().wheel().orElseThrow().sector());
+            assertTrue(f.step(2000).isEmpty());
+            var brake = f.game.publicTurn().orElseThrow().wheel().orElseThrow();
+            assertEquals(Stage.BRAKE, brake.stage());
+            assertEquals(sector, brake.sector());
+            assertEquals(spinning.stock(), f.game.exportSnapshot().stock());
+            assertEquals(spinning.wheelSeed(), f.game.exportSnapshot().wheelSeed());
+            assertEquals(5, f.target().size());
+            var result = f.step(1000);
             int amount = amounts[sector];
             var stop = new CardEffect.WheelStopped(0, sector);
             assertEquals(amount == 0 ? List.of(stop) : List.of(stop, new Drew(0, amount)), result);
@@ -71,7 +79,7 @@ public class WheelTimingTest {
         var f = new WheelFixture(0, 8, true);
         f.play(CARD);
         assertEquals(5, f.target().size());
-        assertEquals(List.of(new CardEffect.WheelStopped(0, 0), new Drew(0, 8)), f.step(2000));
+        assertEquals(List.of(new CardEffect.WheelStopped(0, 0), new Drew(0, 8)), f.spinToStop());
         assertEquals(13, f.target().size());
         assertEquals(2, f.game.publicTurn().orElseThrow().seat());
         assertEquals(List.of(new LightningEffect.Passed(2, 0, true, 8)), f.step(1500));
@@ -92,7 +100,7 @@ public class WheelTimingTest {
         for (int power : List.of(2, 8)) {
             var f = new WheelFixture(2, power, false);
             f.play(CARD);
-            assertEquals(List.of(new CardEffect.WheelStopped(0, 2)), f.step(2000));
+            assertEquals(List.of(new CardEffect.WheelStopped(0, 2)), f.spinToStop());
             f.step(1500);
             int raised = Math.min(8, power + 1);
             assertEquals(List.of(new LightningEffect.Checked(0, RED, GREEN, raised)), f.step(1000));
@@ -103,7 +111,7 @@ public class WheelTimingTest {
         }
         var hit = new WheelFixture(5, 2, true);
         hit.play(CARD);
-        hit.step(2000);
+        hit.spinToStop();
         hit.step(1500);
         assertTrue(hit.step(1000).contains(new Drew(0, 2)));
         assertEquals(7, hit.target().size());
@@ -114,7 +122,7 @@ public class WheelTimingTest {
         for (int stock : List.of(3, 11, 1)) {
             var f = new WheelFixture(0, 8, true, HAND, stock, stock == 1 ? 1 : 15);
             f.play(CARD);
-            var first = f.step(2000);
+            var first = f.spinToStop();
             f.step(1500);
             var second = f.step(1000);
             f.step(1000);
@@ -136,6 +144,10 @@ public class WheelTimingTest {
     public void delayedTickNeverCollapsesTheLandingWindow() throws Exception {
         var f = new WheelFixture(0, 0, false);
         f.play(CARD);
+        f.now += 9000;
+        assertTrue(f.game.tick());
+        assertEquals(5, f.target().size());
+        assertFalse(f.game.tick());
         f.now += 9000;
         assertTrue(f.game.tick());
         assertEquals(13, f.target().size());
@@ -170,7 +182,7 @@ public class WheelTimingTest {
         assertTrue(f.decision(A).actions().contains(Action.PASS_BONUS));
         f.play(CARD);
         f.load(f.game.exportSnapshot());
-        f.step(2000);
+        f.spinToStop();
         f.step(1500);
         assertFalse(f.game.exportSnapshot().clockwise());
         assertFalse(f.game.exportSnapshot().bonus());

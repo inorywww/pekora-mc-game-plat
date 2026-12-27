@@ -18,7 +18,7 @@ public class CloudModelTest {
     private static final TabletopLayout LAYOUT = TabletopLayout.forFacing(Direction.NORTH);
 
     @Test
-    public void hiddenResultCannotChangeCloudOrStartTheVortex() {
+    public void hiddenResultCannotChangeCloudOrItsInnerLight() {
         for (int power = 2; power <= 8; power++) {
             for (float t : new float[]{0, .25f, Math.nextDown(LightningCheck.REVEAL)}) {
                 var hit = charging(power, true, t, true);
@@ -26,49 +26,60 @@ public class CloudModelTest {
                 assertEquals(hit.hash, miss.hash);
                 assertFalse(hit.spiral);
             }
-            var lit = charging(power, true, .68f, true);
-            assertEquals(power - 1, lit.arcs / 4);
-            assertEquals(power >= 5, lit.fork);
-            assertFalse(lit.spiral);
-            assertEquals(0, charging(power, false, .75f, true).arcs);
+            assertFalse(charging(power, true, .72f, true).spiral);
         }
     }
 
     @Test
-    public void onlyCappedHandStrikesWhirlIncludingAfterTheWheelShowpiece() {
+    public void flashComesFromInsideTheCloudOnlyOnARealHit() {
         for (int power = 2; power <= 8; power++) {
-            var burst = strike(power, true, false, .32f);
-            var afterWheel = strike(power, false, false, .32f);
-            assertEquals(power == 8, burst.spiral);
+            var burst = strike(power, true, false, .22f);
+            var afterWheel = strike(power, false, false, .22f);
+            assertFalse(burst.spiral);
             assertEquals(burst.hash, afterWheel.hash);
-            assertFalse(strike(power, false, true, .32f).spiral);
+            assertTrue(burst.bellyLight > strike(power, false, true, .22f).bellyLight);
             assertEquals(0, strike(power, false, false, 1).vertices);
         }
-        assertNotEquals(strike(8, true, false, .23f).spiralHash, strike(8, true, false, .36f).spiralHash);
     }
 
     @Test
-    public void distantCloudRetainsItsBodyAndArcsWithFewerVertices() {
+    public void distantCloudRetainsItsSizeWithFewerVertices() {
         var near = charging(8, true, .32f, true);
         var far = charging(8, true, .32f, false);
         assertTrue(far.vertices > 0 && far.vertices < near.vertices / 2);
-        assertTrue(far.arcs > 0);
-        assertFalse(far.fork);
-        assertEquals(near.width(), far.width(), .001);
-        assertEquals(4, near.width(), .001);
+        assertEquals(near.width(), far.width(), .025);
+        assertEquals(2.2, near.width(), .025);
+        assertTrue(near.vertices < 11500);
+        assertTrue(far.vertices < 2700);
     }
 
     @Test
-    public void flashLeavesTheCardBeforeTheCloudGathers() {
+    public void cloudFormsAboveTargetWithoutAProjectile() {
         assertEquals(0, summon(0).vertices);
         var early = summon(.11f);
-        assertTrue(early.flash);
-        assertEquals(0, early.arcs);
-        var both = summon(.49f);
-        assertTrue(both.flash && both.arcs > 0);
-        var late = summon(.98f);
-        assertFalse(late.flash);
-        assertTrue(late.arcs > 0);
+        var mid = summon(.48f);
+        var late = summon(.95f);
+        assertTrue(early.vertices > 0 && early.width() < mid.width());
+        assertTrue(mid.width() < late.width());
+        assertTrue(early.bottom > mid.bottom && mid.bottom > late.bottom);
+        assertTrue(late.bottom > 2);
+    }
+
+    @Test
+    public void driftKeepsTheCloudInBoundsWithoutLeavingAnElectricTrail() {
+        for (boolean clockwise : new boolean[]{false, true}) {
+            for (int target = 1; target <= 3; target++) {
+                for (int i = 0; i <= 20; i++) {
+                    var state = new LightningState(LightningPhase.PASSING, 0, target, clockwise, 8, false, i / 20f, false);
+                    var frame = StormFrame.sample(LAYOUT, state, null, null, false, 1600);
+                    for (boolean detailed : new boolean[]{false, true}) {
+                        var cloud = render(frame, detailed);
+                        assertFalse(cloud.trail);
+                        assertTrue(cloud.bottom > 2);
+                    }
+                }
+            }
+        }
     }
 
     private static Probe summon(float t) {
@@ -90,22 +101,27 @@ public class CloudModelTest {
 
     private static Probe render(StormFrame frame, boolean decorate) {
         var out = new Probe();
-        var mesh = new StormMesh(new PoseStack().last(), out, new Quaternionf().rotateX(.32f), 0, 0);
-        CloudModel.draw(mesh, frame, LAYOUT.discard().anchor().base(), decorate);
+        var mesh = new StormMesh(new PoseStack().last(), out, new Quaternionf().rotateX(.32f), 0);
+        CloudModel.draw(mesh, frame, decorate);
         assertEquals(0, out.vertices % 4);
         return out;
     }
 
     private static final class Probe implements VertexConsumer {
         double left = 10, right = -10;
-        boolean spiral, fork, flash;
-        long hash, position, spiralHash;
-        int vertices, arcs;
+        boolean spiral, trail;
+        double bottom = 10;
+        long hash, position;
+        int vertices;
+        long bellyLight;
+        double lastY;
 
         double width() { return right - left; }
 
         @Override public VertexConsumer vertex(double x, double y, double z) {
-            assertTrue(Math.abs(x - .5) < 5 && Math.abs(z - .5) < 5 && y > .937 && y < 6.5);
+            assertTrue(Math.abs(x - .5) < 4 && Math.abs(z - .5) < 4 && y > .937 && y < 5);
+            lastY = y;
+            bottom = Math.min(y, bottom);
             position = 31 * Double.doubleToLongBits(x) + Double.doubleToLongBits(z);
             hash = 31 * hash + position;
             hash = 31 * hash + Double.doubleToLongBits(y);
@@ -117,13 +133,12 @@ public class CloudModelTest {
         @Override public VertexConsumer color(int r, int g, int b, int a) {
             int rgb = (r << 16) | (g << 8) | b;
             hash = 31 * hash + ((a << 24) | rgb);
-            if (rgb == 0xCAF9FF) {
-                spiral = true;
-                spiralHash = 31 * spiralHash + position;
+            spiral |= rgb == 0xCAF9FF;
+            // 比较云腹的整体亮度，忽略云内细弧的白色峰值。
+            if (lastY < 2.68 && rgb != 0xFFFFFF && rgb != 0xDDE8FC && rgb != 0xDEE7FA) {
+                bellyLight += (long) a * (r + g + b);
             }
-            if (rgb == 0xBEDAFF) arcs++;
-            fork |= rgb == 0xACAAFF;
-            flash |= rgb == 0xFFF0BB;
+            trail |= rgb == 0xA1ECFF;
             return this;
         }
         @Override public VertexConsumer uv(float u, float v) { return this; }

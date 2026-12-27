@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -25,7 +26,7 @@ public class TabletopLayoutTest {
     private static final double EPS = 1e-9;
 
     @Test
-    public void fullPilesFitRenderBoundsAndClearAllFourHandStrips() {
+    public void fullPilesFitRenderBoundsAndClearAllHandStrips() {
         var center = new BlockPos(-17, 71, 32);
         var bounds = TableBlockEntity.tabletopBounds(center);
         for (var side : SIDES) {
@@ -51,8 +52,8 @@ public class TabletopLayoutTest {
             var discard = layout.discard().anchor();
             var middle = new Vec3(0.5, stock.base().y, 0.5);
             assertEquals(middle, discard.base());
-            assertEquals(side, discard.outward());
-            assertEquals(side, stock.outward());
+            assertEquals(Vec3.atLowerCornerOf(side.getNormal()), discard.outward());
+            assertEquals(discard.outward(), stock.outward());
             assertEquals(middle.relative(side.getClockWise(), 9.0 / 16)
                     .relative(side.getOpposite(), 9.0 / 16), stock.base());
             assertEquals(discard.world(center), stock.world(center)
@@ -101,17 +102,26 @@ public class TabletopLayoutTest {
             var layout = forFacing(SIDES.get(front));
             var stock = layout.stock();
             var discard = layout.discard();
-            for (int mask = 0; mask < 16; mask++) {
+            for (int mask = 0; mask < 1 << ChairOrder.CAPACITY; mask++) {
                 if (Integer.bitCount(mask) < 2) continue;
                 var positions = new HashSet<Vec3>();
-                for (int chair = 0; chair < 4; chair++) {
+                for (int chair = 0; chair < ChairOrder.CAPACITY; chair++) {
                     if ((mask & (1 << chair)) == 0) continue;
                     var hand = layout.hand(chair);
                     var side = SIDES.get((front + chair) % 4);
-                    assertEquals(side, hand.outward());
                     var middle = new Vec3(0.5, stock.anchor().base().y, 0.5);
-                    assertEquals(middle.relative(side, 15.0 / 16), hand.base());
-                    assertEquals(middle, hand.offset(0, 15.0 / 16, 0));
+                    var chairPos = middle.relative(side, 2);
+                    if (chair >= 4) {
+                        chairPos = chairPos.relative(side.getClockWise(), 2);
+                        assertEquals(1.35, hand.radius(), EPS);
+                    } else {
+                        assertEquals(middle.relative(side, 15.0 / 16), hand.base());
+                    }
+                    assertEquals(chair >= 4, hand.diagonal());
+                    assertEquals(0, middle.add(hand.outward().scale(layout.chairDistance(chair))).distanceTo(chairPos), EPS);
+                    assertEquals(0, middle.distanceTo(hand.offset(0, hand.radius(), 0)), EPS);
+                    assertEquals(1, hand.right().length(), EPS);
+                    assertEquals(0, hand.right().dot(hand.outward()), EPS);
                     assertEquals(stock, layout.stock());
                     assertEquals(discard, layout.discard());
                     assertTrue(positions.add(hand.base()));
@@ -132,9 +142,11 @@ public class TabletopLayoutTest {
                 for (var pile : List.of(layout.stock(), layout.discard())) {
                     for (var point : corners(pile, 0)) checkSurface(parts, rotation, point);
                 }
-                for (int chair = 0; chair < 4; chair++) {
-                    // 立放锚点两侧预留 1.5 格宽、0.25 格深的手牌区。HandFanTest 验证实际扇面落在此范围内。
-                    checkCorners(parts, rotation, layout.hand(chair), 0.75, 0.125);
+                for (int chair = 0; chair < ChairOrder.CAPACITY; chair++) {
+                    // 角位沿对角线收窄到 0.86 格宽。HandFanTest 验证实际扇面落在预留区内。
+                    var hand = layout.hand(chair);
+                    checkCorners(parts, rotation, hand, hand.diagonal() ? .43 : .75, .125);
+                    checkCorners(parts, rotation, hand, 0, .125);
                 }
             }
         }
@@ -175,6 +187,6 @@ public class TabletopLayoutTest {
         assertThrows(IllegalArgumentException.class, () -> forFacing(UP));
         assertThrows(IllegalArgumentException.class, () -> forFacing(DOWN));
         assertThrows(IndexOutOfBoundsException.class, () -> forFacing(NORTH).hand(-1));
-        assertThrows(IndexOutOfBoundsException.class, () -> forFacing(NORTH).hand(4));
+        assertThrows(IndexOutOfBoundsException.class, () -> forFacing(NORTH).hand(8));
     }
 }

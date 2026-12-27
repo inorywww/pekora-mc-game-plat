@@ -71,16 +71,19 @@ public class RingBadgeTest {
             var pending = RingPenalty.from(game.view(actor).table().orElseThrow(), Optional.of(playback.scene(500)));
             assertEquals(13, pending.seat());
             assertEquals(0, pending.amount());
-            for (int step : List.of(2000, 1500, 1000)) {
+            for (int step : List.of(2000, 1000, 1500, 1000)) {
                 now[0] += step;
                 assertTrue(game.tick());
                 playback.receive(game.tabletop(), game.drainFrame().actions(), now[0]);
                 if (now[0] == 2000) {
+                    var braking = RingPenalty.from(game.view(actor).table().orElseThrow(), Optional.of(playback.scene(2999)));
+                    assertEquals(pending, braking);
+                } else if (now[0] == 3000) {
                     assertEquals(42, RingBadge.lightningSeat(game.view(null).table().orElseThrow(),
-                            Optional.of(playback.scene(3499))));
-                } else if (now[0] == 3500) {
+                            Optional.of(playback.scene(4499))));
+                } else if (now[0] == 4500) {
                     assertEquals(-1, RingBadge.lightningSeat(game.view(null).table().orElseThrow(),
-                            Optional.of(playback.scene(4000))));
+                            Optional.of(playback.scene(5000))));
                 }
             }
         }

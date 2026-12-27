@@ -12,7 +12,8 @@ import java.util.Optional;
 
 /** 仅由新局标记启动。按服务端顺时针席位顺序从先手发起，不读取任何手牌内容。 */
 final class OpeningDeal {
-    private static final int INTERVAL_MS = 50;
+    private static final int MAX_INTERVAL_MS = 50;
+    private static final int LAUNCH_WINDOW_MS = 1350;
     private static final int FLIGHT_MS = 250;
     private static final int REVEAL_MS = 300;
     // 牌背飞至本人席位最后 40%（约 100 毫秒）时触发个人手牌平滑淡入。
@@ -22,6 +23,7 @@ final class OpeningDeal {
     private final List<Hand> seats;
     private final int first;
     private final int total;
+    private final int interval;
     private final int revealAt;
 
     OpeningDeal(ColorCardsTabletop view, long start) {
@@ -30,20 +32,21 @@ final class OpeningDeal {
         int firstSeat = view.turn().orElseThrow().seat();
         first = seats.indexOf(seats.stream().filter(h -> h.seat() == firstSeat).findFirst().orElseThrow());
         total = seats.size() * seats.get(0).count();
-        // 最后一张手牌落地再翻牌，四人局为 27 × 50 + 250 + 300 = 1900 毫秒。
-        revealAt = (total - 1) * INTERVAL_MS + FLIGHT_MS;
+        // 2～4 人沿用原节拍。5～8 人只缩短发出间隔，给末张落地和翻牌留足时间，整段不超过 1900 毫秒。
+        interval = Math.min(MAX_INTERVAL_MS, LAUNCH_WINDOW_MS / Math.max(1, total - 1));
+        revealAt = (total - 1) * interval + FLIGHT_MS;
     }
 
     OpeningBeat beat(long now) {
         int elapsed = (int) Math.max(0, now - start);
-        return new OpeningBeat(elapsed, Math.min(total, elapsed / INTERVAL_MS + 1), total, revealAt);
+        return new OpeningBeat(elapsed, Math.min(total, elapsed / interval + 1), total, revealAt);
     }
 
     Optional<TabletopScene> sample(PublicPiles piles, long now) {
         long elapsed = Math.max(0, now - start);
         if (elapsed >= revealAt + REVEAL_MS) return Optional.empty();
         int launched = beat(now).launched();
-        int landed = elapsed < FLIGHT_MS ? 0 : Math.min(total, (int) (elapsed - FLIGHT_MS) / INTERVAL_MS + 1);
+        int landed = elapsed < FLIGHT_MS ? 0 : Math.min(total, (int) (elapsed - FLIGHT_MS) / interval + 1);
         int initialStock = piles.stockSize() + total + 1;
         var hands = new ArrayList<Hand>(seats.size());
         for (int i = 0; i < seats.size(); i++) {
@@ -55,7 +58,7 @@ final class OpeningDeal {
         var flights = new ArrayList<CardFlight>(launched - landed);
         for (int i = landed; i < launched; i++) {
             var hand = seats.get((first + i) % seats.size());
-            float progress = (elapsed - i * INTERVAL_MS) / (float) FLIGHT_MS;
+            float progress = (elapsed - i * interval) / (float) FLIGHT_MS;
             flights.add(CardFlight.draw(hand, i / seats.size(), initialStock - i, progress));
         }
         boolean revealing = elapsed >= revealAt;
@@ -85,7 +88,7 @@ final class OpeningDeal {
         int offset = Math.floorMod(seatIndex - first, seats.size());
         float[] alphas = new float[count];
         for (int k = 0; k < count; k++) {
-            int launchAt = (k * seats.size() + offset) * INTERVAL_MS;
+            int launchAt = (k * seats.size() + offset) * interval;
             float flight = (elapsed - launchAt) / (float) FLIGHT_MS;
             if (flight <= FADE_START) {
                 alphas[k] = 0f;

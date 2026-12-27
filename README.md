@@ -2,9 +2,9 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～4 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已通过[三人联机验收](docs/games/doudizhu/stage8.md#玩家最终验收)，使用麦田丰收牌桌，可点选、拖选，等待出牌时按住左 Alt 预选。房间内可查看[净积分榜](docs/games/doudizhu/scoring.md#接替结算与排名)。已接入[四色牌转盘](docs/games/color_cards/rules.md#转盘)和[两款游戏的自动操作](docs/common/gameplay.md#自动操作与公开展示)。房间协议 v8、四色牌 v21、斗地主 v5，需两端同时更新。
+**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～8 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已通过[三人联机验收](docs/games/doudizhu/stage8.md#玩家最终验收)，使用麦田丰收牌桌，可点选、拖选，等待出牌时按住左 Alt 预选。房间内可查看[净积分榜](docs/games/doudizhu/scoring.md#接替结算与排名)。已接入[四色牌转盘](docs/games/color_cards/rules.md#转盘)和[两款游戏的自动操作](docs/common/gameplay.md#自动操作与公开展示)。房间协议 v9、四色牌 v23、斗地主 v5，需两端同时更新。
 
-**单人试玩**　分别摆好四色牌桌和 2～4 把椅子，或斗地主桌和至少 3 把椅子。右键椅子坐下，点击[补齐并开局](docs/common/gameplay.md#普通电脑补位)。其他真人须先准备。无需安装女仆模组。混合局显示本局结果，只有全真人开局才累计战绩。
+**单人试玩**　分别摆好四色牌桌和 [2～8 把椅子](docs/games/color_cards/play.md#试玩桌椅)，或斗地主桌和至少 3 把椅子。右键椅子坐下，点击[补齐并开局](docs/common/gameplay.md#普通电脑补位)。其他真人须先准备。无需安装女仆模组。混合局显示本局结果，只有全真人开局才累计战绩。
 
 **女仆陪玩**　两端安装[车万女仆](docs/common/development.md#可选女仆联动)后，主人可把自己的女仆切换到「桌游陪玩」。她会在 8 格内找桌，走到空椅后自动准备。首位真人入座后成为房主，可以直接开局或用电脑补齐。详见[入座和离席规则](docs/common/gameplay.md#车万女仆入座)。
 

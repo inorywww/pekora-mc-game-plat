@@ -17,7 +17,9 @@ public record RingLayout(int center, int radius, int faceSize, List<Slot> slots)
     public static RingLayout arrange(List<Integer> seats, boolean hasLocalSeat, Order order, int width, int height) {
         int scale = Math.min(width / 160, height / 120);
         int size = scale >= 4 ? 24 : scale >= 3 ? 20 : 16;
-        int radius = size * 3 / 2 + 6;
+        // 五人起收一点头像，给相邻斜位的手牌数和雷云留出空间。
+        if (seats.size() >= 5) size -= 2;
+        int radius = seats.size() >= 5 ? size * 2 + 12 : size * 3 / 2 + 6;
         // 头像外侧另留计时、角标和下方三角的空间。
         int center = radius + size / 2 + 15;
         var slots = new ArrayList<Slot>();
@@ -29,6 +31,10 @@ public record RingLayout(int center, int radius, int faceSize, List<Slot> slots)
             slots.add(new Slot(seats.get(i), x, y, i == 0 && hasLocalSeat));
         }
         return new RingLayout(center, radius, size, slots);
+    }
+
+    public boolean dense() {
+        return slots.size() >= 5;
     }
 
     public int bottom() {

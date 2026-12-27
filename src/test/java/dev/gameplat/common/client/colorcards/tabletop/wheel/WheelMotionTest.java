@@ -10,37 +10,39 @@ import static org.junit.Assert.*;
 
 public class WheelMotionTest {
     @Test
-    public void cardLandsBeforeSpinAndTheLastSecondSlowsWithoutGuessingAResult() {
+    public void everySectorBrakesContinuouslyWithoutShowingAPrizeOrLosingTheFace() {
         assertEquals(0, WheelMotion.sample(spin(300)).scale(), 0);
         assertEquals(1, WheelMotion.sample(spin(520)).scale(), 0);
-        assertEquals(630, WheelMotion.rotationDegrees(1000), 0);
-        assertEquals(1080, WheelMotion.rotationDegrees(2000), 0);
-        float last = 0;
-        float speed = 45;
-        for (int time = 350; time <= 2000; time += 50) {
-            var frame = WheelMotion.sample(spin(time));
-            assertFalse(frame.revealed());
-            float next = frame.rotation() - last;
-            assertTrue(next > 0);
-            if (time <= 1000) assertEquals(45, next, .001);
-            else assertTrue(next < speed);
-            speed = next;
-            last = frame.rotation();
+        var last = WheelMotion.sample(spin(2000));
+        assertEquals(1080, last.rotation(), 0);
+        for (int sector = 0; sector < Wheel.SECTORS; sector++) {
+            assertEquals(last, WheelMotion.sample(brake(sector, 0)));
+            float previous = last.rotation();
+            float speed = previous - WheelMotion.sample(spin(1980)).rotation();
+            for (int ms = 20; ms <= 1000; ms += 20) {
+                var frame = WheelMotion.sample(brake(sector, ms));
+                float distance = frame.rotation() - previous;
+                assertTrue(distance >= 0 && distance <= speed + .001f);
+                assertFalse(frame.revealed());
+                assertEquals(1, frame.scale(), 0);
+                previous = frame.rotation();
+                speed = distance;
+            }
+            assertTrue(speed < .7f);
+            assertEquals(0, WheelMotion.sample(brake(sector, 1000)).angle(sector), 0);
         }
-        assertEquals(1, WheelMotion.sample(spin(1500)).clarity(), 0);
-        assertEquals(0, WheelMotion.sample(spin(2000)).clarity(), 0);
     }
 
     @Test
     public void allEightStopsUseTheActualSectorEvenForRepeatedAmounts() {
-        var lastSpin = WheelMotion.sample(spin(2000));
         for (int sector = 0; sector < Wheel.SECTORS; sector++) {
+            var lastSpin = WheelMotion.sample(brake(sector, 1000));
             var first = WheelMotion.sample(deal(sector, 0));
             assertTrue(first.revealed());
             assertEquals(sector, first.sector());
             for (int i = 0; i < Wheel.SECTORS; i++) {
-                // 揭晓时允许改变数字，所有辐条和铆钉都应原地停稳。
-                assertEquals(lastSpin.angle(i), first.angle((sector + i) % Wheel.SECTORS), 0);
+                // 每格数字、底色、铆钉和辐条在揭晓前后保持同一个角度。
+                assertEquals(lastSpin.angle(i), first.angle(i), 0);
             }
             var result = deal(sector, 25);
             var frame = WheelMotion.sample(result);
@@ -66,7 +68,7 @@ public class WheelMotionTest {
         int before = 0;
         for (int ms = 0; ms <= 2000; ms++) {
             var frame = WheelMotion.sample(spin(ms));
-            int count = WheelMotion.crossed(ms);
+            int count = WheelMotion.crossed(spin(ms));
             if (count > before) {
                 assertEquals(before + 1, count);
                 assertTrue(frame.kick() > .98f);
@@ -101,6 +103,10 @@ public class WheelMotionTest {
 
     private static PublicWheel spin(int ms) {
         return new PublicWheel(7, 0, 2, Stage.SPIN, ms, -1, 0, CardColor.NONE);
+    }
+
+    private static PublicWheel brake(int sector, int ms) {
+        return new PublicWheel(7, 0, 2, Stage.BRAKE, ms, sector, 0, CardColor.NONE);
     }
 
     private static PublicWheel deal(int sector, int ms) {

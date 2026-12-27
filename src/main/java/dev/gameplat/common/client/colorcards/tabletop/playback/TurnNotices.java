@@ -13,7 +13,7 @@ import java.util.List;
 public final class TurnNotices {
     public enum Kind { DRAW, PASS, DECLINE_BONUS }
     public record Notice(int chair, Kind kind, long until) {}
-    private final List<Notice> notices = new ArrayList<>(4);
+    private final List<Notice> notices = new ArrayList<>();
 
     void clear() {
         notices.clear();

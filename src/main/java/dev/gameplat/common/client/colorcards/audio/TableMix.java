@@ -6,6 +6,7 @@ import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate.Key;
 import dev.gameplat.common.game.colorcards.sync.TabletopTracker;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.ColorChosen;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.WheelStopped;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import net.minecraft.client.Minecraft;
@@ -29,7 +30,8 @@ final class TableMix {
             return new Voice(key, switch (tone.sample()) {
                 // 末张重音走主层，下一笔摸牌或甩牌可以与其同刻起音。
                 // 回旋和绽放可接住落牌余音，清空风与重拍同层，在触桌时切断。
-                case WHIP, DRAW, TAP, DEAL, STACK, REVERSE, BLOOM, CLOUD -> true;
+                case WHIP, DRAW, TAP, DEAL, STACK, REVERSE, CLOUD -> true;
+                case BLOOM, BLOOM_RED, BLOOM_YELLOW, BLOOM_BLUE, BLOOM_GREEN -> true;
                 // 弹力带与蓄力贴着主动作，撞击、MAX 和反弹走重拍层，同刻只响一击。
                 case TENSION, COMPRESS, SNAP -> true;
                 default -> false;
@@ -111,12 +113,12 @@ final class TableMix {
         // 指针在落牌动画结束后仍会旋转。同刻也有动作帧时，优先播放实际动作。
         ClientTabletops.visitWheels(dimension, now, (key, wheel) ->
                 track(key).pointer(wheel).ifPresent(tone -> add(key, tone)));
-        ClientTabletops.visitFrames(dimension, now, this::sampleFrame);
+        ClientTabletops.visitFrames(dimension, now, (key, frame) -> sampleFrame(key, frame, now));
         tracks.keySet().retainAll(sampled);
         return cues;
     }
 
-    private void sampleFrame(Key key, PlaybackFrame frame) {
+    private void sampleFrame(Key key, PlaybackFrame frame, long now) {
         var track = track(key);
         track.stop(frame).ifPresent(tone -> add(key, tone));
         track.poll(frame).ifPresent(tone -> {
@@ -128,7 +130,7 @@ final class TableMix {
                     return;
                 }
             }
-            add(key, tone);
+            add(key, frame.events().get(0) instanceof ColorChosen ? tone.follow(frame, now) : tone);
         });
     }
 

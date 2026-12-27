@@ -12,7 +12,7 @@ import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 
 import java.util.Optional;
 
-/** 单桌一局的机械指针。只在服务器公开停针事件后才读取格号。 */
+/** 单桌一局的机械指针。减速时继续跟随铆钉，收到停针事件才播放结果。 */
 final class WheelSounds {
     private long turn;
     private PublicWheel.Stage stage;
@@ -21,24 +21,28 @@ final class WheelSounds {
     private PlaybackFrame.Batch batch;
 
     Optional<Tone> pointer(PublicWheel wheel) {
-        if (!enter(wheel) || stage != PublicWheel.Stage.SPIN) return Optional.empty();
-        int crossed = WheelMotion.crossed(wheel.elapsedMillis());
+        if (!enter(wheel) || !stage.spinning()) return Optional.empty();
+        int crossed = WheelMotion.crossed(wheel);
         if (crossed <= boundary) return Optional.empty();
         // 中途进入只建立基线，低帧率跨多格只敲一次，慢下来的最后几声略重。
         boolean first = boundary < 0;
         boundary = crossed;
         if (first) return Optional.empty();
-        float gain = .60f + .40f * wheel.elapsedMillis() / wheel.durationMillis();
+        int fast = PublicWheel.Stage.SPIN.durationMillis();
+        int elapsed = wheel.elapsedMillis() + (stage == PublicWheel.Stage.BRAKE ? fast : 0);
+        float gain = .60f + .40f * elapsed / (fast + PublicWheel.Stage.BRAKE.durationMillis());
         return Optional.of(new Tone(CardCue.RATCHET, gain, CardCue.pitch(crossed)));
     }
 
     private boolean enter(PublicWheel wheel) {
         if (wheel.turnId() < turn || wheel.turnId() == turn && wheel.stage().compareTo(stage) < 0) return false;
         if (wheel.turnId() != turn || wheel.stage() != stage) {
+            boolean braking = wheel.turnId() == turn && stage == PublicWheel.Stage.SPIN
+                    && wheel.stage() == PublicWheel.Stage.BRAKE;
             turn = wheel.turnId();
             stage = wheel.stage();
             batch = null;
-            boundary = -1;
+            if (!braking) boundary = -1;
             stopped = false;
         }
         return true;

@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.screen;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
+import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
@@ -22,7 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.card.CardColor.RED;
+import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
 import static org.junit.Assert.*;
 
 public class MatchDisplayTest {
@@ -79,13 +80,19 @@ public class MatchDisplayTest {
         update(game);
         assertEquals(8500, ClientColorCards.progress(now).orElseThrow().remainingMillis());
         assertEquals(Surface.SCREEN, surface(true));
+        var clover = ClientColorCards.display().clover;
+        var request = ClientColorCards.prepare(ColorCardsActionRequest.chooseColor(TABLE, choice.token(), RED)).orElseThrow();
+        clover.pick(request.token(), request.color().orElseThrow(), now);
+        assertTrue(ClientColorCards.prepare(ColorCardsActionRequest.chooseColor(TABLE, choice.token(), GREEN)).isEmpty());
         assertTrue(game.chooseColor(A, choice.token(), RED).accepted());
         update(game);
         assertEquals(Surface.HUD, surface(true));
+        assertEquals(RED, clover.release(now + 20));
         var other = game.view(B).personal().orElseThrow().decision().orElseThrow();
         assertTrue(game.play(B, other.token(), List.of("red/8/1")).accepted());
         var last = update(game).personal().orElseThrow().decision().orElseThrow();
         assertEquals(Surface.SCREEN, surface(true));
+        assertEquals(NONE, clover.release(now + 30));
         assertTrue(game.play(A, last.token(), List.of("red/clear_color/1")).accepted());
         assertTrue(update(game).settlement().isPresent());
         assertEquals(Surface.SCREEN, surface(true));

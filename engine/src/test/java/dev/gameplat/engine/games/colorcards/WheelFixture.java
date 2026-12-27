@@ -78,6 +78,11 @@ final class WheelFixture {
         return result.action().events();
     }
 
+    List<Event> spinToStop() {
+        assertTrue(step(2000).isEmpty());
+        return step(1000);
+    }
+
     List<Event> step(long duration) {
         now += duration - 1;
         assertFalse(game.tick());

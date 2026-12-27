@@ -1,22 +1,54 @@
 package dev.gameplat.common.client.colorcards.tabletop.weather;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
+import dev.gameplat.common.client.colorcards.tabletop.lightning.SeatCloud;
+import dev.gameplat.common.client.effect.FlowMaterial;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** 原版天空之后、地形之前绘制。不写深度，玩家、手牌和桌面不经全屏滤镜。 */
+import java.util.List;
+
+/** 天色在地形之前绘制。开启原版云时将两层积云放到云底，深度测试保留前景，不写入深度。 */
 public final class StormDome {
+    private static final CloudFlicker FLICKER = new CloudFlicker();
+
     private StormDome() {}
 
-    public static void draw(PoseStack pose, StormSky sky) {
-        if (sky.intensity() <= 0) return;
+    static void clear() {
+        FLICKER.reset();
+    }
+
+    public static void draw(PoseStack pose, boolean weather, Vec3 camera) {
+        var local = StormSky.local();
+        if (local == null || local.sky().intensity() <= 0) {
+            clear();
+            return;
+        }
+        var view = StormView.capture(local.sky());
+        if (view == null) return;
+        var mc = Minecraft.getInstance();
+        double height = mc.level.effects().getCloudHeight() - camera.y;
+        boolean ceiling = mc.options.getCloudsType() != CloudStatus.OFF && height > 8
+                && !Minecraft.useShaderTransparency();
+        var projection = weather ? new SkyLayers.Projection(height - .5, mc.options.getEffectiveRenderDistance() * 32)
+                : SkyLayers.Projection.SKY;
+        var textures = StormTextures.current();
+        boolean enhanced = mc.options.particles().get() != ParticleStatus.MINIMAL;
         var previous = RenderSystem.getShader();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        int texture = RenderSystem.getShaderTexture(0);
+        var matrix = transform(pose.last().pose(), weather);
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
@@ -24,24 +56,86 @@ public final class StormDome {
         try {
             var tess = Tesselator.getInstance();
             var data = tess.getBuilder();
-            data.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            build(data, pose.last().pose(), sky);
-            tess.end();
+            if (!weather) {
+                RenderSystem.setShader(GameRenderer::getPositionColorShader);
+                data.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+                backdrop(data, matrix, view, textures.banks().isEmpty());
+                tess.end();
+                if (ceiling) return;
+            }
+            // 即使原版关闭云，头顶的透明云也必须留到地形和玩家绘制之后。
+            var eye = camera.subtract(local.center().getX(), local.center().getY(), local.center().getZ());
+            if (weather == ceiling) {
+                if (textures.banks().isPresent()) {
+                    material(data, textures.banks().get(), view, enhanced, .0016f, .07f);
+                    SkyLayers.banks(data, matrix, view, false, projection);
+                    tess.end();
+                }
+                var pulses = discharge(local, eye);
+                boolean skylight = textures.banks().isPresent() && SkyLayers.coverage(view.strength(), false) < 1;
+                if (!pulses.isEmpty() || skylight) {
+                    RenderSystem.setShader(GameRenderer::getPositionColorShader);
+                    data.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+                    if (skylight) SkyLayers.skylight(data, matrix, view, projection);
+                    for (var pulse : pulses) new SheetLightning(data, matrix, projection, pulse).draw();
+                    tess.end();
+                }
+                if (textures.scud().isPresent()) {
+                    material(data, textures.scud().get(), view, enhanced, .0032f, .13f);
+                    SkyLayers.banks(data, matrix, view, true, projection);
+                    tess.end();
+                }
+            }
+            if (weather && textures.billow().isPresent()
+                    && (local.scene().lightning().isPresent() || local.scene().lightningStrike().isPresent())) {
+                var world = new Matrix4f(matrix).translate((float) -eye.x, (float) -eye.y, (float) -eye.z);
+                material(data, textures.billow().get(), view, enhanced, .0022f, .05f);
+                SeatCloud.draw(data, world, eye, TabletopLayout.forFacing(local.facing()),
+                        local.scene(), view.light(), local.time());
+                tess.end();
+            }
         } finally {
+            RenderSystem.setShaderTexture(0, texture);
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
-            RenderSystem.depthMask(true);
+            RenderSystem.depthMask(!weather || Minecraft.useShaderTransparency());
             RenderSystem.setShader(() -> previous);
         }
     }
 
-    static void build(VertexConsumer out, Matrix4f pose, StormSky sky) {
+    // 1.20.1 的 LevelRenderer 在绘制原版云前已将视角压入 ModelView。天气阶段重复旋转会把席位云投到身后。
+    static Matrix4f transform(Matrix4f pose, boolean weather) {
+        return weather ? new Matrix4f() : pose;
+    }
+
+    private static List<CloudFlicker.Pulse> discharge(StormSky.Local local, Vec3 eye) {
+        var scene = local.scene();
+        if (scene.lightningStrike().isPresent() || scene.lightning().isEmpty()) {
+            clear();
+            return List.of();
+        }
+        float check = scene.lightningCheck().map(c -> c.progress()).orElse(-1f);
+        double direction = Math.atan2(.5 - eye.z, .5 - eye.x);
+        return FLICKER.sample(local.round(), local.time(), local.sky().power(), direction, check);
+    }
+
+    private static void material(BufferBuilder data, ResourceLocation texture, StormView view,
+                                 boolean enhanced, float warp, float gain) {
+        var sky = view.sky();
+        FlowMaterial.bind(texture, enhanced, view.phase(11300), warp,
+                gain * (.42f + .38f * sky.gather() + sky.flash()));
+        data.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+    }
+
+    static void backdrop(VertexConsumer out, Matrix4f pose, StormView view, boolean fallback) {
+        StormSky sky = view.sky();
+        // 暗夜和原有雨天少压一层，地平线保留辨别方向用的亮边。
         float k = sky.intensity();
-        // 地平线有一条冷色雾带，向上逐渐过渡到蓝紫云顶。相邻侧面的端点颜色共用。
-        int low = color(k, 72, 84, 136, .86f);
-        int horizon = color(k, 95, 107, 162, .87f);
-        int middle = color(k, 66, 71, 132, .93f);
-        int top = color(k, 48, 45, 92, .96f);
+        float light = view.light();
+        int low = color(k, light, 91, 109, 126, .86f);
+        int horizon = color(k, light, 131, 153, 174, .97f);
+        int middle = color(k, light, 88, 104, 123, .98f);
+        int top = color(k, light, 42, 53, 68, .99f);
         for (int i = 0; i < 4; i++) {
             int x = (i == 0 || i == 3) ? 19 : -19;
             int z = i < 2 ? 19 : -19;
@@ -50,8 +144,9 @@ public final class StormDome {
             band(out, pose, x, z, 4, 16, middle, top);
         }
         tile(out, pose, 0, 16, 0, 19, 19, top);
-        for (int i = 1; i < 28; i += 2) bank(out, pose, sky, i);
-        for (int i = 0; i < 28; i += 2) bank(out, pose, sky, i);
+        if (!fallback) return;
+        for (int i = 1; i < 28; i += 2) bank(out, pose, view, i);
+        for (int i = 0; i < 28; i += 2) bank(out, pose, view, i);
     }
 
     private static void band(VertexConsumer out, Matrix4f pose, int x, int z, float y, float h, int low, int high) {
@@ -61,11 +156,11 @@ public final class StormDome {
         point(out, pose, x, h, z, high);
     }
 
-    private static void bank(VertexConsumer out, Matrix4f pose, StormSky sky, int i) {
-        // 两层云有不同的收拢速度。只使用本桌公开蓄电量，暂停和退席不残留旋转角。
+    private static void bank(VertexConsumer out, Matrix4f pose, StormView view, int i) {
+        // 缺少主纹理时以错层的灰色方云托住天空。
         boolean near = i % 2 == 0;
-        float k = sky.intensity(), gather = sky.gather();
-        double a = i * Math.PI / 14 + gather * (near ? .26 : .09);
+        float k = view.sky().intensity(), gather = view.strength();
+        double a = i * Math.PI / 14 + view.phase(near ? 165000 : 360000);
         float radius = near ? 14 - 7 * gather : 16 - 3 * gather;
         float x = (float) Math.cos(a) * radius;
         float z = (float) Math.sin(a) * radius;
@@ -73,10 +168,10 @@ public final class StormDome {
         float w = 2.25f + (i % 3) * .41f;
         float d = 1.45f + (i % 4) * .32f;
         float shift = (i % 3 - 1) * .65f;
-        // 远层偏蓝，近层的云腹压暗，仅在接近揭晓时露出一线银边。
-        int body = near ? color(k, 43, 43, 81, .62f) : color(k, 65, 66, 107, .52f);
-        int belly = color(k, 40, 38, 69, .50f);
-        int rim = color(k, 159, 171, 235, .07f + gather * .19f);
+        float light = view.light();
+        int body = near ? color(k, light, 64, 78, 93, .67f) : color(k, light, 90, 103, 118, .57f);
+        int belly = color(k, light, 47, 56, 68, .51f);
+        int rim = color(k, light, 163, 176, 188, .08f + gather * .11f);
         tile(out, pose, x + shift, y + .60f, z, .66f * w, 1.26f * d, body);
         tile(out, pose, x, y, z, w, d, body);
         tile(out, pose, x - shift, y - .16f, z, .76f * w, .68f * d, belly);
@@ -84,9 +179,9 @@ public final class StormDome {
         tile(out, pose, x - shift, y - .17f, z + lip, .69f * w, .075f, rim);
     }
 
-    private static int color(float k, int red, int green, int blue, float alpha) {
-        return Math.round(k * alpha * 255) << 24 | (red - Math.round(k * 22)) << 16
-                | (green - Math.round(k * 30)) << 8 | (blue - Math.round(k * 37));
+    private static int color(float k, float light, int red, int green, int blue, float alpha) {
+        return Math.round(k * alpha * 255) << 24 | Math.round(light * red) << 16
+                | Math.round(light * green) << 8 | Math.round(light * blue);
     }
 
     private static void tile(VertexConsumer out, Matrix4f pose, float x, float y, float z,

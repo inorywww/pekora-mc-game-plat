@@ -81,6 +81,7 @@ public class ColorCardsStrategySessionTest {
             }));
             assertTrue(game.serverTick());
             advance(game, 2000);
+            advance(game, 1000);
             advance(game, 1500);
             advance(game, 1000);
             outcomes.add(game.exportSave().pendingWheel().orElseThrow());

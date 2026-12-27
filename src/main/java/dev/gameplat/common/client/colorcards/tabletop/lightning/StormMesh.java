@@ -4,25 +4,42 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /** 白底无剔除材质，每个面只提交一次。电弧的宽度朝向镜头，侧看也不会变成一条线。 */
 final class StormMesh {
     private final PoseStack.Pose pose;
+    private final Matrix4f transform;
     private final VertexConsumer out;
-    private final int light;
     private final int overlay;
-    private final Vec3 right, down, near;
+    private final Vec3 right, near;
 
-    StormMesh(PoseStack.Pose pose, VertexConsumer out, Quaternionf camera, int light, int overlay) {
+    StormMesh(PoseStack.Pose pose, VertexConsumer out, Quaternionf camera, int overlay) {
         this.pose = pose;
+        transform = pose.pose();
         this.out = out;
-        this.light = light;
         this.overlay = overlay;
         right = rotate(camera, -1, 0, 0);
-        down = rotate(camera, 0, -1, 0);
         near = rotate(camera, 0, 0, -1);
+    }
+
+    private StormMesh(StormMesh parent, Matrix4f transform) {
+        this.transform = transform;
+        pose = parent.pose;
+        out = parent.out;
+        overlay = parent.overlay;
+        right = parent.right;
+        near = parent.near;
+    }
+
+    /** 给预计算的表面单独变换，不修改共享栈。俯视时正转角从 X 转向 Z。 */
+    StormMesh local(Vec3 center, double yaw, double width, double height, Vec3 tail) {
+        var matrix = new Matrix4f().translate((float) center.x, (float) center.y, (float) center.z)
+                .rotateY(-(float) yaw).scale((float) width, (float) height, (float) width);
+        matrix.m10((float) tail.x).m12((float) tail.z);
+        return new StormMesh(this, matrix.mulLocal(transform));
     }
 
     private static Vec3 rotate(Quaternionf camera, int x, int y, int z) {
@@ -33,40 +50,10 @@ final class StormMesh {
     Vec3 right() { return right; }
     Vec3 near() { return near; }
 
-    void block(Vec3 base, double w, double h, double d, int rgb, double alpha) {
-        // 固定明暗面与高亮云沿，夜晚保留紫黑层次。底面最暗，顶面最亮。
-        var a = base.add(-w / 2, 0, -d / 2);
-        var b = a.add(w, 0, 0);
-        var c = b.add(0, 0, d);
-        var e = a.add(0, 0, d);
-        var u = a.add(0, h, 0);
-        var v = b.add(0, h, 0);
-        var s = c.add(0, h, 0);
-        var t = e.add(0, h, 0);
-        int dark = mix(rgb, 0x120B27, .24);
-        face(a, b, c, e, mix(rgb, 0x110D27, .43), alpha);
-        face(a, b, v, u, rgb, alpha);
-        face(b, c, s, v, dark, alpha);
-        face(c, e, t, s, rgb, alpha);
-        face(e, a, u, t, dark, alpha);
-        face(u, v, s, t, mix(rgb, 0xB3ACD7, .21), alpha);
-    }
-
-    void pixel(Vec3 center, double x, double y, double z, double w, double h, int rgb, double alpha) {
-        var a = center.add(right.scale(x - w / 2)).add(down.scale(y - h / 2)).add(near.scale(z));
-        var b = a.add(right.scale(w));
-        var dy = down.scale(h);
-        face(a, b, b.add(dy), a.add(dy), rgb, alpha);
-    }
-
     void arc(Vec3 a, Vec3 b, double width, int rgb, double alpha) {
-        arc(a, b, width, width, rgb, alpha);
-    }
-
-    void arc(Vec3 a, Vec3 b, double width, double tip, int rgb, double alpha) {
         if (width < .001 || alpha < .005) return;
         var side = normal(a, b);
-        var arc = new Arc(a, b, side.scale(width), side.scale(tip), rgb, alpha);
+        var arc = new Arc(a, b, side.scale(width), side.scale(width), rgb, alpha);
         arc.core(this);
         arc.halo(this);
     }
@@ -89,9 +76,9 @@ final class StormMesh {
                 var x = a.add(base.scale(sign * .58));
                 var y = b.add(end.scale(sign * .58));
                 mesh.gradient(a.add(base.scale(sign * .31)), b.add(end.scale(sign * .31)), y, x,
-                        0xB8EEFF, 0x8078FF, alpha * .94, alpha * .78);
+                        0xEBF2FF, 0xBCD0ED, alpha * .54, alpha * .22);
                 mesh.gradient(x, y, b.add(end.scale(sign)), a.add(base.scale(sign)),
-                        0x8078FF, 0x803FFF, alpha * .78, 0);
+                        0xBCD0ED, 0x97B4CE, alpha * .22, 0);
             }
         }
     }
@@ -101,36 +88,28 @@ final class StormMesh {
         if (Math.max(innerAlpha, outerAlpha) < .005) return;
         int start = argb(inner, innerAlpha);
         int end = argb(outer, outerAlpha);
-        vertex(a, start, LightTexture.FULL_BRIGHT);
-        vertex(b, start, LightTexture.FULL_BRIGHT);
-        vertex(c, end, LightTexture.FULL_BRIGHT);
-        vertex(d, end, LightTexture.FULL_BRIGHT);
+        vertex(a, start);
+        vertex(b, start);
+        vertex(c, end);
+        vertex(d, end);
     }
 
     private static int argb(int rgb, double alpha) {
         return ((int) (255 * Math.max(0, Math.min(1, alpha))) << 24) | rgb;
     }
 
-    void shadow(Vec3 a, Vec3 b, Vec3 c, Vec3 d, double alpha) {
-        quad(a, b, c, d, 0x21183C, alpha, light);
-    }
-
     void face(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int rgb, double alpha) {
-        quad(a, b, c, d, rgb, alpha, LightTexture.FULL_BRIGHT);
-    }
-
-    private void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int rgb, double alpha, int uv) {
         if (alpha < .005) return;
         int argb = argb(rgb, alpha);
-        vertex(a, argb, uv);
-        vertex(b, argb, uv);
-        vertex(c, argb, uv);
-        vertex(d, argb, uv);
+        vertex(a, argb);
+        vertex(b, argb);
+        vertex(c, argb);
+        vertex(d, argb);
     }
 
-    private void vertex(Vec3 v, int argb, int uv) {
-        out.vertex(pose.pose(), (float) v.x, (float) v.y, (float) v.z).color(argb)
-                .uv(.5f, .5f).overlayCoords(overlay).uv2(uv).normal(pose.normal(), 0, 1, 0).endVertex();
+    private void vertex(Vec3 v, int argb) {
+        out.vertex(transform, (float) v.x, (float) v.y, (float) v.z).color(argb)
+                .uv(.5f, .5f).overlayCoords(overlay).uv2(LightTexture.FULL_BRIGHT).normal(pose.normal(), 0, 1, 0).endVertex();
     }
 
     static int mix(int a, int b, double t) {

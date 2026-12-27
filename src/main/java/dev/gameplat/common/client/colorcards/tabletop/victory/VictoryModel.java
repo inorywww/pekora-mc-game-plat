@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
+import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.world.phys.Vec3;
 
 import static dev.gameplat.common.client.colorcards.tabletop.animation.VictoryTiming.LAND;
@@ -15,7 +16,7 @@ public final class VictoryModel {
 
     public static void draw(TabletopLayout layout, int chair, int discardSize, float progress,
                             boolean decorate, boolean localWinner, PoseStack.Pose pose, VertexConsumer out, int overlay) {
-        if (progress >= 1 || chair < 0 || chair >= 4) return;
+        if (progress >= 1 || chair < 0 || chair >= ChairOrder.CAPACITY) return;
         var mesh = new PaperMesh(pose, out, overlay);
         var seat = layout.hand(chair);
         var center = layout.discard().anchor().base();
@@ -52,13 +53,22 @@ public final class VictoryModel {
     private static void glow(PaperMesh mesh, TabletopLayout.Anchor seat, double t) {
         if (t < LAND - .09) return;
         double grow = smooth(LAND - .09, LAND + .08, t);
-        double length = .84 * grow;
         double fade = grow * (1 - smooth(.78, 1, t));
-        // 桌沿距桌心 22/16 格，席位锚点距桌心 15/16 格。
+        if (seat.diagonal()) {
+            // 角位桌沿向内收，中央铜钉两侧各展开一段短光带。
+            double end = .13 + .20 * grow;
+            band(mesh, seat, -.25, -end, -.13, fade);
+            band(mesh, seat, -.25, .13, end, fade);
+        } else {
+            band(mesh, seat, -.43, -.84 * grow, .84 * grow, fade);
+        }
+    }
+
+    private static void band(PaperMesh mesh, TabletopLayout.Anchor seat, double edge, double left, double right, double fade) {
         for (int i = 0; i < 3; i++) {
-            double z = -.43 + .039 * i;
-            mesh.face(seat.offset(-length, z, .012), seat.offset(length, z, .012),
-                    seat.offset(length, z + .039, .012), seat.offset(-length, z + .039, .012),
+            double z = edge + .039 * i;
+            mesh.face(seat.offset(left, z, .012), seat.offset(right, z, .012),
+                    seat.offset(right, z + .039, .012), seat.offset(left, z + .039, .012),
                     i == 1 ? CREAM : GOLD, i == 1 ? fade : fade * .56);
         }
     }

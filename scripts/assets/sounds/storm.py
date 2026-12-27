@@ -1,5 +1,5 @@
 """转盘与闪电原创拟音。沿用田园合成器，不读试听文件或游戏内的雷声。"""
-from math import exp, pi, sin
+from math import cos, exp, pi, sin
 
 from orchard import RATE, blend, edge, finish, flap, mallet, mix, modes, noise, rng, tone, wood
 
@@ -48,6 +48,24 @@ def arc(duration, n):
     return mix(*sparks)
 
 
+def wind():
+    # 两层低风和很轻的叶缘沙声。把预留的尾段交叉淡入开头，循环边界仍是相邻采样。
+    size = 4 * RATE
+    overlap = RATE // 2
+    duration = (size + overlap) / RATE
+    air = mix((noise(205, 372, duration, 1.28, .16, rough=.08), 0, .74),
+              (noise(755, 240, duration, .82, .19, rough=.09), 0, .48),
+              (noise(1840, 1170, duration, .76, .24, rough=.08), 0, .14))
+    for i in range(overlap):
+        a = pi * i / (2 * overlap)
+        air[i] = air[size + i] * cos(a) + air[i] * sin(a)
+    # 从过零点开始播放，避免首次入座或资源重载时的爆音。
+    first = min(range(overlap, overlap + 1600), key=lambda i: abs(air[i]) + abs(air[i-1]))
+    loop = air[first:size] + air[:first]
+    gain = .18 / max(map(abs, loop))
+    return [sample * gain for sample in loop]
+
+
 def charge():
     rising = []
     for i in range(round(.216*RATE)):
@@ -94,6 +112,9 @@ def thunder(short=False):
     return mix((crack,0,1), (bass,.018,.91))
 
 
+WIND = "storm_wind"
+
+
 CUES = {
     "ratchet": (-30, ratchet),
     "lock_zero": (-25, lock_zero),
@@ -101,6 +122,7 @@ CUES = {
     "lock_four": (-22.5, lock_four),
     "lock_eight": (-21, lock_eight),
     "cloud": (-29, cloud),
+    WIND: (None, wind),
     "charge": (-27, charge),
     "fizzle": (-29, fizzle),
     "thunder": (-21, thunder),
@@ -111,4 +133,4 @@ CUES = {
 def render(name):
     rng.seed("storm-v1-" + name.removesuffix("_short"))
     db, build = CUES[name]
-    return finish(build(), db)
+    return build() if name == WIND else finish(build(), db)

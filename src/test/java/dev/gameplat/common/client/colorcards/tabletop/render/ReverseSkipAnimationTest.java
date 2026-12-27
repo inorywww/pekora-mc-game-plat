@@ -145,6 +145,32 @@ public class ReverseSkipAnimationTest {
     }
 
     @Test
+    public void sparseSkipFollowsTheChairRingAcrossTheFrontInBothDirections() {
+        var hands = List.of(new Hand(20, 0, Optional.empty(), 7), new Hand(10, 4, Optional.empty(), 7),
+                new Hand(30, 2, Optional.empty(), 7), new Hand(40, 7, Optional.empty(), 7));
+        for (boolean clockwise : new boolean[]{true, false}) {
+            int actor = clockwise ? 40 : 10;
+            int next = clockwise ? 10 : 40;
+            var before = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PLAYING,
+                    new PublicPiles(95, 1, NUMBER, 5, BLUE, false), hands,
+                    Optional.of(new PublicTurn(actor, false, clockwise, 0, Optional.empty())));
+            var after = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PLAYING,
+                    new PublicPiles(95, 2, SKIP, -1, BLUE, false), hands.stream().map(hand ->
+                            hand.seat() == actor ? new Hand(actor, hand.chairIndex(), hand.operator(), 6) : hand).toList(),
+                    Optional.of(new PublicTurn(next, false, clockwise, 0, Optional.empty())));
+            var playback = new TabletopPlayback();
+            playback.receive(before, List.of(), 0);
+            playback.receive(after, List.of(new PublicAction(List.of(
+                    new Played(actor, BLUE, SKIP, -1), new Skipped(actor, 20)))), 0);
+            var skip = playback.scene(700).skipEffect().orElseThrow();
+            assertEquals(clockwise ? 7 : 4, skip.sourceChair());
+            assertEquals(0, skip.targetChair());
+            assertEquals(clockwise ? 4 : 7, skip.nextChair());
+            assertEquals(clockwise, skip.clockwise());
+        }
+    }
+
+    @Test
     public void activeSkipStampsAtFortyPercentOf800msAndDefersBehindLightning() {
         // 情况 A：牌落地后播放 800ms，木章触桌才点亮禁止标记。
         var p1 = new TabletopPlayback();

@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.colorcards.network.update;
 
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -11,7 +12,7 @@ import java.util.UUID;
 /** 一次局外管理面板。只列可接替的席位，不携带参赛者身份、牌面和回合信息。 */
 public record OutsideManagement(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
                                 long revision, UUID accessId, boolean canClear, List<Seat> seats) {
-    private static final int MAX_SEATS = 4;
+    private static final int MAX_SEATS = ColorCards.GAME.maxPlayers();
 
     /** id 用于服务端接替，number 为整桌原座次，避免按获准条目重新编号。 */
     public record Seat(int id, int number, String name) {

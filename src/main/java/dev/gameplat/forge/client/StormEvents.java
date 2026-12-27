@@ -16,19 +16,21 @@ public final class StormEvents {
 
     @SubscribeEvent
     public static void sky(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY
-                && event.getCamera().getFluidInCamera() == FogType.NONE) {
-            StormDome.draw(event.getPoseStack(), StormSky.current());
-        }
+        boolean weather = event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER;
+        if (!weather && event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+        if (event.getCamera().getFluidInCamera() != FogType.NONE) return;
+        StormDome.draw(event.getPoseStack(), weather, event.getCamera().getPosition());
     }
 
     @SubscribeEvent
     public static void fog(ViewportEvent.ComputeFogColor event) {
         if (event.getCamera().getFluidInCamera() != FogType.NONE) return;
-        float k = StormSky.current().intensity();
+        var sky = StormSky.current();
+        // 初档保留蓝天与远景，威力增加后才把冷雾压到地平线。
+        float k = sky.intensity() * (.46f + .09f * (sky.power() - 2));
         if (k == 0) return;
-        event.setRed(event.getRed() * (1 - .66f * k));
-        event.setGreen(event.getGreen() * (1 - .72f * k));
-        event.setBlue(event.getBlue() * (1 - .48f * k));
+        event.setRed(event.getRed() * (1 - .51f * k));
+        event.setGreen(event.getGreen() * (1 - .49f * k));
+        event.setBlue(event.getBlue() * (1 - .46f * k));
     }
 }

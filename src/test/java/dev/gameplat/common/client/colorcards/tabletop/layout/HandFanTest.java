@@ -56,16 +56,12 @@ public class HandFanTest {
     }
 
     @Test
-    public void transformedCornersStayInSeparateSeatStripsForEveryFacingAndSeatSubset() {
+    public void transformedCornersStayInSeparateSeatStripsForAllEightSeatsAndEveryFacing() {
         for (var front : Direction.Plane.HORIZONTAL) {
             var layout = forFacing(front);
-            for (int mask = 0; mask < 16; mask++) {
-                if (Integer.bitCount(mask) < 2) continue;
-                for (int chair = 0; chair < 4; chair++) {
-                    if ((mask & (1 << chair)) == 0) continue;
-                    for (int count = 1; count <= 13; count++) {
-                        verifyStrip(layout.hand(chair), count);
-                    }
+            for (int chair = 0; chair < 8; chair++) {
+                for (int count = 1; count <= 13; count++) {
+                    verifyStrip(layout.hand(chair), count);
                 }
             }
         }
@@ -73,7 +69,7 @@ public class HandFanTest {
 
     private void verifyStrip(Anchor anchor, int count) {
         var side = anchor.outward();
-        var outward = new Vector3f(side.getStepX(), 0, side.getStepZ());
+        var outward = new Vector3f((float) side.x, 0, (float) side.z);
         var right = new Vector3f(outward.z, 0, -outward.x);
         double previousMax = Double.NEGATIVE_INFINITY;
         for (var placement : HandFan.forCount(count)) {
@@ -94,9 +90,11 @@ public class HandFanTest {
                 assertTrue(point.dot(normal) > previousMax + 0.001);
                 max = Math.max(max, point.dot(normal));
                 point.sub(0.5f, 0, 0.5f);
-                // 与模型测试覆盖的预留区一致，径向下限 0.8125 大于横向上限 0.75。
-                assertTrue(Math.abs(point.dot(right)) <= 0.75);
-                assertTrue(Math.abs(point.dot(outward) - 15.0 / 16) <= 0.125);
+                assertTrue(Math.abs(point.dot(right)) <= (anchor.diagonal() ? .43 : .75));
+                assertTrue(Math.abs(point.dot(outward) - anchor.radius()) <= .125);
+                // 两相邻正位与角位的所有顶点分居同一条对角分界线两侧，不会相互穿插。
+                double diagonal = (Math.abs(point.x) + Math.abs(point.z)) / Math.sqrt(2);
+                assertTrue(anchor.diagonal() ? diagonal >= 1.225 : diagonal <= 1.215);
             }
             assertEquals(anchor.base().y, floor, 1e-6);
             previousMax = max;

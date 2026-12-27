@@ -48,7 +48,7 @@ final class WheelPlayback {
         if (phase == null) return Math.min(natural, available);
         return switch (phase.stage()) {
             // 出牌落地后浮盘。第一批牌仍在停针后 850 ms 内落完，延长展示不放慢飞牌。
-            case SPIN -> Math.min(natural, 300);
+            case SPIN, BRAKE -> Math.min(natural, 300);
             case DEAL -> Math.min(natural, 850);
             case PASS, SODA -> phase.durationMillis();
         };

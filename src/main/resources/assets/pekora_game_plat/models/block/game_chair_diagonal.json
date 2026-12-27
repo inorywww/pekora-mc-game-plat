@@ -1,0 +1,20 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "wood": "pekora_game_plat:block/orchard_birch",
+    "surface": "pekora_game_plat:block/game_chair_cushion",
+    "particle": "#wood"
+  },
+  "elements": [
+    {"from":[2.4,8,2.4],"to":[13.6,9,13.6],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[0,3,14,4],"texture":"#wood"},"east":{"uv":[0,3,14,4],"texture":"#wood"},"south":{"uv":[0,3,14,4],"texture":"#wood"},"west":{"uv":[0,3,14,4],"texture":"#wood"},"up":{"uv":[0,0,14,12],"texture":"#wood"},"down":{"uv":[0,0,14,12],"texture":"#wood"}}},
+    {"from":[2.4,9,2.4],"to":[13.6,10,12.0],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[0,12,14,13],"texture":"#surface"},"east":{"uv":[0,12,14,13],"texture":"#surface"},"south":{"uv":[0,12,14,13],"texture":"#surface"},"west":{"uv":[0,12,14,13],"texture":"#surface"},"up":{"uv":[0,0,14,12],"texture":"#surface"},"down":{"uv":[0,0,14,12],"texture":"#surface"}}},
+    {"from":[2.4,9,12.0],"to":[4.0,16,13.6],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[2,0,4,8],"texture":"#wood"},"east":{"uv":[2,0,4,8],"texture":"#wood"},"south":{"uv":[2,0,4,8],"texture":"#wood"},"west":{"uv":[2,0,4,8],"texture":"#wood"},"up":{"uv":[2,1,4,3],"texture":"#wood"},"down":{"uv":[2,0,4,8],"texture":"#wood"}}},
+    {"from":[12.0,9,12.0],"to":[13.6,16,13.6],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[2,0,4,8],"texture":"#wood"},"east":{"uv":[2,0,4,8],"texture":"#wood"},"south":{"uv":[2,0,4,8],"texture":"#wood"},"west":{"uv":[2,0,4,8],"texture":"#wood"},"up":{"uv":[2,1,4,3],"texture":"#wood"},"down":{"uv":[2,0,4,8],"texture":"#wood"}}},
+    {"from":[4.0,14,12.0],"to":[12.0,16,13.6],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[0,4,10,8],"texture":"#wood"},"east":{"uv":[0,4,10,8],"texture":"#wood"},"south":{"uv":[0,4,10,8],"texture":"#wood"},"west":{"uv":[0,4,10,8],"texture":"#wood"},"up":{"uv":[0,4,10,8],"texture":"#wood"},"down":{"uv":[0,4,10,8],"texture":"#wood"}}},
+    {"from":[4.0,10,12.0],"to":[12.0,11,13.6],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[0,4,10,8],"texture":"#wood"},"east":{"uv":[0,4,10,8],"texture":"#wood"},"south":{"uv":[0,4,10,8],"texture":"#wood"},"west":{"uv":[0,4,10,8],"texture":"#wood"},"up":{"uv":[0,4,10,8],"texture":"#wood"},"down":{"uv":[0,4,10,8],"texture":"#wood"}}},
+    {"from":[3.2,0,3.2],"to":[4.8,8,4.8],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[3,4,5,12],"texture":"#wood"},"east":{"uv":[3,4,5,12],"texture":"#wood"},"south":{"uv":[3,4,5,12],"texture":"#wood"},"west":{"uv":[3,4,5,12],"texture":"#wood"},"up":{"uv":[3,4,5,12],"texture":"#wood"},"down":{"uv":[3,4,5,12],"texture":"#wood"}}},
+    {"from":[3.2,0,11.2],"to":[4.8,8,12.8],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[3,4,5,12],"texture":"#wood"},"east":{"uv":[3,4,5,12],"texture":"#wood"},"south":{"uv":[3,4,5,12],"texture":"#wood"},"west":{"uv":[3,4,5,12],"texture":"#wood"},"up":{"uv":[3,4,5,12],"texture":"#wood"},"down":{"uv":[3,4,5,12],"texture":"#wood"}}},
+    {"from":[11.2,0,3.2],"to":[12.8,8,4.8],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[3,4,5,12],"texture":"#wood"},"east":{"uv":[3,4,5,12],"texture":"#wood"},"south":{"uv":[3,4,5,12],"texture":"#wood"},"west":{"uv":[3,4,5,12],"texture":"#wood"},"up":{"uv":[3,4,5,12],"texture":"#wood"},"down":{"uv":[3,4,5,12],"texture":"#wood"}}},
+    {"from":[11.2,0,11.2],"to":[12.8,8,12.8],"rotation":{"origin":[8,8,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[3,4,5,12],"texture":"#wood"},"east":{"uv":[3,4,5,12],"texture":"#wood"},"south":{"uv":[3,4,5,12],"texture":"#wood"},"west":{"uv":[3,4,5,12],"texture":"#wood"},"up":{"uv":[3,4,5,12],"texture":"#wood"},"down":{"uv":[3,4,5,12],"texture":"#wood"}}}
+  ]
+}

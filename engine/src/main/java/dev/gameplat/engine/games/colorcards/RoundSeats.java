@@ -2,6 +2,7 @@ package dev.gameplat.engine.games.colorcards;
 
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.room.ChairOrder;
 import dev.gameplat.engine.room.GameRoom.Member;
 
 import java.util.Comparator;
@@ -30,11 +31,13 @@ final class RoundSeats {
         if (!ColorCards.GAME.supportsPlayerCount(members.size())) {
             throw new IllegalArgumentException("Invalid player count");
         }
-        // 房间按加入时间保存，椅位才是从桌子正面起顺时针编号的 0～3。
-        List<Member> sorted = members.stream().sorted(Comparator.comparingInt(Member::chairIndex)).toList();
+        // 房间按加入时间保存。角位插在相邻正位之间，不能按椅号直接排序。
+        List<Member> sorted = members.stream()
+                .sorted(Comparator.comparingInt(member -> ChairOrder.rank(member.chairIndex())))
+                .toList();
         int previous = -1;
         for (Member member : sorted) {
-            if (member.chairIndex() <= previous || member.chairIndex() >= 4 || member.seatId() < 0
+            if (member.chairIndex() == previous || member.seatId() < 0
                     || operators.containsKey(member.seatId()) || member.playerId() == null
                     || operators.containsValue(member.playerId())) {
                 throw new IllegalArgumentException("Invalid or duplicate seat assignment");

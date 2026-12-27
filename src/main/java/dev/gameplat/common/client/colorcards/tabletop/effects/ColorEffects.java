@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
+import dev.gameplat.common.client.colorcards.tabletop.bloom.BloomAssets;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
@@ -69,10 +70,14 @@ public final class ColorEffects {
                                        boolean decorate, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         float progress = spread.progress();
         if (discardSize < 1 || spread.color() == CardColor.NONE || progress <= 0 || progress >= 1) return;
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentCull(WHITE));
-        if (decorate) ColorBloom.draw(layout, spread.color(), progress, pose, out, light, overlay);
+        if (decorate) {
+            var materials = new ColorBloom.Materials(buffers.getBuffer(RenderType.entityTranslucentCull(WHITE)),
+                    BloomAssets.current(), texture -> buffers.getBuffer(RenderType.entityTranslucent(texture)));
+            ColorBloom.draw(layout, discardSize, spread.color(), progress, pose, materials, light, overlay);
+        }
         float t = smoothstep(clamp01(progress * 1.8f));
         if (t <= .01f) return;
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentCull(WHITE));
         float maxW = (float) TabletopLayout.CARD_WIDTH / 2f - 0.012f;
         float maxH = (float) TabletopLayout.CARD_HEIGHT / 2f - 0.012f;
         float hw = maxW * t;

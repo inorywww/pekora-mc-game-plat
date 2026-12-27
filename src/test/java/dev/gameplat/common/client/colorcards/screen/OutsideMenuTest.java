@@ -32,6 +32,23 @@ public class OutsideMenuTest {
         return new OutsideManagement(DIM, BlockPos.ZERO, TABLE, ROUND, 15, UUID.randomUUID(), clear, List.of(seats));
     }
 
+    @Test
+    public void allEightTargetsFitAndHitTheirOwnSeatEvenOnSmallWindows() {
+        var seats = java.util.stream.IntStream.range(0, 8).mapToObj(i -> new Seat(40 - i, i + 1, "P" + i))
+                .toArray(Seat[]::new);
+        var menu = new OutsideMenu(view(true, seats));
+        for (int height : List.of(240, 540)) {
+            var box = menu.layout(320, height);
+            assertTrue(box.top() > 0 && box.top() + box.height() < height);
+            assertEquals(10, box.buttons().size());
+            for (int i = 0; i < 8; i++) {
+                var button = box.buttons().get(i);
+                assertEquals(40 - i, ColorCardsUiLayout.hitButton(box.buttons(), button.x() + 1, button.y() + 1)
+                        .orElseThrow().targetSeat());
+            }
+        }
+    }
+
     private static void deliver(long seq, OutsideManagement view) {
         ClientColorCards.receive(new CardDelivery(seq, 0, UPDATE,
                 new ColorCardsUpdate(Optional.empty(), CLOSE, Optional.ofNullable(view))), 100);

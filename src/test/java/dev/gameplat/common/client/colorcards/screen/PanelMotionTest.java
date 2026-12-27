@@ -20,6 +20,31 @@ public class PanelMotionTest {
     }
 
     @Test
+    public void returnButtonFollowsThePanelScale() {
+        var button = ColorCardsUiLayout.settlementBox(425, 260, 8).closeButton();
+        var early = SettlementPanel.scaledButton(button, .95f, 425 * .025f, 260 * .025f);
+        assertTrue(early.y() < button.y());
+        assertTrue(early.contains(212, early.y()));
+        assertFalse(early.contains(212, button.y() + button.height() - 1));
+        assertSame(button, SettlementPanel.scaledButton(button, 1, 0, 0));
+    }
+
+    @Test
+    public void topCardClearsTheWheelAndLeavesRoomForManagement() {
+        for (int width : new int[]{320, 425, 567, 1920}) {
+            for (int height : new int[]{240, 260, 347, 1080}) {
+                var card = CurrentCard.layout(width, height, false);
+                var wheel = CurrentCard.layout(width, height, true);
+                assertEquals(width / 2, card.left() + card.width() / 2);
+                assertEquals(card.width() * 3, card.height() * 2);
+                assertEquals(card.width(), wheel.width());
+                assertTrue(wheel.left() > card.left() + card.width());
+                assertTrue(wheel.left() + wheel.width() < width - 28);
+            }
+        }
+    }
+
+    @Test
     public void paperSealLandsOnceAndLeavesTheResultReadable() {
         assertEquals(8, WinnerSeal.lift(0));
         assertEquals(0, WinnerSeal.lift(160));

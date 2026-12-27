@@ -5,7 +5,6 @@ import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
@@ -124,7 +123,7 @@ public final class ChairInteraction {
             missingChair(player);
             return false;
         }
-        if (!mountAtChair(player, table, physical.chair(), physical.facing(), current)) {
+        if (!mountAtChair(player, table, physical.chair(), physical.yaw(), current)) {
             unavailable(player);
             return false;
         }
@@ -144,7 +143,7 @@ public final class ChairInteraction {
         var level = player.serverLevel();
         for (var s : TableSeats.at(level, table.getBlockPos())) {
             if (s.index() == chairIndex) {
-                if (mountAtChair(player, table, s.chair(), s.facing(), current)) {
+                if (mountAtChair(player, table, s.chair(), s.yaw(), current)) {
                     return true;
                 }
                 unavailable(player);
@@ -156,25 +155,25 @@ public final class ChairInteraction {
     }
 
     private static boolean mountAtChair(ServerPlayer player, TableBlockEntity table, BlockPos chair,
-                                        Direction facing, @Nullable SeatEntity current) {
+                                        float yaw, @Nullable SeatEntity current) {
         var level = player.serverLevel();
         if (!level.getEntitiesOfClass(SeatEntity.class, new AABB(chair), SeatEntity::isVehicle).isEmpty()) {
             return false;
         }
         if (current != null) {
-            current.changeChair(player, table, chair, facing);
+            current.changeChair(player, table, chair, yaw);
             return true;
         }
-        return createMount(player, table, chair, facing);
+        return createMount(player, table, chair, yaw);
     }
 
     private static boolean createMount(ServerPlayer player, @Nullable TableBlockEntity table,
-                                       BlockPos chair, Direction facing) {
+                                       BlockPos chair, float yaw) {
         var level = player.serverLevel();
         if (!(level.getBlockState(chair).getBlock() instanceof GameChairBlock block)) return false;
         var mount = block.createSeat(level);
         if (mount == null) return false;
-        mount.alignTo(chair, facing);
+        mount.alignTo(chair, yaw);
         mount.bind(table);
         // 新实体允许刚起身的玩家跳过原版骑乘冷却，失败时不能留下空实体。
         if (level.addFreshEntity(mount) && player.startRiding(mount, true)) return true;
@@ -184,7 +183,9 @@ public final class ChairInteraction {
 
     private void moveOrMount(ServerPlayer player, BlockPos chair, @Nullable Place place) {
         var level = player.serverLevel();
-        var facing = level.getBlockState(chair).getValue(GameChairBlock.FACING);
+        var state = level.getBlockState(chair);
+        if (!(state.getBlock() instanceof GameChairBlock block)) return;
+        float yaw = block.bearing(state).yaw();
         SeatEntity current = player.getVehicle() instanceof SeatEntity mount ? mount : null;
         if (current != null && (current.isRemoved() || current.getFirstPassenger() != player)) return;
         // 开局后禁止同桌或跨桌直接换座，离座须潜行起身；进行中的桌子不接受非参与者直接入座。
@@ -205,13 +206,13 @@ public final class ChairInteraction {
         if (current != null && table != null && current.belongsTo(table)) {
             // 同桌换座只移动椅位，不覆盖玩家的面板开合选择。
             if (table.room().changeChair(player.getUUID(), place.index())) {
-                current.changeChair(player, table, chair, facing);
+                current.changeChair(player, table, chair, yaw);
             } else unavailable(player);
             return;
         }
         BooleanSupplier mount = () -> {
-            if (current == null) return createMount(player, table, chair, facing);
-            current.changeChair(player, table, chair, facing);
+            if (current == null) return createMount(player, table, chair, yaw);
+            current.changeChair(player, table, chair, yaw);
             return true;
         };
         if (place == null) {

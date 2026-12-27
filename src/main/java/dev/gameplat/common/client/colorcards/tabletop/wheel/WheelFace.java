@@ -56,11 +56,10 @@ final class WheelFace {
             case 4 -> 0xFFFFBE2C;
             default -> 0xFFE4433A;
         };
-        float clarity = chosen ? 1 : frame.clarity();
         if (frame.revealed() && !chosen) enamel = mix(.27f, enamel, INK);
-        int fill = mix(clarity, MAPLE, enamel);
+        int fill = enamel;
         float lift = chosen ? .52f + .66f * frame.pulse() : 0;
-        // 亮沿、内壁和釉面分层，数字所在的一圈留在中间，临停时连同釉色一同隐去。
+        // 亮沿、内壁和釉面分层，数字和颜色固定在各自扇区。
         if (chosen) arc(15, 39 + lift, angle, WheelMotion.STEP, .16f + lift, CREAM);
         float edge = chosen ? 37.8f + lift : 38.5f;
         float width = chosen ? 39 : 42;
@@ -68,15 +67,13 @@ final class WheelFace {
         arc(16.6f, edge - 1.4f, angle, width - 3, .28f + lift, fill);
         arc(16.6f, 18.1f, angle, width - 4, .33f + lift, mix(.29f, fill, CREAM));
         arc(edge - 3, edge - 1.4f, angle - 3, width - 11, .35f + lift, mix(.19f, fill, CREAM));
-        if (clarity > 0) {
-            double radians = Math.toRadians(angle);
-            float x = (float) Math.sin(radians) * 27.5f;
-            float y = (float) -Math.cos(radians) * 27.5f - lift * .55f;
-            float pixel = chosen ? 1.56f : 1.32f;
-            int ink = amount == 4 ? INK : 0xFFFFF7DE;
-            number(x, y + .67f, pixel, amount, mix(clarity, fill, amount == 4 ? CREAM : INK), .42f + lift);
-            number(x, y, pixel, amount, mix(clarity, fill, ink), .6f + lift);
-        }
+        double radians = Math.toRadians(angle);
+        float x = (float) Math.sin(radians) * 27.5f;
+        float y = (float) -Math.cos(radians) * 27.5f - lift * .55f;
+        float pixel = chosen ? 1.56f : 1.32f;
+        int ink = amount == 4 ? INK : 0xFFFFF7DE;
+        number(x, y + .67f, pixel, amount, amount == 4 ? CREAM : INK, .42f + lift);
+        number(x, y, pixel, amount, ink, .6f + lift);
         if (chosen) spokes(frame.scatter());
     }
 

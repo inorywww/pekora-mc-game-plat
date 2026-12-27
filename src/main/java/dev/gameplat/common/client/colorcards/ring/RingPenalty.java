@@ -7,7 +7,6 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.Penalt
 import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
-import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -18,7 +17,7 @@ record RingPenalty(int seat, int amount, CardColor color, float opacity) {
     private static final RingPenalty NONE = new RingPenalty(-1, 0, CardColor.NONE, 0);
 
     static RingPenalty from(Table table, Optional<TabletopScene> scene) {
-        var spin = table.wheel().filter(w -> w.stage() == PublicWheel.Stage.SPIN);
+        var spin = table.wheel().filter(w -> w.stage().spinning());
         if (spin.isPresent()) return new RingPenalty(spin.get().target(), 0, CardColor.YELLOW, 1);
         if (scene.isPresent()) return projected(scene.get());
         if (table.penalty() == 0) return NONE;
@@ -53,10 +52,24 @@ record RingPenalty(int seat, int amount, CardColor color, float opacity) {
         return slot.x() - gap - width >= 2 ? slot.x() - gap - width : slot.x() + gap;
     }
 
-    void draw(GuiGraphics g, Font font, RingLayout layout, RingLayout.Slot slot) {
+    // 大桌横贴数字会遮住相邻斜位。将数字收进圆环，沿目标席方向偏移。
+    static int inset(RingLayout layout, int axis, int extent) {
+        int available = layout.radius() * 3 / 4 - layout.faceSize() / 2 - 6;
+        int limit = Math.max(0, available - (extent + 1) / 2);
+        return layout.center() + Math.round((axis - layout.center()) * (float) limit / layout.radius()) - extent / 2;
+    }
+
+    static int top(RingLayout layout, RingLayout.Slot slot, int height, boolean preview) {
+        if (!layout.dense()) return slot.y() - height / 2;
+        // 本人反制时，预览落在圆心下方。当前罚牌数临时放到上半圈。
+        return preview ? layout.center() - height - 2 : inset(layout, slot.y(), height);
+    }
+
+    void draw(GuiGraphics g, Font font, RingLayout layout, RingLayout.Slot slot, boolean preview) {
         String label = amount == 0 ? "+?" : "+" + amount;
         int w = font.width(label) + 6, h = font.lineHeight + 4;
-        int x = left(layout, slot, w), y = slot.y() - h / 2;
+        int x = layout.dense() ? inset(layout, slot.x(), w) : left(layout, slot, w);
+        int y = top(layout, slot, h, preview);
         int alpha = Math.round(255 * opacity) << 24;
         g.fill(x, y, x + w, y + h, alpha | 0x3D2323);
         g.renderOutline(x, y, w, h, alpha | (CardFaceRenderer.fillColor(color) & 0xFFFFFF));

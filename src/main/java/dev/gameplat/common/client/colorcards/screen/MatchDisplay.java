@@ -17,6 +17,7 @@ public final class MatchDisplay {
     final TurnRing ring = new TurnRing();
     final HandSelection selection = new HandSelection();
     final HandPanel hand = new HandPanel();
+    final CloverMotion clover = new CloverMotion();
 
     // 客户端乘坐实体没有服务端的桌引用，按实际椅位和朝向核实桌心。
     public static boolean mountedHere(Minecraft mc, ColorCardsSnapshot view) {
@@ -26,6 +27,7 @@ public final class MatchDisplay {
 
     public void sync(@javax.annotation.Nullable ColorCardsSnapshot view, boolean sameSeat) {
         if (!sameSeat) hand.reset();
+        clover.sync(view, sameSeat);
         selection.sync(view);
     }
 
@@ -43,6 +45,10 @@ public final class MatchDisplay {
         var sample = hand.sample(view, preview, graphics.guiWidth(), graphics.guiHeight(), -1, -1, true, true);
         int timerY = sample.frame().layout().pages().area().foldedProgressY(sample.transform());
         ring.draw(graphics, font, view, preview, timerY);
+        CurrentCard.draw(graphics, font, view, sample.now());
+        if (!ClientColorCards.folded()) {
+            clover.drawRelease(graphics, sample.frame().layout().pages().area().wheel(), sample.now());
+        }
         hand.draw(graphics, font, sample);
         if (ClientColorCards.folded()) {
             graphics.drawCenteredString(font, Component.translatable("gui.pekora_game_plat.card.restore"),

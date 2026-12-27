@@ -6,7 +6,6 @@ import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableMaids;
 import dev.gameplat.common.world.table.TableSeats;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -88,8 +87,7 @@ final class MaidNavigation {
         }
         var head = seat.chair().above();
         if (!level.getBlockState(head).getCollisionShape(level, head).isEmpty()) return false;
-        Direction front = seat.facing();
-        var sides = List.of(front.getOpposite(), front.getClockWise(), front.getCounterClockWise());
+        var sides = seat.bearing().approaches();
         var stands = sides.stream().map(seat.chair()::relative).filter(level::hasChunkAt)
                 .filter(mob::isWithinRestriction).sorted(Comparator.comparingDouble(p -> p.distToCenterSqr(mob.position())))
                 .toList();

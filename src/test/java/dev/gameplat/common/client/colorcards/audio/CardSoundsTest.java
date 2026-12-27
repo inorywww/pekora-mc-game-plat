@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.audio;
 
 import com.google.gson.JsonParser;
 import dev.gameplat.forge.GamePlat;
+import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.sounds.SoundSource;
 import org.junit.Test;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.Map;
 
 import static org.junit.Assert.*;
 
@@ -19,6 +21,24 @@ public class CardSoundsTest {
         assertFalse(CardAudio.available(null));
         assertFalse(CardAudio.available(new WeighedSoundEvents(CardCue.SELECT.id, null)));
         assertFalse(CardAudio.available(new WeighedSoundEvents(CardCue.DRAW.id, null)));
+    }
+
+    @Test
+    public void publicColorSoundsCanBeReplacedOrSilencedIndependentlyOfThePrivateClick() {
+        assertTrue(CardCue.PETAL.gesture);
+        assertEquals(SoundSource.PLAYERS, CardCue.PETAL.source);
+        assertEquals("color_cards.bloom", CardCue.BLOOM.id.getPath());
+        Map.of("red", CardCue.BLOOM_RED, "yellow", CardCue.BLOOM_YELLOW,
+                "blue", CardCue.BLOOM_BLUE, "green", CardCue.BLOOM_GREEN).forEach((name, cue) -> {
+            assertEquals("color_cards.bloom_" + name, cue.id.getPath());
+            assertFalse(cue.gesture);
+            var replacement = new WeighedSoundEvents(cue.id, null);
+            assertFalse(CardAudio.available(replacement));
+            // 可以独立指向旧版通用绽放音，清空其中一色时也不回退到私人按钮声。
+            replacement.addSound(new Sound(GamePlat.MOD_ID + ":color_cards/bloom", rng -> 1f, rng -> 1f,
+                    1, Sound.Type.FILE, false, true, 8));
+            assertTrue(CardAudio.available(replacement));
+        });
     }
 
     @Test

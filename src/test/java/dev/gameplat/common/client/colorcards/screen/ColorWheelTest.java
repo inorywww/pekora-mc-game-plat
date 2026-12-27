@@ -2,18 +2,78 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.HandArea;
 import dev.gameplat.common.client.ui.UiIcon;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
 import org.junit.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
 import static org.junit.Assert.*;
 
 public class ColorWheelTest {
     @Test
-    public void petalsBloomAndOnlyTheVisualSelectionExpands() {
-        assertTrue(CloverMotion.scale(0, false) < 1);
-        assertTrue(CloverMotion.scale(.7f, false) > 1);
-        assertEquals(1, CloverMotion.scale(1, false), .001);
-        assertTrue(CloverMotion.scale(1, true) > 1);
+    public void petalsOpenInSequenceAndSettleAtTheOriginalSize() {
+        for (int i = 0; i < 4; i++) {
+            assertTrue(CloverMotion.bloom(0, i) < 1);
+            assertTrue(CloverMotion.bloom(110 + i * 45, i) > 1);
+            assertEquals(1, CloverMotion.bloom(300, i), .001);
+            if (i > 0) assertTrue(CloverMotion.bloom(45 * i, i - 1) > CloverMotion.bloom(45 * i, i));
+        }
+    }
+
+    @Test
+    public void leafSymbolsRiseShatterInPlaceFallOrFlySidewaysWithinTheOriginalBox() {
+        var wheel = new HandArea.Wheel(100, 80, 36);
+        int outer = ColorWheel.outer(wheel, true);
+        int from = (outer + ColorWheel.inner(wheel)) / 3;
+        for (int r = outer - 3; r >= outer / 2; r--) {
+            int d = (r + ColorWheel.inner(wheel)) / 3;
+            var red = ColorWheel.exitOrigin(wheel, r, RED);
+            var yellow = ColorWheel.exitOrigin(wheel, r, YELLOW);
+            var blue = ColorWheel.exitOrigin(wheel, r, BLUE);
+            var green = ColorWheel.exitOrigin(wheel, r, GREEN);
+            assertTrue(red.y() - d < wheel.y() - from);
+            assertEquals(wheel.x() + from, yellow.x() + d);
+            assertEquals(wheel.y() - from, yellow.y() - d);
+            assertTrue(blue.y() + d > wheel.y() + from);
+            assertTrue(green.x() + d > wheel.x() + from);
+            for (var moved : List.of(red, yellow, blue, green)) {
+                assertTrue(Math.abs(moved.x() - wheel.x()) + r <= outer);
+                assertTrue(Math.abs(moved.y() - wheel.y()) + r <= outer);
+            }
+        }
+    }
+
+    @Test
+    public void geometryDistinguishesBothHoverAndReleaseWithoutHueOrQuadrant() {
+        for (int r : new int[]{21, 27, 36}) {
+            var w = new HandArea.Wheel(100, 80, r);
+            var paths = new HashSet<List<Set<Integer>>>();
+            for (var color : List.of(RED, YELLOW, BLUE, GREEN)) {
+                for (boolean picked : new boolean[]{false, true}) {
+                    var frames = List.of(shape(w, color, picked, .15f), shape(w, color, picked, .5f),
+                            shape(w, color, picked, .85f));
+                    assertTrue(frames.stream().allMatch(frame -> !frame.isEmpty()));
+                    assertNotEquals(frames.get(0), frames.get(2));
+                    assertTrue(paths.add(frames));
+                }
+            }
+            assertEquals(8, paths.size());
+        }
+    }
+
+    private static Set<Integer> shape(HandArea.Wheel w, CardColor color, boolean picked, float t) {
+        var pixels = new HashSet<Integer>();
+        PetalEffects.draw(w, color, picked, t, (x, y, argb) -> {
+            int dx = Math.abs(x - w.x()), dy = Math.abs(y - w.y());
+            assertTrue(dx < ColorWheel.outer(w, true));
+            assertTrue(dy < ColorWheel.outer(w, true));
+            assertTrue((argb >>> 24) > 0);
+            pixels.add(dx + 100 * dy);
+        });
+        return pixels;
     }
 
     @Test

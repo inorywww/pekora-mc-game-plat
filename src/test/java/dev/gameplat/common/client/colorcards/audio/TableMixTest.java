@@ -72,7 +72,10 @@ public class TableMixTest {
         assertEquals(place, TableMix.Voice.of(close, new TableSounds.Tone(CardCue.SWIRL)));
         assertEquals(place, TableMix.Voice.of(close, new TableSounds.Tone(CardCue.STAMP)));
         assertEquals(paper, TableMix.Voice.of(close, new TableSounds.Tone(CardCue.REVERSE)));
-        assertEquals(paper, TableMix.Voice.of(close, new TableSounds.Tone(CardCue.BLOOM)));
+        for (var effect : List.of(CardCue.BLOOM, CardCue.BLOOM_RED, CardCue.BLOOM_YELLOW,
+                CardCue.BLOOM_BLUE, CardCue.BLOOM_GREEN)) {
+            assertEquals(paper, TableMix.Voice.of(close, new TableSounds.Tone(effect)));
+        }
         for (var effect : List.of(CardCue.THUD, CardCue.CLASP, CardCue.REBOUND, CardCue.VAULT)) {
             assertEquals(place, TableMix.Voice.of(close, new TableSounds.Tone(effect)));
         }

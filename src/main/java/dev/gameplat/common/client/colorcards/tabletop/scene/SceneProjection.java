@@ -22,7 +22,7 @@ import java.util.Optional;
 
 /** 从包前快照直接定位到当前事件。跳帧、同帧重复渲染均不依赖前一次调用。 */
 final class SceneProjection {
-    private final List<Hand> hands = new ArrayList<>(4);
+    private final List<Hand> hands;
     private final List<CardFlight> flights = new ArrayList<>();
     private Optional<DrawNotice> notice = Optional.empty();
     private Optional<ClearRibbon> clearRibbon = Optional.empty();
@@ -36,6 +36,7 @@ final class SceneProjection {
     private int discard;
 
     SceneProjection(ColorCardsTabletop before, ColorCardsTabletop latest) {
+        hands = new ArrayList<>(latest.hands().size());
         top = before.piles();
         stock = top.stockSize();
         discard = top.discardSize();

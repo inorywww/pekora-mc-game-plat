@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 
 public class RingLayoutTest {
     static RingSeats seats(int count, boolean local) {
-        var rows = List.of(8, 3, 6, 1).stream().limit(count)
+        var rows = List.of(8, 3, 6, 1, 12, 13, 14, 15).stream().limit(count)
                 .map(i -> new SeatEntry(i, new UUID(0, i), "Player", 124)).toList();
         return new RingSeats(rows, local);
     }
@@ -20,7 +20,7 @@ public class RingLayoutTest {
     public void scaledWindowsReserveCornersAndLeaveActionAreaFree() {
         for (int[] window : List.of(new int[]{320, 240}, new int[]{427, 240},
                 new int[]{640, 360}, new int[]{960, 540}, new int[]{1920, 1080})) {
-            for (int n = 2; n <= 4; n++) {
+            for (int n = 2; n <= 8; n++) {
                 var ring = seats(n, true).layout(window[0], window[1]);
                 assertTrue(ring.bottom() < window[1] - 112);
                 int extent = ring.faceSize() / 2 + 6;

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.control.ComputerAppearance;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.client.model.CreeperModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.OcelotModel;
@@ -88,6 +89,22 @@ public class ComputerModelTest {
                 assertTrue(appearance.name(), bounds.high >= 1.5 && bounds.high <= 2.25);
                 assertTrue(appearance.name(), bounds.frontAboveTable >= 22 / 16.0);
                 assertTrue(appearance.name(), bounds.back <= 2.75);
+            }
+        }
+    }
+
+    @Test
+    public void everyCornerComputerFacesTheCenterWithoutDependingOnTheTableFront() {
+        for (var appearance : ComputerAppearance.values()) {
+            var model = model(appearance);
+            for (var seat : TableSeats.positions(CENTER, Direction.EAST, ColorCards.GAME)) {
+                if (!seat.diagonal()) continue;
+                var pose = new PoseStack();
+                model.place(pose, CENTER, seat, 0, 0);
+                var forward = pose.last().pose().transformDirection(new Vector3f(0, 0, -1)).normalize();
+                var offset = CENTER.subtract(seat.chair());
+                var expected = new Vector3f(offset.getX(), 0, offset.getZ()).normalize();
+                assertEquals(1, expected.dot(forward), 0.0001);
             }
         }
     }

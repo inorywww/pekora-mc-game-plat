@@ -251,7 +251,8 @@ public class TableSoundsTest {
         assertFalse(TabletopTracker.nearby(world, center.add(8, 0, 0), world, pos));
         for (var cue : List.of(DRAW, PLACE, SHIELD, WHIP, TAP, SLAM, DEAL, STACK, CATCH, RECYCLE,
                 RATCHET, LOCK_ZERO, LOCK_TWO, LOCK_FOUR, LOCK_EIGHT, CLOUD, CHARGE, FIZZLE, THUNDER, THUNDER_SHORT,
-                REVERSE, STAMP, BLOOM, SWIRL, TENSION, THUD, CLASP, COMPRESS, REBOUND, VAULT, SNAP)) {
+                REVERSE, STAMP, BLOOM, BLOOM_RED, BLOOM_YELLOW, BLOOM_BLUE, BLOOM_GREEN,
+                SWIRL, TENSION, THUD, CLASP, COMPRESS, REBOUND, VAULT, SNAP)) {
             var sound = CardAudio.spatial(new TableSounds.Tone(cue), key, 1);
             assertEquals(SoundSource.BLOCKS, sound.getSource());
             assertEquals(SoundInstance.Attenuation.LINEAR, sound.getAttenuation());

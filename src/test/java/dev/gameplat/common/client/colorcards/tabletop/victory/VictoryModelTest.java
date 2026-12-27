@@ -33,7 +33,7 @@ public class VictoryModelTest {
         assertEquals(.254, PaperCrown.height(.73), 1e-6);
         for (var front : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(front);
-            for (int chair = 0; chair < 4; chair++) {
+            for (int chair = 0; chair < 8; chair++) {
                 // 烟花淡出后只剩皇冠。四周都有冠尖，即使实椅上没有角色也能确认赢家。
                 var crown = draw(layout, chair, 2, .97f, false, false);
                 var expected = layout.hand(chair).offset(0, .28, .254);
@@ -66,7 +66,7 @@ public class VictoryModelTest {
 
     @Test
     public void allFramesFitAndTheLastFrameLeavesNoVertices() {
-        for (int chair = 0; chair < 4; chair++) {
+        for (int chair = 0; chair < 8; chair++) {
             for (int size : new int[]{1, 124}) {
                 for (int i = 0; i < 100; i++) {
                     var frame = draw(TABLE, chair, size, i / 100f, true, true);

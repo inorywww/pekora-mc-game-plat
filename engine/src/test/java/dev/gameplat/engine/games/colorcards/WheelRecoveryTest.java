@@ -15,12 +15,12 @@ import static org.junit.Assert.*;
 
 public class WheelRecoveryTest {
     @Test
-    public void pausesInAllFourWindowsKeepTheSameCardsRandomStreamsAndEvents() throws Exception {
+    public void pausesInAllFiveWindowsKeepTheSameCardsRandomStreamsAndEvents() throws Exception {
         for (boolean hit : List.of(true, false)) {
             var control = new WheelFixture(0, 8, hit, HAND, 11, 15);
             var interrupted = new WheelFixture(0, 8, hit, HAND, 11, 15);
             assertEquals(control.play(CARD), interrupted.play(CARD));
-            for (int duration : List.of(2000, 1500, 1000, 1000)) {
+            for (int duration : List.of(2000, 1000, 1500, 1000, 1000)) {
                 int elapsed = duration - 313;
                 interrupted.now += elapsed;
                 var game = interrupted.game;
@@ -45,7 +45,7 @@ public class WheelRecoveryTest {
     public void oneSecondDealSaveKeepsOnlyTheOriginalRemainderAndNeverRedraws() throws Exception {
         var f = new WheelFixture(0, 8, true);
         f.play(CARD);
-        f.step(2000);
+        f.spinToStop();
         var dealt = f.game.exportSnapshot();
         var old = withClock(dealt, 700, 1000, 1000);
         var restored = ColorCardsGame.restore(old, () -> f.now);
@@ -68,7 +68,7 @@ public class WheelRecoveryTest {
     public void dealMigrationRejectsUnknownDurationsAndInvalidOldClocks() throws Exception {
         var f = new WheelFixture(0, 0, false);
         f.play(CARD);
-        f.step(2000);
+        f.spinToStop();
         var s = f.game.exportSnapshot();
         for (var bad : List.of(withClock(s, 0, 1250, 1250), withClock(s, 0, 999, 1000),
                 withClock(s, -1, 1000, 1000), withClock(s, 1001, 1000, 1000))) {
@@ -115,7 +115,7 @@ public class WheelRecoveryTest {
         f.play(CARD);
         assertTrue(f.game.updatePresence(B, Presence.OFFLINE));
         assertFalse(f.game.paused());
-        f.step(2000);
+        f.spinToStop();
         assertTrue(f.game.view(B).personal().isEmpty());
         assertEquals(13, f.game.exportSnapshot().seats().get(1).hand().size());
         f.step(1500);
@@ -160,7 +160,7 @@ public class WheelRecoveryTest {
     public void saveAtDeadlineAppliesOnlyThePendingBatchOnce() throws Exception {
         var f = new WheelFixture(0, 8, true);
         f.play(CARD);
-        for (int duration : List.of(2000, 1500, 1000, 1000)) {
+        for (int duration : List.of(2000, 1000, 1500, 1000, 1000)) {
             f.now += duration;
             f.load(f.game.exportSnapshot());
             assertTrue(f.game.tick());

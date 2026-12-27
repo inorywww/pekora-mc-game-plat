@@ -23,13 +23,13 @@ public class StrikeModelTest {
         double previous = 0;
         for (int power = 2; power <= 8; power++) {
             var out = draw(hit(power, .22f, power == 8), 0, new Quaternionf(), true);
-            assertEquals(12 * 4, out.core.size());
-            assertEquals(power < 5 ? 0 : power < 8 ? 2 : 4, out.forks / 4);
+            assertEquals(48 * 4, out.core.size());
+            assertEquals(power < 5 ? 0 : power < 8 ? 2 : 3, out.forks / 4);
             assertEquals(Math.max(0, power - 5), out.twigStarts / 4);
-            assertTrue(out.blue && out.violet);
+            assertTrue(out.softEdge && !out.violet);
             var core = out.core;
             double width = core.get(0).distanceTo(core.get(3));
-            assertTrue(width > previous);
+            assertTrue(width > previous && width < .018);
             previous = width;
             for (int i = 4; i < core.size(); i += 4) {
                 // 两条边逐段相接，不用方形补片掩盖拐角。
@@ -40,22 +40,19 @@ public class StrikeModelTest {
     }
 
     @Test
-    public void wheelEightSuppressesOnlyTheDelayedRimAndShieldStopsAboveTheHand() {
+    public void wheelEightSoftensTheReflectionAndShieldStopsAboveTheHand() {
         var camera = new Quaternionf().rotateY(.52f).rotateX(.47f);
-        var first = draw(hit(8, .15f, true), 0, camera, true);
-        assertEquals(0, first.secondRim);
-        var full = draw(hit(8, .35f, true), 0, camera, true);
-        var afterWheel = draw(hit(8, .35f, false), 0, camera, true);
-        assertEquals(24 * 4, full.secondRim);
-        assertEquals(0, afterWheel.secondRim);
+        var full = draw(hit(8, .22f, true), 0, camera, true);
+        var afterWheel = draw(hit(8, .22f, false), 0, camera, true);
         assertEquals(full.core, afterWheel.core);
         assertEquals(full.forks, afterWheel.forks);
-        assertTrue(afterWheel.corners);
-        assertEquals(24 * 3 * 4, full.vertices - afterWheel.vertices);
+        assertTrue(full.reflected > afterWheel.reflected && afterWheel.reflected > 0);
+        assertEquals(0, full.firstRim + full.secondRim + afterWheel.firstRim + afterWheel.secondRim);
+        assertFalse(full.corners || afterWheel.corners);
 
         var shield = new LightningStrike(0, SHIELD_BLOCKED, 8, 0, .35f, false);
         var blocked = draw(shield, 0, camera, true);
-        assertEquals(0, blocked.secondRim);
+        assertEquals(0, blocked.forks + blocked.secondRim);
         assertFalse(blocked.corners);
         assertTrue(blocked.bottom > TABLE.hand(0).base().y + .35);
     }
@@ -79,22 +76,13 @@ public class StrikeModelTest {
     }
 
     @Test
-    public void sparksTowardPowerBadgeSkimTheTableWhileOthersStillRise() {
-        var hit = hit(8, .36f, true);
-        var target = LightningModel.strikeTarget(TABLE, hit);
-        var frame = StormFrame.sample(TABLE, null, null, hit, false, 500);
-        var towardBadge = StormFrame.ray(frame.angle() - Math.PI / 2);
-        var sparks = draw(hit, 0, new Quaternionf(), true).sparks;
-        assertEquals(16 * 4, sparks.size());
-        boolean low = false, high = false;
-        for (int i = 0; i < sparks.size(); i += 4) {
-            var offset = sparks.get(i).lerp(sparks.get(i + 2), .5).subtract(target);
-            if (offset.dot(towardBadge) > .70 * offset.horizontalDistance()) {
-                assertTrue(offset.y <= .121);
-                low = true;
-            } else if (offset.y > .25) high = true;
-        }
-        assertTrue(low && high);
+    public void onlyLightLingersOnTheClothAfterTheLastPulse() {
+        var camera = new Quaternionf();
+        var main = draw(hit(8, .21f, true), 0, camera, true);
+        var tail = draw(hit(8, .87f, true), 0, camera, true);
+        assertTrue(main.sparks.isEmpty() && tail.sparks.isEmpty());
+        assertTrue(tail.reflected > 0 && tail.reflected < main.reflected);
+        assertTrue(tail.core.isEmpty());
     }
 
     @Test
@@ -109,13 +97,56 @@ public class StrikeModelTest {
         assertEquals(0, draw(hit(8, 1, true), 0, camera, true).vertices);
     }
 
+    @Test
+    public void leaderExtendsBeforeImpactThenOnlyTheChannelBrightensAgain() {
+        var camera = new Quaternionf();
+        var start = draw(hit(8, .035f, true), 0, camera, true);
+        var extending = draw(hit(8, .084f, true), 0, camera, true);
+        assertTrue(start.leader > 0 && extending.leader > start.leader && extending.tipY < start.tipY);
+        assertEquals(0, extending.core.size() + extending.firstRim + extending.secondRim + extending.forks);
+        assertFalse(extending.corners);
+        for (double t : new double[]{.22, .45, .63}) {
+            var bright = draw(hit(8, (float) t, false), 0, camera, true);
+            assertEquals(48 * 4, bright.core.size());
+            assertEquals(0, bright.firstRim);
+            assertTrue(bright.reflected > 0);
+            assertEquals(0, bright.secondRim);
+        }
+        var after = draw(hit(8, .84f, true), 0, camera, true);
+        assertTrue(after.core.isEmpty() && after.reflected > 0);
+    }
+
+    @Test
+    public void numberOfPulsesDependsOnPowerButNotOnSamplingOrder() {
+        for (int power = 2; power <= 8; power++) {
+            int peaks = 0;
+            boolean bright = false;
+            double previous = 0;
+            for (int index = 0; index <= 400; index++) {
+                double t = index / 400.0;
+                var pulse = StrikePulse.sample(power, t);
+                assertEquals(pulse, StrikePulse.sample(power, t));
+                assertTrue(pulse.reach() >= previous && pulse.reach() <= 1);
+                assertTrue(pulse.light() >= 0 && pulse.light() <= 1);
+                assertTrue(pulse.impact() >= 0 && pulse.impact() <= 1);
+                if (pulse.reach() < 1) assertEquals(0, pulse.light() + pulse.impact(), 0);
+                if (pulse.light() > .45 && !bright) peaks++;
+                bright = pulse.light() > .45;
+                previous = pulse.reach();
+            }
+            assertEquals(power < 5 ? 1 : power < 8 ? 2 : 3, peaks);
+            assertEquals(0, StrikePulse.sample(power, 1).light(), 0);
+            assertEquals(1, StrikePulse.sample(power, 1).impact(), 0);
+        }
+    }
+
     private LightningStrike hit(int power, float progress, boolean showpiece) {
         return new LightningStrike(0, HAND_STRIKE, power, power, progress, showpiece);
     }
 
     private Probe draw(LightningStrike strike, double lift, Quaternionf camera, boolean decorate) {
         var out = new Probe();
-        var mesh = new StormMesh(new PoseStack().last(), out, camera, 0, 0);
+        var mesh = new StormMesh(new PoseStack().last(), out, camera, 0);
         var frame = StormFrame.sample(TABLE, null, null, strike, false, 500);
         StrikeModel.draw(mesh, frame, strike, LightningModel.strikeTarget(TABLE, strike).add(0, lift, 0),
                 decorate, () -> mesh);
@@ -127,8 +158,9 @@ public class StrikeModelTest {
         final List<Vec3> core = new ArrayList<>();
         final List<Vec3> sparks = new ArrayList<>();
         Vec3 current;
-        int vertices, forks, twigStarts, secondRim;
-        boolean corners, blue, violet;
+        int vertices, forks, twigStarts, secondRim, leader, firstRim, reflected;
+        double tipY = 100;
+        boolean corners, softEdge, violet;
         double bottom = 10;
 
         @Override public VertexConsumer vertex(double x, double y, double z) {
@@ -140,14 +172,20 @@ public class StrikeModelTest {
 
         @Override public VertexConsumer color(int r, int g, int b, int a) {
             int rgb = (r << 16) | (g << 8) | b;
-            if (rgb == 0xFFFFDC) core.add(current);
+            if (rgb == 0xFCFDFF) core.add(current);
+            if (rgb == 0xC8DCF4) {
+                leader++;
+                tipY = Math.min(current.y, tipY);
+            }
+            if (rgb == 0xDAFAFF) firstRim++;
+            if (rgb == 0xFAFCFF) reflected = Math.max(reflected, a);
             if (rgb == 0xFFFEF4) sparks.add(current);
-            if (rgb == 0xDBF6FF) forks++;
-            if (rgb == 0xCACDFF) twigStarts++;
+            if (rgb == 0xF3F7FF) forks++;
+            if (rgb == 0xD9E7FA) twigStarts++;
             if (rgb == 0xCCCAFF) secondRim++;
             corners |= rgb == 0xAD4139;
-            blue |= rgb == 0x8BC9FF && a > 0;
-            violet |= rgb == 0x6550F9 && a > 0;
+            softEdge |= rgb == 0xD3DFFF && a > 0;
+            violet |= rgb == 0x3B66FC && a > 0;
             return this;
         }
 

@@ -67,6 +67,27 @@ public class RandomMatchAcceptanceTest {
         simulate(StandardDeck.WHEEL, "W-18");
     }
 
+    @Test
+    public void wheelGamesWithFiveToEightPlayersKeepAllCardsAcrossReshuffles() {
+        for (int count = 5; count <= 8; count++) {
+            long base = 100_000L * count;
+            var stats = new GroupStats(count, base, base + 255);
+            int recycles = 0;
+            for (int i = 0; i < 256; i++) {
+                var outcome = runMatch(spec(i, count, base + i), true, StandardDeck.WHEEL);
+                stats.record(outcome);
+                var m = outcome.metrics();
+                int drawn = m.voluntary() + m.forced() + m.timeoutDraws()
+                        + m.ordinary() + m.lightning() + m.wheelDraws();
+                if (drawn > StandardDeck.SIZE - RoundOpening.HAND_SIZE * count - 1) recycles++;
+            }
+            System.out.println("[8 seats] " + stats.summary() + ", recycledGames=" + recycles);
+            assertEquals(256, stats.completed);
+            assertTrue(stats.totals.hasAllWheelAmounts());
+            assertTrue("Expected a reshuffle at " + count + " players", recycles > 0);
+        }
+    }
+
     private static void simulate(StandardDeck deck, String label) {
         long startNanos = System.nanoTime();
         var s2 = new GroupStats(2, TWO_SEED_BASE, TWO_SEED_BASE + TWO_PLAYER_COUNT - 1);
@@ -410,6 +431,10 @@ public class RandomMatchAcceptanceTest {
             case 2 -> TWO_CHAIRS;
             case 3 -> THREE_CHAIRS;
             case 4 -> FOUR_CHAIRS;
+            case 5 -> new int[][]{{0, 4, 1, 3, 7}, {4, 5, 2, 6, 7}};
+            case 6 -> new int[][]{{0, 4, 1, 5, 2, 3}, {4, 5, 2, 6, 3, 7}};
+            case 7 -> new int[][]{{0, 4, 1, 5, 2, 6, 7}, {4, 1, 5, 2, 6, 3, 7}};
+            case 8 -> new int[][]{{0, 4, 1, 5, 2, 6, 3, 7}};
             default -> throw new IllegalArgumentException("Unsupported player count: " + playerCount);
         };
         int[] chairs = chairSets[Math.floorMod(matchIndex, chairSets.length)];

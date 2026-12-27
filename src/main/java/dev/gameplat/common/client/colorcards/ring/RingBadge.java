@@ -76,10 +76,16 @@ record RingBadge(int count, int power, boolean fresh) {
         if (single()) g.renderOutline(x, y, size, size, gold);
         if (power > 0) {
             String digit = Integer.toString(power);
-            int left = x - 6;
-            g.fill(left, y - 13, left + 12 + font.width(digit), y - 2, 0xF734264D);
-            EffectIcons.drawLightning(g, left + 2, y - 12);
-            g.drawString(font, digit, left + 11, y - 11, 0xFFFFEB80, false);
+            int left = slot.x() - (13 + font.width(digit)) / 2;
+            int top = y - 13;
+            if (!UiIcon.STORM.draw(g, left, top, 12)) EffectIcons.drawLightning(g, left + 2, top + 1);
+            // 不给头像再叠一块底板，金色描边数字在晴空和夜色下都可读。
+            int tx = left + 13, ty = top + 2;
+            g.drawString(font, digit, tx - 1, ty, 0xFF452F17, false);
+            g.drawString(font, digit, tx + 1, ty, 0xFF452F17, false);
+            g.drawString(font, digit, tx, ty - 1, 0xFF452F17, false);
+            g.drawString(font, digit, tx, ty + 1, 0xFF452F17, false);
+            g.drawString(font, digit, tx, ty, 0xFFFFD856, false);
         }
         int jump = fresh ? Math.round(3 * LastCardFold.announce(age).lift()) : 0;
         g.pose().pushPose();

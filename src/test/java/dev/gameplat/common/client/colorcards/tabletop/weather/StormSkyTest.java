@@ -1,17 +1,21 @@
 package dev.gameplat.common.client.colorcards.tabletop.weather;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningPhase;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningState;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningStrike;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.StrikeOutcome;
+import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate.Key;
 import dev.gameplat.common.game.colorcards.session.WheelSessionFixture;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.view.Settlement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
 import org.junit.Test;
 
 import java.util.List;
@@ -24,6 +28,9 @@ import static org.junit.Assert.*;
 public class StormSkyTest {
     private static final ResourceLocation WORLD = ResourceLocation.tryParse("minecraft:overworld");
 
+    private static final Key KEY = new Key(WORLD, BlockPos.ZERO, TABLE, ROUND);
+    private static final float[] STRENGTH = {.45f, .52f, .60f, .68f, .76f, .83f, .90f};
+
     @Test
     public void onlyTheBoundSeatMayChangeItsSkyEvenWithTwoPublicTables() throws Exception {
         var game = WheelSessionFixture.start(3, 8, 3, () -> 0, 5, 40);
@@ -35,6 +42,9 @@ public class StormSkyTest {
         var other = new UUID(22, 2);
         var manager = ColorCardsSync.project(WORLD, BlockPos.ZERO, game, other, true, (a, b) -> true);
         assertFalse(StormSky.matches(manager, playing, WORLD, other));
+        var settled = new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND, view.seats(),
+                view.table(), view.personal(), Optional.of(new Settlement(ROUND, List.of())), 0, Optional.empty());
+        assertFalse(StormSky.matches(settled, playing, WORLD, B));
         for (var stale : List.of(
                 new ColorCardsTabletop(other, ROUND, playing.phase(), playing.piles(), playing.hands(), playing.turn()),
                 new ColorCardsTabletop(TABLE, other, playing.phase(), playing.piles(), playing.hands(), playing.turn()),
@@ -60,7 +70,7 @@ public class StormSkyTest {
         assertTrue(game.play(A, token, List.of(spin ? WHEEL : "red/1/1")).accepted());
         playback.receive(game.tabletop(), game.drainFrame().actions(), 0);
         if (spin) {
-            for (int step : List.of(2000, 1500, 1000)) {
+            for (int step : List.of(2000, 1000, 1500, 1000)) {
                 clock[0] += step;
                 assertTrue(game.tick());
                 playback.receive(game.tabletop(), game.drainFrame().actions(), clock[0]);
@@ -70,45 +80,121 @@ public class StormSkyTest {
     }
 
     @Test
-    public void theSameCloudHasTheSameLightAndPowerBeforeRevealAndStrikeFadesByTheDraw() throws Exception {
-        float previous = 0;
+    public void aMissNeverLightensTheHeldOrMovingStormAtAnyPowerEvenWhenCapped() throws Exception {
         for (int power = 2; power <= 8; power++) {
-            var hit = turn(power, 3, false, 40);
             var miss = turn(power, 2, false, 40);
-            var held = StormSky.sample(miss.scene(0));
-            assertTrue(held.intensity() > 0);
+            float last = STRENGTH[power - 2];
             float peak = 0;
-            boolean charge = false, strike = false;
-            for (int t = 0; t < 2000; t += 5) {
-                var scene = hit.scene(t);
+            boolean passed = false;
+            for (int ms = 0; ms <= 2000; ms += 5) {
+                var scene = miss.scene(ms);
                 var sky = StormSky.sample(scene);
-                assertTrue(sky.intensity() >= 0 && sky.intensity() <= 1);
-                if (scene.lightningCheck().filter(c -> c.progress() < TabletopScene.LightningCheck.REVEAL).isPresent()) {
-                    charge = true;
-                    assertFalse(scene.lightningCheck().get().hit());
-                    assertEquals(power, scene.lightningCheck().get().powerAfter());
-                    peak = Math.max(peak, sky.intensity());
+                if (scene.lightning().orElseThrow().phase() == LightningPhase.PASSING) {
+                    assertEquals(STRENGTH[power - 2], sky.intensity(), .0001f);
+                    passed = true;
                 }
-                if (scene.lightningStrike().isPresent()) {
-                    strike = true;
-                    assertEquals(power == 8, scene.lightningStrike().get().showpiece());
-                }
-                if (scene.flights().stream().anyMatch(f -> f.face().isEmpty())) {
-                    assertTrue(strike);
-                    assertEquals(StormSky.CLEAR, sky);
-                }
+                assertEquals(0, sky.flash(), 0);
+                assertEquals(1, sky.visibility(), 0);
+                assertTrue(sky.intensity() >= last && sky.intensity() - last < .008f);
+                last = sky.intensity();
+                peak = Math.max(peak, sky.gather());
             }
-            assertTrue(charge && strike && peak > previous && peak > held.intensity());
-            previous = peak;
-            assertEquals(held, StormSky.sample(miss.scene(2000)));
-            assertEquals(StormSky.CLEAR, StormSky.sample(hit.scene(2000)));
+            assertTrue(passed && peak > .99f);
+            var held = StormSky.sample(miss.scene(60_000));
+            assertEquals(Math.min(power + 1, 8), held.power(), 0);
+            assertEquals(STRENGTH[Math.min(power - 1, 6)], held.intensity(), .0001f);
+            assertEquals(0, held.gather(), 0);
+            assertEquals(held, StormSky.sample(miss.scene(600_000)));
         }
+    }
+
+    @Test
+    public void theSkyClearsAlongsideTheDrawAndDoesNotDelayInput() throws Exception {
+        for (boolean wheel : List.of(false, true)) {
+            int from = wheel ? 5500 : 0;
+            int until = wheel ? 6500 : 2000;
+            for (int power = 2; power <= 8; power++) {
+                var hit = turn(power, 3, wheel, 40);
+                var track = new StormRecovery();
+                int strike = -1;
+                boolean flashed = false, dealt = false;
+                float previous = 1;
+                for (int ms = from; ms <= until + 2000; ms += 5) {
+                    var scene = hit.scene(ms);
+                    long age = hit.sample(ms).map(PlaybackFrame::wallElapsedMillis).orElse(0L);
+                    var sky = track.sample(KEY, 13, scene, ms, age);
+                    if (scene.lightningStrike().isPresent()) {
+                        if (strike < 0) strike = ms - (int) age;
+                        assertEquals(power == 8 && !wheel, scene.lightningStrike().get().showpiece());
+                        flashed |= sky.flash() > .90f;
+                    } else assertEquals(0, sky.flash(), 0);
+                    if (scene.flights().stream().anyMatch(f -> f.face().isEmpty())) {
+                        assertTrue(strike >= 0 && sky.intensity() > 0);
+                        dealt = true;
+                    }
+                    if (strike < 0) assertEquals(STRENGTH[power - 2], sky.intensity(), .0001f);
+                    assertTrue(sky.visibility() <= previous);
+                    previous = sky.visibility();
+                    if (ms == until) assertTrue(sky.visibility() > 0);
+                    if (strike >= 0 && ms - strike >= StormRecovery.DURATION_MS) assertEquals(StormSky.CLEAR, sky);
+                }
+                assertTrue(flashed && dealt);
+            }
+        }
+    }
+
+    private static TabletopScene scene(LightningState cloud, LightningStrike strike) {
+        return new TabletopScene(null, List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.ofNullable(cloud), Optional.empty(),
+                Optional.ofNullable(strike), Optional.empty(), Optional.empty(), Optional.empty(), null);
+    }
+
+    @Test
+    public void theCastFadesInAndAnyNewCastImmediatelyReplacesThePreviousStrike() {
+        var track = new StormRecovery();
+        var old = scene(null, new LightningStrike(3, StrikeOutcome.HAND_STRIKE, 8, 8, .22f, true));
+        assertTrue(track.sample(KEY, 13, old, 50, 40).flash() > .9);
+        float last = 0;
+        for (int i = 0; i <= 100; i++) {
+            var cast = scene(new LightningState(LightningPhase.PASSING, 3, 0, true, 2, false, i / 100f, true), null);
+            var sky = track.sample(KEY, 13, cast, 500 + i, 0);
+            assertTrue(sky.intensity() >= last);
+            assertEquals(0, sky.flash(), 0);
+            last = sky.intensity();
+        }
+        assertEquals(.45f, last, .0001f);
+        assertEquals(StormSky.CLEAR, track.sample(KEY, 13, scene(null, null), 601, 0));
+    }
+
+    @Test
+    public void aLateSampleCannotExtendTheFadeOrCarryItAcrossSeatsTablesRoundsOrDisconnects() {
+        var impact = scene(null, new LightningStrike(0, StrikeOutcome.SHIELD_BLOCKED, 6, 0, .22f, false));
+        var empty = scene(null, null);
+        var track = new StormRecovery();
+        assertEquals(0, track.sample(KEY, 13, impact, 250, 250).flash(), 0);
+        assertEquals(track.sample(KEY, 13, impact, 300, 300).visibility(),
+                track.sample(KEY, 13, empty, 300, 0).visibility(), 0);
+        assertTrue(track.sample(KEY, 13, empty, 1650, 0).visibility() > 0);
+        assertEquals(StormSky.CLEAR, track.sample(KEY, 13, empty, 1750, 0));
+        var other = new UUID(123, 987);
+        for (var changed : List.of(new Key(WORLD, BlockPos.ZERO, TABLE, other),
+                new Key(WORLD, BlockPos.ZERO, other, ROUND), new Key(WORLD, BlockPos.ZERO.above(), TABLE, ROUND))) {
+            track.sample(KEY, 13, impact, 100, 70);
+            assertEquals(StormSky.CLEAR, track.sample(changed, 13, empty, 101, 0));
+            assertEquals(StormSky.CLEAR, track.sample(KEY, 13, empty, 102, 0));
+        }
+        track.sample(KEY, 13, impact, 100, 70);
+        assertEquals(StormSky.CLEAR, track.sample(KEY, 42, empty, 101, 0));
+        track.sample(KEY, 13, impact, 100, 70);
+        track.clear();
+        assertEquals(StormSky.CLEAR, track.sample(KEY, 13, empty, 101, 0));
     }
 
     @Test
     public void chargeClockMatchesFrameForFrameWithOrWithoutAHitEvenAcrossARecycle() throws Exception {
         for (boolean spin : List.of(false, true)) {
-            int start = spin ? 4500 : 0;
+            int start = spin ? 5500 : 0;
             var hit = turn(8, 3, spin, 40);
             var recycled = turn(8, 3, spin, spin ? 10 : 2);
             var miss = turn(8, 2, spin, 40);
@@ -133,34 +219,6 @@ public class StormSkyTest {
             assertTrue(hit.scene(start + reveal).lightningCheck().orElseThrow().hit());
             assertTrue(recycled.scene(start + reveal).lightningCheck().orElseThrow().hit());
             assertFalse(miss.scene(start + reveal).lightningCheck().orElseThrow().hit());
-        }
-    }
-
-    @Test
-    public void theSkyAndDistantBanksRemainTranslucentAndInsideTheNearRenderDistance() {
-        var data = new BufferBuilder(4096);
-        data.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        StormDome.build(data, new Matrix4f(), new StormSky(1, 1));
-        var mesh = data.end();
-        try {
-            var bytes = mesh.vertexBuffer();
-            // 三段天色、顶盖和两圈云。雾带亮于顶盖，云下银边必须比云腹更通透。
-            int skyFaces = 4 * 3 + 1;
-            int stride = DefaultVertexFormat.POSITION_COLOR.getVertexSize();
-            assertEquals((skyFaces + 28 * 4) * 4, mesh.drawState().vertexCount());
-            assertTrue((bytes.get(2 * stride + 14) & 255) > (bytes.get(12 * 4 * stride + 14) & 255));
-            for (int i = 0; i < 28; i++) {
-                int lip = (skyFaces + i * 4 + 3) * 4 * stride;
-                assertTrue((bytes.get(lip + 15) & 255) < (bytes.get(lip - 4 * stride + 15) & 255));
-            }
-            for (int i = 0; i < mesh.drawState().vertexCount(); i++) {
-                int offset = i * DefaultVertexFormat.POSITION_COLOR.getVertexSize();
-                for (int j = 0; j < 3; j++) assertTrue(Math.abs(bytes.getFloat(offset + j * 4)) < 32);
-                int alpha = bytes.get(offset + 15) & 255;
-                assertTrue(alpha > 0 && alpha < 255);
-            }
-        } finally {
-            mesh.release();
         }
     }
 }

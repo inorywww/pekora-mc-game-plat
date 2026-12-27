@@ -103,6 +103,35 @@ public class OrchardTableModelTest {
     }
 
     @Test
+    public void diagonalChairUsesTheSameMaterialsAndDoesNotExtendIntoAdjacentBlocks() throws IOException {
+        var straight = checkedModel("game_chair");
+        var diagonal = json("models/block/game_chair_diagonal");
+        assertEquals(straight.get("textures"), diagonal.get("textures"));
+        var original = straight.getAsJsonArray("elements");
+        var rotated = diagonal.getAsJsonArray("elements");
+        assertEquals(original.size(), rotated.size());
+        for (int i = 0; i < original.size(); i++) {
+            var before = original.get(i).getAsJsonObject();
+            var after = rotated.get(i).getAsJsonObject();
+            assertEquals(before.get("faces"), after.get("faces"));
+            var rotation = after.getAsJsonObject("rotation");
+            assertEquals("y", rotation.get("axis").getAsString());
+            assertEquals(-45, rotation.get("angle").getAsInt());
+            assertEquals(JsonParser.parseString("[8,8,8]"), rotation.get("origin"));
+            for (String end : List.of("from", "to")) {
+                var source = before.getAsJsonArray(end);
+                var point = after.getAsJsonArray(end);
+                assertEquals(source.get(1), point.get(1));
+                for (int axis : new int[]{0, 2}) {
+                    double distance = point.get(axis).getAsDouble() - 8;
+                    assertEquals(0.8 * (source.get(axis).getAsDouble() - 8), distance, 0.0001);
+                    assertTrue(Math.abs(distance) * Math.sqrt(2) <= 8);
+                }
+            }
+        }
+    }
+
+    @Test
     public void itemKeepsTableDisplayTransforms() throws IOException {
         var display = json("models/block/" + TABLE).getAsJsonObject("display");
         assertEquals(JsonParser.parseString("""
@@ -123,7 +152,14 @@ public class OrchardTableModelTest {
         var variants = json("blockstates/" + name).getAsJsonObject("variants");
         int rotation = 0;
         for (String side : List.of("north", "east", "south", "west")) {
-            var variant = variants.getAsJsonObject("facing=" + side);
+            String facing = "facing=" + side;
+            if (name.equals("game_chair")) {
+                var diagonal = variants.getAsJsonObject(facing + ",diagonal=true");
+                assertEquals(id + "_diagonal", diagonal.get("model").getAsString());
+                assertEquals(rotation, diagonal.has("y") ? diagonal.get("y").getAsInt() : 0);
+                facing += ",diagonal=false";
+            }
+            var variant = variants.getAsJsonObject(facing);
             assertEquals(id, variant.get("model").getAsString());
             assertEquals(rotation, variant.has("y") ? variant.get("y").getAsInt() : 0);
             rotation += 90;

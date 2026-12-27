@@ -24,6 +24,13 @@ final class TableSounds {
         Tone(CardCue sample) {
             this(sample, 1, 1);
         }
+
+        // 一段内含多个动作的拟音随动画压缩，不按下一回合开始时间猜测剩余长度。
+        Tone follow(PlaybackFrame frame, long now) {
+            long span = frame.endsAtMillis() - now + frame.wallElapsedMillis();
+            if (span <= 0 || span >= frame.durationMillis()) return this;
+            return new Tone(sample, gain, Math.min(2f, pitch * frame.durationMillis() / span));
+        }
     }
 
     // 起音过期后不追补，避免后续操作中突然响起上一段的声音。
@@ -129,7 +136,7 @@ final class TableSounds {
         // 只响应公开效果。首翻反转没有 Reversed，防御跳过只发 PenaltySent。
         if (event instanceof CardEffect.Reversed reverse && !reverse.defense()
                 && !after.turn().map(PublicTurn::preparing).orElse(false)) return Optional.of(new Tone(CardCue.REVERSE, 1, .72f));
-        if (event instanceof CardEffect.ColorChosen) return Optional.of(new Tone(CardCue.BLOOM));
+        if (event instanceof CardEffect.ColorChosen chosen) return Optional.of(new Tone(CardCue.bloom(chosen.color())));
         if (block(event)) return Optional.of(new Tone(CardCue.SHIELD));
         if (event instanceof LightningEffect.Passed) return Optional.of(new Tone(CardCue.CLOUD));
         if (event instanceof LightningEffect.Accepted hit) {

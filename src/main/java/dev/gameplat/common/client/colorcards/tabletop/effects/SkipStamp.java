@@ -35,7 +35,10 @@ final class SkipStamp {
                      int light, int overlay, Quaternionf camera) {
         float t = clamp01(skip.progress());
         if (skip.bypass() || t <= 0 || t >= 1) return;
-        var at = layout.hand(skip.targetChair()).offset(0, .34, .014);
+        var hand = layout.hand(skip.targetChair());
+        // 摸牌堆所在的角位留给木章的空隙只有约 0.22 格，缩小章体，保持禁止标记大小。
+        boolean byStock = hand.diagonal() && hand.base().distanceToSqr(layout.stock().anchor().base()) < 1;
+        var at = hand.offset(0, byStock ? .23 : .34, .014);
         float hit = clamp01((t - STAMP) / (1 - STAMP));
         float squash = clamp01(1 - Math.abs(t - STAMP) / .115f);
         // 手柄在回弹的同时收小，留出章面下缘，目标席也能看到完整印纹。
@@ -46,8 +49,8 @@ final class SkipStamp {
             try {
                 pose.translate(at.x, at.y + lift(t), at.z);
                 pose.mulPose(Axis.YP.rotation(.48f * (t - STAMP)));
-                float width = scale * (1 + .19f * squash);
-                pose.scale(width, scale * (1 - .39f * squash), width);
+                float width = scale * (1 + .19f * squash) * (byStock ? .5f : 1);
+                pose.scale(width, scale * (1 - .39f * squash) * (byStock ? .72f : 1), width);
                 for (var band : HANDLE) band.draw(pose.last(), out, light, overlay);
             } finally {
                 pose.popPose();
@@ -84,16 +87,15 @@ final class SkipStamp {
         boolean incoming = t < STAMP;
         int start = incoming ? skip.sourceChair() : skip.targetChair();
         int end = incoming ? skip.targetChair() : skip.nextChair();
-        int sign = skip.clockwise() ? 1 : -1;
-        int steps = Math.floorMod(sign * (end - start), 4);
         double u = clamp01((t - STAMP) / .48f);
         double progress = incoming ? t / STAMP : u * (2 - u);
-        var outward = layout.hand(start).outward();
-        double angle = Math.atan2(outward.getStepZ(), outward.getStepX()) + sign * progress * steps * Math.PI / 2;
+        var from = layout.hand(start);
+        double angle = from.angle() + progress * TabletopLayout.sweep(start, end, skip.clockwise());
+        double radius = from.radius() + progress * (layout.hand(end).radius() - from.radius()) - .1475;
         // 落章时先横越印纹上方，再向新行动席下降，避免光点从印记正中穿过。
         double lift = incoming ? Math.sin(Math.PI * .5 * progress)
                 : 1 - smoothstep(clamp01((t - .48f) / .4f));
-        return ringPoint(layout.discard().anchor().base(), .79, angle).add(0, .19 + .54 * lift, 0);
+        return ringPoint(layout.discard().anchor().base(), radius, angle).add(0, .19 + .54 * lift, 0);
     }
 
     /** 木纹沿车制曲面错开，黄铜倒角的明暗窄带和红色印泥垫随木柄一起运动。 */

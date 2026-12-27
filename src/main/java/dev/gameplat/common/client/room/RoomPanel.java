@@ -31,7 +31,8 @@ public final class RoomPanel {
     }
 
     static Component count(RoomView room) {
-        return Component.translatable("gui.pekora_game_plat.room.count", room.members().size(), room.capacity());
+        return Component.translatable("gui.pekora_game_plat.room.count", room.members().size(),
+                isPoker(room) ? room.capacity() : Integer.bitCount(room.chairMask()));
     }
 
     public static boolean isPoker(RoomView room) {
@@ -87,32 +88,33 @@ public final class RoomPanel {
         boolean host = false;
         for (int i = 0; i < box.rows(); i++) {
             var occupant = seats.occupant(i);
+            int left = box.rowLeft(i);
             int row = box.rowTop(i);
-            g.fill(x + PADDING, row, right - PADDING, row + 1, LINE);
+            g.fill(left + PADDING, row, box.rowRight(i) - PADDING, row + 1, LINE);
             int middle = row + box.rowHeight() / 2;
             if (occupant == null) {
                 String key = seats.emptySeatKey(i);
-                g.fill(x + PADDING, middle - 6, x + PADDING + 12, middle + 6, 0x1F794628);
-                g.drawString(mc.font, key.equals("empty") ? "+" : "-", x + PADDING + 3, middle - 4, UiText.MUTED, false);
-                g.drawString(mc.font, label(key), x + PADDING + 17, middle - 4, UiText.MUTED, false);
+                g.fill(left + PADDING, middle - 6, left + PADDING + 12, middle + 6, 0x1F794628);
+                g.drawString(mc.font, key.equals("empty") ? "+" : "-", left + PADDING + 3, middle - 4, UiText.MUTED, false);
+                g.drawString(mc.font, label(key), left + PADDING + 17, middle - 4, UiText.MUTED, false);
             } else {
                 boolean self = !occupant.maid() && occupant.playerId().equals(mc.player.getUUID());
                 host |= self && occupant.host();
-                drawMember(mc, g, box, middle, room.center(), occupant, self);
+                drawMember(mc, g, box, i, middle, room.center(), occupant, self);
             }
         }
-        g.fill(x + PADDING, box.rowTop(box.rows()), right - PADDING, box.rowTop(box.rows()) + 1, LINE);
+        g.fill(x + PADDING, box.rowsBottom(), right - PADDING, box.rowsBottom() + 1, LINE);
         drawAction(mc.font, g, box, room, host, mouseX, mouseY);
     }
 
-    private static void drawMember(Minecraft mc, GuiGraphics g, RoomPanelLayout box, int middle,
+    private static void drawMember(Minecraft mc, GuiGraphics g, RoomPanelLayout box, int index, int middle,
                                    BlockPos center, RoomView.Member member, boolean self) {
-        int left = box.left() + PADDING;
+        int left = box.rowLeft(index) + PADDING;
         int size = box.rowHeight() >= 28 ? 16 : 12;
         if (member.maid()) MaidPortrait.draw(g, mc.font, center, member.playerId(), left, middle - size / 2, size);
         else PlayerPortrait.draw(g, member.playerId(), left, middle - size / 2, size);
         var status = label(member.host() ? "host" : member.ready() ? "ready" : "waiting");
-        int edge = box.right() - PADDING;
+        int edge = box.rowRight(index) - PADDING;
         int nameX = left + size + 5;
         String name = self ? label("self").getString() : member.name();
         UiIcon symbol = statusIcon(member);

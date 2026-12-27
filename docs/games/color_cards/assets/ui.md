@@ -8,11 +8,11 @@
 
 | 场景 | 视觉要求 |
 | --- | --- |
-| 房间 | 右侧半透明奶油白亚麻布底板，浅木边框、少量红缝线。皇冠、绿勾和灰点分别表示房主、已准备和未准备。保留头像、名称、人数和空位信息 |
+| 房间 | 右侧半透明奶油白亚麻布底板，浅木边框、少量红缝线。皇冠、绿勾和灰点分别表示房主、已准备和未准备。四色牌按实际入座人数显示头像和名称，人数分母取已摆的配套椅数。斗地主保留三行和空位 |
 | 手牌与说明 | 半透明深棕底板、浅木细边，宽度随内容变化，等待时随手牌缩至约 80%。悬停说明用米白正文和蜂蜜黄标题 |
 | 圆环与计时 | 透明背景，半透明深棕轨道、奶油白箭头、木质头像框和浅底深字余牌数。青白行动外框、金色报单内框与数字可共存。金色闪电与威力数字、灰色离线头像、中央暂停符号及归位人数沿用原有条件。本人计时条用蜂蜜黄，最后 5 秒转橙红，不常闪、不显示秒数 |
 | 操作按钮 | 像素切角与轻微立体感。出牌、准备、开局与普通确认用蜂蜜黄，摸牌、重选、取消和返回用深棕，清空与让座用苹果红。默认有边框，悬停提亮，按下微沉，禁用降低饱和度与亮度并用灰棕色 |
-| 特殊决策 | 反弹、转移、叠加、抵消分别配反转、跳过、加牌和盾牌图标。接受保留惩罚数。四色四叶草选色盘中心留空，左上红菱、右上黄三角、左下蓝圆、右下绿方，保留原扇区与分隔线 |
+| 特殊决策 | 反弹、转移、叠加、抵消分别配反转、跳过、加牌和盾牌图标。接受保留惩罚数。四色四叶草选色盘中心留空，左上红菱、右上黄三角、左下蓝圆、右下绿方，保留原扇区与分隔线。CloverMotion 控制顺时针逐叶展开和 250 毫秒收尾，ColorWheel 复用四叶贴图与扇区回退，PetalEffects 按盘半径画火星、扫光、波纹和嫩芽。装饰不扩大点击区 |
 | 管理 | 仅在有权限且显示指针时显示齿轮。紧凑浅色下拉菜单，危险项红字，二次确认沿用浅色弹窗。提前恢复仍单击生效 |
 | 结算和胜场榜 | 浅色成绩单，红缝线或浅木边框。胜者皇冠，本人行浅青高亮。结算只保留头像、昵称、结果和余牌数。榜单前三用金银铜奖牌，不改排名与统计方式 |
 
@@ -48,9 +48,11 @@
 
 [ActionFeedback](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/ActionFeedback.java) 和 HandPanel 绘制短提示、误点红框与等待图标。红框沿实际悬停牌边缘向内 2 GUI 单位，持续 150 毫秒。八点等待图标占 22×22，按 100 毫秒轮换亮度。CardInspection 复用悬停说明框展示不可用原因，提示文字来自中英文语言文件。均为原创程序绘制，使用游戏字体。替换时保留时间、区域和不同亮度，缺图回退到当前绘制，无外部素材。
 
+屏幕上方的 [CurrentCard](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/CurrentCard.java) 在离顶边 5 GUI 单位处绘制 32～40 × 48～60 的只读顶牌。与桌面共用牌面与指定色资源包路径，缺图时由 CardFaceRenderer 按显示色绘制。沿用项目自绘资源及授权。
+
 [MatchDisplay](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/MatchDisplay.java) 在等待 HUD 上复用圆环、手牌和原有资源包回退。已移除旧的「轮到你了 · 右键桌面」提示与对应语言键。无新增外部素材。
 
-[SettlementPanel](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/SettlementPanel.java) 使用亚麻底板和浅青本人行。[WinnerSeal](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/WinnerSeal.java) 在胜者行绘制 13×10 GUI 单位的四色纸冠和一遍金色扫光。沿用项目授权，无新增外部素材，修改需重编译。房主皇冠仍走原贴图。头像为 12～16 GUI 单位，真人缺皮肤回退原版默认头像，电脑用物种，女仆沿用联动头像，空席画横线。按钮命中沿用 SettlementBox，结算文字来自中英文语言文件。
+[SettlementPanel](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/SettlementPanel.java) 使用亚麻底板和浅青本人行，2～8 席在所有宽度下都纵向排列。[WinnerSeal](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/WinnerSeal.java) 在胜者行绘制 13×10 GUI 单位的四色纸冠和一遍金色扫光。沿用项目授权，无新增外部素材，修改需重编译。房主皇冠仍走原贴图。头像为 12～16 GUI 单位，真人缺皮肤回退原版默认头像，电脑用物种，女仆沿用联动头像，空席画横线。按钮在同一面板内淡入，命中范围按 SettlementBox 和当前缩放换算，结算文字来自中英文语言文件。
 
 [局外管理面板](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/OutsideManagementScreen.java)由项目代码绘制。[OutsideMenu](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/OutsideMenu.java) 在屏幕中央按授权项排布按钮，宽度不超过 200 GUI 单位，预留两侧各 12 单位。沿用 `UiFrame.LINEN`、通用按钮、原版字体与在座管理的确认框，标题取自 `color_cards.manage_table`。无新增贴图或音效。替换沿用通用框体和按钮的资源包及纯色回退，保留点击区域。
 

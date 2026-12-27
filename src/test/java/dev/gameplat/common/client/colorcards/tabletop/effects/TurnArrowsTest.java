@@ -17,19 +17,17 @@ public class TurnArrowsTest {
             var origin = layout.discard().anchor().base();
             for (boolean clockwise : new boolean[]{true, false}) {
                 for (boolean bonus : new boolean[]{true, false}) {
-                    var effect = new ReverseEffect(clockwise, false, 3, 1, .5f, bonus);
+                    var effect = new ReverseEffect(clockwise, false, 7, 1, .5f, bonus);
                     var chair = layout.hand(effect.arrivalChair());
-                    var side = chair.outward();
-                    double angle = Math.atan2(side.getStepZ(), side.getStepX());
                     for (int i = 0; i <= 14; i++) {
-                        var last = TurnArrows.breeze(origin, clockwise, angle, 0, i).subtract(origin);
+                        var last = TurnArrows.breeze(origin, clockwise, chair, 0, i).subtract(origin);
                         for (int step = 1; step <= 40; step++) {
-                            var next = TurnArrows.breeze(origin, clockwise, angle, step / 40f, i).subtract(origin);
+                            var next = TurnArrows.breeze(origin, clockwise, chair, step / 40f, i).subtract(origin);
                             double change = last.x * next.z - last.z * next.x;
                             assertTrue((clockwise ? change : -change) >= -1e-7);
                             last = next;
                         }
-                        assertEquals(0, last.add(origin).distanceTo(layout.hand(bonus ? 3 : 1).offset(0, .21, .19)), 1e-5);
+                        assertEquals(0, last.add(origin).distanceTo(layout.hand(bonus ? 7 : 1).offset(0, .21, .19)), 1e-5);
                     }
                 }
             }

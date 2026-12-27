@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.card;
 import dev.gameplat.common.client.ui.UiTexture;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
+import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -39,6 +40,15 @@ public final class CardTextures {
         String id = card.id();
         String colorAndFace = id.substring(0, id.lastIndexOf('/'));
         return ResourceLocation.tryBuild(GamePlat.MOD_ID, CARD_PREFIX + colorAndFace + ".png");
+    }
+
+    // 副本号仅满足共用贴图接口，不能从公共视图推断真实副本。牌型和符号保留原始身份，展示色单独传给贴图和底色。
+    public static Card textureCard(PublicPiles piles) {
+        var color = switch (piles.kind()) {
+            case WILD, WILD_DRAW_FOUR, SHIELD, LIGHTNING, WHEEL -> CardColor.NONE;
+            default -> piles.faceColor();
+        };
+        return new Card(color, piles.kind(), piles.number(), 1);
     }
 
     // 覆盖图是整张不透明牌面。有指定色时不能用无色图覆盖程序底色。

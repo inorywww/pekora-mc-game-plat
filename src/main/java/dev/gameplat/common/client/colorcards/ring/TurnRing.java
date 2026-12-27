@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.ring;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
@@ -27,7 +28,7 @@ public final class TurnRing {
         var layout = seats.layout(g.guiWidth(), g.guiHeight());
         long now = Util.getMillis();
         // 最新私人快照可能已经换向。桌面和头像在同一帧翻面，倒计时仍由服务端决定。
-        var scene = ClientTabletops.alignedScene(snapshot, ClientColorCards.playLaunch().renderTime(now));
+        var scene = ClientTabletops.alignedScene(snapshot, EffectFrame.time(now));
         boolean clockwise = scene.map(TabletopScene::visualClockwise).orElse(table.clockwise());
         int stamped = scene.map(TabletopScene::stampedSeat).orElse(-1);
         var frame = motion.sample(snapshot.roundId(), index.getAsInt(), layout.slots().size(),
@@ -41,7 +42,8 @@ public final class TurnRing {
             RingTrack.highlight(g, x, y, layout.faceSize());
         }
         // 预告框在余牌数下方，避免边框穿过两位数和三位数。
-        RingPreview.from(snapshot, seats, play).ifPresent(effect -> effect.draw(g, font, layout));
+        var preview = RingPreview.from(snapshot, seats, play);
+        preview.ifPresent(effect -> effect.draw(g, font, layout));
         var progress = ClientColorCards.progress(now);
         var announcement = ClientColorCards.announcement(now);
         var penalty = RingPenalty.from(table, scene);
@@ -57,7 +59,9 @@ public final class TurnRing {
             }
             var badge = RingBadge.from(entry, table, scene, announcement, ClientTabletops.visibleCount(snapshot, entry, now));
             badge.draw(g, font, slot, layout.faceSize(), ClientColorCards.announcementAge(now));
-            if (penalty.seat() == entry.seat()) penalty.draw(g, font, layout, slot);
+            if (penalty.seat() == entry.seat() && !(table.paused() && layout.dense())) {
+                penalty.draw(g, font, layout, slot, preview.isPresent());
+            }
             if (badge.fresh() && !table.paused()) {
                 badge.pop(g, slot, layout.faceSize(), ClientColorCards.announcementAge(now));
             }

@@ -6,8 +6,6 @@ import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Played;
 
-import net.minecraft.core.Direction;
-
 import javax.annotation.Nullable;
 import java.util.Optional;
 
@@ -53,11 +51,11 @@ public record CardFlight(Hand hand, int slot, int pileSize, Optional<Played> fac
             // 只横移弧线中段，起点、落点、高度及飞行时长均不变。
             var delta = layout.stock().anchor().base().subtract(layout.discard().anchor().base());
             double bend = 4 * progress * (1 - progress) * .6;
-            if (layout.hand(hand.chairIndex()).outward().getAxis() == Direction.Axis.Z) {
-                pose.translate(delta.x * bend, 0, 0);
-            } else {
-                pose.translate(0, 0, delta.z * bend);
-            }
+            var right = layout.hand(hand.chairIndex()).right();
+            double side = delta.dot(right);
+            // 斜角席与两堆共线时没有天然的侧向分量，固定绕向该席右侧。
+            if (Math.abs(side) < 1e-6) side = Math.abs(delta.x);
+            pose.translate(right.x * side * bend, 0, right.z * side * bend);
         }
         var motion = motion(layout);
         if (release != null && kind == FlightKind.PLAY) motion = motion.fromScreen(release);

@@ -13,7 +13,9 @@ record BundlePose(Vec3 center, float yaw, float size, float squash, float spread
                   float bind, float tremor, float split, float flip, float alpha, float labelLift, float sheen) {
     static Vec3 seat(TabletopLayout layout, int chair) {
         // 靠席位左前方，避开右侧闪电、中央顶牌和手牌扇面。给近席 MAX 扣下方的反制按钮留空。
-        return layout.hand(chair).offset(-.405, .336, .477);
+        // 角位向桌内多收半张牌，避免高倍率断带的冲击环扫出相邻桌边。
+        var hand = layout.hand(chair);
+        return hand.diagonal() ? hand.offset(-.21, .49, .477) : hand.offset(-.405, .336, .477);
     }
 
     static BundlePose steady(TabletopLayout layout, int chair, float bob, float opacity) {
@@ -98,7 +100,7 @@ record BundlePose(Vec3 center, float yaw, float size, float squash, float spread
     }
 
     private static float yaw(TabletopLayout layout, int chair) {
-        return -layout.hand(chair).outward().toYRot();
+        return -layout.hand(chair).yaw();
     }
 
     static float smooth(float value) {

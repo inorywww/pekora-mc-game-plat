@@ -4,6 +4,7 @@ import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.DeckOrder;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.rules.Wheel;
 
 import java.util.ArrayList;
@@ -90,9 +91,10 @@ public final class RoundRandom {
     }
 
     private static void validateSeats(List<Integer> seats) {
-        if (seats.size() < 2 || seats.size() > 4 || seats.stream().distinct().count() != seats.size()
+        if (!ColorCards.GAME.supportsPlayerCount(seats.size())
+                || seats.stream().distinct().count() != seats.size()
                 || seats.stream().anyMatch(id -> id == null || id < 0)) {
-            throw new IllegalArgumentException("Expected 2-4 distinct logical seats");
+            throw new IllegalArgumentException("Invalid logical seats");
         }
     }
 

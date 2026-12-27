@@ -105,6 +105,7 @@ final class ColorCardsRound {
         if (wheel == null) return Optional.empty();
         Stage stage = switch (state.decisions.currentTimeout().orElseThrow()) {
             case WHEEL_SPIN -> Stage.SPIN;
+            case WHEEL_BRAKE -> Stage.BRAKE;
             case WHEEL_DEAL -> Stage.DEAL;
             case WHEEL_PASS -> Stage.PASS;
             case WHEEL_SODA -> Stage.SODA;
@@ -114,7 +115,7 @@ final class ColorCardsRound {
         boolean passed = stage == Stage.PASS || stage == Stage.SODA;
         int source = passed ? state.turns.previousSeat() : turn.seat();
         long id = passed ? turn.number() - 1 : turn.number();
-        // 格号仅在第一批发牌时公开。停针之前连旁观快照也不能包含服务器已抽定的格号。
+        // 快转期隐藏格号。减速时各端需要同一目标角度，停针后才发牌和显示结果。
         int sector = stage == Stage.SPIN ? -1 : wheel.sector();
         int elapsed = stage.durationMillis() - Math.toIntExact(remainingMillis());
         return Optional.of(new PublicWheel(id, source, wheel.target(), stage, elapsed,
@@ -155,7 +156,8 @@ final class ColorCardsRound {
         if (expired.isEmpty()) return false;
         int seat = state.turns.current().seat();
         switch (expired.get()) {
-            case WHEEL_SPIN -> flow.stopWheel();
+            case WHEEL_SPIN -> flow.brakeWheel();
+            case WHEEL_BRAKE -> flow.stopWheel();
             case WHEEL_DEAL -> flow.afterWheelDraw();
             case WHEEL_PASS -> flow.resolveWheelSoda();
             case WHEEL_SODA -> flow.finishWheel();

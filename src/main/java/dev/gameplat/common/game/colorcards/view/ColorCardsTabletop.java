@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** 所有观察者共用。椅位从桌子正面顺时针编号，朝向由世界方块提供。 */
+/** 所有观察者共用。手牌行按绕桌顺序排列，椅号用于定位正位和角位，朝向由世界方块提供。 */
 public record ColorCardsTabletop(UUID tableId, UUID roundId, Phase phase, PublicPiles piles,
                                  List<Hand> hands, Optional<PublicTurn> turn) {
     public static final int MAX_ACTIONS = 32;

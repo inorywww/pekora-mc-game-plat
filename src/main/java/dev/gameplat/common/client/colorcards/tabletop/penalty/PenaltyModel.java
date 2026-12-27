@@ -91,8 +91,7 @@ public final class PenaltyModel {
     private void wave(TabletopLayout layout, int chair, float t, boolean burst) {
         if (t <= 0 || t >= 1) return;
         var center = layout.discard().anchor().base();
-        var side = layout.hand(chair).outward();
-        double start = Math.atan2(side.getStepZ(), side.getStepX());
+        double start = layout.hand(chair).angle();
         // 两道倒卷的白浪沿桌沿掠过，爆开时从牌摞方向向两侧散去。
         for (int sign = -1; sign <= 1; sign += 2) {
             for (int i = 0; i < 13; i++) {

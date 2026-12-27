@@ -5,6 +5,7 @@ import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.colorcards.tabletop.animation.CardFlight;
+import dev.gameplat.common.client.colorcards.tabletop.bloom.BloomAssets;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
@@ -19,6 +20,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TickEvent;
@@ -27,6 +29,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -56,6 +59,20 @@ public final class EffectClient {
         source = table.hands().stream().filter(h -> h.chairIndex() == 3).findFirst().orElseThrow().seat();
         target = table.hands().stream().filter(h -> h.chairIndex() == 0).findFirst().orElseThrow().seat();
         check(table.turn().orElseThrow().seat() == source && table.piles().faceColor() == example.initial(), "setup");
+        if (example.choice()) checkBloomResources(Minecraft.getInstance());
+    }
+
+    private void checkBloomResources(Minecraft mc) {
+        // C 已执行资源重载。缺一项时产品会回退，专项联调要明确识别该情况。
+        var assets = BloomAssets.current();
+        check(assets.sheet().isPresent(), "missing bloom sheet");
+        check(assets.wheat().isPresent(), "missing wheat model");
+        for (var color : List.of("red", "yellow", "blue", "green")) {
+            var id = ResourceLocation.tryBuild(GamePlat.MOD_ID, "color_cards.bloom_" + color);
+            var sounds = mc.getSoundManager().getSoundEvent(id);
+            check(sounds != null && sounds.getWeight() > 0, "missing sound event " + id);
+        }
+        LOG.info("[GF4] ASSETS {} {} sheet={} wheat=true bloomSounds=4", role, example, assets.sheet().orElseThrow());
     }
 
     public static void begin(BlockPos center, ColorCardsTabletop table, EffectCase example, String role) {
@@ -106,6 +123,7 @@ public final class EffectClient {
     }
 
     private void observe(Minecraft mc, TabletopScene scene, long now) {
+        if (input != null && example.choice()) choice.capture(now, label -> grab(mc, label));
         scene.reverseEffect().ifPresent(reverse -> {
             check(example == EffectCase.REVERSE && reverse.returning() && !reverse.clockwise() && !reverse.defense()
                     && reverse.sourceChair() == 3 && reverse.targetChair() == 0 && reverse.arrivalChair() == 3, "reverse");
@@ -141,7 +159,7 @@ public final class EffectClient {
             check(example.choice() && pending > 0 && spread.color() == example.color, "wrong confirmed color");
             if (example == EffectCase.TIMEOUT) check(now - pending >= 9000, "early auto choice");
             color = true;
-            if (spread.progress() >= .50f) grab(mc, "BLOOM");
+            captureBloom(mc, spread.progress());
         });
         scene.clearNotice().ifPresent(clear -> {
             check(example.kind == CardKind.CLEAR_COLOR && clear.totalRemoved() == example.extra + 1
@@ -173,6 +191,17 @@ public final class EffectClient {
         });
     }
 
+    private void captureBloom(Minecraft mc, float progress) {
+        // 保留旧中帧文件名。每帧最多采一个阶段，避免掉帧时用同一张图填满多个阶段。
+        String stage = progress >= .74f ? "BLOOM_LATE" : progress >= .50f ? "BLOOM"
+                : progress >= .22f ? "BLOOM_EARLY" : null;
+        if (stage == null || shots.contains(stage)) return;
+        var camera = mc.gameRenderer.getMainCamera();
+        LOG.info("[GF4] BLOOM {} {} {} color={} progress={} pitch={} yaw={}",
+                role, example, stage, example.color, progress, camera.getXRot(), camera.getYRot());
+        grab(mc, stage);
+    }
+
     public static boolean tick(Minecraft mc, ColorCardsTabletop table, ColorCardsSnapshot view, boolean ready) {
         var test = current;
         test.check(Util.getMillis() - test.start < 19000, "timeout " + test.shots);
@@ -196,6 +225,9 @@ public final class EffectClient {
                 && table.piles().kind() == example.kind && table.piles().faceColor() == example.color, "top or winner");
         check(example.choice() == color && (example.extra > 0) == backs && ribbon == backs
                 && (example.kind == CardKind.CLEAR_COLOR) == banner, "effects");
+        if (example.choice()) {
+            check(shots.containsAll(List.of("BLOOM_EARLY", "BLOOM", "BLOOM_LATE")), "missing bloom stage " + shots);
+        }
         boolean again = example == EffectCase.REVERSE || example == EffectCase.SKIP;
         check(before == again && after == again && bonus == (example == EffectCase.REVERSE), "turn effects");
         if (input != null) choice.verify(example);

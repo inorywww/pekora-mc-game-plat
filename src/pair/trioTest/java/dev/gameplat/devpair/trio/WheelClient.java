@@ -150,9 +150,16 @@ final class WheelClient {
         }
         if (seen) return;
         if (flight != FlightCase.PAIR || !ROLE.equals("a")) {
-            // 局外机位略仰视，保留桌沿与四格宽的云。B 保持原本的第一人称低头视角。
-            var focus = STORM && ROLE.equals("c") ? Vec3.atCenterOf(CENTER).add(0, 2.10, -.65)
+            // 局外机位包含整桌。三档直接落雷时让 A 稍微转向目标座，B 仍从本人坐姿看牌。
+            var focus = STORM && ROLE.equals("c") ? Vec3.atCenterOf(CENTER).add(0, 1.53, -.65)
                     : Vec3.atCenterOf(CENTER).add(0, .75, 0);
+            if (STORM && !WheelViews.ENABLED) {
+                if (ROLE.equals("a") && (storm == WheelCase.LOW || storm == WheelCase.MIDDLE || storm == WheelCase.HIGH)) {
+                    focus = Vec3.atCenterOf(CENTER).add(0, 1.54, -1.05);
+                } else if (ROLE.equals("b") && storm == WheelCase.CAPPED) {
+                    focus = Vec3.atCenterOf(CENTER).add(-.92, 1.48, 0);
+                }
+            }
             mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, focus);
         }
         if (flight != null || EFFECTS || PENALTY || CROWN) {
@@ -213,7 +220,8 @@ final class WheelClient {
             }
             // 等上一帧完成绘制，再保存全部落地的手牌和新回合界面。
             if (openedAt == 0) openedAt = Util.getMillis();
-            if (Util.getMillis() - openedAt < 300) return;
+            // 只推迟自动报告完成，保留第一次开放操作的计时和牌数核对。落雷后继续观测并行退场。
+            if (Util.getMillis() - openedAt < (STORM && storm.second > 0 ? 1900 : 300)) return;
             if (STORM) StormClient.finish(view, count);
             grab(mc, "OPEN");
             done("OPEN");
@@ -260,8 +268,8 @@ final class WheelClient {
             }
             prior = wheel.stage();
             phaseStart = count;
-            if (prior == Stage.DEAL) sector = wheel.sector();
-            if (wheel.sector() != sector || prior == Stage.SPIN && target.count() != 5
+            if (prior == Stage.BRAKE) sector = wheel.sector();
+            if (wheel.sector() != sector || prior.spinning() && target.count() != 5
                     || prior == Stage.DEAL && target.count() != 5 + Wheel.amount(sector)
                     || prior == Stage.PASS && count != target.count()) throw new IllegalStateException("Early or lost draw");
             LOG.info("[W-19] {} {} {} sector={} rolled={} before={} after={}", ROLE, round, prior,

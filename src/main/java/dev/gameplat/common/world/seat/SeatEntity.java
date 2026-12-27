@@ -48,7 +48,7 @@ public final class SeatEntity extends Entity implements TableMount {
         if (mob.isPassenger() || !MaidWork.active(mob) || mob.level() != level()) return false;
         anchor = target.getBlockPos();
         anchorId = target.tableId();
-        alignTo(seat.chair(), seat.facing());
+        alignTo(seat.chair(), seat.yaw());
         if (level().addFreshEntity(this) && mob.startRiding(this, true) && attachMaid(target)) return true;
         dismountAndDiscard();
         return false;
@@ -102,7 +102,7 @@ public final class SeatEntity extends Entity implements TableMount {
                 && target.tableId().equals(anchorId);
     }
 
-    void changeChair(ServerPlayer player, @Nullable TableBlockEntity target, BlockPos chair, Direction facing) {
+    void changeChair(ServerPlayer player, @Nullable TableBlockEntity target, BlockPos chair, float yaw) {
         advanceReadyRevision();
         if (table != target) {
             if (table != null) table.release(this, player.getUUID(), false);
@@ -111,7 +111,7 @@ public final class SeatEntity extends Entity implements TableMount {
         }
 
         // 复用乘坐实体，不触发离座或重新挂载事件。
-        alignTo(chair, facing);
+        alignTo(chair, yaw);
         hasImpulse = true;
         positionRider(player);
         faceChair(player);
@@ -159,9 +159,9 @@ public final class SeatEntity extends Entity implements TableMount {
         setInvulnerable(true);
     }
 
-    void alignTo(BlockPos chair, Direction facing) {
+    void alignTo(BlockPos chair, float yaw) {
         moveTo(chair.getX() + 0.5, chair.getY() + CHAIR_HEIGHT, chair.getZ() + 0.5,
-                facing.toYRot(), 0);
+                yaw, 0);
     }
 
     @Override
@@ -209,8 +209,7 @@ public final class SeatEntity extends Entity implements TableMount {
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
         // 优先落在椅背后的地面，受阻时试两侧，避免把玩家送到桌面。
-        Direction front = getDirection();
-        for (Direction side : new Direction[]{front.getOpposite(), front.getClockWise(), front.getCounterClockWise()}) {
+        for (Direction side : TableSeats.Bearing.fromYaw(getYRot()).approaches()) {
             var pos = blockPosition().relative(side);
             Vec3 safe = DismountHelper.findSafeDismountLocation(passenger.getType(), level(), pos, true);
             if (safe != null && level().getFluidState(pos).isEmpty()) return safe;

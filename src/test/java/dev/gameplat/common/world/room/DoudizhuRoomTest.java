@@ -25,7 +25,7 @@ public class DoudizhuRoomTest {
     @Test
     public void maidsCountAsReadyOnlyAfterMatchingActualSeatAndIdentity() {
         for (var game : List.of(ColorCards.GAME, Doudizhu.GAME)) {
-            var room = new GameRoom(game, TableSeats.CAPACITY);
+            var room = new GameRoom(game, TableSeats.capacity(game));
             var maid = new RoomViews.Occupant(b, "小明", true);
             var other = new RoomViews.Occupant(c, "小明", true);
             var player = new RoomViews.Occupant(host, "Host", false);
@@ -70,7 +70,7 @@ public class DoudizhuRoomTest {
     }
 
     private GameRoom readyRoom(GameDefinition game) {
-        var room = new GameRoom(game, TableSeats.CAPACITY);
+        var room = new GameRoom(game, TableSeats.capacity(game));
         room.join(host, 3);
         room.join(b, 0);
         room.join(c, 1);
@@ -99,7 +99,7 @@ public class DoudizhuRoomTest {
     @Test
     public void soloHostNeedsTwoChairsForColorsAndThreeForPoker() {
         for (var game : new GameDefinition[]{ColorCards.GAME, Doudizhu.GAME}) {
-            var room = new GameRoom(game, TableSeats.CAPACITY);
+            var room = new GameRoom(game, TableSeats.capacity(game));
             room.join(host, 3);
             for (int mask = 0b1000; mask <= 0b1111; mask++) {
                 var expected = Integer.bitCount(mask) < game.minPlayers() ? NEED_CHAIRS : FILL_ONLY;
@@ -114,7 +114,7 @@ public class DoudizhuRoomTest {
     @Test
     public void bothStartModesWaitForEveryGuest() {
         for (var game : new GameDefinition[]{ColorCards.GAME, Doudizhu.GAME}) {
-            var room = new GameRoom(game, TableSeats.CAPACITY);
+            var room = new GameRoom(game, TableSeats.capacity(game));
             room.join(host, 3);
             room.join(b, 1);
             assertEquals(NONE, RoomViews.hostAction(game, room, host, 0b1111));

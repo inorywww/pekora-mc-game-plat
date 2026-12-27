@@ -153,10 +153,10 @@ public final class ColorCardsUiLayout {
         Button close = new Button(ButtonKind.CLOSE_SETTLEMENT,
                 left + (width - buttonWidth) / 2, top + height - BUTTON_HEIGHT - 10,
                 buttonWidth, BUTTON_HEIGHT, true);
-        return new SettlementBox(left, top, width, height, rowHeight, close);
+        return new SettlementBox(left, top, width, height, rowHeight, rows, close);
     }
 
-    public record SettlementBox(int left, int top, int width, int height, int rowHeight, Button closeButton) {
+    public record SettlementBox(int left, int top, int width, int height, int rowHeight, int rows, Button closeButton) {
         public int right() { return left + width; }
         public int bottom() { return top + height; }
         public int rowTop(int index) { return top + 28 + index * rowHeight; }
