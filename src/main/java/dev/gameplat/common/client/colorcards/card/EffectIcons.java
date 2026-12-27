@@ -7,15 +7,16 @@ import net.minecraft.client.gui.GuiGraphics;
 public final class EffectIcons {
     private EffectIcons() {}
 
-    /** 与原标记同为 7×9，手牌缺图时也能辨认瓶盖和标签。 */
-    public static void drawSoda(GuiGraphics g, int x, int y) {
-        if (UiIcon.SODA.draw(g, x - 1, y, 9)) return;
-        g.fill(x - 1, y - 1, x + 8, y + 10, 0xEF35211A);
-        g.fill(x + 1, y, x + 6, y + 1, 0xFFEE5342);
-        g.fill(x + 2, y + 1, x + 5, y + 3, 0xFFFFF1D7);
-        g.fill(x + 1, y + 3, x + 6, y + 9, 0xFFF39A23);
-        g.fill(x, y + 4, x + 7, y + 8, 0xFFFFF1D7);
-        g.fill(x + 2, y + 5, x + 5, y + 7, 0xFFC83631);
+    /** 在与小图标相同的 9×9 范围内保留金色折线。 */
+    public static void drawLightning(GuiGraphics g, int x, int y) {
+        if (UiIcon.LIGHTNING.draw(g, x - 1, y, 9)) return;
+        g.fill(x - 1, y, x + 8, y + 9, 0xEF35244B);
+        for (int row = 0; row < 4; row++) {
+            int u = x + 4 - row;
+            g.fill(u, y + row, u + 3, y + row + 1, 0xFFFFEA73);
+            g.fill(u, y + row + 5, u + 2, y + row + 6, 0xFFFFCC31);
+        }
+        g.fill(x, y + 4, x + 7, y + 5, 0xFFFFDE45);
     }
 
     public static void drawReverse(GuiGraphics g, int cx, int cy, boolean clockwise, int spacing) {

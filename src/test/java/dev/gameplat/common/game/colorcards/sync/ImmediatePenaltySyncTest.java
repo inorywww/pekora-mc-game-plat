@@ -40,7 +40,7 @@ public class ImmediatePenaltySyncTest {
     private static final UUID TABLE = new UUID(536, 0);
     private static final UUID A = new UUID(536, 1);
     private static final UUID B = new UUID(536, 2);
-    private static final UUID WATCHER = new UUID(536, 3);
+    private static final UUID OUTSIDER = new UUID(536, 3);
     private static final String BOLT = "none/lightning/1";
     private static final String TWO = "red/draw_two/1";
     private final List<TabletopTracker> receivers = List.of(new TabletopTracker(), new TabletopTracker(), new TabletopTracker());
@@ -111,13 +111,13 @@ public class ImmediatePenaltySyncTest {
                 new LightningEffect.Checked(8, RED, RED, 3)));
         var lightning = verifyViews(A, 6);
         assertTrue(lightning.automatic());
-        assertEquals(10_000, snapshot(WATCHER).table().orElseThrow().remainingMillis());
+        assertEquals(10_000, snapshot(B).table().orElseThrow().remainingMillis());
         assertStale(request);
         advance(3000);
         showAndCheck(playback, List.of(new LightningEffect.Accepted(8, 3), new PublicAction.Drew(8, 3)));
         var ordinary = verifyViews(A, 9);
         assertTrue(ordinary.automatic());
-        assertEquals(15_000, snapshot(WATCHER).table().orElseThrow().remainingMillis());
+        assertEquals(15_000, snapshot(B).table().orElseThrow().remainingMillis());
         assertStale(ColorCardsActionRequest.simple(TABLE, lightning.token(), ACCEPT_LIGHTNING));
         advance(3000);
         showAndCheck(playback, List.of(new CardEffect.PenaltyAccepted(8, 2), new PublicAction.Drew(8, 2)));
@@ -137,7 +137,7 @@ public class ImmediatePenaltySyncTest {
         assertTrue(broadcast().actions().isEmpty());
         var strike = verifyViews(A, 6);
         var early = ColorCardsActionRequest.simple(TABLE, strike.token(), ACCEPT_LIGHTNING);
-        assertFalse(ColorCardsSync.dispatchAction(session, WATCHER, early));
+        assertFalse(ColorCardsSync.dispatchAction(session, OUTSIDER, early));
         assertTrue(ColorCardsSync.dispatchAction(session, A, early));
         assertEquals(List.of(new LightningEffect.Accepted(8, 3), new PublicAction.Drew(8, 3)),
                 broadcast().actions().get(0).events());
@@ -153,7 +153,7 @@ public class ImmediatePenaltySyncTest {
         assertEquals(List.of("red/reverse/1"), next.playable().stream().map(Card::id).toList());
         assertStale(request);
         var accept = ColorCardsActionRequest.simple(TABLE, next.token(), ACCEPT_PENALTY);
-        assertFalse(ColorCardsSync.dispatchAction(session, WATCHER, accept));
+        assertFalse(ColorCardsSync.dispatchAction(session, OUTSIDER, accept));
         assertTrue(ColorCardsSync.dispatchAction(session, A, accept));
         broadcast();
         assertStale(accept);
@@ -168,12 +168,14 @@ public class ImmediatePenaltySyncTest {
     }
 
     private Decision verifyViews(UUID active, int countA) {
-        var spectator = snapshot(WATCHER);
-        assertTrue(spectator.personal().isEmpty());
+        var outside = ColorCardsSync.project(WORLD, BlockPos.ZERO, session, OUTSIDER);
+        assertTrue(CardUpdates.next(Optional.of(outside), Optional.empty(), null,
+                ColorCardsUpdate.Panel.KEEP, OUTSIDER, false).isEmpty());
+        var reference = snapshot(A);
         for (var player : List.of(A, B)) {
             var view = snapshot(player);
-            assertEquals(spectator.table(), view.table());
-            assertEquals(spectator.seats(), view.seats());
+            assertEquals(reference.table(), view.table());
+            assertEquals(reference.seats(), view.seats());
             var personal = view.personal().orElseThrow();
             assertEquals(player.equals(A) ? countA : 6, personal.hand().size());
             assertEquals(session.view(player).personal().orElseThrow().hand(), personal.hand());

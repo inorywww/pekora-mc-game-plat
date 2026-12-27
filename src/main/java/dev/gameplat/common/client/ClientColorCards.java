@@ -1,14 +1,15 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.client.colorcards.hand.HandArrival;
+import dev.gameplat.common.client.colorcards.hand.PlayLaunch;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.input.DecisionFold;
 import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
-import dev.gameplat.common.client.colorcards.screen.SpectatorNotice;
 import dev.gameplat.common.client.colorcards.input.SubmissionTracker;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.request.CardRefresh;
 import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
+import dev.gameplat.common.game.colorcards.network.update.OutsideManagement;
 import dev.gameplat.common.client.colorcards.ring.TurnProgress;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
@@ -34,22 +35,14 @@ public final class ClientColorCards {
     }
 
     private static final HandArrival HAND_ARRIVAL = new HandArrival();
+    private static final PlayLaunch PLAY_LAUNCH = new PlayLaunch();
     private static Optional<ColorCardsSnapshot> current = Optional.empty();
-    private static SpectatorNotice notice;
+    private static OutsideManagement management;
+    private static UUID closedAccess;
     private static long receivedAt;
-
-    public static Optional<SpectatorNotice> notice(long now) {
-        if (notice != null && notice.opacity(now) <= 0) notice = null;
-        return Optional.ofNullable(notice);
-    }
-
-    public static void clearNotice() {
-        notice = null;
-    }
     private static boolean expanded;
     private static SubmissionTracker submissions = new SubmissionTracker();
     private static long lastSequence;
-    private static UUID leavingTable;
     // 离座只撤销订阅。同一连接内按桌记住已关闭的局，跨桌再返回也不重弹。
     private static final Map<UUID, UUID> DISMISSED = new HashMap<>();
     private static final long ANNOUNCEMENT_MS = 1_500;
@@ -69,6 +62,10 @@ public final class ClientColorCards {
 
     public static HandArrival handArrival() {
         return HAND_ARRIVAL;
+    }
+
+    public static PlayLaunch playLaunch() {
+        return PLAY_LAUNCH;
     }
 
     public static boolean expanded() {
@@ -108,7 +105,10 @@ public final class ClientColorCards {
 
     public static Optional<ColorCardsActionRequest> prepare(ColorCardsActionRequest action) {
         long attempt = begin(action.tableId(), action.token());
-        return attempt == 0 ? Optional.empty() : Optional.of(action.withAttempt(attempt));
+        if (attempt == 0) return Optional.empty();
+        var request = action.withAttempt(attempt);
+        PLAY_LAUNCH.begin(current.orElseThrow(), request);
+        return Optional.of(request);
     }
 
     private static long begin(UUID tableId, Token token) {
@@ -138,29 +138,37 @@ public final class ClientColorCards {
         return submissions.rejected(snapshot, now);
     }
 
-    public static void exitSpectating() {
-        leavingTable = current.map(ColorCardsSnapshot::tableId).orElse(null);
-        replace(Optional.empty(), Panel.CLOSE);
+    public static Optional<OutsideManagement> management() {
+        return Optional.ofNullable(management);
+    }
+
+    /** 关闭与提交复用同一次授权。旧界面被替换时，不得注销新界面的权限。 */
+    public static boolean closeManagement(OutsideManagement view) {
+        if (!view.equals(management)) return false;
+        closedAccess = view.accessId();
+        management = null;
+        return true;
     }
 
     public static void receive(CardDelivery delivery, long now) {
         boolean reply = delivery.attempt() != 0;
-        if (reply && !submissions.awaiting(delivery.attempt())) return;
+        // 切换到局外管理后，上一席位的动作回执既不能恢复手牌，也不能关闭新面板。
+        if (reply && (management != null || !submissions.awaiting(delivery.attempt()))) return;
+        // 先从最后一次实际绘制捕获离手位置。更新个人快照会解除提交锁并清空旧选牌。
+        if (reply) PLAY_LAUNCH.reply(delivery, delivery.sequence() > lastSequence, now);
         if (delivery.sequence() > lastSequence) {
             lastSequence = delivery.sequence();
             var update = delivery.update();
-            if (update.result().isPresent()) {
-                var result = update.result().get();
-                if (expanded && result.follows(current.orElse(null))) {
+            if (update.management().isPresent()) {
+                var access = update.management().get();
+                // Esc 后收到同一授权的迟到刷新不重开。管理面板不复用手牌、计时或操作上下文。
+                if (access.accessId().equals(closedAccess)) return;
+                if (management == null || !access.accessId().equals(management.accessId())) {
                     replace(Optional.empty(), Panel.CLOSE, now);
-                    notice = new SpectatorNotice(result, now);
                 }
+                management = access;
                 return;
             }
-            // 退订往返期间仍可能收到最后一帧或结算。保留序号水位，重新右键或接替成功立即放行。
-            if (leavingTable != null && update.panel() == Panel.KEEP && update.snapshot()
-                    .filter(s -> leavingTable.equals(s.tableId()) && s.personal().isEmpty()).isPresent()) return;
-            leavingTable = null;
             // 回执可早于刻末桌面动作。报单检查前先同步公开数字的等待状态，私牌和权限照常更新。
             boolean accepted = delivery.result() == CardDelivery.Result.ACCEPTED;
             boolean earlyPenalty = accepted && current.flatMap(ColorCardsSnapshot::personal)
@@ -175,7 +183,7 @@ public final class ClientColorCards {
     }
 
     public static void unload(ResourceLocation dimension) {
-        if (notice != null && notice.result().dimension().equals(dimension)) clearNotice();
+        if (management != null && management.dimension().equals(dimension)) closeManagement(management);
         // 换维度保留同连接的结算去重和请求水位，但立即释放私牌与动画。
         if (current.filter(s -> s.dimension().equals(dimension)).isPresent()) {
             replace(Optional.empty(), Panel.CLOSE);
@@ -185,9 +193,9 @@ public final class ClientColorCards {
     public static void disconnect() {
         submissions = new SubmissionTracker();
         lastSequence = 0;
-        leavingTable = null;
         DISMISSED.clear();
         replace(Optional.empty(), Panel.CLOSE);
+        closedAccess = null;
     }
 
     private static boolean hasSingleCard(ColorCardsSnapshot snapshot, long now) {
@@ -218,9 +226,12 @@ public final class ClientColorCards {
     }
 
     private static void replace(Optional<ColorCardsSnapshot> next, Panel panel, long nowMillis, boolean earlyPenalty) {
-        clearNotice();
-        submissions.sync(next.orElse(null), nowMillis);
+        if (management != null) closeManagement(management);
+        // 公共投影仅用于世界桌面，不能留在个人缓存中驱动报单、倒计时或手牌。
+        next = next.filter(s -> s.personal().isPresent() || s.settlement().isPresent());
         if (next.isEmpty()) {
+            submissions.sync(null, nowMillis);
+            PLAY_LAUNCH.sync(null, false, nowMillis);
             FOLD.clear();
             DISPLAY.sync(null, false);
             current = Optional.empty();
@@ -232,9 +243,19 @@ public final class ClientColorCards {
         var snapshot = next.get();
         boolean sameTable = current.isPresent() && current.get().tableId().equals(snapshot.tableId());
         boolean sameRound = sameTable && current.get().roundId().equals(snapshot.roundId());
+        boolean sameSeat = sameRound && sameOperator(current.orElseThrow(), snapshot);
+        // 同一逻辑席位可被接替。旧操作者的在途提交和高亮不能跟随同一个席号交给新人。
+        if (sameRound && !sameSeat && snapshot.personal().isPresent()) {
+            submissions.sync(null, nowMillis);
+            HAND_ARRIVAL.reset();
+            DISPLAY.sync(null, false);
+            FOLD.clear();
+        }
+        submissions.sync(snapshot, nowMillis);
+        PLAY_LAUNCH.sync(snapshot, sameSeat, nowMillis);
 
         // 报单序号是事件，首次订阅、重发和重新入座都不重播旧提示。
-        if (!sameRound || !hasSingleCard(snapshot, nowMillis)) {
+        if (!sameSeat || snapshot.table().filter(t -> !t.paused()).isEmpty() || !hasSingleCard(snapshot, nowMillis)) {
             announcementUntil = 0;
         } else if (snapshot.announceSeq() > current.orElseThrow().announceSeq()) {
             announcementUntil = nowMillis + ANNOUNCEMENT_MS;
@@ -244,16 +265,9 @@ public final class ClientColorCards {
             expanded = !snapshot.roundId().equals(DISMISSED.get(snapshot.tableId())) && panel != Panel.CLOSE;
         } else {
             DISMISSED.remove(snapshot.tableId());
-            expanded = switch (panel) {
-                case OPEN -> true;
-                case CLOSE -> false;
-                // 归位或接替后的第一份私人快照就能恢复。失去席位时不能自动变成主动旁观。
-                case KEEP -> snapshot.personal().isPresent()
-                        || (sameRound && expanded && current.orElseThrow().personal().isEmpty());
-            };
+            // 归位或接替后的第一份私人快照即可恢复，公共桌面不会唤起手牌层。
+            expanded = panel != Panel.CLOSE && snapshot.personal().isPresent();
         }
-        boolean sameSeat = sameRound && snapshot.personal().isPresent() && current.orElseThrow().personal()
-                .filter(p -> p.seat() == snapshot.personal().orElseThrow().seat()).isPresent();
         if (expanded) CardInputMode.syncFold(FOLD, snapshot);
         else FOLD.clear();
         if (panel == Panel.OPEN) FOLD.restore();
@@ -261,6 +275,16 @@ public final class ClientColorCards {
         current = next;
         receivedAt = nowMillis;
         HAND_ARRIVAL.sync(snapshot, nowMillis, ClientTabletops.landings(snapshot).orElse(null), earlyPenalty);
+    }
+
+    private static boolean sameOperator(ColorCardsSnapshot previous, ColorCardsSnapshot next) {
+        int seat = next.personal().map(p -> p.seat()).orElse(-1);
+        if (seat < 0 || previous.personal().filter(p -> p.seat() == seat).isEmpty()
+                || !previous.dimension().equals(next.dimension()) || !previous.center().equals(next.center())) return false;
+        var holder = previous.seats().stream().filter(s -> s.seat() == seat).findFirst()
+                .flatMap(ColorCardsSnapshot.SeatEntry::playerId);
+        return holder.isPresent() && next.seats().stream()
+                .anyMatch(s -> s.seat() == seat && holder.equals(s.playerId()));
     }
 
     public static List<Card> visibleHand(ColorCardsSnapshot snapshot, long now) {

@@ -49,6 +49,11 @@ public final class HandDeparture {
 
     /** 根据当前帧布局检测服务端确认离手的手牌并采样全部仍在淡出的残影。 */
     public List<Ghost> sample(HandReorder.Context nextContext, HandArrival.Frame currentFrame, long nowMillis) {
+        return sample(nextContext, currentFrame, nowMillis, null);
+    }
+
+    public List<Ghost> sample(HandReorder.Context nextContext, HandArrival.Frame currentFrame, long nowMillis,
+                              @Nullable PlayLaunch launch) {
         Objects.requireNonNull(nextContext, "nextContext");
         Objects.requireNonNull(currentFrame, "currentFrame");
 
@@ -62,13 +67,17 @@ public final class HandDeparture {
             return List.of();
         }
 
-        // 补牌可能把原有手牌挤到下一页。只有整手中已消失的实体才算离手。
+        // 联机界面只接收本次提交已获确认的牌，顺序来自提交，不能按手牌颜色顺序重排。
+        // 单独播放已确认的手牌帧时，仍支持通过完整手牌集合识别离手，翻页不会误判。
         Set<String> currentIds = currentFrame.layout().pages().handIds();
-        for (var entry : lastVisibleSlots.entrySet()) {
-            if (!currentIds.contains(entry.getKey())) {
-                Slot origin = entry.getValue();
-                activeGhosts.add(new ActiveGhost(origin.card(), origin.x(), origin.y(),
-                        origin.width(), origin.height(), nowMillis));
+        if (launch == null) {
+            for (var entry : lastVisibleSlots.entrySet()) {
+                if (!currentIds.contains(entry.getKey())) lift(entry.getValue(), null, nowMillis);
+            }
+        } else {
+            for (var source : launch.takeFade(nextContext, nowMillis)) {
+                var slot = lastVisibleSlots.get(source.id());
+                if (slot != null && !currentIds.contains(source.id())) lift(slot, source.origin().orElse(null), nowMillis);
             }
         }
         recordVisibleSlots(slots, visuals);
@@ -85,6 +94,18 @@ public final class HandDeparture {
             }
         }
         return List.copyOf(rendered);
+    }
+
+    private void lift(Slot slot, @Nullable PlayLaunch.Origin origin, long now) {
+        if (origin == null) {
+            activeGhosts.add(new ActiveGhost(slot.card(), slot.x(), slot.y(), slot.width(), slot.height(), now));
+            return;
+        }
+        // 个人淡出仍画在手牌的局部坐标系中，保留最后一帧可见的下压和缩放。
+        var transform = origin.transform();
+        activeGhosts.add(new ActiveGhost(slot.card(), (int) Math.round(transform.localX(origin.x())),
+                (int) Math.round(transform.localY(origin.y())), Math.round(origin.width() / transform.scale()),
+                Math.round(origin.height() / transform.scale()), now));
     }
 
     public boolean isAnimating(long nowMillis) {

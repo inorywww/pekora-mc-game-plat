@@ -59,7 +59,7 @@ final class CardControls {
                 && minecraft.getOverlay() == null && ClientColorCards.expanded() && !ClientColorCards.folded()
                 && snapshot != null && minecraft.level != null && minecraft.player != null
                 && minecraft.player.isAlive() && snapshot.dimension().equals(minecraft.level.dimension().location())
-                && (snapshot.personal().isEmpty() || MatchDisplay.mountedHere(minecraft, snapshot));
+                && MatchDisplay.mountedHere(minecraft, snapshot);
         var previous = mode;
         mode = minecraft.player == null ? CardInputMode.VANILLA
                 : CardInputMode.resolve(snapshot, minecraft.player.getUUID(), foreground, manage.open(), inspectKey != null);

@@ -80,11 +80,10 @@ public class SubmissionTrackerTest {
     public void privateSeatLossAndNewWindowInvalidateReply() {
         deliver(1, 0, UPDATE, v, 0);
         var sent = ClientColorCards.prepare(request).orElseThrow();
-        var spectator = new ColorCardsSnapshot(v.dimension(), v.center(), v.tableId(), v.roundId(),
-                v.seats(), v.table(), Optional.empty(), Optional.empty(), 0, Optional.empty());
-        deliver(3, 0, UPDATE, spectator, 100);
+        ClientColorCards.receive(new CardDelivery(3, 0, UPDATE,
+                new ColorCardsUpdate(Optional.empty(), CLOSE)), 100);
         deliver(2, sent.attempt(), REJECTED, v, 200);
-        assertTrue(ClientColorCards.current().orElseThrow().personal().isEmpty());
+        assertTrue(ClientColorCards.current().isEmpty());
         var next = view(CHOOSE_COLOR, 4, 0, true, 2, List.of(card("red/skip/1")), List.of());
         deliver(5, 0, UPDATE, next, 300);
         deliver(4, 0, UPDATE, v, 400);

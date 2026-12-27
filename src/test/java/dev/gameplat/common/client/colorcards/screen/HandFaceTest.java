@@ -24,15 +24,15 @@ public class HandFaceTest {
     public void zoomDoesNotEnlargeHitOrDarkenWaitingHand() {
         var view = CardHandLayout.compute(320, 240, StandardDeck.cards(), Map.of(), Set.of(), 0);
         var slot = view.slots().get(0);
-        var face = HandFace.of(slot, false, false, true);
+        var face = HandFace.of(slot, false, false, 1);
         assertTrue(face.bright());
-        assertEquals(41, face.width());
-        assertEquals(60, face.height());
+        assertEquals(39, face.width());
+        assertEquals(56, face.height());
         assertTrue(face.y() < slot.y());
         assertTrue(view.hitTest(slot.x(), face.y()).isEmpty());
         var second = view.slots().get(1);
         assertEquals(second, view.hitTest(second.x(), second.y()).orElseThrow());
-        assertFalse(HandFace.of(slot, true, false, false).bright());
+        assertFalse(HandFace.of(slot, true, false, 0).bright());
     }
 
     @Test
@@ -41,8 +41,8 @@ public class HandFaceTest {
         var slot = CardHandLayout.compute(320, 240, java.util.List.of(card),
                 Map.of(card.id(), 1), Set.of(), 0).slots().get(0);
         assertTrue(slot.selected());
-        assertEquals(0, HandFace.of(slot, true, false, true).badge());
-        assertEquals(1, HandFace.of(slot, true, true, true).badge());
-        assertTrue(HandFace.of(slot, true, false, false).bright());
+        assertEquals(0, HandFace.of(slot, true, false, 1).badge());
+        assertEquals(1, HandFace.of(slot, true, true, 1).badge());
+        assertTrue(HandFace.of(slot, true, false, 0).bright());
     }
 }

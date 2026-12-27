@@ -32,17 +32,13 @@ public record ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UU
         }
     }
 
-    public record ManageCaps(boolean canResume, boolean canYield, boolean canClear, List<Integer> takeoverSeats,
+    public record ManageCaps(boolean canResume, boolean canYield, boolean canClear,
                              long revision, boolean needsMaidReplacement) {
-        public ManageCaps(boolean canResume, boolean canYield, boolean canClear, List<Integer> takeoverSeats, long revision) {
-            this(canResume, canYield, canClear, takeoverSeats, revision, false);
+        public ManageCaps(boolean canResume, boolean canYield, boolean canClear, long revision) {
+            this(canResume, canYield, canClear, revision, false);
         }
 
-        public static final ManageCaps NONE = new ManageCaps(false, false, false, List.of(), 0);
-
-        public ManageCaps {
-            takeoverSeats = List.copyOf(takeoverSeats);
-        }
+        public static final ManageCaps NONE = new ManageCaps(false, false, false, 0);
     }
 
     public ColorCardsSnapshot(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,

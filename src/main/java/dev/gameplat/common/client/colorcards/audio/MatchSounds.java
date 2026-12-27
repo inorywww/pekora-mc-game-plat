@@ -1,10 +1,12 @@
 package dev.gameplat.common.client.colorcards.audio;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate.Key;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
-import dev.gameplat.engine.games.colorcards.view.Settlement;
 import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nullable;
@@ -18,51 +20,60 @@ final class MatchSounds {
     }
 
     private Key key;
+    private int seat;
     private long window;
     private long remaining;
     private boolean warned;
-    private boolean participant;
     private boolean finished;
     private long announcement;
+    private final ClosingSounds closing = new ClosingSounds();
 
     void reset() {
         key = null;
+        closing.reset();
     }
 
     Frame poll(ResourceLocation dimension, UUID viewer, long now) {
         var view = ClientColorCards.current().orElse(null);
-        if (view == null || !dimension.equals(view.dimension())) {
+        if (view == null || !dimension.equals(view.dimension()) || !CardInputMode.participating(view, viewer)) {
             reset();
             return Frame.QUIET;
         }
         var next = new Key(dimension, view.center(), view.tableId(), view.roundId());
-        boolean continuing = next.equals(key);
+        int currentSeat = view.personal().map(me -> me.seat()).orElse(seat);
+        boolean continuing = next.equals(key) && seat == currentSeat;
         if (!continuing) {
-            // 首次订阅只建立基线，不能在重连、切桌或进入旁观时补播上一条提醒。
+            // 首次订阅只建立基线，不能在重连或切桌时补播上一条提醒。
             key = next;
+            seat = currentSeat;
             window = 0;
             remaining = 0;
-            warned = participant = finished = false;
+            warned = finished = false;
             announcement = view.announceSeq();
+            closing.reset();
         }
+        var current = ClientTabletops.at(dimension, view.center()).orElse(null);
+        boolean sameBoard = current != null && current.tableId().equals(key.tableId()) && current.roundId().equals(key.roundId());
+        boolean ended = sameBoard && current.phase() == ColorCardsTabletop.Phase.SETTLED;
+        if (ended && !finished) closing.observeEnd(now);
         if (view.settlement().isPresent()) {
-            boolean visible = ClientColorCards.hasVisibleSettlement();
-            CardCue end = null;
-            if (continuing && visible && !finished) {
-                boolean won = participant && view.settlement().get().entries().stream()
-                        .anyMatch(entry -> viewer.equals(entry.player()) && entry.outcome() == Settlement.Outcome.WIN);
-                end = won ? CardCue.WIN : CardCue.END;
-            }
+            boolean visible = ClientColorCards.hasVisibleSettlement()
+                    && (current == null || sameBoard && current.phase() != ColorCardsTabletop.Phase.PAUSED);
+            if (!visible) closing.reset();
+            else if (continuing && !finished) closing.arm(view.settlement().get(), viewer, now);
             finished = true;
-            return visible ? new Frame(key, 0, true, null, end) : Frame.QUIET;
+            if (!visible) return Frame.QUIET;
+            var frame = closing.waiting() && ended
+                    ? ClientTabletops.playbackAt(dimension, view.center(), now).orElse(null) : null;
+            return new Frame(key, 0, true, null, closing.poll(frame, now));
         }
 
-        boolean announce = view.announceSeq() > announcement && ClientColorCards.announcement(now).isPresent();
+        boolean announce = view.announceSeq() > announcement && ClientColorCards.announcement(now).isPresent()
+                && ClientColorCards.announcementAge(now) < TableSounds.ONSET_WINDOW_MS;
         announcement = Math.max(announcement, view.announceSeq());
-        participant = view.personal().isPresent();
         var table = view.table().orElse(null);
         if (table == null || table.paused() || finished) {
-            remaining = 0;
+            reset();
             return Frame.QUIET;
         }
 
@@ -77,7 +88,7 @@ final class MatchSounds {
         CardCue prompt = null;
         if (continuing && left > 0) {
             if (changed) prompt = openingPrompt(decision);
-            else if (remaining > 5000 && left <= 5000 && !warned) {
+            else if (remaining > 5000 && left <= 5000 && !warned && !decision.automatic()) {
                 prompt = CardCue.WARNING;
                 warned = true;
             }

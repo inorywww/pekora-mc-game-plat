@@ -1,7 +1,5 @@
 package dev.gameplat.common.client.colorcards.tabletop.render;
 
-import dev.gameplat.common.client.colorcards.tabletop.effects.LightningEffects;
-import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningPhase;
@@ -22,8 +20,6 @@ import dev.gameplat.engine.games.colorcards.event.PublicAction.Played;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.RoundEnded;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
-import net.minecraft.core.Direction;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 
 import java.util.List;
@@ -40,35 +36,22 @@ public class LightningHoldPassTest {
     private static final UUID ROUND_ID = new UUID(52, 260);
 
     @Test
-    public void powerLadderRaisesFoamAndBubblesAndStopsOnPause() {
-        float previousFoam = 0;
-        int previousBubbles = 0;
+    public void powerLadderThickensCloudAndAddsArcsBeforeBranching() {
+        double width = 0, height = 0;
+        int arcs = 0;
         for (int power = 2; power <= 8; power++) {
             var style = LightningStyle.of(power);
-            assertTrue(style.foamLevel() >= previousFoam);
-            assertTrue(style.bubbles() > previousBubbles);
+            assertTrue(style.width() > width);
+            assertTrue(style.height() > height);
+            assertTrue(style.arcs() > arcs);
+            assertEquals(power >= 5, style.branches() > 0);
             assertEquals(power == 8, style.capped());
-            assertEquals(0, style.tilt(123L, true), 0);
-            assertEquals(0, style.capLift(123L, true), 0);
-            assertEquals(power >= 3, Math.abs(style.tilt(123L, false)) > 0);
-            assertEquals(power >= 5, style.capLift(123L, false) > 0);
-            var label = (TranslatableContents) PenaltyRenderer.lightningLabel(style).getContents();
-            assertEquals(power == 8
-                    ? "gui.pekora_game_plat.color_cards.lightning_capped"
-                    : "gui.pekora_game_plat.color_cards.lightning_power", label.getKey());
-            previousFoam = style.foamLevel();
-            previousBubbles = style.bubbles();
+            width = style.width();
+            height = style.height();
+            arcs = style.arcs();
         }
-        assertTrue(LightningStyle.of(8).capLift(160, false) > LightningStyle.of(7).capLift(160, false));
-
-        // 验证顺/逆时针弧线在两人对坐时弯曲方向明确相反，且所有顶点低于 1.75 格渲染上界。
-        var layout = TabletopLayout.forFacing(Direction.NORTH);
-        var cwMid = LightningEffects.lightningPoint(layout,
-                new TabletopScene.LightningState(LightningPhase.PASSING, 0, 2, true, 4, false, 0.5f, RED));
-        var ccwMid = LightningEffects.lightningPoint(layout,
-                new TabletopScene.LightningState(LightningPhase.PASSING, 0, 2, false, 4, false, 0.5f, RED));
-        assertTrue("顺逆时针传递弧线偏移应相反", cwMid.distanceTo(ccwMid) > 0.20);
-        assertTrue("瓶身高度须严守 1.75 格渲染上界", cwMid.y < 1.70);
+        assertEquals(2, LightningStyle.of(2).width(), 0);
+        assertEquals(4, LightningStyle.of(8).width(), 0);
     }
 
     @Test
@@ -78,7 +61,7 @@ public class LightningHoldPassTest {
         var sHeldB = twoSeats(30, true, 0, 1, RED, NUMBER, 9, false,
                 Optional.of(new PublicTurn.Bolt(3, RED, false)));
 
-        // 1) A 施放汽水：0..300ms 飞出且不盖弃牌堆顶，300..700ms 威力 2 顺时针传向 B，700..1200ms 未中先增强至 3。
+        // 1) A 施放闪电：0..300ms 飞出且不盖弃牌堆顶，300..700ms 威力 2 顺时针传向 B，700..1200ms 未中先增强至 3。
         playback.receive(s0, List.of(), 0);
         playback.receive(sHeldB, List.of(new PublicAction(List.of(
                 new Played(20, NONE, LIGHTNING, -1),
@@ -88,16 +71,17 @@ public class LightningHoldPassTest {
         var flying = playback.scene(150);
         assertEquals(1, flying.flights().size());
         assertEquals(NUMBER, flying.piles().kind());
-        assertTrue("汽水牌尚未落场前不提前出现汽水瓶", flying.lightning().isEmpty());
+        assertTrue("闪电牌尚未落场前不提前出现雷云", flying.lightning().isEmpty());
 
         var passing = playback.scene(500);
-        assertEquals("非收尾汽水不进弃牌堆顶", NUMBER, passing.piles().kind());
+        assertEquals("非收尾闪电不进弃牌堆顶", NUMBER, passing.piles().kind());
         assertEquals(1, passing.piles().discardSize());
         var passState = passing.lightning().orElseThrow();
         assertEquals(LightningPhase.PASSING, passState.phase());
         assertEquals(0, passState.chair());
         assertEquals(1, passState.targetChair());
         assertTrue(passState.clockwise());
+        assertTrue(passState.summoned());
         assertEquals(2, passState.power());
         assertEquals(0.5f, passState.progress(), 1e-4f);
 
@@ -106,19 +90,23 @@ public class LightningHoldPassTest {
         assertEquals(LightningPhase.HELD, checkingEarly.lightning().orElseThrow().phase());
         assertEquals(1, checkingEarly.lightning().orElseThrow().chair());
         assertEquals(2, checkingEarly.lightning().orElseThrow().power());
+        assertEquals(2, checkingEarly.lightningCheck().orElseThrow().powerAfter());
+        assertFalse(checkingEarly.lightningCheck().orElseThrow().hit());
 
         var checkingLate = playback.scene(1_050);
         assertEquals(LightningPhase.HELD, checkingLate.lightning().orElseThrow().phase());
         assertEquals(1, checkingLate.lightning().orElseThrow().chair());
         assertEquals(3, checkingLate.lightning().orElseThrow().power());
+        assertEquals(3, checkingLate.lightningCheck().orElseThrow().powerAfter());
+        assertTrue(checkingLate.lightningStrike().isEmpty());
 
-        // 2) B 打出万能牌进入待选色窗口：操作未结束，汽水瓶必须继续留在 B 席，威力保持 3 不提前传递。
+        // 2) B 打出万能牌进入待选色窗口：操作未结束，雷云必须继续留在 B 席，威力保持 3 不提前传递。
         var sAwaitColor = twoSeats(30, false, 0, 2, NONE, WILD, -1, true,
                 Optional.of(new PublicTurn.Bolt(3, RED, false)));
         playback.receive(sAwaitColor, List.of(new PublicAction(List.of(new Played(30, NONE, WILD, -1)))), 1_300);
 
         var duringWildPlay = playback.scene(1_450);
-        assertEquals("B 出牌飞行期间汽水瓶持续悬于 B 席不闪烁",
+        assertEquals("B 出牌飞行期间雷云持续悬于 B 席不闪烁",
                 1, duringWildPlay.lightning().orElseThrow().chair());
         assertEquals(3, duringWildPlay.lightning().orElseThrow().power());
 
@@ -127,7 +115,7 @@ public class LightningHoldPassTest {
         assertEquals(1, waitingColor.lightning().orElseThrow().chair());
         assertEquals(3, waitingColor.lightning().orElseThrow().power());
 
-        // 3) B 确认选色绿色：先完成 400ms 扩色（汽水瓶仍停在 B），再沿最新逆时针方向以威力 3 传回施放者 A。
+        // 3) B 确认选色绿色：先完成 400ms 扩色（雷云仍停在 B），再沿最新逆时针方向以威力 3 传回施放者 A。
         var sBackToA = twoSeats(20, false, 0, 2, GREEN, WILD, -1, false,
                 Optional.of(new PublicTurn.Bolt(4, GREEN, false)));
         playback.receive(sBackToA, List.of(new PublicAction(List.of(
@@ -144,8 +132,10 @@ public class LightningHoldPassTest {
         var passingBack = playback.scene(2_300);
         var backState = passingBack.lightning().orElseThrow();
         assertEquals(LightningPhase.PASSING, backState.phase());
-        assertEquals(GREEN, backState.targetColor());
-        assertEquals(RED, waitingColor.lightning().orElseThrow().targetColor());
+        assertFalse(backState.summoned());
+        assertEquals(GREEN, passingBack.piles().faceColor());
+        assertEquals(NONE, waitingColor.piles().faceColor());
+        assertTrue(waitingColor.piles().awaitingColor());
         assertEquals(1, backState.chair());
         assertEquals(0, backState.targetChair());
         assertFalse("按最新逆时针方向传回施放者", backState.clockwise());
@@ -159,7 +149,7 @@ public class LightningHoldPassTest {
 
     @Test
     public void reversalAndSkipPassAlongLatestDirectionAndReachCaster() {
-        // 1) 三人局防御反转：C(椅2) 持威力 4 汽水瓶打反转，操作完毕后沿新逆时针方向传回 B(椅1)。
+        // 1) 三人局防御反转：C(椅2) 持威力 4 雷云打反转，操作完毕后沿新逆时针方向传回 B(椅1)。
         var playback = new TabletopPlayback();
         var sC = threeSeats(40, true, 2, 2, RED, DRAW_TWO, -1,
                 Optional.of(new PublicTurn.Bolt(4, RED, false)));
@@ -174,7 +164,7 @@ public class LightningHoldPassTest {
                 new Passed(40, 30, false, 4),
                 new Checked(30, RED, RED, 4)))), 0);
 
-        // 0..300(Played) / 300..800(Reversed) / 800..1200(PenaltySent) 期间汽水瓶留在 C 席。
+        // 0..300(Played) / 300..800(Reversed) / 800..1200(PenaltySent) 期间雷云留在 C 席。
         assertEquals(2, playback.scene(150).lightning().orElseThrow().chair());
         assertEquals(2, playback.scene(550).lightning().orElseThrow().chair());
         assertEquals(2, playback.scene(1_000).lightning().orElseThrow().chair());
@@ -210,7 +200,7 @@ public class LightningHoldPassTest {
         assertEquals(2, leg1.targetChair());
         assertEquals(3, leg1.power());
 
-        // 1200..1800: Skipped 播放期间汽水瓶以增强后的威力 4 悬停于 C 席。
+        // 1200..1800: Skipped 播放期间雷云以增强后的威力 4 悬停于 C 席。
         var duringSkip = skipPlayback.scene(1_500);
         assertTrue(duringSkip.skipEffect().isPresent());
         assertEquals(LightningPhase.HELD, duringSkip.lightning().orElseThrow().phase());
@@ -258,7 +248,7 @@ public class LightningHoldPassTest {
         assertEquals(1, pausedState.chair());
         assertEquals(8, pausedState.power());
 
-        // 终局后不再残留汽水瓶。
+        // 终局后不再残留雷云。
         var settled = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.SETTLED,
                 new PublicPiles(80, 4, NUMBER, 5, RED, false),
                 List.of(new Hand(20, 0, Optional.of(new UUID(1, 1)), 0),

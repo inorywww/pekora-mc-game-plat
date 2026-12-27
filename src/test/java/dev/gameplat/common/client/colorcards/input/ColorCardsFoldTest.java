@@ -48,7 +48,7 @@ public class ColorCardsFoldTest {
         return new ColorCardsSnapshot(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
                 TABLE, ROUND, List.of(new SeatEntry(3, owner, "A", 1)), Optional.of(table),
                 Optional.of(new Personal(3, List.of(SHIELD), Optional.ofNullable(decision))),
-                Optional.empty(), 0, Optional.empty(), new ManageCaps(paused, true, true, List.of(), 1));
+                Optional.empty(), 0, Optional.empty(), new ManageCaps(paused, true, true, 1));
     }
 
     @After

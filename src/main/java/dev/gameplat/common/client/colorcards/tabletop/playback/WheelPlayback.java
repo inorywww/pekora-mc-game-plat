@@ -7,7 +7,7 @@ import dev.gameplat.engine.games.colorcards.view.PublicWheel.Stage;
 
 import java.util.Optional;
 
-/** 只在当前公开阶段内插值。到达段尾等待下一份服务器快照，不能在本地揭示落点或判定汽水。 */
+/** 只在当前公开阶段内插值。到达段尾等待下一份服务器快照，不能在本地揭示落点或判定闪电。 */
 final class WheelPlayback {
     private PublicWheel phase;
     private long receivedAt;

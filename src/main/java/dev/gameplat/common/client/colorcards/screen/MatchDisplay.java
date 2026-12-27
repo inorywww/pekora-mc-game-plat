@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.card.HandTray;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.ring.TurnRing;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
@@ -28,12 +29,17 @@ public final class MatchDisplay {
         selection.sync(view);
     }
 
+    /** 世界层落点避开上一帧实际可见的托板。分页、缩放、收起和窗口变化均沿用本人的手牌布局。 */
+    public float trayTop(int height) {
+        var last = hand.presented();
+        if (last == null || last.frame().layout().slots().isEmpty()) return 1;
+        var layout = last.frame().layout();
+        if (height <= 0 || height != layout.pages().area().height()) return 1;
+        return (HandTray.top(layout) * last.transform().scale() + last.transform().offsetY()) / height;
+    }
+
     public void drawWaiting(GuiGraphics graphics, Font font, ColorCardsSnapshot view) {
         var preview = selection.evaluate(view);
-        if (view.personal().isEmpty()) {
-            ring.draw(graphics, font, view, preview);
-            return;
-        }
         var sample = hand.sample(view, preview, graphics.guiWidth(), graphics.guiHeight(), -1, -1, true, true);
         int timerY = sample.frame().layout().pages().area().foldedProgressY(sample.transform());
         ring.draw(graphics, font, view, preview, timerY);

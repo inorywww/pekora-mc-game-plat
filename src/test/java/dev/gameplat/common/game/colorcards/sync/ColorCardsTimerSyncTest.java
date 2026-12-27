@@ -3,6 +3,7 @@ package dev.gameplat.common.game.colorcards.sync;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
+import dev.gameplat.common.game.colorcards.network.update.OutsideManagement;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
@@ -28,7 +29,7 @@ import java.util.UUID;
 import static org.junit.Assert.*;
 
 public class ColorCardsTimerSyncTest {
-    private static final UUID A = new UUID(543, 1), B = new UUID(543, 2), WATCHER = new UUID(543, 3);
+    private static final UUID A = new UUID(543, 1), B = new UUID(543, 2), C = new UUID(543, 3);
     private long now;
     private final ColorCardsSession session =
             SessionFixture.start(new UUID(543, 0), List.of(new Member(A, 0, 8), new Member(B, 2, 3)), Map.of(),
@@ -50,6 +51,17 @@ public class ColorCardsTimerSyncTest {
         }
     }
 
+    private void noPush(UUID player) {
+        var view = ColorCardsSync.project(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO, session, player);
+        assertTrue(CardUpdates.next(Optional.of(view), Optional.empty(), null, ColorCardsUpdate.Panel.OPEN,
+                player, true).isEmpty());
+    }
+
+    private OutsideManagement access() {
+        return ColorCardsAccess.project(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
+                session, C, UUID.randomUUID(), false, (x, y) -> false, id -> false).orElseThrow();
+    }
+
     private void begin() {
         now = 2000;
         assertTrue(session.tick());
@@ -57,28 +69,26 @@ public class ColorCardsTimerSyncTest {
 
     @Test
     public void onlyTheActorReceivesOptionsAndToken() {
-        assertEquals(PublicTimer.PREPARING, receive(WATCHER).table().orElseThrow().timer());
+        assertEquals(PublicTimer.PREPARING, receive(A).table().orElseThrow().timer());
         begin();
         var actor = receive(A);
         var other = receive(B);
-        var watcher = receive(WATCHER);
+        noPush(C);
         assertTrue(actor.personal().orElseThrow().decision().isPresent());
         assertTrue(other.personal().orElseThrow().decision().isEmpty());
-        assertTrue(watcher.personal().isEmpty());
         assertEquals(actor.table(), other.table());
-        assertEquals(actor.table(), watcher.table());
     }
 
     @Test
     public void unmountedViewerCannotUseAnOutdatedSeatedPresence() {
         begin();
-        var spectator = ColorCardsSync.project(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
+        var dismounted = ColorCardsSync.project(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
                 session, A, false, false, (a, b) -> false);
         assertTrue(receive(A).personal().isPresent());
-        assertTrue(spectator.personal().isEmpty());
-        assertFalse(spectator.manage().canYield());
-        assertTrue(spectator.manage().canClear());
-        assertEquals(receive(WATCHER).table(), spectator.table());
+        assertTrue(dismounted.personal().isEmpty());
+        assertFalse(dismounted.manage().canYield());
+        assertFalse(dismounted.manage().canClear());
+        assertTrue(CardUpdates.reply(Optional.of(receive(A)), A, false).snapshot().isEmpty());
     }
 
     @Test
@@ -93,19 +103,17 @@ public class ColorCardsTimerSyncTest {
         assertTrue(CardInputMode.hasTimedDecision(before, A));
         assertTrue(session.updatePresence(A, Presence.OFFLINE));
         assertFalse(session.takeOverSeat(8, B, "B", true));
-        assertFalse(session.takeOverSeat(8, WATCHER, "C", false));
-        assertTrue(receive(WATCHER).personal().isEmpty());
+        assertFalse(session.takeOverSeat(8, C, "C", false));
+        noPush(C);
         now += 800;
-        assertTrue(session.takeOverSeat(8, WATCHER, "C", true));
+        assertTrue(session.takeOverSeat(8, C, "C", true));
         session.markOnline(A);
-        var old = receive(A);
-        selection.sync(old);
+        noPush(A);
+        selection.sync(null);
         assertFalse(selection.hasSelection());
-        assertTrue(old.personal().isEmpty());
-        assertFalse(CardInputMode.hasTimedDecision(old, A));
-        var inherited = receive(WATCHER);
+        var inherited = receive(C);
         assertEquals(personal.hand(), inherited.personal().orElseThrow().hand());
-        assertTrue(CardInputMode.hasTimedDecision(inherited, WATCHER));
+        assertTrue(CardInputMode.hasTimedDecision(inherited, C));
         assertEquals(before.table().orElseThrow().remainingMillis() - 800,
                 inherited.table().orElseThrow().remainingMillis());
         assertFalse(session.act(A, decision.token(),
@@ -115,11 +123,11 @@ public class ColorCardsTimerSyncTest {
     @Test
     public void onlyDeduplicateWithinTheSameWindowAndSecond() {
         begin();
-        var view = receive(WATCHER);
+        var view = receive(B);
         now += 999;
-        assertTrue(view.sameSyncState(receive(WATCHER)));
+        assertTrue(view.sameSyncState(receive(B)));
         now++;
-        assertFalse(view.sameSyncState(receive(WATCHER)));
+        assertFalse(view.sameSyncState(receive(B)));
         var t = view.table().orElseThrow();
         var next = new PublicTimer(t.timer().windowId() == 1 ? 2 : 1, t.timer().durationMillis());
         var changed = new Table(t.top(), t.colors(), t.stockSize(), t.actingSeat(), t.clockwise(), t.penalty(),
@@ -133,17 +141,17 @@ public class ColorCardsTimerSyncTest {
     public void staleTakeoverCannotFollowSameSeatAcrossTwoVacancies() {
         begin();
         assertTrue(session.yieldSeat(B));
-        var oldView = receive(WATCHER);
-        assertTrue(oldView.manage().takeoverSeats().contains(3));
+        var oldView = access();
+        assertEquals(3, oldView.seats().get(0).id());
         var request = ColorCardsManageRequest.from(oldView, ColorCardsManageRequest.Kind.TAKE_OVER, 3);
         assertTrue(ColorCardsSync.currentManagement(session, request));
         var replacement = new UUID(543, 4);
         assertTrue(session.takeOverSeat(3, replacement, "D", false));
         assertTrue(session.yieldSeat(replacement));
-        assertTrue(receive(WATCHER).manage().takeoverSeats().contains(3));
+        assertEquals(3, access().seats().get(0).id());
         assertFalse(ColorCardsSync.currentManagement(session, request));
-        assertTrue(receive(B).personal().isEmpty());
-        assertTrue(receive(WATCHER).personal().isEmpty());
+        noPush(B);
+        noPush(C);
     }
 
     @Test
@@ -153,7 +161,7 @@ public class ColorCardsTimerSyncTest {
         session.updatePresence(A, Presence.AWAY);
         session.updatePresence(A, Presence.SEATED);
         var old = ColorCardsManageRequest.from(receive(A), ColorCardsManageRequest.Kind.RESUME, -1);
-        assertTrue(session.takeOverSeat(3, WATCHER, "C", true));
+        assertTrue(session.takeOverSeat(3, C, "C", true));
         assertFalse(receive(A).table().orElseThrow().paused());
         assertFalse(receive(A).manage().canResume());
         assertFalse(ColorCardsSync.currentManagement(session, old));
@@ -169,7 +177,7 @@ public class ColorCardsTimerSyncTest {
         session.updatePresence(A, Presence.SEATED);
         var view = receive(A);
         assertTrue(view.manage().canResume());
-        assertFalse(receive(WATCHER).manage().canResume());
+        noPush(C);
         var req = ColorCardsManageRequest.from(view, ColorCardsManageRequest.Kind.RESUME, -1);
         now += 9000;
         assertTrue(ColorCardsSync.currentManagement(session, req));
@@ -189,10 +197,11 @@ public class ColorCardsTimerSyncTest {
         session.updatePresence(A, Presence.OFFLINE);
         assertEquals(5000, receive(B).table().orElseThrow().remainingMillis());
         session.updatePresence(B, Presence.AWAY);
-        var paused = receive(WATCHER);
-        assertTrue(paused.table().orElseThrow().paused());
+        noPush(C);
+        var paused = session.view(null).table().orElseThrow();
+        assertTrue(paused.paused());
         now += 60000;
-        assertTrue(paused.sameSyncState(receive(WATCHER)));
+        assertEquals(paused, session.view(null).table().orElseThrow());
         session.updatePresence(A, Presence.SEATED);
         assertTrue(receive(A).personal().orElseThrow().decision().isEmpty());
         session.updatePresence(B, Presence.SEATED);

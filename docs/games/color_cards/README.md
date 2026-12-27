@@ -8,6 +8,7 @@
 
 ## 设计与实现
 
+- [游玩反馈优化](decisions.md#游玩反馈优化)首版设计 39/39 已确认。[GF1](plans/game-feel.md#gf1-移除主动旁观) 已移除局中主动旁观，保留公开桌面、开局前查房、本人归位和按权限管理。联机需两端使用四色牌 v21。
 - [决定与变更](decisions.md)保留 4A、5、6 及实服反馈专项的讨论编号。
 - [实现与数据同步](implementation.md)记录协议、旧存档、公开事件和私牌边界。
 - [测试与调优](history/feedback.md#过渡时间调优)区分自动回归与实际体验。
@@ -22,6 +23,7 @@
 
 | 阶段 | 开发计划 | 验收记录 |
 | --- | --- | --- |
+| GF | [游玩反馈优化](plans/game-feel.md) · 8 阶段 48 项 | [GF1](history/game-feel.md#gf1-移除主动旁观)、[GF2](history/game-feel.md#gf2-手牌操作与声音基础)、[GF3](history/game-feel.md#gf3-卡牌运动与发牌)、[GF4](history/game-feel.md#gf4-普通功能牌)、[GF5](history/game-feel.md#gf5-惩罚与反制)、[GF6](history/game-feel.md#gf6-转盘与闪电) 与 [GF7](history/game-feel.md#gf7-报单与胜利) 自动验证通过，[GF8.1～5 自验及审查](history/game-feel.md#gf8-综合回归与验收)完成，累计 47/48 项。三段样音已试听确认，GF8.6 已首轮试玩，按[六组计划](plans/game-feel.md#gf8-试玩调整六组计划)调整，最后一组人工验收 |
 | W | [转盘与汽水](plans/wheel.md) · 3 组 22 项 | [自动回归和独立服联调](history/wheel.md#第三组--自动回归与独立服)通过，[W-22 玩家验收通过](history/wheel.md#玩家最终验收)，共 22/22 项 |
 | 4 | [牌局引擎、联网、存档与结算](plans/stage-4.md) | [引擎与联机](history/stage-4.md) |
 | 5.0 | [摸牌新规与旧局迁移](plans/stage-5-0.md) | [摸牌与迁移](history/stage-5-0.md) |

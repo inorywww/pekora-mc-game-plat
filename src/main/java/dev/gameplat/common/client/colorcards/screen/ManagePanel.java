@@ -160,7 +160,12 @@ final class ManagePanel {
     }
 
     void renderConfirmModal(Font font, int width, int height, boolean looking,
-                         GuiGraphics g, ColorCardsSnapshot snapshot, int mouseX, int mouseY) {
+                            GuiGraphics g, int mouseX, int mouseY) {
+        drawConfirmation(font, width, height, g, pendingConfirm, "", looking ? -1 : mouseX, mouseY);
+    }
+
+    static void drawConfirmation(Font font, int width, int height, GuiGraphics g,
+                                 Button pendingConfirm, String seat, int mouseX, int mouseY) {
         var box = ColorCardsUiLayout.confirmBox(width, height);
         g.fill(0, 0, width, height, 0xB0000000);
         UiFrame.LINEN.draw(g, box.left(), box.top(), box.width(), box.height());
@@ -171,7 +176,7 @@ final class ManagePanel {
             case YIELD_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_yield");
             case CLEAR_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_clear");
             case TAKE_OVER_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.confirm_takeover",
-                    seatDisplayName(snapshot, pendingConfirm.targetSeat()));
+                    seat);
             default -> Component.empty();
         };
         var lines = font.split(prompt, box.width() - 16);
@@ -182,11 +187,11 @@ final class ManagePanel {
             lineY += font.lineHeight;
         }
         var confirm = box.confirmButton();
-        (danger ? UiButton.DANGER : UiButton.PRIMARY).draw(g, font, buttonLabel(confirm, snapshot),
+        (danger ? UiButton.DANGER : UiButton.PRIMARY).draw(g, font, manageLabel(confirm, seat),
                 confirm.x(), confirm.y(), confirm.width(), confirm.height(), true,
-                !looking && confirm.contains(mouseX, mouseY));
-        drawButton(font, g, box.cancelButton(), buttonLabel(box.cancelButton(), snapshot),
-                !looking && box.cancelButton().contains(mouseX, mouseY));
+                confirm.contains(mouseX, mouseY));
+        drawButton(font, g, box.cancelButton(), manageLabel(box.cancelButton(), seat),
+                box.cancelButton().contains(mouseX, mouseY));
     }
 
     boolean sync(ColorCardsSnapshot snapshot) {
@@ -203,7 +208,6 @@ final class ManagePanel {
             case RESUME_MATCH -> ColorCardsManageRequest.Kind.RESUME_WITH_REPLACEMENT;
             case YIELD_SEAT -> ColorCardsManageRequest.Kind.YIELD;
             case CLEAR_MATCH -> ColorCardsManageRequest.Kind.CLEAR;
-            case TAKE_OVER_SEAT -> ColorCardsManageRequest.Kind.TAKE_OVER;
             default -> throw new IllegalStateException("Unexpected management button");
         };
         sendManage.accept(ColorCardsManageRequest.from(snapshot, kind, current.targetSeat()));

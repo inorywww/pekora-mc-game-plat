@@ -130,7 +130,7 @@ python3 -B scripts/lan/candidate/publish.py
 
 三端恢复的 `PASS` 只证明整局与重启流程完成。计时验收需在首次停服前的服务端日志中分别找到 `[TRIO] CLICK_PASS` 和 `[TRIO] PASS_3S`，并核对点击端截图。若前台没有遇到无解窗口，只记录实际覆盖的路径，另开新用例补验。
 
-四色牌在同一套隔离目录中另选全新用例名，先停掉使用 25566 的测试服。用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<用例名> -PtrioColors -Ppair=server runServer` 启动两人服。看到 `[TRIO-COLOR] FIXTURE_READY` 后保留相同参数，分别改为 `-Ppair=a runClient` 和 `-Ppair=b runClient` 启动两个中文客户端。首局固定牌序，连续两个无解席中 A 等 3 秒，B 用界面点击「摸牌」。保持 B 在前台，对比其 `screenshots/DRAW.png` 与 `DRAW_NEXT.png`，再核对两端 `PUBLIC_TIMER` 和服务器 `WAIT_3S` 与 `CLICK_DRAW`。整局结算后由客户端重新开局，出现 `[TRIO-COLOR] PASS` 且两端退出后，在控制台用 `stop` 停服。驱动仅在专用新世界生效，不进入发布包。
+四色牌在同一套隔离目录中另选全新用例名，先停掉使用 25566 的测试服。用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<用例名> -PtrioColors -Ppair=server runServer` 启动两人服。看到 `[TRIO-COLOR] FIXTURE_READY` 后保留相同参数，分别改为 `-Ppair=a runClient` 和 `-Ppair=b runClient` 启动两个中文客户端。首局固定牌序，连续两个无解席中 A 等 3 秒，B 用界面点击「摸牌」。保持 B 在前台，对比其 `screenshots/DRAW.png` 与 `DRAW_NEXT.png`，再核对两端 `PUBLIC_TIMER` 和服务器 `WAIT_3S` 与 `CLICK_DRAW`。整局结算后默认立即重开。用例名以 `Listen` 结尾时，测试客户端留出完整的 3 秒公开动画队列预算，便于核对末手与落冠音效，随后再重开。出现 `[TRIO-COLOR] PASS` 且两端退出后，在控制台用 `stop` 停服。驱动仅在专用新世界生效，不进入发布包。
 
 #### 转盘双人陪练
 
@@ -144,10 +144,20 @@ python3 -B scripts/lan/candidate/publish.py
 
 #### 转盘三端与重启测试
 
+> [GF1.7](../games/color_cards/plans/game-feel.md#gf1-移除主动旁观) 起，C 端先查房，开局后只凭公开桌面就绪。自动化探针统计实际解码的消息。开发驱动与探针均从发行 JAR 排除。
+
 沿用上述回环地址、专用新世界及中文客户端检查。各次测试换新用例名，只有恢复原局时沿用同一名字。两个模式分别运行，不能与 `-PtrioColors` 或 `-PtrioFarmers` 混用。
 
-- **三端观察**　使用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<新用例名> -PtrioWheel -Ppair=server runServer`。出现 `FIXTURE_READY` 后，保持同样的用例和模式，按 a、c、b 顺序分别用 `-Ppair=<角色> runClient` 启动。B 放在前台以显示手牌和头像。A、B 实际入座，C 重载资源并旁观。服务端载入五份受控局面，A 逐局按本席令牌出牌。按同一局 ID 对照三端 `[W-19]` 中的停针、两批落点及开放决定，截图位于各自 `screenshots/`。`HOLD` 位于停针后 1.1～1.35 秒，第一批已到手，汽水尚未传递。仅以服务端 `[W-19] PASS` 和三个客户端正常退出作为自动完成依据。最后用 `stop` 正常停服。
-- **自适应截图**　沿用三端观察步骤，在服务端和各客户端的 `-PtrioWheel` 后加 `-PtrioWheelViews`。相同的转盘 +8 和汽水 +8 牌例重复八次。B 自动切换专用测试窗口和视野，第一局先等原版进服提示消失，再由 A 出牌。按 B 端 `[W-19] VIEW` 中的局号与实际帧缓冲尺寸查找 `<局号>_DEAL.png`。高分屏按输出像素核对，勿把窗口逻辑尺寸当作截图分辨率。
+- **三端观察**　使用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<新用例名> -PtrioWheel -Ppair=server runServer`。出现 `FIXTURE_READY` 后，保持同样的用例和模式，按 a、c、b 顺序分别用 `-Ppair=<角色> runClient` 启动。B 放在前台以显示手牌和头像。A、B 实际入座，C 重载资源、只读查房并核对 B 准备、取消和再次准备。服务端载入五份受控局面，A 逐局按本席令牌出牌。按同一局 ID 对照三端 `[W-19]` 中的停针、两批落点及开放决定，截图位于各自 `screenshots/`。`HOLD` 位于停针后 1.1～1.35 秒，第一批已到手，闪电尚未传递。仅以服务端 `[W-19] PASS` 和三个客户端正常退出作为自动完成依据。最后用 `stop` 正常停服。
+- **报单与胜利**　沿用 `-PtrioWheel`，新用例名以 `Crown` 结尾。按 server、c、b、a 启动，A 保持前台。核对服务端 `[GF7] PASS 6 cases`，三端 `[GF7] AUDIO` 的请求和起音，A 的两次 `RETURN` 和 C 每局个人通道零包。按 `screenshots/GF7_<场景>_<时点>.png` 检查手牌折角和牌背、第一张补牌、末手、落冠与成绩单。三端退出后用 `stop` 停测试服。
+- **转盘与闪电**　沿用 `-PtrioWheel`，新用例名以 `Storm` 结尾。按 server、c、a、b 启动，B 保持前台。核对服务端 `[GF6] PASS 8 cases`，三端 `[GF6] AUDIO`、`[W-19]` 时序、目标手牌和 `sky` 状态。C 只看公共云体，不应有个人通道包。另取新用例名，四端都加 `-PtrioWheelViews`，重复 8 组第一人称和 1 组第三人称，按 B 端 `VIEW` 的局号找 `<局号>_DEAL.png`、`<局号>_STRIKE.png`。每轮三端正常退出后用 `stop` 停服。
+- **惩罚与反制**　沿用 `-PtrioWheel`，新用例名以 `Penalty` 结尾，如 `-PtrioTest=gf5w01Penalty`。按 server、c、b、a 启动，A 保持前台。A 通过界面操作，B 参与反制，C 在桌边只接公开数据。核对 `[GF5]` 的 10 个场景、三端 `AUDIO`、服务端 `CLOCK` 与 C 的私人通道计数。截图在各端专用目录的 `screenshots/GF5_*.png`。三端退出后用 `stop` 停测试服。
+- **普通功能牌**　沿用 `-PtrioWheel`，新用例名以 `Effects` 结尾，如 `-PtrioTest=gf4w01Effects`。按 server、c、b、a 启动，A 保持前台，由专用驱动出牌。A、B 在座，C 在桌边。查 `[GF4]` 的 14 个场景、三个客户端的声音请求和实际启动次数、`screenshots/GF4_*.png`，包含真实超时、选择隐私和两次末手结算。
+- **卡牌运动与发牌**　沿用 `-PtrioWheel`，使用以 `Flight` 结尾的新用例名，按 server、c、b、a 启动。A 保持前台，由隔离驱动操作。三端检查 `[GF3]` 开局、倒序五张、同点四张、三张、背向对子、单张、摸一张和接受十二张，再跑 5 个转盘场景与 GF1 管理回归。对照各端 `screenshots/GF3_*.png`、公开牌序和声音记录，重点看本人离手交接、环顾与他人只见摸牌背面。
+- **手牌与分端声音**　使用同样的 `-PtrioWheel` 命令和以 `Feel` 结尾的新用例名，改为按 c、b、a 顺序启动，首局保持 A 在前台。保持专用客户端中玩家与方块音量可听。A 用游戏界面模拟悬停、选中、取消、误点和双击出牌。对照 A 的 `GF2_SELECTED.png`、`GF2_INVALID.png`、`GF2_PENDING.png` 以及 B、C 的 `GF2_WAIT.png`。三端均需出现 `[GF2] PASS`，查看 `[GF2] AUDIO` 的播放请求与实际启动声源，A 应只有一次成功回执，C 不得有玩家声。后续五局与管理检查按下条收尾，测试驱动不改系统音量或系统鼠标位置。
+- **局外管理**　普通五局各核对 C 的 `personal-channel packets=0`。随后原桌重开，验证无权不弹窗、B 让座、C 取消、超距撤权、旧确认失效、接替、归位与接替后清空。等待服务端 `[GF1] PASS`、`[W-19] PASS` 和三端正常退出，再输入 `stop`。如需检查真实按钮，另取以 `Ui` 结尾的新用例名，使用相同参数但按 a、b、c 启动，C 保持前台。菜单与二次确认截图在 C 的 `screenshots/`。
+- **固定场景中止**　`-PtrioWheel` 自动联调时，若测试桌被拆除，驱动记录 `[TRIO] ABORT` 和 `aborted` 标记，并通知客户端退出。该轮不计通过。正常 `stop` 停服，排查后换新用例。专用练习模式与存档恢复用例仍按各自流程处理。
+- **自适应截图**　沿用三端观察步骤，在服务端和各客户端的 `-PtrioWheel` 后加 `-PtrioWheelViews`。相同的转盘 +8 和闪电 +8 牌例重复八次。B 自动切换专用测试窗口和视野，第一局先等原版进服提示消失，再由 A 出牌。按 B 端 `[W-19] VIEW` 中的局号与实际帧缓冲尺寸查找 `<局号>_DEAL.png`。高分屏按输出像素核对，勿把窗口逻辑尺寸当作截图分辨率。
 - **重启恢复**　仅用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<新用例名> -PtrioRecovery -Ppair=server runServer`，不连客户端。驱动在实体桌上分配测试席位，载入护盾版牌局，第一批发到 13 张、停针满 1.1 秒后全员离席。出现 `[W-20] RESTART_READY` 时用 `stop` 正常停服。重新执行相同命令，核对 `RESTORED_PAUSED` 的局号、时间与张数，再检查第二批到 21 张、换人、旧操作失效、结算去重与拆桌。看到 `[W-20] PASS` 后用 `stop` 停服。
 - 上述自动化驱动只在 `src/pair/trioTest/java` 编译。源目录的测试存档仅供读入专用世界。运行结束后在不加任何 `-Ppair` 或 `-Ptrio` 参数的情况下干净构建，检查发布包排除驱动。
 

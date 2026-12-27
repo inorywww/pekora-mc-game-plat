@@ -17,22 +17,10 @@ import static dev.gameplat.common.client.colorcards.tabletop.effects.EffectGeome
 public final class DirectionEffects {
     private DirectionEffects() {}
 
-    static double leafAngle(boolean clockwise, float t) {
-        return (clockwise ? 1 : -1) * smoothstep(t) * Math.PI * 1.5;
-    }
-
-    static double stampLift(float t) {
-        if (t < .28f) return .18 * (1 - Math.pow(t / .28, 2));
-        double u = clamp01((t - .28f) / .27f);
-        return .045 * 4 * u * (1 - u);
-    }
-
-    /**
-     * 绘制中央常驻/翻转方向箭头环；反转期间在 0.5 秒内翻转箭头并亮起指向目标席的方向弧线，
-     * 防御反转以暖橙色表现沿原路反弹，暂停时停止转动。
-     */
+    /** 桌面常驻箭头与头像于翻转中点换向，主动反转另有立体双箭头。 */
     public static void drawDirectionRing(TabletopLayout layout, boolean steadyClockwise, boolean paused,
-                                         Optional<TabletopScene.ReverseEffect> reverse, long nowMillis, boolean decorate,
+                                         Optional<TabletopScene.ReverseEffect> reverse, int discardSize,
+                                         long nowMillis, boolean decorate,
                                          PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         var center = layout.discard().anchor().offset(0, 0, 0.02);
         boolean active = reverse.isPresent();
@@ -40,11 +28,11 @@ public final class DirectionEffects {
         float flip = active ? clamp01(reverse.get().progress()) : -1f;
 
         // 翻转前半段沿旧方向减速收缩，后半段翻至新方向加速展开。
-        boolean visualClockwise = (active && flip < 0.5f) ? !clockwise : clockwise;
+        boolean visualClockwise = active ? reverse.get().visualClockwise() : clockwise;
         float flipScale = active ? Math.max(0.15f, Math.abs(1f - 2f * flip)) : 1f;
         double baseAngle = paused ? 0.0 : ((nowMillis % 8000L) / 8000.0) * (Math.PI * 2.0);
         if (active) {
-            baseAngle += smoothstep(flip) * Math.PI * 0.75;
+            baseAngle += smoothstep(flip) * Math.PI;
         }
         double dirSign = visualClockwise ? 1.0 : -1.0;
         double startPhase = dirSign * baseAngle;
@@ -53,7 +41,7 @@ public final class DirectionEffects {
         int alpha = active ? Math.round(140 + 100 * (float) Math.sin(Math.PI * flip)) : 95;
         int color = (Math.min(255, alpha) << 24) | rgb;
 
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(WHITE));
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentCull(WHITE));
         PoseStack.Pose frame = pose.last();
         double radius = 0.36;
         double halfWidth = 0.022 * flipScale;
@@ -61,12 +49,6 @@ public final class DirectionEffects {
         int segments = 8;
 
         for (int arm = 0; arm < 2; arm++) {
-            if (decorate && active && flip < 1) {
-                double angle = leafAngle(clockwise, flip) + arm * Math.PI;
-                Vec3 at = ringPoint(center, .41, angle).add(0, .065 * Math.sin(flip * Math.PI), 0);
-                OrchardDecor.leaf(frame, out, light, overlay, at, angle + (clockwise ? 1.25 : -1.25),
-                        .085, (Math.round(255 * (float) Math.sin(Math.PI * flip)) << 24) | 0xA9DF59);
-            }
             double armStart = startPhase + arm * Math.PI;
             for (int i = 0; i < segments; i++) {
                 double a0 = armStart + dirSign * (arcSpan * i / segments);
@@ -96,50 +78,31 @@ public final class DirectionEffects {
                     color, color);
         }
 
-        // 反转生效期间绘制指向下一席（或防御反弹返回来源席）的弧形指向光带。
-        if (active) {
-            var effect = reverse.get();
-            if (effect.sourceChair() >= 0 && effect.targetChair() >= 0) {
-                var from = layout.hand(effect.sourceChair()).offset(0, 0.10, 0.24);
-                var to = layout.hand(effect.targetChair()).offset(0, 0.10, 0.24);
-                drawSweepingArc(from, to, effect.defense() ? 0.30 : 0.22, 0.045,
-                        effect.defense() ? 0xFF9C4A : 0xA8D765,
-                        flip < 0.99f ? flip : 0.55f, pose, buffers, light, overlay);
-            }
+        if (!active) return;
+        var effect = reverse.get();
+        if (!effect.defense()) {
+            TurnArrows.draw(layout, effect, discardSize, decorate, pose, out, light, overlay);
         }
     }
 
-    /** 绘制 0.6 秒跳过禁止符号（⊘）；防御跳过时额外绘制绕过本席顺向传递的弧形光带。 */
-    public static void drawSkipEffect(TabletopLayout layout, TabletopScene.SkipEffect skip, PoseStack pose,
-                                      MultiBufferSource buffers, int light, int overlay) {
-        float progress = clamp01(skip.progress());
-        float fade = Math.min(1f, Math.min(progress / 0.15f, (1f - progress) / 0.25f));
-        int alpha = Math.round(fade * 225);
-        if (alpha <= 4) return;
+    public static void drawSkipEffect(TabletopLayout layout, TabletopScene.SkipEffect skip, boolean decorate,
+                                      PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        // 防御跳过由牌摞的跳板承担，不盖禁止章。
+        if (skip.bypass()) return;
+        var out = buffers.getBuffer(RenderType.entityTranslucentCull(WHITE));
+        SkipStamp.draw(layout, skip, decorate, pose, out, light, overlay);
+    }
 
-        int anchorChair = skip.bypass() ? skip.sourceChair() : skip.targetChair();
-        if (anchorChair >= 0) {
-            var point = layout.hand(anchorChair).offset(0, 0.14, 0.40 + stampLift(progress));
-            float scale = 1f + .17f * Math.max(0, 1 - Math.abs(progress - .28f) / .10f);
-            int rgb = skip.bypass() ? 0xFFA454 : 0xFF5C5C;
-            int color = (alpha << 24) | rgb;
-            pose.pushPose();
-            try {
-                pose.translate(point.x, point.y, point.z);
-                pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-                pose.scale(scale, scale - (scale - 1) * 1.7f, scale);
-                drawForbiddenRing(pose.last(), buffers.getBuffer(RenderType.entityTranslucent(WHITE)),
-                        light, overlay, color);
-            } finally {
-                pose.popPose();
-            }
-        }
-
-        // 防御跳过：惩罚绕过本席，沿顺向弧线传给下一席。
-        if (skip.bypass() && skip.sourceChair() >= 0 && skip.targetChair() >= 0) {
-            var from = layout.hand(skip.sourceChair()).offset(0, 0.10, 0.26);
-            var to = layout.hand(skip.targetChair()).offset(0, 0.10, 0.26);
-            drawSweepingArc(from, to, 0.30, 0.05, 0xFFA454, progress, pose, buffers, light, overlay);
+    static void sign(Vec3 point, float width, float height, int color, PoseStack pose, VertexConsumer out,
+                     int light, int overlay) {
+        pose.pushPose();
+        try {
+            pose.translate(point.x, point.y, point.z);
+            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+            pose.scale(width, height, 1);
+            drawForbiddenRing(pose.last(), out, light, overlay, color);
+        } finally {
+            pose.popPose();
         }
     }
 

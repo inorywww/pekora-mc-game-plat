@@ -39,44 +39,47 @@ public class RingBadgeTest {
 
     @Test
     public void lightningFollowsActingSeatAndCanCoexistWithGold() {
-        assertFalse(badge(1, 3, 2).lightning());
-        assertTrue(badge(1, 8, 3).lightning());
+        assertEquals(0, badge(1, 3, 2).power());
+        assertEquals(3, badge(1, 8, 3).power());
         assertTrue(badge(1, 8, 3).single());
-        assertFalse(badge(1, 3, 4).lightning());
-        assertFalse(badge(1, 8, 0).lightning());
+        assertEquals(0, badge(1, 3, 4).power());
+        assertEquals(0, badge(1, 8, 0).power());
     }
 
     @Test
-    public void avatarShowsTheBottleUntilTheBurstForBothOrdinaryAndWheelTurns() throws Exception {
-        for (int sodaSeed : List.of(2, 3)) {
+    public void avatarShowsThePowerUntilTheStrikeForBothOrdinaryAndWheelTurns() throws Exception {
+        for (int rollSeed : List.of(2, 3)) {
             for (var card : List.of("red/1/1", WheelSessionFixture.WHEEL)) {
-                verifySodaBadge(card, sodaSeed, sodaSeed == 3);
+                verifyStormBadge(card, rollSeed, rollSeed == 3);
             }
         }
     }
 
-    private static void verifySodaBadge(String card, int sodaSeed, boolean hit) throws Exception {
+    private static void verifyStormBadge(String card, int rollSeed, boolean hit) throws Exception {
         long[] now = {0};
-        var game = WheelSessionFixture.start(3, 8, sodaSeed, () -> now[0], 5, 40);
+        var game = WheelSessionFixture.start(3, 8, rollSeed, () -> now[0], 5, 40);
         var playback = new TabletopPlayback();
         playback.receive(game.tabletop(), List.of(), now[0]);
         var actor = WheelSessionFixture.A;
         var token = game.view(actor).personal().orElseThrow().decision().orElseThrow().token();
         assertTrue(game.play(actor, token, List.of(card)).accepted());
         playback.receive(game.tabletop(), game.drainFrame().actions(), now[0]);
-        assertEquals(42, RingBadge.sodaSeat(game.view(null).table().orElseThrow(), Optional.of(playback.scene(0))));
+        assertEquals(42, RingBadge.lightningSeat(game.view(null).table().orElseThrow(), Optional.of(playback.scene(0))));
 
         boolean wheel = card.equals(WheelSessionFixture.WHEEL);
         if (wheel) {
+            var pending = RingPenalty.from(game.view(actor).table().orElseThrow(), Optional.of(playback.scene(500)));
+            assertEquals(13, pending.seat());
+            assertEquals(0, pending.amount());
             for (int step : List.of(2000, 1500, 1000)) {
                 now[0] += step;
                 assertTrue(game.tick());
                 playback.receive(game.tabletop(), game.drainFrame().actions(), now[0]);
                 if (now[0] == 2000) {
-                    assertEquals(42, RingBadge.sodaSeat(game.view(null).table().orElseThrow(),
+                    assertEquals(42, RingBadge.lightningSeat(game.view(null).table().orElseThrow(),
                             Optional.of(playback.scene(3499))));
                 } else if (now[0] == 3500) {
-                    assertEquals(-1, RingBadge.sodaSeat(game.view(null).table().orElseThrow(),
+                    assertEquals(-1, RingBadge.lightningSeat(game.view(null).table().orElseThrow(),
                             Optional.of(playback.scene(4000))));
                 }
             }
@@ -86,7 +89,7 @@ public class RingBadgeTest {
         boolean sawCheck = false, sawBurst = false;
         for (long t = now[0]; playback.hasMotion(t); t += 25) {
             var scene = playback.scene(t);
-            int holder = RingBadge.sodaSeat(table, Optional.of(scene));
+            int holder = RingBadge.lightningSeat(table, Optional.of(scene));
             if (scene.lightning().filter(s -> s.phase() == TabletopScene.LightningPhase.PASSING).isPresent()) {
                 assertEquals(-1, holder);
             }
@@ -97,11 +100,12 @@ public class RingBadgeTest {
             }
             if (scene.lightningStrike().isPresent()) {
                 assertEquals(-1, holder);
+                assertEquals(!wheel, scene.lightningStrike().orElseThrow().showpiece());
                 sawBurst = true;
             }
         }
         assertTrue(sawCheck);
         assertEquals(hit, sawBurst);
-        assertEquals(hit ? -1 : 13, RingBadge.sodaSeat(table, Optional.empty()));
+        assertEquals(hit ? -1 : 13, RingBadge.lightningSeat(table, Optional.empty()));
     }
 }

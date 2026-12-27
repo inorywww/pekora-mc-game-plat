@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.network.RoomUpdate;
@@ -25,7 +26,6 @@ public class SettlementExitTest {
     private final UUID table = UUID.randomUUID(), round = UUID.randomUUID();
     private final UUID winner = UUID.randomUUID(), loser = UUID.randomUUID(), watcher = UUID.randomUUID();
     private final ResourceLocation dimension = ResourceLocation.tryParse("minecraft:overworld");
-    private int stopped;
 
     private ColorCardsSnapshot show(UUID tableId, UUID roundId, Panel panel) {
         var result = new Settlement(roundId, List.of(new Entry(8, winner, Outcome.WIN, 0),
@@ -51,37 +51,29 @@ public class SettlementExitTest {
     public void winAndLossReturnEvenWhenRoomArrivesLater() {
         for (UUID player : List.of(winner, loser)) {
             var view = show(table, round, Panel.KEEP);
-            var exit = SettlementExit.resolve(view, player, true);
-            assertEquals(SettlementExit.ROOM, exit);
-            exit.close(view, () -> stopped++);
+            assertEquals(Surface.SCREEN, ClientColorCards.surface(player, true, false, false));
+            SettlementPanel.close(view);
             assertFalse(ClientColorCards.expanded());
             room(RoomUpdate.Panel.KEEP);
             assertTrue(ClientRoom.expanded());
-            assertEquals(0, stopped);
             disconnect();
         }
     }
 
     @Test
-    public void watchingOrLeavingDoesNotOpenTheUnderlyingRoom() {
-        var view = show(table, round, Panel.KEEP);
-        room(RoomUpdate.Panel.OPEN);
-        assertEquals(SettlementExit.LEAVE, SettlementExit.resolve(view, winner, false));
-        assertEquals(SettlementExit.LEAVE, SettlementExit.resolve(view, watcher, true));
-        var exit = SettlementExit.resolve(view, watcher, false);
-        assertEquals(SettlementExit.LEAVE, exit);
-        exit.close(view, () -> stopped++);
-        assertEquals(1, stopped);
+    public void nonParticipantAndDismountedPlayerHaveNoSettlementOrReturnAction() {
+        show(table, round, Panel.KEEP);
+        room(RoomUpdate.Panel.CLOSE);
+        assertEquals(Surface.NONE, ClientColorCards.surface(winner, false, false, false));
+        assertEquals(Surface.NONE, ClientColorCards.surface(watcher, true, true, true));
+        assertEquals(Surface.NONE, ClientColorCards.surface(watcher, false, false, true));
         assertFalse(ClientRoom.expanded());
-        assertTrue(ClientColorCards.current().isEmpty());
-        show(table, round, Panel.OPEN);
-        assertFalse(ClientColorCards.hasVisibleSettlement());
     }
 
     @Test
     public void dismissalIsScopedToTableRoundAndConnection() {
         var view = show(table, round, Panel.KEEP);
-        SettlementExit.ROOM.close(view, () -> fail("unexpected unsubscribe"));
+        SettlementPanel.close(view);
         show(table, round, Panel.KEEP);
         assertFalse(ClientColorCards.expanded());
         ClientColorCards.replace(Optional.empty(), Panel.CLOSE);

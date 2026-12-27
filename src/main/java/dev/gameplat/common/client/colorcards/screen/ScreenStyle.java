@@ -1,14 +1,10 @@
 package dev.gameplat.common.client.colorcards.screen;
 
-import dev.gameplat.common.client.computer.ComputerPortrait;
-import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.client.ui.UiButton;
-import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
-import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -61,28 +57,22 @@ final class ScreenStyle {
                         : label.append(" +" + (lightning ? table.lightningPower() : table.penalty()));
             }
             case CLEAR_SELECTION -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear");
-            case CLOSE_SETTLEMENT -> Component.translatable(SettlementExit.ROOM.label);
-            case EXIT_SPECTATING -> Component.translatable("gui.pekora_game_plat.color_cards.btn_exit_spectating");
+            case CLOSE_SETTLEMENT -> Component.translatable("gui.pekora_game_plat.color_cards.close_settlement");
             case RESUME_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.btn_resume");
-            case YIELD_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.btn_yield");
-            case CLEAR_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear_match");
-            case TAKE_OVER_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.btn_takeover",
-                    seatDisplayName(snapshot, button.targetSeat()));
-            case CONFIRM_MANAGE -> Component.translatable("gui.pekora_game_plat.color_cards.btn_confirm");
-            case CANCEL_MANAGE -> Component.translatable("gui.pekora_game_plat.color_cards.btn_cancel");
+            case YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE ->
+                    manageLabel(button, "");
         };
     }
 
-    static String seatDisplayName(ColorCardsSnapshot snapshot, int seat) {
-        for (SeatEntry entry : snapshot.seats()) {
-            if (entry.seat() == seat) {
-                if (entry.maid()) return MaidPortrait.label(entry.name());
-                return entry.status() == SeatStatus.VACANT
-                        ? Component.translatable("gui.pekora_game_plat.color_cards.seat_vacant").getString()
-                        + " " + (snapshot.seats().indexOf(entry) + 1)
-                        : ComputerPortrait.label(entry.name());
-            }
-        }
-        return "#" + seat;
+    static Component manageLabel(Button button, String seat) {
+        return switch (button.kind()) {
+            case YIELD_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.btn_yield");
+            case CLEAR_MATCH -> Component.translatable("gui.pekora_game_plat.color_cards.btn_clear_match");
+            case TAKE_OVER_SEAT -> Component.translatable("gui.pekora_game_plat.color_cards.btn_takeover",
+                    seat);
+            case CONFIRM_MANAGE -> Component.translatable("gui.pekora_game_plat.color_cards.btn_confirm");
+            case CANCEL_MANAGE -> Component.translatable("gui.pekora_game_plat.color_cards.btn_cancel");
+            default -> throw new IllegalArgumentException("Not a management button");
+        };
     }
 }

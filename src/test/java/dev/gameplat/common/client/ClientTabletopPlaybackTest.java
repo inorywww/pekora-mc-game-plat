@@ -163,11 +163,16 @@ public class ClientTabletopPlaybackTest {
         send(7, A, view(1, 0, Phase.SETTLED), win);
         assertEquals(win.events(), ClientTabletops.playbackAt(WORLD, A, 999).orElseThrow().events());
         assertTrue(ClientTabletops.sceneAt(WORLD, A, 999).orElseThrow().roundEndEffect().isPresent());
-        assertTrue(ClientTabletops.playbackAt(WORLD, A, 1000).isEmpty());
-        assertTrue(ClientTabletops.sceneAt(WORLD, A, 1000).isEmpty());
-        assertTrue(ClientTabletops.at(WORLD, A).isPresent());
+        now = 1100;
         send(8, A, view(1, 0, Phase.SETTLED));
-        assertTrue(ClientTabletops.sceneAt(WORLD, A, 1100).isEmpty());
+        assertEquals(1499, ClientTabletops.playbackAt(WORLD, A, 1499).orElseThrow().elapsedMillis());
+        assertTrue(ClientTabletops.sceneAt(WORLD, A, 1499).orElseThrow().roundEndEffect().isPresent());
+        assertTrue(ClientTabletops.playbackAt(WORLD, A, 1500).isEmpty());
+        assertTrue(ClientTabletops.sceneAt(WORLD, A, 1500).isEmpty());
+        assertTrue(ClientTabletops.at(WORLD, A).isPresent());
+        now = 1600;
+        send(9, A, view(1, 0, Phase.SETTLED), win);
+        assertTrue(ClientTabletops.sceneAt(WORLD, A, 1600).isEmpty());
     }
 
     @Test

@@ -62,15 +62,41 @@ public class WheelMotionTest {
     }
 
     @Test
-    public void bottleAndSodaPhasesLeaveTheTableClear() {
+    public void pointerKicksOncePerRivetThenLocksAndOnlyEightCompressesTheRim() {
+        int before = 0;
+        for (int ms = 0; ms <= 2000; ms++) {
+            var frame = WheelMotion.sample(spin(ms));
+            int count = WheelMotion.crossed(ms);
+            if (count > before) {
+                assertEquals(before + 1, count);
+                assertTrue(frame.kick() > .98f);
+            }
+            before = count;
+            assertFalse(frame.jackpot());
+            assertEquals(1, frame.squash(), 0);
+        }
+        assertEquals(24, before);
+        assertEquals(0, WheelMotion.sample(spin(2000)).kick(), 0);
+        assertTrue(WheelMotion.sample(spin(340)).tilt() > 0);
+        assertTrue(WheelMotion.sample(spin(485)).tilt() < 0);
+        for (int i = 0; i < Wheel.SECTORS; i++) {
+            var locked = WheelMotion.sample(deal(i, 125));
+            assertEquals(0, locked.kick(), 0);
+            assertEquals(Wheel.amount(i) == 8, locked.squash() < 1);
+            assertEquals(1, WheelMotion.sample(deal(i, 620)).scatter(), 0);
+        }
+    }
+
+    @Test
+    public void transferAndLightningPhasesLeaveTheTableClear() {
         var pass = new PublicWheel(7, 0, 2, Stage.PASS, 0, 3, 2, CardColor.NONE);
-        var soda = new PublicWheel(7, 0, 2, Stage.SODA, 500, 3, 2, CardColor.RED);
+        var storm = new PublicWheel(7, 0, 2, Stage.SODA, 500, 3, 2, CardColor.RED);
         assertTrue(WheelMotion.replacesLabels(spin(900)));
         assertTrue(WheelMotion.replacesLabels(deal(0, 400)));
         assertFalse(WheelMotion.replacesLabels(pass));
-        assertFalse(WheelMotion.replacesLabels(soda));
+        assertFalse(WheelMotion.replacesLabels(storm));
         assertEquals(WheelMotion.Frame.HIDDEN, WheelMotion.sample(pass));
-        assertEquals(WheelMotion.Frame.HIDDEN, WheelMotion.sample(soda));
+        assertEquals(WheelMotion.Frame.HIDDEN, WheelMotion.sample(storm));
     }
 
     private static PublicWheel spin(int ms) {

@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.ring;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.ring.RingTimer;
 import dev.gameplat.common.client.ring.RingTrack;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
@@ -25,9 +26,13 @@ public final class TurnRing {
         if (index.isEmpty()) return;
         var layout = seats.layout(g.guiWidth(), g.guiHeight());
         long now = Util.getMillis();
+        // 最新私人快照可能已经换向。桌面和头像在同一帧翻面，倒计时仍由服务端决定。
+        var scene = ClientTabletops.alignedScene(snapshot, ClientColorCards.playLaunch().renderTime(now));
+        boolean clockwise = scene.map(TabletopScene::visualClockwise).orElse(table.clockwise());
+        int stamped = scene.map(TabletopScene::stampedSeat).orElse(-1);
         var frame = motion.sample(snapshot.roundId(), index.getAsInt(), layout.slots().size(),
-                table.clockwise(), table.paused(), now);
-        RingTrack.draw(g, layout, frame.arrows(), table.clockwise());
+                clockwise, table.paused(), now);
+        RingTrack.draw(g, layout, frame.arrows(), clockwise);
         if (table.paused()) RingTrack.pause(g, font, layout.center(), seats.attendance());
         if (TurnProgress.highlight(table)) {
             double angle = frame.highlight() * 2 * Math.PI;
@@ -39,18 +44,20 @@ public final class TurnRing {
         RingPreview.from(snapshot, seats, play).ifPresent(effect -> effect.draw(g, font, layout));
         var progress = ClientColorCards.progress(now);
         var announcement = ClientColorCards.announcement(now);
-        int sodaSeat = RingBadge.sodaSeat(table, ClientTabletops.alignedScene(snapshot, now));
+        var penalty = RingPenalty.from(table, scene);
         for (int i = 0; i < layout.slots().size(); i++) {
             var slot = layout.slots().get(i);
             var entry = seats.clockwise().get(i);
             RingPortrait.from(entry).draw(g, font, layout, slot);
+            if (stamped == entry.seat()) RingBadge.stamp(g, slot, layout.faceSize());
             if (progress.isPresent() && progress.get().seat() == slot.seat()) {
                 var timer = progress.get().forViewer(snapshot);
                 if (slot.local()) RingTimer.drawBar(g, timerY, timer.fraction(), timer.remainingMillis());
                 else RingTimer.drawOuter(g, layout, slot, timer.fraction(), timer.remainingMillis());
             }
-            var badge = RingBadge.from(entry, sodaSeat, announcement, ClientTabletops.visibleCount(snapshot, entry, now));
-            badge.draw(g, font, slot, layout.faceSize());
+            var badge = RingBadge.from(entry, table, scene, announcement, ClientTabletops.visibleCount(snapshot, entry, now));
+            badge.draw(g, font, slot, layout.faceSize(), ClientColorCards.announcementAge(now));
+            if (penalty.seat() == entry.seat()) penalty.draw(g, font, layout, slot);
             if (badge.fresh() && !table.paused()) {
                 badge.pop(g, slot, layout.faceSize(), ClientColorCards.announcementAge(now));
             }

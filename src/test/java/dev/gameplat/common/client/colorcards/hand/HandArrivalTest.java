@@ -14,6 +14,9 @@ import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.PenaltyAccepted;
+import dev.gameplat.engine.games.colorcards.event.PublicAction;
+import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
@@ -185,6 +188,139 @@ public class HandArrivalTest {
         var selectedFrame = arrival.apply(selectedTarget, Optional.empty(), 3_200L);
         assertEquals(0, selectedFrame.visuals().get(1).liftY());
         assertEquals(selectedTarget.baseY() - CardHandLayout.SELECTED_LIFT, selectedFrame.layout().slots().get(1).y());
+    }
+
+    @Test
+    public void singleDrawPopsBetweenColorsAndNudgesNeighborsWithoutTakingOverTheirClicks() {
+        var arrival = new HandArrival();
+        var hand = List.of(card("red/5/1"), card("blue/3/1"), card("green/9/1"), card("yellow/7/1"));
+        arrival.sync(snapshot(ROUND_ID, 0, hand.subList(0, 3), false), 0);
+        arrival.sync(snapshot(ROUND_ID, 0, hand, false), 100);
+        var layout = CardHandLayout.compute(480, 270, hand, Map.of(), Set.of(), 0);
+        var frame = arrival.apply(layout, Optional.empty(), 180);
+        var slots = frame.layout().slots();
+        assertEquals(hand.get(3), slots.get(1).card());
+        assertTrue(frame.visuals().get(1).liftY() > HandArrival.NEW_CARD_LIFT);
+        assertTrue(slots.get(0).x() < layout.slots().get(0).x());
+        assertTrue(slots.get(2).x() > layout.slots().get(2).x());
+        assertEquals(layout.slots().get(3), slots.get(3));
+        for (var slot : slots) assertEquals(slot, frame.clickTarget(slot.x(), slot.y()).orElseThrow());
+        var rebound = arrival.apply(layout, Optional.empty(), 340).layout().slots();
+        assertTrue(rebound.get(0).x() > layout.slots().get(0).x());
+        assertTrue(rebound.get(2).x() < layout.slots().get(2).x());
+        assertEquals(layout, arrival.apply(layout, Optional.empty(), 700).layout());
+        assertFalse(arrival.takeSettle(700));
+    }
+
+    @Test
+    public void earlyReplyResolvesAgainstPublicLandingsEvenWhenRenderPrecedesTheNextPrivateUpdate() {
+        var arrival = new HandArrival();
+        var playback = new TabletopPlayback();
+        var hand = StandardDeck.cards().subList(0, 9);
+        playback.receive(viewWithCount(7), List.of(), 0);
+        arrival.sync(snapshot(ROUND_ID, 0, hand.subList(0, 7), false), 0, playback.landings(), false);
+        var after = snapshot(ROUND_ID, 0, hand, false);
+        arrival.sync(after, 100, playback.landings(), true);
+        arrival.sync(after, 110, playback.landings(), false);
+        assertEquals(7, arrival.visibleHand(hand, playback.landings(), 110).size());
+        playback.receive(viewWithCount(9), List.of(new PublicAction(
+                List.of(new PenaltyAccepted(0, 2), new Drew(0, 2)))), 120);
+        var times = playback.landings().forSeat(0, 9, 2);
+        assertEquals(2, times.size());
+        assertEquals(7, arrival.visibleHand(hand, playback.landings(), 251).size());
+        assertEquals(8, arrival.visibleHand(hand, playback.landings(), times.get(0)).size());
+        arrival.sync(after, times.get(0) + 1, playback.landings(), false);
+        assertEquals(hand, arrival.visibleHand(hand, playback.landings(), times.get(1)));
+        long at = times.get(1) + HandArrival.HIGHLIGHT_MS;
+        assertFalse(arrival.takeSettle(at - 1));
+        assertTrue(arrival.takeSettle(at));
+        assertFalse(arrival.takeSettle(at + 1));
+    }
+
+    @Test
+    public void oneCornerFollowsTheOriginalCardThroughAnEarlyReceiptAndOnlyTheFirstLanding() {
+        var arrival = new HandArrival();
+        var playback = new TabletopPlayback();
+        var hand = List.of(card("green/9/1"), card("red/5/1"), card("blue/3/1"));
+        String original = hand.get(0).id();
+        playback.receive(viewWithCount(1), List.of(), 0);
+        arrival.sync(snapshot(ROUND_ID, 0, hand.subList(0, 1), false), 0, playback.landings(), false);
+        var after = snapshot(ROUND_ID, 0, hand, false);
+        arrival.sync(after, 100, playback.landings(), true);
+        playback.receive(viewWithCount(3), List.of(new PublicAction(
+                List.of(new PenaltyAccepted(0, 2), new Drew(0, 2)))), 120);
+        var times = playback.landings().forSeat(0, 3);
+        long first = times.get(0), second = times.get(1);
+        assertEquals(1, arrival.visibleHand(hand, playback.landings(), first - 1).size());
+        assertEquals(-1, arrival.unfoldAge(original, first - 1));
+        assertEquals(2, arrival.visibleHand(hand, playback.landings(), first).size());
+        assertEquals(0, arrival.unfoldAge(original, first));
+        assertEquals(-1, arrival.unfoldAge(hand.get(1).id(), first));
+        arrival.sync(after, first + 1, playback.landings(), false);
+        assertEquals(second - first, arrival.unfoldAge(original, second));
+        assertEquals(second - first, playback.landings().unfoldAge(0, second));
+        assertEquals(-1, arrival.unfoldAge(hand.get(2).id(), second));
+        arrival.reset();
+        arrival.sync(after, second + 1);
+        assertEquals(-1, arrival.unfoldAge(original, second + 1));
+    }
+
+    private static ColorCardsTabletop viewWithCount(int count) {
+        return new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PLAYING,
+                new PublicPiles(114 - count, 1, CardKind.NUMBER, 7, CardColor.RED, false),
+                List.of(new Hand(0, 0, Optional.of(PLAYER_A), count), new Hand(1, 2, Optional.of(PLAYER_B), 7)),
+                Optional.of(new PublicTurn(1, false, true, 0, Optional.empty(), 0)));
+    }
+
+    @Test
+    public void lateJoinDuringRecycleKeepsTheImmediateOrdinaryCardAndOnlyWaitsForPendingCopies() {
+        var arrival = new HandArrival();
+        var playback = new TabletopPlayback();
+        var hand = StandardDeck.cards().subList(0, 12);
+        playback.receive(viewWithCount(7), List.of(), 0);
+        playback.receive(viewWithCount(12), List.of(new PublicAction(List.of(new PenaltyAccepted(0, 4),
+                new Drew(0, 1), new PublicAction.Recycled(10), new Drew(0, 3), new Drew(0, 1)))), 0);
+        var times = playback.landings().forSeat(0, 12);
+        arrival.sync(snapshot(ROUND_ID, 0, hand, false), times.get(0), playback.landings(), false);
+        var visible = arrival.visibleHand(hand, playback.landings(), times.get(0));
+        assertEquals(9, visible.size());
+        assertEquals(hand.subList(0, 8), visible.subList(0, 8));
+        assertEquals(hand.get(11), visible.get(8));
+        assertEquals(hand, arrival.visibleHand(hand, playback.landings(), times.get(3)));
+        assertFalse(arrival.takeSettle(times.get(3) + HandArrival.HIGHLIGHT_MS));
+    }
+
+    @Test
+    public void interruptedWorldQueueCancelsSettleWhileHandIsHidden() {
+        var arrival = new HandArrival();
+        var playback = new TabletopPlayback();
+        var hand = StandardDeck.cards().subList(0, 9);
+        playback.receive(viewWithCount(7), List.of(), 0);
+        arrival.sync(snapshot(ROUND_ID, 0, hand.subList(0, 7), false), 0, playback.landings(), false);
+        playback.receive(viewWithCount(9), List.of(new PublicAction(
+                List.of(new PenaltyAccepted(0, 2), new Drew(0, 2)))), 120);
+        arrival.sync(snapshot(ROUND_ID, 0, hand, false), 120, playback.landings(), false);
+        long at = playback.landings().forSeat(0, 9).get(1) + HandArrival.HIGHLIGHT_MS;
+        playback.interrupt();
+        assertFalse(arrival.takeSettle(at));
+        assertEquals(hand, arrival.visibleHand(hand, playback.landings(), at));
+    }
+
+    @Test
+    public void oneSettleAtEndOfFreshBatchAndNoneOnJoinLagOrSeatChange() {
+        var arrival = new HandArrival();
+        var first = List.of(card("red/5/1"));
+        var batch = List.of(card("red/5/1"), card("green/9/1"), card("yellow/7/1"));
+        arrival.sync(snapshot(ROUND_ID, 0, batch, false), 1000);
+        assertFalse(arrival.takeSettle(1600));
+        for (long now : List.of(2000L, 3000L, 4000L)) {
+            arrival.sync(snapshot(ROUND_ID, 0, first, false), now - 1);
+            arrival.sync(snapshot(ROUND_ID, 0, batch, false), now);
+            assertFalse(arrival.takeSettle(now + 599));
+            if (now == 4000) arrival.sync(snapshot(ROUND_ID, 1, batch, false), now + 600);
+            assertEquals(now == 2000, arrival.takeSettle(now == 3000 ? now + 900 : now + 600));
+            assertFalse(arrival.takeSettle(now + 650));
+        }
     }
 
     @Test

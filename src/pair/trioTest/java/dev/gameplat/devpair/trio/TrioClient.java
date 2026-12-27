@@ -5,6 +5,7 @@ import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.colorcards.screen.OutsideManagementScreen;
 import dev.gameplat.common.client.doudizhu.DoudizhuClient;
 import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
 import dev.gameplat.common.client.doudizhu.PokerFace;
@@ -37,6 +38,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -76,6 +78,13 @@ public final class TrioClient {
     private static List<PokerCard> savedHand;
 
     @SubscribeEvent
+    public static void rendered(ScreenEvent.Render.Post event) {
+        if (MANAGEMENT_UI && ROLE.equals("c") && event.getScreen() instanceof OutsideManagementScreen screen) {
+            ManagementClient.rendered(screen);
+        }
+    }
+
+    @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         ticks++;
@@ -97,6 +106,11 @@ public final class TrioClient {
         if (!connection.isConnected() || !(connection.getRemoteAddress() instanceof InetSocketAddress peer)
                 || !"127.0.0.1".equals(peer.getAddress().getHostAddress()) || peer.getPort() != 25566
                 || !NAME.equals(mc.player.getGameProfile().getName()) || !has("table")) return;
+        if (WHEEL_TEST && !PRACTICE && has("aborted")) {
+            LOG.error("[TRIO] ABORT {} {}", NAME, read("aborted"));
+            mc.stop();
+            return;
+        }
         if (resumed && has("complete")) {
             LOG.info("[TRIO] EXIT {}", NAME);
             mc.stop();
@@ -109,9 +123,11 @@ public final class TrioClient {
             return;
         }
         if (WHEEL_TEST) {
-            if (!ROLE.equals("c") && !(mc.player.getVehicle() instanceof SeatEntity)) sit(mc);
+            if (has("complete")) WheelClient.tick(mc);
+            else if (has("gf1")) ManagementClient.tick(mc);
+            else if (!ROLE.equals("c") && !(mc.player.getVehicle() instanceof SeatEntity)) sit(mc);
             else {
-                if (!has("observer") || ClientColorCards.current().isEmpty()) {
+                if (!ROLE.equals("c") && !has("lobby-done") && ClientColorCards.current().isEmpty()) {
                     ClientRoom.current().ifPresent(TrioClient::handleRoom);
                 }
                 WheelClient.tick(mc);
@@ -193,7 +209,10 @@ public final class TrioClient {
             }
             mark("host-a", true);
         }
-        if (room.action() != RoomView.Action.READY && room.action() != RoomView.Action.START) return;
+        // C 必须在只读面板看到 B 取消准备、再准备，开局时保持查房状态。
+        if (WHEEL_TEST && ROLE.equals("b") && has("checked-room") && !has("cancelled")) {
+            if (room.action() != RoomView.Action.CANCEL_READY) return;
+        } else if (room.action() != RoomView.Action.READY && room.action() != RoomView.Action.START) return;
         if (room.actionRevision() == roomRevision) return;
         roomRevision = room.actionRevision();
         LOG.info("[TRIO] ROOM {} {} {}/{}", NAME, room.action(), room.members().size(), room.capacity());

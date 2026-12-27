@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.audio;
 
 import com.google.gson.JsonParser;
 import dev.gameplat.forge.GamePlat;
+import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.sounds.SoundSource;
 import org.junit.Test;
 
@@ -14,7 +15,14 @@ import static org.junit.Assert.*;
 
 public class CardSoundsTest {
     @Test
-    public void tenDistinctEventsResolveToPackagedMonoVorbis() throws IOException {
+    public void missingEventOrEmptyResourcePackOverrideStaysSilent() {
+        assertFalse(CardAudio.available(null));
+        assertFalse(CardAudio.available(new WeighedSoundEvents(CardCue.SELECT.id, null)));
+        assertFalse(CardAudio.available(new WeighedSoundEvents(CardCue.DRAW.id, null)));
+    }
+
+    @Test
+    public void distinctEventsResolveToPackagedMonoVorbis() throws IOException {
         String base = "/assets/" + GamePlat.MOD_ID + "/";
         try (var input = getClass().getResourceAsStream(base + "sounds.json")) {
             assertNotNull(input);
@@ -28,6 +36,9 @@ public class CardSoundsTest {
                 var bank = manifest.getAsJsonObject(key).getAsJsonArray("sounds");
                 assertEquals(1, bank.size());
                 var entry = bank.get(0).getAsJsonObject();
+                if (cue == CardCue.DEAL || cue == CardCue.SLAM) {
+                    assertTrue(key, entry.has("preload") && entry.get("preload").getAsBoolean());
+                }
                 String name = key.replace('.', '/');
                 assertEquals(GamePlat.MOD_ID + ":" + name, entry.get("name").getAsString());
                 if (cue.source == SoundSource.BLOCKS) assertEquals(8, entry.get("attenuation_distance").getAsInt());
@@ -41,8 +52,8 @@ public class CardSoundsTest {
                     assertEquals(1, header[39]);
                 }
             }
-            assertEquals(10, keys.size());
-            assertEquals(10, manifest.keySet().stream().filter(key -> key.startsWith("color_cards.")).count());
+            assertEquals(CardCue.values().length, keys.size());
+            assertEquals(keys.size(), manifest.keySet().stream().filter(key -> key.startsWith("color_cards.")).count());
         }
     }
 }

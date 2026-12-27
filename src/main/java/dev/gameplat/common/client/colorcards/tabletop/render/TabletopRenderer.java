@@ -2,6 +2,12 @@ package dev.gameplat.common.client.colorcards.tabletop.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.hand.LocalThrow;
+import dev.gameplat.common.client.colorcards.tabletop.animation.PileImpact;
+import dev.gameplat.common.client.colorcards.tabletop.effects.FlightEffects;
+import dev.gameplat.common.client.colorcards.tabletop.effects.PenaltyEffects;
+import dev.gameplat.common.client.colorcards.tabletop.style.PenaltyStyle;
 import dev.gameplat.common.client.colorcards.tabletop.effects.ColorEffects;
 import dev.gameplat.common.client.colorcards.tabletop.effects.DirectionEffects;
 import dev.gameplat.common.client.colorcards.tabletop.effects.LightningEffects;
@@ -25,14 +31,12 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEntity> {
     private final PileRenderer cards;
     private final NoticeRenderer notices;
-    private final PenaltyRenderer penalties;
     private final WheelRenderer wheels = new WheelRenderer();
 
     public TabletopRenderer(BlockEntityRendererProvider.Context context) {
         var font = context.getFont();
         cards = new PileRenderer(font);
         notices = new NoticeRenderer(font);
-        penalties = new PenaltyRenderer(notices);
     }
 
     @Override
@@ -41,63 +45,80 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
         var level = table.getLevel();
         // 同址换成另一种桌子时，旧桌面的移除包可能还在路上。
         if (level == null || table.isRemoved() || !ColorCards.GAME.equals(table.game())) return;
-        var cached = ClientTabletops.sceneAt(level.dimension().location(), table.getBlockPos());
+        long nowMillis = ClientColorCards.playLaunch().renderTime(Util.getMillis());
+        var dimension = level.dimension().location();
+        var center = table.getBlockPos();
+        var cached = ClientTabletops.sceneAt(dimension, center, nowMillis);
         if (cached.isEmpty()) return;
 
         var layout = TabletopLayout.forFacing(table.getBlockState().getValue(TableBlock.FACING));
         var scene = cached.get();
-        long nowMillis = Util.getMillis();
-        boolean hasDecor = scene.reverseEffect().isPresent() || scene.clearRibbon().isPresent()
-                || scene.lightningStrike().isPresent() || scene.roundEndEffect().isPresent();
+        var impact = ClientTabletops.impactAt(dimension, center, nowMillis);
+        boolean hasDecor = impact != PileImpact.NONE || !scene.flights().isEmpty() || scene.reverseEffect().isPresent()
+                || scene.skipEffect().isPresent() || scene.clearRibbon().isPresent() || scene.colorSpread().isPresent()
+                || scene.lightning().isPresent() || scene.lightningStrike().isPresent() || scene.roundEndEffect().isPresent()
+                || scene.penaltyEffect().isPresent();
         boolean decorate = hasDecor && ClientTabletops.showDecorations(level.dimension().location(), table.getBlockPos(),
                 Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), nowMillis);
         var latestOpt = ClientTabletops.at(level.dimension().location(), table.getBlockPos());
         // 保持透明绘制顺序：静态牌堆、手牌背、特效、短提示，最后覆盖飞牌。
-        cards.drawPiles(layout, scene, pose, buffers, light, overlay);
+        cards.drawPiles(layout, scene, impact, pose, buffers, light, overlay);
+        // 末手的冲击由四色纸带接管，保留顶牌下压，避免再叠一次日常落牌碎光。
+        if (decorate && scene.roundEndEffect().isEmpty() && scene.flights().stream().noneMatch(f -> f.winning())) {
+            FlightEffects.impact(layout, scene.piles().discardSize(), impact, pose, buffers, light, overlay);
+        }
         boolean paused = latestOpt.map(v -> v.phase() == ColorCardsTabletop.Phase.PAUSED).orElse(false);
-        HandBackRenderer.drawHands(layout, latestOpt.orElse(null), scene, paused, nowMillis, pose, buffers, light, overlay);
+        HandBackRenderer.drawHands(layout, latestOpt.orElse(null), scene,
+                ClientTabletops.landings(dimension, center).orElse(null), paused, nowMillis, pose, buffers, light, overlay);
         if (scene.openingProgress().isEmpty() && latestOpt.isPresent()) {
             var latest = latestOpt.get();
-            if (latest.phase() != ColorCardsTabletop.Phase.SETTLED && latest.turn().isPresent()) {
+            if (scene.reverseEffect().isPresent()
+                    || latest.phase() != ColorCardsTabletop.Phase.SETTLED && latest.turn().isPresent()) {
                 var turn = scene.indicators();
                 DirectionEffects.drawDirectionRing(layout, turn.clockwise(), paused, scene.reverseEffect(),
-                        nowMillis, decorate, pose, buffers, light, overlay);
+                        scene.piles().discardSize(), nowMillis, decorate, pose, buffers, light, overlay);
                 if (showsWildColorRing(latest, scene)) {
                     ColorEffects.drawWildColorRing(layout, paused, nowMillis, pose, buffers, light, overlay);
                 }
-                if (turn.penalty() > 0 && scene.penaltyEffect().isEmpty()
-                        && scene.drawNotice().isEmpty() && scene.flights().isEmpty()) {
-                    int chair = chairOf(latest, turn.penaltySeat());
-                    if (chair >= 0) {
-                        boolean dimmed = PenaltyRenderer.isOrdinaryPenaltyDimmed(scene);
-                        penalties.drawSteadyPenalty(layout, chair, turn.penalty(), paused, dimmed, nowMillis,
-                                pose, buffers, light, overlay);
-                    }
+            }
+            // 反制牌飞行、选色与闪电发牌期间旧牌摞留在本席，接受断带后才撤下。
+            var turn = scene.indicators();
+            if (turn.penalty() > 0 && scene.penaltyEffect().isEmpty()) {
+                int chair = chairOf(latest, turn.penaltySeat());
+                if (chair >= 0) {
+                    PenaltyEffects.model(pose, buffers, light, overlay, decorate).steady(layout, chair,
+                            PenaltyStyle.of(turn.penalty()), turn.penaltyColor(), paused, scene.penaltyOpacity(), nowMillis);
                 }
             }
         }
         var wheel = ClientTabletops.wheelAt(level.dimension().location(), table.getBlockPos(), nowMillis);
         boolean showLabels = wheel.filter(WheelMotion::replacesLabels).isEmpty();
-        scene.lightning().ifPresent(state -> penalties.drawLightningState(layout, state, scene.lightningCheck(), paused, showLabels, nowMillis,
-                pose, buffers, light, overlay));
-        scene.lightningStrike().ifPresent(strike -> LightningEffects.drawLightningStrike(
-                layout, strike, decorate, pose, buffers, light, overlay));
+        LightningEffects.draw(center, layout, scene, paused, showLabels, decorate, nowMillis, pose, buffers, light, overlay);
         scene.colorSpread().ifPresent(spread -> ColorEffects.drawColorSpread(
-                layout, scene.piles().discardSize(), spread, pose, buffers, light, overlay));
+                layout, scene.piles().discardSize(), spread, decorate, pose, buffers, light, overlay));
         scene.shieldEffect().ifPresent(shield -> ShieldEffects.drawShieldEffect(layout, shield, pose, buffers, light, overlay));
         scene.clearRibbon().ifPresent(ribbon -> ColorEffects.drawClearRibbon(layout, ribbon, decorate, pose, buffers, light, overlay));
-        scene.skipEffect().ifPresent(skip -> DirectionEffects.drawSkipEffect(layout, skip, pose, buffers, light, overlay));
-        scene.penaltyEffect().ifPresent(effect -> penalties.drawPenaltyEffect(layout, effect, pose, buffers, light, overlay));
+        scene.skipEffect().ifPresent(skip -> DirectionEffects.drawSkipEffect(layout, skip, decorate, pose, buffers, light, overlay));
+        scene.penaltyEffect().ifPresent(effect ->
+                PenaltyEffects.model(pose, buffers, light, overlay, decorate).draw(layout, effect));
         notices.draw(layout, scene, showLabels, pose, buffers, light);
         for (var notice : ClientTabletops.noticesAt(level.dimension().location(), table.getBlockPos(), nowMillis)) {
             notices.drawTurn(layout, notice, pose, buffers, light);
         }
-        scene.roundEndEffect().ifPresent(end -> RoundEffects.drawRoundEnd(layout, end, decorate, pose, buffers, light, overlay));
+        scene.roundEndEffect().ifPresent(end -> {
+            var player = Minecraft.getInstance().player;
+            boolean localWinner = player != null && end.winnerChair().isPresent()
+                    && scene.hands().stream().anyMatch(h -> h.chairIndex() == end.winnerChair().getAsInt()
+                    && h.operator().filter(player.getUUID()::equals).isPresent());
+            RoundEffects.drawRoundEnd(layout, end, scene.piles().discardSize(), decorate, localWinner,
+                    pose, buffers, light, overlay);
+        });
         if (wheel.isPresent() && latestOpt.isPresent()) {
             wheels.draw(wheel.get(), layout, scene.piles().discardSize(), table.getBlockPos(),
-                    latestOpt.get().roundId(), pose, buffers, light, overlay);
+                    latestOpt.get().roundId(), pose, buffers, overlay);
         }
-        cards.drawFlights(layout, scene, !showLabels, pose, buffers, light, overlay);
+        var local = LocalThrow.sample(center, nowMillis);
+        cards.drawFlights(layout, scene, !showLabels, local, center, decorate, pose, buffers, light, overlay);
     }
 
     static boolean showsWildColorRing(ColorCardsTabletop latest, TabletopScene scene) {

@@ -75,7 +75,7 @@ CORNERS = {
     "wild": (".##.##.", "###.###", ".#####.", "..###..", ".#####.", "###.###", ".##.##."),
     "shield": ("...#...", ".#####.", "##...##", "##...##", ".##.##.", "..###..", "...#..."),
     "wheel": (".....##.", "....#..#", ".#.....#", "###...#.", ".#...#..", "........", ".....#.."),
-    "lightning": (".###.", "..#.#", ".###.", "#####", "#...#", "#####", ".###."),
+    "lightning": ("..###", ".###.", ".##..", "#####", "..##.", ".##..", ".#..."),
 }
 
 # 三张错开的小牌和向右箭头。内部留空，缩至手牌尺寸仍能辨认。
@@ -143,15 +143,28 @@ SHIELD = (
     "........####........", ".........##.........",
 )
 
-BOTTLE = (
-    "....rrrrrrr....", "....rwrwrwr....", "....ddddddd....",
-    ".....wwwww.....", ".....wh..v.....", ".....wh..v.....",
-    ".....wyyav.....", "....whyyaav....", "...whyyyyaav...",
-    "..whyyyyaaabv..", ".whyyyyaaaabbv.", ".whyyyaaaaabbv.",
-    ".whaaaaaaaabbv.", ".wwwwwwwwwwwwv.", ".wwwwwwwwwwwwv.",
-    ".wwwwwwwwwwwwv.", ".wwwwwwwwwwwwv.", ".wwwwwwwwwwwwv.",
-    ".wwwwwwwwwwwwv.", ".whaaaaaaaabbv.", ".whyaaaaaabbbv.",
-    ".waaaaaaabbbbv.", ".wbbbbbbbbbbbv.", "..vvvvvvvvvvv..",
+STORM = (
+    "..........wwwwww.........",
+    "........wwllllllww.......",
+    ".....wwwlllhhhhlllww.....",
+    "....wlllhhhhhhhhhhhww....",
+    "...wllhhhhhwwwwwwwwhlwww.",
+    ".wwllhhhhhwayyyyyyahhlllw",
+    "wllhhhhhhwayyyyyyahhhhhlw",
+    "wlhhhhhhwayyyyyyahhhhhhvw",
+    "wlhvvvvwayyyyyyavvvvvvvvw",
+    "wvvvvvwayyyyyyaaaaaaaaavw",
+    ".wwvvwayyyyyyyyyyyyyyawww",
+    "...wwayyyyyyyyyyyyyyaw...",
+    "....waaaaaaaayyyyyyaw....",
+    "............ayyyyya......",
+    "...........ayyyyya.......",
+    "..........ayyyya.........",
+    ".........ayyyya..........",
+    "........ayyya............",
+    ".......ayyya.............",
+    ".......aya...............",
+    "......aa.................",
 )
 
 
@@ -185,16 +198,14 @@ def clover(card):
     card.rect(32, 48, 40, 56, "fff0d2")
 
 
-def soda(card):
-    palette = dict(r="d73434", w="fff1d7", d="96232a", h="ffffff",
-                   v="c8d4c1", y="ffce55", a="ed8a22", b="ad421c")
-    centered(card, BOTTLE, {key: "251c24" for key in palette}, 2, 32)
-    centered(card, BOTTLE, palette, 2, 28)
-    card.stamp(APPLE, FRUIT, 31, 53)
-    for x, y in ((16, 44), (47, 35), (54, 46)):
-        card.stamp((".#.", "#.#", ".#."), {"#": "ffe6a3"}, x, y, 2)
-    for x, y in ((14, 54), (23, 35), (53, 29), (54, 61)):
-        card.rect(x, y, x+2, y+2, "fff3cb")
+def lightning(card):
+    palette = dict(w="efe9ff", l="c0c3fc", h="8680c4", v="504682", a="e78a24", y="ffe344")
+    centered(card, STORM, {key: "241932" for key in palette}, 2, 32)
+    centered(card, STORM, palette, 2, 28)
+    for x, y in ((17, 28), (51, 58), (13, 58)):
+        card.stamp((".#.", "###", ".#."), {"#": "fff6b5"}, x, y, 2)
+    for x, y in ((23, 65), (50, 30), (44, 69), (18, 54)):
+        card.rect(x, y, x+2, y+2, "ece4ff")
 
 
 def wheel(card):
@@ -256,6 +267,6 @@ def symbol(card, kind, shade):
     elif kind == "wild":
         clover(card)
     elif kind == "lightning":
-        soda(card)
+        lightning(card)
     else:
         raise ValueError(kind)

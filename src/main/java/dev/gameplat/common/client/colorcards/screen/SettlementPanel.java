@@ -2,11 +2,14 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.computer.ComputerPortrait;
 import dev.gameplat.common.client.computer.MaidPortrait;
+import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.SettlementBox;
 import dev.gameplat.common.client.ui.UiFrame;
-import dev.gameplat.common.client.ui.UiIcon;
+import dev.gameplat.common.client.colorcards.tabletop.animation.VictoryTiming;
+import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
@@ -28,13 +31,18 @@ final class SettlementPanel {
     private long openedAt;
     private Font font;
 
+    static void close(ColorCardsSnapshot snapshot) {
+        ClientColorCards.dismissSettlement();
+        ClientRoom.returnToTable(snapshot.tableId());
+    }
+
     static int winnerJump(long elapsed) {
         float t = Math.max(0, Math.min(1, (elapsed - 80) / 240f));
         return Math.round(4 * t * (1 - t) * 4);
     }
 
     void renderSettlement(Font font, GuiGraphics g, ColorCardsSnapshot snapshot, UUID viewer,
-                          SettlementExit exit, int mouseX, int mouseY) {
+                          int mouseX, int mouseY) {
         this.font = font;
         long now = Util.getMillis();
         if (!snapshot.tableId().equals(table) || !snapshot.roundId().equals(round)) {
@@ -58,7 +66,7 @@ final class SettlementPanel {
                 g.pose().popPose();
             }
         }
-        drawButton(font, g, box.closeButton(), Component.translatable(exit.label),
+        drawButton(font, g, box.closeButton(), buttonLabel(box.closeButton(), snapshot),
                 box.closeButton().contains(mouseX, mouseY));
     }
 
@@ -67,12 +75,14 @@ final class SettlementPanel {
         var frameAtTable = ClientTabletops.playbackAt(view.dimension(), view.center())
                 .filter(frame -> frame.batch().after().tableId().equals(table) && frame.batch().after().roundId().equals(round))
                 .map(frame -> frame.events().get(0) instanceof PublicAction.RoundEnded ? frame.progress() : 0f);
-        return waitingForCrown(elapsed, frameAtTable.orElse(-1f));
+        boolean draw = view.settlement().orElseThrow().entries().stream().allMatch(e -> e.outcome() == Outcome.DRAW);
+        return (!draw || elapsed < 1200) && waitingForCrown(elapsed, frameAtTable.orElse(-1f));
     }
 
     static boolean waitingForCrown(long elapsed, float progress) {
-        if (elapsed >= 1200) return false;
-        return progress < 0 ? elapsed < 80 : progress < .72f;
+        // 五张顺子、清空及前一手余帧会推迟落冠，以实际进度为准，上限沿用公开队列预算。
+        if (elapsed >= TurnPacing.MAX) return false;
+        return progress < 0 ? elapsed < 80 : progress < VictoryTiming.PANEL;
     }
 
     private void draw(GuiGraphics g, SettlementBox box, ColorCardsSnapshot snapshot, UUID viewer, long elapsed) {
@@ -101,7 +111,7 @@ final class SettlementPanel {
         g.fill(box.left() + 7, top, box.right() - 7, bottom, row.local() ? 0xDAAFF1E9 : 0x226F4021);
         if (row.local()) g.fill(box.left() + 7, top, box.left() + 9, bottom, 0xFF338D86);
         boolean winner = row.result().outcome() == Outcome.WIN;
-        if (winner) crown(g, box.left() + 12, middle - 5 - Math.round(10 * (1 - Math.min(1, elapsed / 160f))));
+        if (winner) WinnerSeal.draw(g, box, top, elapsed);
 
         int size = box.portraitSize();
         String name = row.name();
@@ -144,14 +154,5 @@ final class SettlementPanel {
 
     private static Component remaining(SettlementRow row) {
         return Component.translatable("gui.pekora_game_plat.color_cards.remaining_cards", row.result().remaining());
-    }
-
-    private static void crown(GuiGraphics g, int x, int y) {
-        if (UiIcon.CROWN.draw(g, x, y, 11)) return;
-        g.fill(x, y + 3, x + 10, y + 6, 0xFFB35F14);
-        g.fill(x, y + 1, x + 2, y + 3, 0xFFB35F14);
-        g.fill(x + 4, y, x + 6, y + 3, 0xFFB35F14);
-        g.fill(x + 8, y + 1, x + 10, y + 3, 0xFFB35F14);
-        g.fill(x + 1, y + 6, x + 9, y + 8, 0xFF853E10);
     }
 }

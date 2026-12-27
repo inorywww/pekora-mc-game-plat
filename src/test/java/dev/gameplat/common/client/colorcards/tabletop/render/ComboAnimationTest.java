@@ -96,6 +96,37 @@ public class ComboAnimationTest {
     }
 
     @Test
+    public void descendingStraightUsesOrderedLanesAndOnlyFinalContactScattersLeaves() {
+        var playback = new TabletopPlayback();
+        playback.receive(view(7, 7, 1, 107, RED, 9), List.of(), 0);
+        var straight = new PublicAction(List.of(
+                new Played(20, RED, NUMBER, 7), new Played(20, RED, NUMBER, 6),
+                new Played(20, RED, NUMBER, 5), new Played(20, RED, NUMBER, 4),
+                new Played(20, RED, NUMBER, 3)));
+        playback.receive(view(2, 7, 1, 112, RED, 3), List.of(straight), 1000);
+        assertEquals(0, playback.impact(1239).strength(), 0);
+        float strength = 0;
+        for (int i = 0; i < 5; i++) {
+            long contact = 1240 + i * 80L;
+            var first = playback.scene(contact).flights().get(0);
+            assertTrue(first.straight());
+            assertEquals(i, first.index());
+            assertEquals(5, first.total());
+            assertEquals(7 - i, first.face().orElseThrow().number());
+            var impact = playback.impact(contact);
+            assertEquals(0, impact.ageMillis());
+            assertTrue(impact.strength() > strength);
+            strength = impact.strength();
+            assertEquals(i == 4, impact.leaves());
+            assertTrue(playback.impact(contact + 30).press() > 0);
+        }
+        assertEquals(3, playback.scene(1620).piles().number());
+        assertEquals(60, playback.impact(1620).ageMillis());
+        assertFalse(playback.hasMotion(1620));
+        assertEquals(0, playback.impact(1725).strength(), 0);
+    }
+
+    @Test
     public void sameNumberComboShowsSameNumberNoticeAndSinglePlayShowsNone() {
         var playback = new TabletopPlayback();
         var before = view(7, 7, 107, 1, RED, 5);

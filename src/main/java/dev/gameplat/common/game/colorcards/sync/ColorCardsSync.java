@@ -12,6 +12,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.common.world.room.RoomViews;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
 import net.minecraft.core.BlockPos;
@@ -26,16 +27,13 @@ import java.util.function.BiPredicate;
 public final class ColorCardsSync {
     private ColorCardsSync() {}
 
-    /** 复用桌子订阅边界，只为当前乘坐或有效旁观本桌的玩家投影四色牌视图。 */
+    /** 只给仍在本人原椅上的参与者发个人视图，结算后重建的准备房间也可能已有新玩家入座。 */
     public static Optional<ColorCardsSnapshot> current(ServerPlayer player) {
-        var resolved = RoomViews.subscribedTable(player);
-        if (resolved.isEmpty()) return Optional.empty();
-        var table = resolved.get();
-        var sessionOpt = table.latestSession();
-        if (sessionOpt.isEmpty() || (!player.isPassenger() && !RoomViews.watchingMatch(player))) return Optional.empty();
+        var table = seatedTable(player);
+        if (table == null) return Optional.empty();
         var server = player.getServer();
-        return Optional.of(project(player.level().dimension().location(), table.getBlockPos(),
-                sessionOpt.get(), player.getUUID(), player.isPassenger(), player.hasPermissions(2),
+        return table.latestSession().map(session -> project(player.level().dimension().location(), table.getBlockPos(),
+                session, player.getUUID(), true, player.hasPermissions(2),
                 (a, b) -> TeamAccess.areTeammates(server, a, b)));
     }
 
@@ -45,7 +43,7 @@ public final class ColorCardsSync {
         return project(dimension, center, session, viewer, false, (a, b) -> false);
     }
 
-    /** 纯投影方法：按接收者过滤私牌与本人可用的管理按钮，旁观者与终局视图均不包含私牌。 */
+    /** 纯投影方法：按接收者过滤私牌与本人可用的管理按钮，终局视图不包含私牌。 */
     public static ColorCardsSnapshot project(ResourceLocation dimension, BlockPos center,
                                              ColorCardsSession session, UUID viewer,
                                              boolean isOperator, BiPredicate<UUID, UUID> areTeammates) {
@@ -55,20 +53,17 @@ public final class ColorCardsSync {
     static ColorCardsSnapshot project(ResourceLocation dimension, BlockPos center, ColorCardsSession session,
                                       UUID viewer, boolean mounted, boolean isOperator,
                                       BiPredicate<UUID, UUID> areTeammates) {
-        // subscribedTable 已验证乘坐实体和桌子。步行旁观时即使席位状态尚未刷新，也只能投影公共牌局。
-        ColorCardsView view = session.view(mounted ? viewer : null);
+        boolean active = mounted && MatchPermissions.seatedPlayer(session, viewer);
+        ColorCardsView view = session.view(active ? viewer : null);
         var seats = view.seats().stream()
                 .map(s -> new SeatEntry(s.seat(), Optional.ofNullable(s.player()),
                         session.playerName(s.player()), s.remaining(), seatStatus(session, s.seat(), s.player()),
                         session.computers().maids().containsKey(s.seat())))
                 .toList();
-        boolean resume = mounted && MatchPermissions.canResume(session, viewer);
-        var manage = new ManageCaps(
-                resume,
-                mounted && MatchPermissions.canYield(session, viewer),
-                MatchPermissions.canClear(session, viewer, isOperator, areTeammates),
-                MatchPermissions.takeoverableSeats(session, viewer, areTeammates), session.manageRevision(),
-                resume && session.needsMaidReplacement());
+        boolean resume = active && MatchPermissions.canResume(session, viewer);
+        var manage = active ? new ManageCaps(resume, MatchPermissions.canYield(session, viewer),
+                MatchPermissions.canClear(session, viewer, isOperator, areTeammates), session.manageRevision(),
+                resume && session.needsMaidReplacement()) : ManageCaps.NONE;
         return new ColorCardsSnapshot(dimension, center, session.tableId(), view.roundId(),
                 seats, view.table(), view.personal(), view.settlement(),
                 session.announceSeq(), session.announcedPlayer(), manage);
@@ -85,8 +80,7 @@ public final class ColorCardsSync {
 
     /** 服务端按连接身份、实际乘坐、桌实例、对局 ID 与决策窗口逐级校验客户端意图。 */
     public static boolean handleAction(ServerPlayer player, ColorCardsActionRequest request) {
-        if (player.isSpectator() || !player.isAlive()) return false;
-        var table = seatedTable(player, request.tableId());
+        var table = seatedTable(player);
         if (table == null) return false;
         return table.activeSession().map(session -> dispatchAction(session, player.getUUID(), request)).orElse(false);
     }
@@ -122,75 +116,84 @@ public final class ColorCardsSync {
         };
     }
 
-    /** 处理桌局管理请求（手动恢复、主动让座、清空对局、席位接替），全部由服务端重新校验权限。 */
+    /** 在座与局外管理入口互斥。局外请求必须消费本次面板授权，不能借用查房或个人视图。 */
     public static void handleManage(ServerPlayer player, ColorCardsManageRequest request) {
         if (player.isSpectator() || !player.isAlive()) return;
-        var server = player.getServer();
-        BiPredicate<UUID, UUID> teamCheck = (a, b) -> TeamAccess.areTeammates(server, a, b);
+        if (request.accessId().isPresent()) {
+            ColorCardsAccess.consume(player, request).ifPresent(table -> {
+                if (request.kind() == ColorCardsManageRequest.Kind.CLEAR) table.clearMatch();
+                else if (request.kind() == ColorCardsManageRequest.Kind.TAKE_OVER) takeOver(player, table, request);
+            });
+            return;
+        }
 
+        var table = seatedTable(player);
+        if (table == null) return;
+        var session = table.activeSession().filter(s -> currentManagement(s, request)).orElse(null);
+        if (session == null) return;
         switch (request.kind()) {
             case RESUME, RESUME_WITH_REPLACEMENT -> {
-                var table = seatedTable(player, request.tableId());
-                if (table == null) return;
                 table.refreshMaidSeats();
-                if (seatedTable(player, request.tableId()) != table) return;
-                table.activeSession().ifPresent(s -> dispatchResume(s, player.getUUID(), request));
+                if (seatedTable(player) == table) dispatchResume(session, player.getUUID(), request);
             }
             case YIELD -> {
-                if (!(player.getVehicle() instanceof SeatEntity seat) || seat.isRemoved()
-                        || seat.getFirstPassenger() != player) return;
-                var table = seat.table();
-                if (table == null || table.isRemoved() || table.getLevel() != player.level()
-                        || !table.tableId().equals(request.tableId())) return;
-                var sessionOpt = table.activeSession().filter(s -> currentManagement(s, request));
-                if (sessionOpt.isEmpty()) return;
-                if (sessionOpt.get().yieldSeat(player.getUUID())) {
-                    // 让座成功后立即下座，释放物理椅子并清除旧操作者视图。
+                if (player.getVehicle() instanceof SeatEntity seat && session.yieldSeat(player.getUUID())) {
                     seat.dismountAndDiscard();
                 }
             }
             case CLEAR -> {
-                var tableOpt = RoomViews.subscribedTable(player)
-                        .filter(t -> t.tableId().equals(request.tableId()));
-                if (tableOpt.isEmpty()) return;
-                var table = tableOpt.get();
-                var sessionOpt = table.activeSession().filter(s -> currentManagement(s, request));
-                if (sessionOpt.isEmpty()) return;
-                if (MatchPermissions.canClear(sessionOpt.get(), player.getUUID(), player.hasPermissions(2), teamCheck)) {
-                    table.clearMatch();
-                }
+                if (MatchPermissions.canClear(session, player.getUUID(), player.hasPermissions(2),
+                        (a, b) -> TeamAccess.areTeammates(player.getServer(), a, b))) table.clearMatch();
             }
-            case TAKE_OVER -> {
-                var tableOpt = RoomViews.subscribedTable(player)
-                        .filter(t -> t.tableId().equals(request.tableId()));
-                if (tableOpt.isEmpty()) return;
-                var table = tableOpt.get();
-                var sessionOpt = table.activeSession().filter(s -> currentManagement(s, request));
-                if (sessionOpt.isEmpty()) return;
-                var session = sessionOpt.get();
-                int targetSeat = request.targetSeat();
-                var chair = session.chairOfSeat(targetSeat);
-                if (chair.isEmpty() || server == null) return;
-                boolean changed = MatchPermissions.tryTakeOver(session, targetSeat, player.getUUID(), player.getGameProfile().getName(),
-                        (candidate, holder) -> server.getPlayerList().getPlayer(holder) == null
-                                && teamCheck.test(candidate, holder),
-                        () -> RoomViews.seatReplacement(player, table, chair.getAsInt()),
-                        () -> {
-                            if (player.getVehicle() instanceof SeatEntity seat && seat.table() == table) {
-                                seat.dismountAndDiscard();
-                            }
-                        });
-                if (changed) RoomViews.returnedToMatch(player, table);
-            }
+            case TAKE_OVER, CLOSE_ACCESS -> { }
         }
     }
 
-    private static TableBlockEntity seatedTable(ServerPlayer player, UUID tableId) {
-        if (!(player.getVehicle() instanceof SeatEntity seat) || seat.isRemoved()
-                || seat.getFirstPassenger() != player) return null;
-        var table = seat.table();
-        if (table == null || table.isRemoved() || table.getLevel() != player.level()
-                || !table.tableId().equals(tableId)) return null;
-        return table;
+    private static void takeOver(ServerPlayer player, TableBlockEntity table, ColorCardsManageRequest request) {
+        var server = player.getServer();
+        var session = table.activeSession().filter(s -> currentManagement(s, request)).orElse(null);
+        if (session == null || server == null) return;
+        var chair = session.chairOfSeat(request.targetSeat());
+        if (chair.isEmpty()) return;
+        Runnable rollback = () -> {
+            if (player.getVehicle() instanceof SeatEntity seat && seat.table() == table) seat.dismountAndDiscard();
+        };
+        boolean changed = MatchPermissions.tryTakeOver(session, request.targetSeat(), player.getUUID(),
+                player.getGameProfile().getName(),
+                (candidate, holder) -> server.getPlayerList().getPlayer(holder) == null
+                        && TeamAccess.areTeammates(server, candidate, holder),
+                () -> {
+                    if (!RoomViews.seatReplacement(player, table, chair.getAsInt())) return false;
+                    // Forge 挂载回调期间可能撤席、拆桌或变更局面。交接私牌前核实最终乘坐和版本。
+                    if (RoomViews.subscribedTable(player).orElse(null) == table
+                            && table.activeSession().orElse(null) == session && currentManagement(session, request)
+                            && onChair(player, table, chair.getAsInt())) return true;
+                    rollback.run();
+                    return false;
+                }, rollback);
+        if (changed) RoomViews.returnedToMatch(player, table);
+    }
+
+    private static TableBlockEntity seatedTable(ServerPlayer player) {
+        if (!player.isPassenger() || player.isSpectator() || !player.isAlive()) return null;
+        var table = RoomViews.subscribedTable(player).orElse(null);
+        if (table == null) return null;
+        var session = table.latestSession().orElse(null);
+        if (session == null || !session.tableId().equals(table.tableId())) return null;
+        int chair = recipientChair(session, player.getUUID());
+        return chair >= 0 && onChair(player, table, chair) ? table : null;
+    }
+
+    static int recipientChair(ColorCardsSession session, UUID actor) {
+        var seat = session.seatOf(actor);
+        if (seat.isEmpty() || session.computers().isComputer(seat.getAsInt())) return -1;
+        if (session.isActive() && !MatchPermissions.seatedPlayer(session, actor)) return -1;
+        return session.chairOfSeat(seat.getAsInt()).orElse(-1);
+    }
+
+    private static boolean onChair(ServerPlayer player, TableBlockEntity table, int chair) {
+        return player.getVehicle() instanceof SeatEntity seat && seat.rider() == player && seat.table() == table
+                && TableSeats.at(player.level(), table.getBlockPos()).stream()
+                .anyMatch(s -> s.index() == chair && s.chair().equals(seat.chairPosition()));
     }
 }

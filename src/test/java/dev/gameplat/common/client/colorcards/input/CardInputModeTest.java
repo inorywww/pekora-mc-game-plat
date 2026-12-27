@@ -74,7 +74,7 @@ public class CardInputModeTest {
         assertEquals(Surface.NONE, surface(snapshot(NORMAL), B, true, true, true, true));
         assertEquals(Surface.NONE, surface(snapshot(NORMAL), A, true, false, true, true));
         paused = true;
-        caps = new ManageCaps(true, true, false, List.of(), 9);
+        caps = new ManageCaps(true, true, false, 9);
         assertEquals(Surface.SCREEN, surface(snapshot(null), A, true, true, false, false));
         status = SeatStatus.AWAY;
         assertEquals(Surface.NONE, surface(snapshot(null), A, true, true, false, true));
@@ -123,15 +123,15 @@ public class CardInputModeTest {
         waiting(ColorCardsSync.project(WORLD, BlockPos.ZERO, session, B), B);
         var watcher = new UUID(538, 5);
         var publicView = ColorCardsSync.project(WORLD, BlockPos.ZERO, session, watcher);
-        waiting(publicView, watcher);
+        assertEquals(VANILLA, resolve(publicView, watcher, true, false, true));
         // 无 Screen 时原版自行处理移动、交互和快捷栏，其他界面前台时连 HUD 也不抢。
-        assertEquals(Surface.HUD, surface(publicView, watcher, false, true, false, false));
-        assertEquals(Surface.SCREEN, surface(publicView, watcher, false, true, false, true));
-        assertEquals(Surface.SCREEN, surface(publicView, watcher, false, true, true, false));
+        assertEquals(Surface.NONE, surface(publicView, watcher, false, true, false, false));
+        assertEquals(Surface.NONE, surface(publicView, watcher, false, true, false, true));
+        assertEquals(Surface.NONE, surface(publicView, watcher, false, true, true, false));
         assertEquals(Surface.NONE, surface(publicView, watcher, false, false, true, true));
         assertEquals(Surface.NONE, surface(null, watcher, false, true, false, false));
         assertFalse(POINTER.allowsCardAction(publicView, watcher));
-        assertEquals(POINTER, resolve(publicView, watcher, true, true, false));
+        assertEquals(VANILLA, resolve(publicView, watcher, true, true, false));
     }
 
     @Test
@@ -237,9 +237,9 @@ public class CardInputModeTest {
         for (var token : List.of(new Token(TABLE, 2, 8), new Token(ROUND, 2, 3), new Token(ROUND, 0, 8))) {
             waiting(snapshot(new Decision(token, Set.of(PLAY), HAND, false, List.of())), A);
         }
-        waiting(snapshot(NORMAL), B);
+        assertEquals(VANILLA, resolve(snapshot(NORMAL), B, true, false, true));
         status = SeatStatus.AWAY;
-        waiting(snapshot(NORMAL), A);
+        assertEquals(VANILLA, resolve(snapshot(NORMAL), A, true, true, true));
         status = SeatStatus.SEATED;
         acting = 3;
         waiting(snapshot(NORMAL), A);
@@ -251,12 +251,12 @@ public class CardInputModeTest {
     @Test
     public void resumeRequiresPermissionAndManagementOverridesWaiting() {
         paused = true;
-        caps = new ManageCaps(false, true, true, List.of(), 7);
+        caps = new ManageCaps(false, true, true, 7);
         waiting(snapshot(NORMAL), A);
         assertEquals(POINTER, resolve(snapshot(null), A, true, true, false));
-        caps = new ManageCaps(true, false, false, List.of(), 7);
+        caps = new ManageCaps(true, false, false, 7);
         assertEquals(POINTER, resolve(snapshot(null), A, true, false, true));
-        waiting(snapshot(null), B);
+        assertEquals(VANILLA, resolve(snapshot(null), B, true, true, true));
     }
 
     @Test
@@ -273,21 +273,21 @@ public class CardInputModeTest {
         status = SeatStatus.SEATED;
         assertFalse(resolve(snapshot(null), A, true, true, false).allowsCardAction(snapshot(null), A));
         paused = true;
-        caps = new ManageCaps(true, false, false, List.of(), 7);
+        caps = new ManageCaps(true, false, false, 7);
         var resume = snapshot(NORMAL);
         assertEquals(POINTER, resolve(resume, A, true, false, false));
         assertFalse(POINTER.allowsCardAction(resume, A));
     }
 
     @Test
-    public void pausedSpectatorCanInspectButHasNoSeatOrCardActions() {
+    public void pausedOutsiderCannotInspectOrOpenTheParticipantMenu() {
         paused = true;
         var v = snapshot(null);
         var guest = new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND, v.seats(),
                 v.table(), Optional.empty(), Optional.empty(), 0, Optional.empty(),
-                new ManageCaps(false, false, true, List.of(8), 42));
-        waiting(guest, B);
-        assertEquals(POINTER, resolve(guest, B, true, true, false));
+                new ManageCaps(false, false, true, 42));
+        assertEquals(Surface.NONE, surface(guest, B, true, true, true, true));
+        assertEquals(VANILLA, resolve(guest, B, true, true, false));
         assertFalse(POINTER.allowsCardAction(guest, B));
         assertFalse(CardInputMode.hasTimedDecision(guest, B));
     }
@@ -318,7 +318,10 @@ public class CardInputModeTest {
     @Test
     public void foregroundTakesPriorityOverDialogsSettlementAndDecision() {
         var result = new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND, List.of(), Optional.empty(),
-                Optional.empty(), Optional.of(new Settlement(ROUND, List.of())), 0, Optional.empty());
+                Optional.empty(), Optional.of(new Settlement(ROUND, List.of(new Settlement.Entry(8, A, Settlement.Outcome.WIN, 0)))),
+                0, Optional.empty());
+        assertEquals(Surface.NONE, surface(result, A, false, true, false, false));
+        assertEquals(Surface.NONE, surface(result, B, true, true, false, false));
         assertEquals(Surface.SCREEN, surface(result, A, true, true, false, false));
         assertEquals(POINTER, resolve(result, A, true, false, false));
         assertEquals(VANILLA, resolve(result, A, false, true, true));

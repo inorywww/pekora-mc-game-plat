@@ -2,11 +2,19 @@
 
 ## 当前步骤与交接
 
-**当前进度**　2026-12-27 · `main` 的游戏代码基线为 `f3e7125`。阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)通过。阶段 9 仍有 9.4.4 的两处界面待实机确认。共享候选仍为 `f4212d0cbaa0`，面板服未更新。
+**当前进度**　2026-12-27 · `main` 已推送并核对远端 `91ee17e`，从该提交创建本地 `feature/game-feel`。阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)通过。阶段 9 仍有 9.4.4 的两处界面待实机确认。共享候选仍为 `f4212d0cbaa0`，面板服未更新。
 
-## 当前讨论 · 四色牌与斗地主的游玩反馈
+## 当前计划 · 四色牌游玩反馈
 
-本轮只讨论[反馈感偏弱的原因](DISCUSSIONS.md#各游戏讨论)。已按当前源码核对两款游戏的选牌、出牌、桌面动效、音效和普通电脑的反应，未重新试玩。待结合玩家感受确定最明显的场景，尚未确定改动。
+**本轮授权**　先审查并推送本地 `feature/game-feel` 的 GF1～GF8.5 与试玩调整计划，核对远端后开发 GF8-R1。仅推送调整前的版本，R1 留在本地。人工试玩集中在最后一组。
+
+**已确认**　[F-A～F-G 首版 39 项](docs/games/color_cards/decisions.md#游玩反馈优化)与[移除局中主动旁观](docs/games/color_cards/decisions.md#移除局中主动旁观)。保留附近公开桌面。局外人步行、双手空着，潜行右键桌面只打开获授权的接替或清空管理项。开局前查房、本人归位和原权限不变。F-F.3 角色反应、室内雷云适配和新增平局演出暂缓。
+
+**当前步骤**　[GF1～7 和 GF8.1～5](docs/games/color_cards/history/game-feel.md#gf8-综合回归与验收) 自验及本地审查完成，累计 7/8 阶段、47/48 项。上次干净构建 1,345 项通过，脚本 8 项及验包通过。推送前以 `91ee17e` 为基线核对全部 319 个路径，含原 132 个未跟踪文件。推送后以远端分支提交作为调整基线。
+
+**下一步**　按[GF8 试玩调整六组计划](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划)推进，尚未开发。获准开发时从 **GF8-R1.1 操作按钮** 开始，默认一次一组。R1～R4 开发和自动验证，R5 综合回归、独立服联调、自验后审查，R6 才进行 GF8.6 人工验收。首轮带女仆的单客户端试玩已结束，未验收通过。下次试玩保留 `-PwithMaid`，启动时说明体验重点。退出音频报错和测试桌消失各出现过一次，原因未明，R5 复查。
+
+**上一轮基线**　合入主线前已审查从 `cb8a8fc` 开始的差异。`./scripts/gradle17 --offline clean build --rerun-tasks --continue` 通过 1,218 项，引擎 398 项、根工程 820 项，无失败、错误或跳过。`python3 -B scripts/assets/test_verify_jar.py` 通过 8 项，`python3 -B scripts/assets/verify_jar.py` 通过，JAR 指纹与[上次记录](docs/common/verification.md#阶段-9-玩家试玩)一致。未重新启动客户端或服务器。
 
 德州扑克讨论暂缓，未开始开发。[11-A 八席长圆桌与场制](docs/games/texas_holdem/rules.md)和 [11-B 下注流程](docs/games/texas_holdem/rules.md#下注流程)均已确认。恢复时从 [11-C 比牌与结算](docs/games/texas_holdem/README.md#后续讨论)继续。后续游戏顺序不变。
 

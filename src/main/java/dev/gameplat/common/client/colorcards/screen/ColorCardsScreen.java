@@ -1,7 +1,10 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.audio.CardAudio;
+import dev.gameplat.common.client.colorcards.audio.CardCue;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
+import dev.gameplat.common.client.colorcards.hand.LocalThrow;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.input.EscapeAction;
 import dev.gameplat.common.client.colorcards.ring.TurnRing;
@@ -10,7 +13,6 @@ import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKin
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
-import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.Util;
@@ -23,8 +25,6 @@ import org.lwjgl.glfw.GLFW;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
-
 /**
  * 四色牌简易对局与独立结算界面。
  * 保留世界视角不暂停游戏；等待时自由环顾，操作时按住右键环顾、Esc 逐层退回原版菜单、
@@ -32,7 +32,7 @@ import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
  */
 public final class ColorCardsScreen extends Screen {
     private final Consumer<ColorCardsActionRequest> sendAction;
-    private final Runnable stopWatching;
+    private final ButtonMotion buttons = new ButtonMotion();
     private final CloverMotion clover = new CloverMotion();
     private final SettlementPanel settlement = new SettlementPanel();
     private final TurnRing ring = ClientColorCards.display().ring;
@@ -43,12 +43,11 @@ public final class ColorCardsScreen extends Screen {
 
     public ColorCardsScreen(Consumer<ColorCardsActionRequest> sendAction,
                             Consumer<ColorCardsManageRequest> sendManage,
-                            Runnable stopWatching, Integer inspectKey) {
+                            Integer inspectKey) {
         super(Component.translatable("game.pekora_game_plat.color_cards"));
         this.sendAction = sendAction;
         this.manage = new ManagePanel(sendManage);
         this.controls = new CardControls(this, manage, inspectKey);
-        this.stopWatching = stopWatching;
     }
 
     public long lastLeftClick() {
@@ -90,8 +89,8 @@ public final class ColorCardsScreen extends Screen {
 
         if (snapshot.settlement().isPresent()) {
             hand.reset();
-            settlement.renderSettlement(font, g, snapshot, minecraft.player.getUUID(),
-                    settlementExit(snapshot), mouseX, mouseY);
+            ThrowOverlay.draw(g, font, LocalThrow.sample(snapshot.center(), Util.getMillis()));
+            settlement.renderSettlement(font, g, snapshot, minecraft.player.getUUID(), mouseX, mouseY);
             return;
         }
         if (snapshot.table().isEmpty()) {
@@ -105,24 +104,12 @@ public final class ColorCardsScreen extends Screen {
     }
 
     private void renderMatch(GuiGraphics g, ColorCardsSnapshot snapshot, Table table, int mouseX, int mouseY) {
-        var panel = new MatchPanel(font, width, controls.looking());
+        var panel = new MatchPanel(font, width, controls.looking(), buttons);
         var preview = selection.evaluate(snapshot);
         ring.draw(g, font, snapshot, preview);
 
-        var personalOpt = snapshot.personal();
-        if (personalOpt.isEmpty()) {
-            hand.reset();
-            // 旁观时只在查看模式显示退出入口。自由环顾不显示无效按钮。
-            if (controls.mode() == CardInputMode.INSPECT && !controls.looking()) {
-                Button exit = ColorCardsUiLayout.exitSpectatingButton(width, height);
-                drawButton(font, g, exit, buttonLabel(exit, snapshot), exit.contains(mouseX, mouseY));
-            }
-            if (manage.confirming()) manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
-            return;
-        }
-
         boolean blocked = controls.looking() || manage.open() || controls.mode() == CardInputMode.FREE_LOOK;
-        boolean waiting = !table.paused() && personalOpt.get().decision().isEmpty();
+        boolean waiting = !table.paused() && snapshot.personal().orElseThrow().decision().isEmpty();
         var sample = hand.sample(snapshot, preview, width, height, mouseX, mouseY, blocked,
                 waiting && controls.mode() == CardInputMode.FREE_LOOK);
         if (!waiting && !manage.open()) {
@@ -135,7 +122,7 @@ public final class ColorCardsScreen extends Screen {
         hand.draw(g, font, sample);
         if (!waiting && !manage.open()) hand.drawNotice(g, font, sample);
         if (manage.confirming()) {
-            manage.renderConfirmModal(font, width, height, controls.looking(), g, snapshot, mouseX, mouseY);
+            manage.renderConfirmModal(font, width, height, controls.looking(), g, mouseX, mouseY);
         }
     }
 
@@ -158,14 +145,6 @@ public final class ColorCardsScreen extends Screen {
             // 退层后的同一位置可能恰好是下一层按钮，必须等新画面出现。
             controls.selectionCleared(true);
             controls.syncInput();
-            return true;
-        }
-
-        if (snapshot.personal().isEmpty()) {
-            if (controls.mode() == CardInputMode.INSPECT
-                    && ColorCardsUiLayout.exitSpectatingButton(width, height).contains(mouseX, mouseY)) {
-                exitSpectating();
-            }
             return true;
         }
 
@@ -196,6 +175,7 @@ public final class ColorCardsScreen extends Screen {
             var decision = choice.get();
             ColorWheel.choice(handLayout.pages().area().wheel(), decision, mouseX, mouseY)
                     .ifPresent(color -> {
+                        CardAudio.gesture(CardCue.PRESS);
                         submit(ColorCardsActionRequest.chooseColor(snapshot.tableId(), decision.token(), color));
                         clover.pick(snapshot.tableId(), decision.token(), color, Util.getMillis());
                     });
@@ -210,13 +190,19 @@ public final class ColorCardsScreen extends Screen {
 
         if (CardInputMode.automatic(snapshot)) return true;
         handFrame.clickTarget(localX, localY).ifPresent(slot -> {
-            if (!selection.toggle(snapshot, slot.card())) hand.invalid(slot.card().id());
+            if (!selection.toggle(snapshot, slot.card())) {
+                hand.invalid(slot.card().id());
+            } else {
+                CardAudio.gesture(selection.selectedIds().contains(slot.card().id()) ? CardCue.SELECT : CardCue.DESELECT);
+            }
         });
         return true;
     }
 
     private void handleButtonClick(ColorCardsSnapshot snapshot, Button button, HandSelection.Preview preview) {
         if (!button.enabled()) return;
+        buttons.press(button, Util.getMillis());
+        CardAudio.gesture(button.kind() == ButtonKind.CLEAR_SELECTION ? CardCue.DESELECT : CardCue.PRESS);
         if (button.kind() == ButtonKind.CLEAR_SELECTION) {
             selection.clear();
             controls.selectionCleared(true);
@@ -239,7 +225,7 @@ public final class ColorCardsScreen extends Screen {
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_LIGHTNING));
             case ACCEPT_PENALTY -> submit(
                     ColorCardsActionRequest.simple(tableId, token, Action.ACCEPT_PENALTY));
-            case CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
+            case CLEAR_SELECTION, CLOSE_SETTLEMENT, RESUME_MATCH,
                     YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE -> { }
         }
     }
@@ -261,6 +247,7 @@ public final class ColorCardsScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) buttons.release(Util.getMillis());
         controls.mouseReleased(mouseX, mouseY, button);
         selection.sync(ClientColorCards.current().orElse(null));
         return true;
@@ -282,6 +269,7 @@ public final class ColorCardsScreen extends Screen {
                 case CLOSE_SETTLEMENT -> closeSettlement();
                 case CLEAR_SELECTION -> {
                     selection.clear();
+                    CardAudio.gesture(CardCue.DESELECT);
                     controls.selectionCleared(false);
                 }
                 case FOLD_DECISION -> {
@@ -311,20 +299,8 @@ public final class ColorCardsScreen extends Screen {
         controls.release();
     }
 
-    private SettlementExit settlementExit(ColorCardsSnapshot snapshot) {
-        return SettlementExit.resolve(snapshot, minecraft.player.getUUID(),
-                minecraft.player.getVehicle() instanceof SeatEntity);
-    }
-
-    private void exitSpectating() {
-        stopWatching.run();
-        ClientColorCards.exitSpectating();
-        minecraft.setScreen(null);
-    }
-
     private void closeSettlement() {
-        var snapshot = ClientColorCards.current().orElseThrow();
-        settlementExit(snapshot).close(snapshot, stopWatching);
+        SettlementPanel.close(ClientColorCards.current().orElseThrow());
         minecraft.setScreen(null);
     }
 }

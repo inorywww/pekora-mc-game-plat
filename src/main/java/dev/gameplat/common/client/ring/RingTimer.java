@@ -2,7 +2,7 @@ package dev.gameplat.common.client.ring;
 
 import net.minecraft.client.gui.GuiGraphics;
 
-/** 本人使用横条，对手和旁观者看头像外沿。只读取公开进度，不影响输入。 */
+/** 本人使用横条，对手看头像外沿。只读取公开进度，不影响输入。 */
 public final class RingTimer {
     private static final int TRACK = 0xEB492D23;
 

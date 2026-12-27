@@ -15,6 +15,12 @@ public class ActionFeedbackTest {
         var v = penalty(4, "blue/skip/1", "red/reverse/1");
         feedback.sync(v);
         feedback.invalid("blue/skip/1", 5);
+        for (int t : List.of(24, 99)) {
+            assertTrue(feedback.shake("blue/skip/1", t) > 0);
+            assertTrue(feedback.shake("blue/skip/1", t + 37) < 0);
+            assertEquals(0, feedback.shake("red/reverse/1", t), 0);
+        }
+        assertEquals(0, feedback.shake("blue/skip/1", 155), 0);
         assertTrue(feedback.flashing("blue/skip/1", 154));
         assertFalse(feedback.flashing("red/reverse/1", 6));
         assertFalse(feedback.flashing("blue/skip/1", 155));

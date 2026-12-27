@@ -32,31 +32,32 @@ public class LightningStrikeAnimationTest {
     private static final UUID ROUND_ID = new UUID(52, 270);
 
     @Test
-    public void sodaLabelAndCapReproducesServerResultOver500msForMissAndHit() {
+    public void chargeConcealsAndThenRevealsPowerOver500msForMissAndHit() {
         var playback = new TabletopPlayback();
         var sBefore = playing(20, 4, 80, 2, RED, DRAW_TWO, -1, Optional.empty());
         var sMiss = playing(30, 4, 80, 2, RED, DRAW_TWO, -1,
                 Optional.of(new PublicTurn.Bolt(3, RED, false)));
 
-        // 1) 未中：标签为 RED，瓶盖停在服务端结果色 BLUE，精确 500ms，未中不调暗并存普通惩罚。
+        // 1) 未中：判定开始先退让，未中在揭晓后恢复。
         playback.receive(sBefore, List.of(), 0);
         playback.receive(sMiss, List.of(new PublicAction(List.of(
                 new Passed(20, 30, true, 2),
                 new Checked(30, RED, BLUE, 3)))), 0);
 
+        assertEquals(.69f, playback.scene(200).penaltyOpacity(), 1e-5f);
         assertEquals(500, playback.sample(400).orElseThrow().durationMillis());
         var missMid = playback.scene(650);
         var missCheck = missMid.lightningCheck().orElseThrow();
         assertEquals(1, missCheck.chair());
-        assertEquals(RED, missCheck.targetColor());
-        assertEquals(BLUE, missCheck.rolledColor());
         assertEquals(3, missCheck.powerAfter());
         assertFalse(missCheck.hit());
         assertEquals(0.5f, missCheck.progress(), 1e-4f);
-        assertFalse("未中不应调暗普通惩罚", PenaltyRenderer.isOrdinaryPenaltyDimmed(missMid));
+        assertEquals(.38f, missMid.penaltyOpacity(), 1e-5f);
+        assertEquals(.69f, playback.scene(775).penaltyOpacity(), 1e-5f);
         assertTrue(playback.scene(900).lightningCheck().isEmpty());
+        assertEquals(1, playback.scene(900).penaltyOpacity(), 0);
 
-        // 2) 命中：标签与瓶盖同为 RED，500ms 判定后半段揭晓命中并调暗并存普通惩罚，结束后保持等待防御暗态。
+        // 2) 命中：500ms 判定后半段揭晓命中并继续调暗并存普通惩罚，结束后保持等待防御暗态。
         var sHit = playing(20, 4, 80, 2, RED, DRAW_TWO, -1,
                 Optional.of(new PublicTurn.Bolt(3, RED, true)));
         playback.receive(sHit, List.of(new PublicAction(List.of(
@@ -64,25 +65,20 @@ public class LightningStrikeAnimationTest {
                 new Checked(20, RED, RED, 3)))), 1_000);
 
         var hitEarly = playback.scene(1_550);
-        assertTrue(hitEarly.lightningCheck().orElseThrow().hit());
-        assertFalse("揭晓前尚未进入命中调暗态",
-                PenaltyRenderer.isOrdinaryPenaltyDimmed(hitEarly));
+        assertFalse(hitEarly.lightningCheck().orElseThrow().hit());
+        assertEquals(3, hitEarly.lightningCheck().orElseThrow().powerAfter());
+        assertEquals(.38f, hitEarly.penaltyOpacity(), 1e-5f);
 
         var hitLate = playback.scene(1_750);
         var hitCheck = hitLate.lightningCheck().orElseThrow();
         assertEquals(0, hitCheck.chair());
-        assertEquals(RED, hitCheck.targetColor());
-        assertEquals(RED, hitCheck.rolledColor());
         assertTrue(hitCheck.hit());
-        assertTrue("揭晓命中后立刻调暗并存普通惩罚",
-                PenaltyRenderer.isOrdinaryPenaltyDimmed(hitLate));
+        assertEquals(.38f, hitLate.penaltyOpacity(), 1e-5f);
 
         var waitingDefense = playback.scene(1_950);
         assertTrue(waitingDefense.lightningCheck().isEmpty());
         assertTrue(waitingDefense.lightning().orElseThrow().hit());
-        assertEquals(RED, waitingDefense.lightning().orElseThrow().targetColor());
-        assertTrue("等待防御期间普通惩罚保持调暗",
-                PenaltyRenderer.isOrdinaryPenaltyDimmed(waitingDefense));
+        assertEquals(.38f, waitingDefense.penaltyOpacity(), 1e-5f);
     }
 
     @Test
@@ -93,8 +89,7 @@ public class LightningStrikeAnimationTest {
         var after = playing(30, 4, 80, 3, BLUE, DRAW_TWO, -1, Optional.empty());
 
         playback.receive(before, List.of(), 0);
-        assertTrue("等待防雷时并存普通惩罚先调暗",
-                PenaltyRenderer.isOrdinaryPenaltyDimmed(playback.scene(0)));
+        assertEquals(.38f, playback.scene(0).penaltyOpacity(), 1e-5f);
 
         playback.receive(after, List.of(new PublicAction(List.of(
                 new Played(30, NONE, SHIELD, -1),
@@ -103,7 +98,7 @@ public class LightningStrikeAnimationTest {
         // 300..900ms：600ms 蓝白护盾弧面与击盾水花同步呈现，不盖顶，普通惩罚保持调暗。
         var blocking = playback.scene(600);
         assertEquals(ShieldUse.LIGHTNING, blocking.shieldEffect().orElseThrow().use());
-        assertTrue("喷发时不能重复绘制持有瓶身", blocking.lightning().isEmpty());
+        assertTrue("落雷时不能重复绘制持有瓶身", blocking.lightning().isEmpty());
         assertEquals(4, blocking.indicators().penalty());
         var strike = blocking.lightningStrike().orElseThrow();
         assertEquals(1, strike.chair());
@@ -113,22 +108,20 @@ public class LightningStrikeAnimationTest {
         assertEquals(0.5f, strike.progress(), 1e-4f);
         assertEquals(DRAW_TWO, blocking.piles().kind());
         assertEquals(BLUE, blocking.piles().faceColor());
-        assertTrue("击盾演出期间普通惩罚仍保持调暗",
-                PenaltyRenderer.isOrdinaryPenaltyDimmed(blocking));
+        assertEquals(.38f, blocking.penaltyOpacity(), 1e-5f);
 
-        // 900ms 后击盾完成，汽水瓶消散，轮到处理普通惩罚 +4 并恢复满亮。
+        // 900ms 后击盾完成，雷云消散，轮到处理普通惩罚 +4 并恢复满亮。
         var afterBlock = playback.scene(900);
         assertTrue(afterBlock.shieldEffect().isEmpty());
         assertTrue(afterBlock.lightningStrike().isEmpty());
         assertTrue(afterBlock.lightning().isEmpty());
         assertEquals(4, playback.latest().turn().orElseThrow().penalty());
-        assertFalse("挡雷结束后轮到普通惩罚，亮度立即恢复",
-                PenaltyRenderer.isOrdinaryPenaltyDimmed(afterBlock));
+        assertEquals(1f, afterBlock.penaltyOpacity(), 1e-5f);
     }
 
     @Test
     public void acceptedLightningEmitsHandStrikeBeforeActualPenaltyDrawAndRestoresOrdinaryPenalty() {
-        // 牌堆仅剩 2 张不足额场景：账面汽水威力 4，实际罚摸 2 张，并存普通惩罚 +2 先调暗后恢复满亮。
+        // 牌堆仅剩 2 张不足额场景：账面闪电威力 4，实际罚摸 2 张，并存普通惩罚 +2 先调暗后恢复满亮。
         var playback = new TabletopPlayback();
         var hitBolt = Optional.of(new PublicTurn.Bolt(4, GREEN, true));
         var before = playing(30, 2, 2, 1, GREEN, DRAW_TWO, -1, hitBolt);
@@ -139,7 +132,7 @@ public class LightningStrikeAnimationTest {
                 new Accepted(30, 4),
                 new Drew(30, 2)))), 0);
 
-        // 0..400ms：手牌前方喷发（actualDraw=2），汽水瓶释放消散，普通惩罚保持调暗。
+        // 0..400ms：手牌前方落雷（actualDraw=2），雷云释放消散，普通惩罚保持调暗。
         assertEquals(400, playback.sample(0).orElseThrow().durationMillis());
         var striking = playback.scene(200);
         var strike = striking.lightningStrike().orElseThrow();
@@ -149,22 +142,23 @@ public class LightningStrikeAnimationTest {
         assertEquals(2, strike.actualDraw());
         assertEquals(0.5f, strike.progress(), 1e-4f);
         assertTrue(striking.lightning().isEmpty());
-        assertTrue("喷发期间普通惩罚保持调暗",
-                PenaltyRenderer.isOrdinaryPenaltyDimmed(striking));
+        assertEquals(.38f, striking.penaltyOpacity(), 1e-5f);
 
         // 400..800ms：衔接实际罚摸 2 张飞牌与 +2 提示。
         var drawing = playback.scene(550);
         assertTrue(drawing.lightningStrike().isEmpty());
         assertFalse(drawing.flights().isEmpty());
         assertEquals(2, drawing.drawNotice().orElseThrow().count());
+        assertEquals(2, drawing.indicators().penalty());
+        assertEquals(.38f, drawing.penaltyOpacity(), 1e-5f);
+        assertTrue(playback.scene(780).penaltyOpacity() > drawing.penaltyOpacity());
 
-        // 800ms 后汽水罚摸完毕，轮到处理普通惩罚 +2，恢复满亮。
+        // 800ms 后闪电罚摸完毕，轮到处理普通惩罚 +2，恢复满亮。
         var resolved = playback.scene(850);
         assertTrue(resolved.lightningStrike().isEmpty());
         assertTrue(resolved.flights().isEmpty());
         assertEquals(2, playback.latest().turn().orElseThrow().penalty());
-        assertFalse("汽水罚摸完成后普通惩罚恢复满亮",
-                PenaltyRenderer.isOrdinaryPenaltyDimmed(resolved));
+        assertEquals(1f, resolved.penaltyOpacity(), 1e-5f);
     }
 
     @Test
@@ -173,15 +167,15 @@ public class LightningStrikeAnimationTest {
                 Optional.of(new PublicTurn.Bolt(4, RED, true)));
         var after = playing(30, 2, 76, 2, RED, DRAW_TWO, -1, Optional.empty());
 
-        // 迟加入不重播喷发或瓶盖判定动画。
+        // 迟加入不重播落雷或瓶盖判定动画。
         var lateJoin = new TabletopPlayback();
         lateJoin.receive(after, List.of(), 2_000);
         var lateScene = lateJoin.scene(2_000);
         assertTrue(lateScene.lightningCheck().isEmpty());
         assertTrue(lateScene.lightningStrike().isEmpty());
-        assertFalse(PenaltyRenderer.isOrdinaryPenaltyDimmed(lateScene));
+        assertEquals(1f, lateScene.penaltyOpacity(), 1e-5f);
 
-        // 喷发中途暂停：立即清空水花并恢复权威状态。
+        // 落雷中途暂停：立即清空水花并恢复权威状态。
         var playback = new TabletopPlayback();
         playback.receive(before, List.of(), 0);
         playback.receive(after, List.of(new PublicAction(List.of(

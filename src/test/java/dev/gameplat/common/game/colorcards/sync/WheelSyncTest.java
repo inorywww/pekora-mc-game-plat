@@ -38,9 +38,9 @@ import static org.junit.Assert.*;
 
 public class WheelSyncTest {
     private static final ResourceLocation WORLD = ResourceLocation.tryParse("minecraft:overworld");
-    private static final UUID WATCH = new UUID(20, 4);
+    private static final UUID NEARBY = new UUID(20, 4);
     private final TabletopTracker nearby = new TabletopTracker();
-    private final Map<UUID, ColorCardsSnapshot> last = new HashMap<>();
+    private final Map<UUID, ColorCardsUpdate> last = new HashMap<>();
     private long now;
     private long sequence;
 
@@ -77,9 +77,9 @@ public class WheelSyncTest {
     }
 
     private Optional<ColorCardsUpdate> next(ColorCardsSession game, UUID id) {
-        boolean mounted = !id.equals(WATCH);
+        boolean mounted = !id.equals(NEARBY);
         var view = ColorCardsSync.project(WORLD, BlockPos.ZERO, game, id, mounted, false, (x, y) -> false);
-        return CardUpdates.next(Optional.of(view), last.get(id), KEEP, id, mounted);
+        return CardUpdates.next(Optional.of(view), Optional.empty(), last.get(id), KEEP, id, mounted);
     }
 
     private ColorCardsSnapshot cards(ColorCardsSession game, UUID id) {
@@ -90,7 +90,7 @@ public class WheelSyncTest {
             var result = CardDelivery.decode(buf);
             assertEquals(packet, result);
             var view = result.update().snapshot().orElseThrow();
-            last.put(id, view);
+            last.put(id, result.update());
             return view;
         } finally {
             buf.release();
@@ -108,16 +108,14 @@ public class WheelSyncTest {
         assertEquals(tabletop.piles().stockSize(), table.stockSize());
         var own = target.personal().orElseThrow();
         assertEquals(count, own.hand().size());
-        for (var viewer : List.of(A, C, WATCH)) {
+        assertTrue(next(game, NEARBY).isEmpty());
+        for (var viewer : List.of(A, C)) {
             var other = cards(game, viewer);
             assertEquals(table, other.table().orElseThrow());
             assertEquals(count, other.seats().get(2).remaining());
-            if (viewer.equals(WATCH)) assertTrue(other.personal().isEmpty());
-            else {
-                var personal = other.personal().orElseThrow();
-                assertTrue(personal.decision().isEmpty());
-                assertTrue(Collections.disjoint(own.hand(), personal.hand()));
-            }
+            var personal = other.personal().orElseThrow();
+            assertTrue(personal.decision().isEmpty());
+            assertTrue(Collections.disjoint(own.hand(), personal.hand()));
         }
         if (expected != null) {
             assertEquals(PublicTimer.NONE, table.timer());
@@ -153,7 +151,7 @@ public class WheelSyncTest {
         now += millis - 1;
         assertFalse(game.tick());
         assertTrue(receive(new TabletopDispatch(WORLD, BlockPos.ZERO, game), nearby).isEmpty());
-        for (var id : List.of(A, B, C, WATCH)) assertTrue(next(game, id).isEmpty());
+        for (var id : List.of(A, B, C, NEARBY)) assertTrue(next(game, id).isEmpty());
         now++;
         assertTrue(game.tick());
         return check(game, expected, count);
@@ -191,15 +189,14 @@ public class WheelSyncTest {
         var buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
             receive(new TabletopDispatch(WORLD, BlockPos.ZERO, game), tracker).get(0).encode(buf);
-            for (var viewer : List.of(A, B, C, WATCH)) {
-                var view = ColorCardsSync.project(WORLD, BlockPos.ZERO, game, viewer, !viewer.equals(WATCH),
-                        false, (x, y) -> false);
+            assertTrue(next(game, NEARBY).isEmpty());
+            for (var viewer : List.of(A, B, C)) {
+                var view = ColorCardsSync.project(WORLD, BlockPos.ZERO, game, viewer);
                 // 每次读档随机起算的管理序号与局面无关，仅对它归一化。
                 var caps = view.manage();
                 var normalized = new ColorCardsSnapshot(WORLD, BlockPos.ZERO, TABLE, ROUND, view.seats(),
                         view.table(), view.personal(), view.settlement(), view.announceSeq(), view.announcedPlayer(),
-                        new ColorCardsSnapshot.ManageCaps(caps.canResume(), caps.canYield(), caps.canClear(),
-                                caps.takeoverSeats(), 0));
+                        new ColorCardsSnapshot.ManageCaps(caps.canResume(), caps.canYield(), caps.canClear(), 0));
                 new ColorCardsUpdate(Optional.of(normalized), KEEP).encode(buf);
             }
             var bytes = new byte[buf.readableBytes()];
@@ -227,27 +224,27 @@ public class WheelSyncTest {
         world(game);
         spin(game);
         world(game);
-        cards(game, WATCH);
+        assertTrue(next(game, NEARBY).isEmpty());
         now = 625;
         for (var id : List.of(A, B, C)) assertTrue(game.updatePresence(id, AWAY));
         var frozen = world(game).tabletop().orElseThrow();
         assertEquals(ColorCardsTabletop.Phase.PAUSED, frozen.phase());
         var wheel = new PublicWheel(12, 42, 13, SPIN, 625, -1, 2, NONE);
         assertEquals(wheel, frozen.turn().orElseThrow().wheel().orElseThrow());
-        assertEquals(wheel, cards(game, WATCH).table().orElseThrow().wheel().orElseThrow());
+        assertTrue(next(game, NEARBY).isEmpty());
         now += 9000;
         assertFalse(game.tick());
-        assertTrue(next(game, WATCH).isEmpty());
+        assertTrue(next(game, NEARBY).isEmpty());
         for (var id : List.of(A, B, C)) assertTrue(game.updatePresence(id, SEATED));
         var resumed = world(game);
         assertEquals(wheel, resumed.tabletop().orElseThrow().turn().orElseThrow().wheel().orElseThrow());
-        assertEquals(wheel, cards(game, WATCH).table().orElseThrow().wheel().orElseThrow());
+        assertTrue(next(game, NEARBY).isEmpty());
         now += 1375;
         assertTrue(game.tick());
         world(game); // 模拟这份发牌包丢失，下一份快照必须带齐第一批结果。
         now += 1499;
         assertFalse(game.tick());
-        // 停针满一秒后才进入的旁观者仍看到第一批结果，不重发摸牌事件或提前传瓶。
+        // 停针满一秒后才靠近的路人仍看到第一批结果，不重发摸牌事件或提前传瓶。
         var lateDeal = receive(new TabletopDispatch(WORLD, BlockPos.ZERO, game), new TabletopTracker()).get(0);
         assertTrue(lateDeal.actions().isEmpty());
         var turn = lateDeal.tabletop().orElseThrow().turn().orElseThrow();
@@ -259,7 +256,7 @@ public class WheelSyncTest {
         var pass = world(game);
         assertEquals(resumed.sequence() + 2, pass.sequence());
         assertEquals(13, pass.tabletop().orElseThrow().hands().get(2).count());
-        assertEquals(13, cards(game, WATCH).seats().get(2).remaining());
+        assertTrue(next(game, NEARBY).isEmpty());
         assertTrue(receive(null, nearby).get(0).tabletop().isEmpty());
         now += 413;
         var reentry = world(game);

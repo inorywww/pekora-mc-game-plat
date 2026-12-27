@@ -1,6 +1,5 @@
 package dev.gameplat.common.client.colorcards.ring;
 
-import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
@@ -51,21 +50,15 @@ public class RingSeatsTest {
     }
 
     @Test
-    public void spectatorStaysAnchoredToTableAcrossRotationsAndPause() {
-        // 三人固定坐在相同世界方向。桌子每转 90 度，各椅子的桌内编号随之变化。
-        var expected = List.of(List.of(8, 3, 6), List.of(3, 6, 8), List.of(6, 8, 3), List.of(6, 8, 3));
+    public void rotationsAndPauseNeverGiveOutsidersARing() {
         for (int facing = 0; facing < 4; facing++) {
             var session = start(new Member(C, (7 - facing) % 4, 6),
                     new Member(A, (4 - facing) % 4, 8), new Member(B, (5 - facing) % 4, 3));
-            var ring = view(session, D);
-            assertFalse(ring.hasLocalSeat());
-            order(ring, expected.get(facing).toArray(Integer[]::new));
+            order(view(session, A), 8, 3, 6);
+            assertTrue(view(session, D).clockwise().isEmpty());
             for (var player : List.of(A, B, C)) session.updatePresence(player, Presence.AWAY);
             assertTrue(session.view(D).table().orElseThrow().paused());
-            var paused = view(session, D);
-            assertEquals("0/3", paused.attendance());
-            order(paused, expected.get(facing).toArray(Integer[]::new));
-            assertTrue(paused.layout(320, 240).slots().stream().noneMatch(RingLayout.Slot::local));
+            assertTrue(view(session, D).clockwise().isEmpty());
         }
     }
 
@@ -83,7 +76,7 @@ public class RingSeatsTest {
     public void chairOrderSurvivesGapsAndReplacement() {
         var session = start(new Member(C, 3, 6), new Member(A, 1, 8), new Member(B, 2, 3));
         order(view(session, B), 3, 6, 8);
-        order(view(session, D), 8, 3, 6);
+        assertTrue(view(session, D).clockwise().isEmpty());
         assertFalse(view(session, D).hasLocalSeat());
         assertTrue(session.yieldSeat(C));
         assertEquals(SeatStatus.VACANT, view(session, B).clockwise().get(1).status());

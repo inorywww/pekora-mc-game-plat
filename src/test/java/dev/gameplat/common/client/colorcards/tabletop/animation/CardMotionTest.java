@@ -9,6 +9,7 @@ import dev.gameplat.common.world.table.TableBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.Test;
 
@@ -86,6 +87,45 @@ public class CardMotionTest {
     }
 
     @Test
+    public void clearingBacksSpiralInFromEverySeatWithNoEndpointDriftOrOutOfBoundsCorners() {
+        var bounds = TableBlockEntity.tabletopBounds(BlockPos.ZERO);
+        for (var front : Direction.Plane.HORIZONTAL) {
+            var layout = TabletopLayout.forFacing(front);
+            for (int seat = 0; seat < 4; seat++) {
+                var hand = new Hand(8, seat, Optional.empty(), 20);
+                for (int extra : List.of(1, 2, 3, 4, 5, 19)) {
+                    for (int index : List.of(0, extra - 1)) {
+                        int slot = 11 - index % 12;
+                        int pile = index == 0 ? 2 : 105;
+                        var flight = CardFlight.clearBack(hand, slot, pile, .5f, index, extra);
+                        assertTrue(flight.face().isEmpty());
+                        var motion = flight.motion(layout);
+                        var initial = sample(CardMotion.draw(layout, 80, hand, slot), 1);
+                        assertTrue(initial.equals(sample(motion, 0), EPS));
+                        assertTop(layout.discard(), pile, sample(motion, 1));
+                        var end = center(sample(motion, 1));
+                        var start = center(initial).sub(end);
+                        var mid = center(sample(motion, .5f)).sub(end);
+                        assertTrue(start.x * mid.z - start.z * mid.x > .01f);
+                        assertEquals(.5 * Math.hypot(start.x, start.z), Math.hypot(mid.x, mid.z), EPS);
+                        for (int i = 0; i <= 40; i++) {
+                            var matrix = sample(motion, i / 40f);
+                            for (int corner = 0; corner < 8; corner++) {
+                                var point = matrix.transformPosition(new Vector3f(
+                                        (corner & 1) == 0 ? -.14f : .14f,
+                                        (corner & 2) == 0 ? -.2f : .2f,
+                                        (corner & 4) == 0 ? 0 : DEPTH));
+                                assertTrue(point.y >= layout.discard().anchor().base().y - EPS);
+                                assertTrue(bounds.contains(point.x, point.y, point.z));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     public void publicFaceStartsTowardHolderAndLandsFaceUp() {
         for (var front : Direction.Plane.HORIZONTAL) {
             var hand = new Hand(8, 0, Optional.empty(), 1);
@@ -126,8 +166,13 @@ public class CardMotionTest {
         var hand = new Hand(6, 2, Optional.empty(), 1);
         for (var motion : List.of(CardMotion.opening(layout, 90), CardMotion.play(layout, hand, 0, 72))) {
             var landed = sample(motion, 1);
-            assertTrue(landed.equals(sample(motion, .8f), EPS));
-            assertEquals(.028f, center(sample(motion, .9f)).y - center(landed).y, EPS);
+            var touch = sample(motion, .8f);
+            var front = touch.transformPosition(new Vector3f(0, .2f, 0));
+            var rear = touch.transformPosition(new Vector3f(0, -.2f, 0));
+            assertEquals(landed.transformPosition(new Vector3f(0, .2f, 0)).y, front.y, .0002f);
+            assertTrue(rear.y - front.y > .08f);
+            assertTrue(landed.equals(sample(motion, .88f), EPS));
+            assertEquals(.017f, center(sample(motion, .94f)).y - center(landed).y, EPS);
         }
         var draw = CardMotion.draw(layout, 90, hand, 0);
         assertFalse(sample(draw, 1).equals(sample(draw, .8f), EPS));
@@ -160,6 +205,52 @@ public class CardMotionTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    public void groupsHaveDistinctArcsAndLocalHandoffButConvergeOnTheSameFullPile() {
+        var hand = new Hand(1, 3, Optional.empty(), 12);
+        var rotation = new Quaternionf().rotationYXZ(2.8f, -.4f, 0);
+        var release = new CardMotion.Release(new Vector3f(.19f, 1.42f, 1.5f), rotation, .42f);
+        for (var front : Direction.Plane.HORIZONTAL) {
+            var layout = TabletopLayout.forFacing(front);
+            var play = CardMotion.play(layout, hand, 11, 120);
+            var wide = play.group(0, 4, false);
+            var narrow = play.group(0, 5, true);
+            var middle = play.group(2, 5, true);
+            var ref = center(sample(play, .5f));
+            assertTrue(center(sample(wide, .5f)).distance(ref) > center(sample(narrow, .5f)).distance(ref));
+            assertTrue(center(sample(middle, .5f)).y > ref.y);
+            for (var motion : List.of(wide, narrow, middle)) {
+                var local = motion.fromScreen(release);
+                var at = sample(local, CardMotion.HAND_OFF);
+                assertTrue(center(at).equals(release.center(), EPS));
+                assertTrue(at.transformDirection(new Vector3f(0, 0, 1))
+                        .equals(new Vector3f(0, 0, 1).rotate(rotation), EPS));
+                for (float t : List.of(.8f, .88f, .94f, 1f)) {
+                    var actual = sample(play, t);
+                    assertTrue(actual.equals(sample(motion, t), EPS));
+                    assertTrue(actual.equals(sample(local, t), EPS));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void lastCardPullsUpWithoutShiftingTheHandOffOrItsImpact() {
+        var hand = new Hand(1, 3, Optional.empty(), 5);
+        var release = new CardMotion.Release(new Vector3f(.22f, 1.24f, 1.4f), new Quaternionf(), .41f);
+        var play = CardMotion.play(TabletopLayout.forFacing(Direction.NORTH), hand, 2, 12);
+        var normal = play.group(4, 5, true);
+        var winning = play.group(4, 5, true, true);
+        assertTrue(sample(normal, 0).equals(sample(winning, 0), EPS));
+        assertTrue(sample(normal.fromScreen(release), CardMotion.HAND_OFF).equals(
+                sample(winning.fromScreen(release), CardMotion.HAND_OFF), EPS));
+        assertTrue(center(sample(winning, .54f)).y > center(sample(normal, .54f)).y);
+        for (float t : new float[]{CardMotion.TOUCH, .9f, 1}) {
+            assertTrue(sample(normal, t).equals(sample(winning, t), EPS));
+            assertTrue(sample(normal.fromScreen(release), t).equals(sample(winning.fromScreen(release), t), EPS));
         }
     }
 

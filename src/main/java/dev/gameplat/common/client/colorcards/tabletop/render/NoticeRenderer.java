@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.effects.ColorEffects;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TurnNotices;
@@ -10,6 +11,8 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.UUID;
 
 /** 绘制公开动作的短时文字提示。 */
 final class NoticeRenderer {
@@ -22,7 +25,10 @@ final class NoticeRenderer {
     void draw(TabletopLayout layout, TabletopScene scene, boolean showDrawLabel, PoseStack pose, MultiBufferSource buffers, int light) {
         if (showDrawLabel) scene.drawNotice().ifPresent(notice -> drawNotice(layout, notice, pose, buffers, light));
         scene.bonusNotice().ifPresent(notice -> drawBonusNotice(layout, notice, pose, buffers, light));
-        scene.announceNotice().ifPresent(notice -> drawAnnounceNotice(layout, notice, pose, buffers, light));
+        // 自己已有折角和头像双响提示，近景再挂一行「报单」会压在组合文字上。
+        var player = Minecraft.getInstance().player;
+        scene.announceNotice().filter(n -> player == null || showAnnouncement(scene, n.chair(), player.getUUID()))
+                .ifPresent(notice -> drawAnnounceNotice(layout, notice, pose, buffers, light));
         scene.comboNotice().ifPresent(notice -> drawComboNotice(layout, notice, pose, buffers, light));
         scene.clearNotice().ifPresent(notice -> drawClearNotice(layout, notice, pose, buffers, light));
     }
@@ -69,10 +75,19 @@ final class NoticeRenderer {
                                  MultiBufferSource buffers, int light) {
         int alpha = Math.round(notice.alpha() * 255);
         if (alpha <= 4) return;
-        var point = layout.discard().anchor().offset(0, 0, 0.52);
+        // 减牌数在风带上沿，整段保持同一高度，避免牌背飞过数字或收风时文字下跳。
+        var point = layout.discard().anchor().offset(0, 0, clearHeight(notice.totalRemoved()));
         Component label = clearLabel(notice);
         int color = (alpha << 24) | (ColorEffects.clearTintRgb(notice.color()) & 0x00FFFFFF);
-        drawLabel(point, label, color, 0.020f, pose, buffers, light);
+        drawLabel(point, label, color, 0.016f, pose, buffers, light);
+    }
+
+    static double clearHeight(int totalRemoved) {
+        return switch (ClearAnimation.wind(totalRemoved - 1)) {
+            case NONE, GUST -> .52;
+            case SPIRAL -> .62;
+            case TORNADO -> .72;
+        };
     }
 
     private void drawBonusNotice(TabletopLayout layout, TabletopScene.BonusNotice notice, PoseStack pose,
@@ -83,6 +98,10 @@ final class NoticeRenderer {
         Component label = bonusLabel();
         int color = (alpha << 24) | 0xFFE69A;
         drawLabel(point, label, color, 0.020f, pose, buffers, light);
+    }
+
+    static boolean showAnnouncement(TabletopScene scene, int chair, UUID viewer) {
+        return scene.hands().stream().noneMatch(h -> h.chairIndex() == chair && h.operator().filter(viewer::equals).isPresent());
     }
 
     private void drawAnnounceNotice(TabletopLayout layout, TabletopScene.AnnounceNotice notice, PoseStack pose,

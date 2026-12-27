@@ -46,7 +46,8 @@ public final class TrioServer {
         var server = event.getServer();
         verify();
         if (!ROLE.equals("server") || !server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().equals(WORLD)
-                || !"127.0.0.1".equals(server.getLocalIp()) || server.getPort() != 25566 || has("complete")) {
+                || !"127.0.0.1".equals(server.getLocalIp()) || server.getPort() != 25566
+                || has("complete") || has("aborted")) {
             throw new IllegalStateException("Expected an unfinished local trio test world");
         }
         var level = server.overworld();
@@ -104,6 +105,13 @@ public final class TrioServer {
     public static void tick(TickEvent.ServerTickEvent event) {
         if (!running || finished || event.phase != TickEvent.Phase.END) return;
         var table = (TableBlockEntity) event.getServer().overworld().getBlockEntity(CENTER);
+        // 固定场景不能在拆桌后继续。单独通知客户端退出，避免误报成功或空引用导致测试服崩溃。
+        if (WHEEL_TEST && !PRACTICE && table == null) {
+            finished = true;
+            mark("aborted", "missing table");
+            LOG.error("[TRIO] ABORT missing test table at {}", CENTER);
+            return;
+        }
         if (!has("table")) {
             mark("table", table.tableId());
             LOG.info("{} FIXTURE_READY table={}", COLOR_PAIR ? "[TRIO-COLOR]" : "[TRIO]", table.tableId());

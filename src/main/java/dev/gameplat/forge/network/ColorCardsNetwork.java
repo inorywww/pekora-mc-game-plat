@@ -10,9 +10,8 @@ import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.stats.ColorCardsStatsData;
 import dev.gameplat.common.game.colorcards.sync.CardUpdates;
+import dev.gameplat.common.game.colorcards.sync.ColorCardsAccess;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
-import dev.gameplat.common.world.room.RoomViews;
-import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.room.MatchPanels;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.resources.ResourceLocation;
@@ -32,8 +31,8 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
     static final class Protocol {
-        // v20 在公开席位增加女仆身份，个人视图增加提前恢复时的替补确认。
-        static final String VERSION = "20";
+        // v21 移除旁观结果和个人快照里的接替列表，局外管理单独绑定本次面板。
+        static final String VERSION = "21";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);
@@ -43,7 +42,7 @@ public final class ColorCardsNetwork {
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.tryBuild(GamePlat.MOD_ID, "color_cards"),
             () -> Protocol.VERSION, Protocol::accepts, Protocol::accepts);
-    private static final Map<ServerPlayer, ColorCardsSnapshot> LAST = new WeakHashMap<>();
+    private static final Map<ServerPlayer, ColorCardsUpdate> LAST = new WeakHashMap<>();
 
     private static final Map<ServerGamePacketListenerImpl, Long> SEQUENCES = new WeakHashMap<>();
 
@@ -153,15 +152,12 @@ public final class ColorCardsNetwork {
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             var snapshot = ColorCardsSync.current(player);
             var panel = MatchPanels.consumePanel(player, snapshot);
-            var next = CardUpdates.next(snapshot, LAST.get(player), panel, player.getUUID(), player.isPassenger());
-            // 服务端立即撤销订阅，提示只在本地淡出，不用延迟退订包误关新桌。
-            if (!player.isPassenger() && snapshot.filter(s -> s.settlement().isPresent()).isPresent()) {
-                RoomViews.stopWatching(player);
-            }
+            var next = CardUpdates.next(snapshot, ColorCardsAccess.current(player), LAST.get(player),
+                    panel, player.getUUID(), player.isPassenger());
             if (next.isEmpty()) continue;
             var update = next.get();
-            if (update.snapshot().isEmpty()) LAST.remove(player);
-            else LAST.put(player, update.snapshot().get());
+            if (update.snapshot().isEmpty() && update.management().isEmpty()) LAST.remove(player);
+            else LAST.put(player, update);
             deliver(player, 0, CardDelivery.Result.UPDATE, update);
         }
     }

@@ -19,7 +19,12 @@ public final class WheelMotion {
         return 1080 - 450 * remaining * remaining;
     }
 
-    /** 盘心已有结果。收回后再显示汽水威力与第二批摸牌的席前文字。 */
+    /** 每个扇区两侧有铆钉，首个越过指针只需转半格。 */
+    public static int crossed(int elapsedMillis) {
+        return (int) (rotationDegrees(elapsedMillis) / STEP + .5f);
+    }
+
+    /** 盘心已有结果。收回后再显示闪电威力与第二批摸牌的席前文字。 */
     public static boolean replacesLabels(PublicWheel state) {
         return state.stage() == Stage.SPIN || state.stage() == Stage.DEAL;
     }
@@ -29,8 +34,14 @@ public final class WheelMotion {
     static Frame sample(PublicWheel state) {
         int ms = state.elapsedMillis();
         if (state.stage() == Stage.SPIN) {
-            return new Frame(smooth((ms - LANDING_MS) / 220f), rotationDegrees(ms),
-                    1 - smooth((ms - 1560) / 250f), -1, 0, 0);
+            float open = smooth((ms - LANDING_MS) / 220f);
+            // 铆钉正好到达时顶起，滑过约半格后落下。最后一格随角速度一起减缓。
+            float rotation = rotationDegrees(ms);
+            float delta = rotation / STEP + .5f - crossed(ms);
+            float kick = 1 - smooth(delta * 2);
+            float spring = (float) Math.sin(open * Math.PI);
+            return new Frame(open, rotation, 1 - smooth((ms - 1560) / 250f), -1, 0, 0,
+                    kick, 1 - open - .46f * spring, 0);
         }
         if (state.stage() != Stage.DEAL) return Frame.HIDDEN;
         int sector = state.sector();
@@ -39,7 +50,7 @@ public final class WheelMotion {
         float pulse = ms < 250 ? (float) Math.sin(ms * Math.PI / 250) : 0;
         // 收盘锚定结果阶段的最后 150 ms，飞牌落完后仍保留完整盘面。
         return new Frame(smooth((state.durationMillis() - ms) / 150f), (Wheel.SECTORS - sector) * STEP,
-                smooth(ms / 100f), sector, shake, pulse);
+                smooth(ms / 100f), sector, shake, pulse, 0, 0, Math.min(1, ms / 620f));
     }
 
     private static float smooth(float t) {
@@ -47,10 +58,15 @@ public final class WheelMotion {
         return u * u * (3 - 2 * u);
     }
 
-    record Frame(float scale, float rotation, float clarity, int sector, float shake, float pulse) {
-        static final Frame HIDDEN = new Frame(0, 0, 0, -1, 0, 0);
+    record Frame(float scale, float rotation, float clarity, int sector, float shake, float pulse,
+                 float kick, float tilt, float scatter) {
+        static final Frame HIDDEN = new Frame(0, 0, 0, -1, 0, 0, 0, 0, 0);
 
         boolean revealed() { return sector >= 0; }
+
+        boolean jackpot() { return revealed() && Wheel.amount(sector) == 8; }
+
+        float squash() { return jackpot() ? 1 - .09f * pulse : 1; }
 
         float angle(int index) { return (rotation + STEP * index) % 360; }
     }

@@ -18,6 +18,33 @@ public final class ClearAnimation {
 
     private ClearAnimation() {}
 
+    /** 只按附带的数字牌分档。牌背与可裁剪的桌心风带共用同一档。 */
+    public enum Wind {
+        NONE(0, 0), GUST(1.30f, .008f), SPIRAL(2.8f, .028f), TORNADO(5.1f, .048f);
+
+        final float radians;
+        final float rise;
+
+        Wind(float radians, float rise) {
+            this.radians = radians;
+            this.rise = rise;
+        }
+    }
+
+    public static Wind wind(int extra) {
+        if (extra <= 0) return Wind.NONE;
+        if (extra <= 2) return Wind.GUST;
+        return extra <= 4 ? Wind.SPIRAL : Wind.TORNADO;
+    }
+
+    /** 触桌即收风，压平与回弹仍使用清空牌自身的原始进度。 */
+    public static float windProgress(int extra, float progress) {
+        if (extra <= 0) return 1;
+        int lead = sweepLead(extra + 1);
+        float touch = (lead + CLEAR_FLIGHT_MS * CardMotion.TOUCH) / duration(extra + 1);
+        return Math.max(0, Math.min(1, progress / touch));
+    }
+
     static int sweepLead(int totalRemoved) {
         return TurnPacing.clearLead(totalRemoved);
     }
@@ -49,7 +76,7 @@ public final class ClearAnimation {
             } else {
                 int slot = fanSize == 0 ? 0 : Math.max(0, lastSlot - (i % fanSize));
                 flights.add(CardFlight.clearBack(beforeHand, slot, discardBefore + i + 1,
-                        age / (float) BACK_FLIGHT_MS));
+                        age / (float) BACK_FLIGHT_MS, i, extra));
             }
         }
 
@@ -62,7 +89,7 @@ public final class ClearAnimation {
             } else {
                 int slot = fanSize == 0 ? 0 : Math.max(0, lastSlot - (extra % fanSize));
                 flights.add(CardFlight.play(beforeHand, slot, discardBefore + total,
-                        clearCard, clearAge / (float) CLEAR_FLIGHT_MS));
+                        clearCard, clearAge / (float) CLEAR_FLIGHT_MS, 0, 1, false, VictoryTiming.winningPlay(frame)));
             }
         }
         return new Transfer(launched, backsLanded, clearLanded);

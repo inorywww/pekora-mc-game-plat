@@ -48,6 +48,23 @@ public class OpeningDealTest {
         verifyDeals(124);
     }
 
+    @Test
+    public void openingBeatFinishesWithinPreparationAndNeverReplaysAfterInterrupt() {
+        var playback = new TabletopPlayback();
+        var view = view(15, 2, Phase.PLAYING);
+        playback.receive(view, List.of(), START, true);
+        assertEquals(new OpeningBeat(0, 1, 28, 1600), playback.openingBeat(START).orElseThrow());
+        assertEquals(28, playback.openingBeat(START + 1350).orElseThrow().launched());
+        assertEquals(0, playback.impact(START + 1840).ageMillis());
+        assertTrue(playback.openingBeat(START + 1900).isEmpty());
+        assertEquals(60, playback.impact(START + 1900).ageMillis());
+        assertFalse(playback.hasMotion(START + 1999));
+        playback.interrupt();
+        playback.receive(view, List.of(), START + 2000);
+        assertTrue(playback.openingBeat(START + 2000).isEmpty());
+        assertEquals(0, playback.impact(START + 2000).strength(), 0);
+    }
+
     private void verifyDeals(int size) {
         for (int mask = 0; mask < 16; mask++) {
             int n = Integer.bitCount(mask);

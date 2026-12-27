@@ -29,7 +29,7 @@ final class TabletopSync {
             var session = table.latestSession();
             if (session.isEmpty()) continue;
             var dispatch = new TabletopDispatch(dimension, center, session.get());
-            // 只查已跟踪此区块的玩家，不加载区块，也不依赖右键旁观或入座。
+            // 只查已跟踪此区块的玩家，不加载区块，也不依赖桌面交互或入座。
             for (var player : level.getChunkSource().chunkMap.getPlayers(new ChunkPos(center), false)) {
                 if (!TabletopTracker.nearby(player.level().dimension().location(), player.position(),
                         dimension, center)) continue;

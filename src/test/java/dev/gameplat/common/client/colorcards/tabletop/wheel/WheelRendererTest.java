@@ -47,45 +47,46 @@ public class WheelRendererTest {
         var original = pose.last();
         var builder = new BufferBuilder(80_000);
         for (int sector = 0; sector < Wheel.SECTORS; sector++) {
-            int ms = Wheel.amount(sector) == 8 ? 25 : 125;
-            var state = new PublicWheel(7, 0, 2, PublicWheel.Stage.DEAL, ms, sector, 0, CardColor.NONE);
-            var frame = WheelMotion.sample(state);
-            builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
-            WheelRenderer.draw(frame, layout, 124, placement, camera, pose, builder, 0, 0);
-            assertSame(original, pose.last());
-            var mesh = builder.end();
-            try {
-                var bytes = mesh.vertexBuffer();
-                int stride = DefaultVertexFormat.NEW_ENTITY.getVertexSize();
-                int pointer = 0;
-                int digits = 0;
-                for (int i = 0; i < mesh.drawState().vertexCount(); i++) {
-                    int p = i * stride;
-                    var v = new Vector3f(bytes.getFloat(p), bytes.getFloat(p + 4), bytes.getFloat(p + 8));
-                    assertTrue(v.y > floor && v.y < 3.75f);
-                    assertTrue(Math.abs(v.x - center.x) < 1.5 && Math.abs(v.z - center.z) < 1.5);
-                    // 还原观察者的屏幕坐标。局部深度越负越靠近镜头，笔画必须盖在底面上。
-                    v.sub((float) center.x, placement.centerY(), (float) center.z).rotate(inverse)
-                            .div(-placement.unit(), -placement.unit(), placement.unit());
-                    int rgb = (bytes.get(p + 12) & 255) << 16 | (bytes.get(p + 13) & 255) << 8
-                            | (bytes.get(p + 14) & 255);
-                    if (rgb == 0xDB3C36) {
-                        assertEquals(2.5, Math.abs(v.x), .001);
-                        assertEquals(1.5, Math.abs(v.y + 51), .001);
-                        assertTrue(v.z < -1);
-                        pointer++;
+            for (int ms : new int[]{0, 25, 125, 300, 750, 1350}) {
+                var state = new PublicWheel(7, 0, 2, PublicWheel.Stage.DEAL, ms, sector, 0, CardColor.NONE);
+                var frame = WheelMotion.sample(state);
+                builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+                WheelRenderer.draw(frame, layout, 124, placement, camera, pose, builder, 0);
+                assertSame(original, pose.last());
+                var mesh = builder.end();
+                try {
+                    var bytes = mesh.vertexBuffer();
+                    int stride = DefaultVertexFormat.NEW_ENTITY.getVertexSize();
+                    int pointer = 0;
+                    int digits = 0;
+                    for (int i = 0; i < mesh.drawState().vertexCount(); i++) {
+                        int p = i * stride;
+                        var v = new Vector3f(bytes.getFloat(p), bytes.getFloat(p + 4), bytes.getFloat(p + 8));
+                        assertTrue(v.y > floor && v.y < 3.75f);
+                        assertTrue(Math.abs(v.x - center.x) < 1.5 && Math.abs(v.z - center.z) < 1.5);
+                        // 还原观察者的屏幕坐标。局部深度越负越靠近镜头，笔画必须盖在底面上。
+                        v.sub((float) center.x, placement.centerY(), (float) center.z).rotate(inverse)
+                                .div(-placement.unit(), -placement.unit(), placement.unit());
+                        int rgb = (bytes.get(p + 12) & 255) << 16 | (bytes.get(p + 13) & 255) << 8
+                                | (bytes.get(p + 14) & 255);
+                        if (rgb == 0xDB3C36) {
+                            assertEquals(2.5, Math.abs(v.x), .001);
+                            assertEquals(1.5, Math.abs(v.y + 51), .001);
+                            assertTrue(v.z < -1);
+                            pointer++;
+                        }
+                        if (rgb == (WheelFace.accent(Wheel.amount(sector)) & 0xFFFFFF) && v.z < -.9) {
+                            // 动画位移也计入盘心的 13 单位半径，数字和加号都不能压住结果环。
+                            assertTrue(Math.hypot(v.x - frame.shake(), v.y / frame.squash()) < 13);
+                            if (v.x < frame.shake()) assertTrue(Math.abs(v.y) < 7);
+                            digits++;
+                        }
                     }
-                    if (rgb == (WheelFace.accent(Wheel.amount(sector)) & 0xFFFFFF) && v.z < -.9) {
-                        // 结果左边是加号，右边是七行数字。+8 时只允许盘面随数值一起轻震。
-                        assertTrue(Math.hypot(v.x - frame.shake(), v.y) < 12.5);
-                        if (Math.abs(v.y) > 6) assertTrue(v.x > frame.shake());
-                        digits++;
-                    }
+                    assertEquals(4, pointer);
+                    assertTrue(digits > 32);
+                } finally {
+                    mesh.release();
                 }
-                assertEquals(4, pointer);
-                assertTrue(digits > 32);
-            } finally {
-                mesh.release();
             }
         }
     }

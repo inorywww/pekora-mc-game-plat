@@ -49,7 +49,7 @@ final class DecisionOverlay {
         int width = 11 + font.width(power) + (pending.isEmpty() ? 0 : 9 + font.width(pending));
         int x = (g.guiWidth() - width) / 2;
         UiFrame.COCOA.draw(g, x - 6, y - 5, width + 12, font.lineHeight + 9);
-        EffectIcons.drawSoda(g, x, y);
+        EffectIcons.drawLightning(g, x, y);
         g.drawString(font, power, x + 11, y, TEXT_WARN);
         if (!pending.isEmpty()) g.drawString(font, pending, x + width - font.width(pending), y, 0xFFBBAA99);
     }

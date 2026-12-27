@@ -12,6 +12,7 @@ import java.util.Map;
 
 /** 同机测试进程仅通过标记协调重连与停服节点，游戏操作和状态始终走真实网络。 */
 final class TrioRun {
+    enum ManagementStep { RESTART, YIELD, CANCEL, LEAVE, OUT_OF_RANGE, TAKE_OVER, RETURN, CLEAR, CHECK }
     static final BlockPos CENTER = new BlockPos(8, 100, 8);
     // 北侧玩家到副桌必须严格小于公共桌面同步半径 8 格。
     static final BlockPos COLORS = CENTER.south(5);
@@ -25,6 +26,15 @@ final class TrioRun {
     static final boolean FARMERS = Boolean.getBoolean("pekora.trio.farmers");
     static final String ROLE = System.getProperty("pekora.trio.role", "");
     private static final String ID = System.getProperty("pekora.trio.test", "");
+    static final boolean LISTEN = COLOR_PAIR && !PRACTICE && ID.endsWith("Listen");
+    // 仅 Ui 结尾的转盘用例要求 C 最后启动并置于前台。常规联调不依赖窗口焦点。
+    static final boolean MANAGEMENT_UI = WHEEL_TEST && ID.endsWith("Ui") && !Boolean.getBoolean("pekora.trio.wheelViews");
+    static final boolean FEEL = WHEEL_TEST && ID.endsWith("Feel") && !Boolean.getBoolean("pekora.trio.wheelViews");
+    static final boolean FLIGHT = WHEEL_TEST && ID.endsWith("Flight") && !Boolean.getBoolean("pekora.trio.wheelViews");
+    static final boolean EFFECTS = WHEEL_TEST && ID.endsWith("Effects") && !Boolean.getBoolean("pekora.trio.wheelViews");
+    static final boolean PENALTY = WHEEL_TEST && ID.endsWith("Penalty") && !Boolean.getBoolean("pekora.trio.wheelViews");
+    static final boolean STORM = WHEEL_TEST && ID.endsWith("Storm");
+    static final boolean CROWN = WHEEL_TEST && ID.endsWith("Crown") && !Boolean.getBoolean("pekora.trio.wheelViews");
     private static final Path CWD = Path.of("").toAbsolutePath().normalize();
     private static final Path SERVER = CWD.resolve("../../server/automation-" + ID).normalize();
     static final Path WORLD = SERVER.resolve("world");

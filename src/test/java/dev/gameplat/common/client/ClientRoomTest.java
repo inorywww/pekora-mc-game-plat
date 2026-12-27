@@ -1,6 +1,9 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.client.room.RoomPanelLayout;
+import dev.gameplat.common.game.colorcards.network.update.CardDelivery;
+import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate;
+import dev.gameplat.common.game.colorcards.network.update.OutsideManagement;
 import dev.gameplat.common.client.room.LeaderboardLayout;
 import dev.gameplat.common.network.ReadyRequest;
 import dev.gameplat.common.network.RoomUpdate;
@@ -78,6 +81,27 @@ public class ClientRoomTest {
     @After
     public void logout() {
         ClientRoom.replace(Optional.empty(), Panel.CLOSE);
+        ClientColorCards.disconnect();
+    }
+
+    @Test
+    public void closingRoomAtStartNeverCreatesAMatchViewAndIndependentManagementDoesNotReopenIt() {
+        receive(view(table, 3), Panel.OPEN);
+        assertTrue(ClientRoom.expanded());
+        receive(Optional.empty(), Panel.CLOSE);
+        assertFalse(ClientRoom.expanded());
+        assertTrue(ClientColorCards.current().isEmpty());
+        assertTrue(ClientColorCards.management().isEmpty());
+
+        var management = new OutsideManagement(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
+                table, UUID.randomUUID(), 1, UUID.randomUUID(), true, List.of());
+        ClientColorCards.receive(new CardDelivery(1, 0, CardDelivery.Result.UPDATE,
+                new ColorCardsUpdate(Optional.empty(), ColorCardsUpdate.Panel.CLOSE, Optional.of(management))), 100);
+        assertTrue(ClientRoom.current().isEmpty());
+        assertFalse(ClientRoom.expanded());
+        assertTrue(ClientColorCards.closeManagement(management));
+        receive(view(table, 3), Panel.KEEP);
+        assertFalse(ClientRoom.expanded());
     }
 
     @Test

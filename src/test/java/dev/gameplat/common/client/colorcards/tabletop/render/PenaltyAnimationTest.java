@@ -18,7 +18,6 @@ import dev.gameplat.engine.games.colorcards.event.PublicAction.Played;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Recycled;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 
 import java.util.HashSet;
@@ -35,10 +34,11 @@ public class PenaltyAnimationTest {
     private static final UUID ROUND_ID = new UUID(52, 230);
 
     @Test
-    public void dangerTiersBounceSweatThenShakeAndCapAtTwelve() {
+    public void bundleGetsThickerTightensAndKeepsPlusTwelveSeparateFromTheClasp() {
         int[] tiers = {2, 4, 6, 8, 10, 12};
         var colors = new HashSet<Integer>();
         int prevGb = Integer.MAX_VALUE;
+        float height = 0;
         for (int amount : tiers) {
             var style = PenaltyStyle.of(amount);
             assertEquals(amount, style.amount());
@@ -48,19 +48,13 @@ public class PenaltyAnimationTest {
             assertTrue("危险色应随张数逐步加深至红色", g + b < prevGb);
             prevGb = g + b;
 
-            assertEquals(amount == 6 ? 1 : amount == 8 ? 2 : 0, style.drops());
-            assertEquals(amount == 10 ? 1 : amount == 12 ? 2 : 0, style.exclamations());
+            assertTrue(style.height() > height);
+            height = style.height();
+            assertEquals(amount >= 8, style.taut());
             assertEquals(amount == 12, style.capped());
-            assertEquals(0, style.bounce(170, true), 0);
-            assertEquals(0, style.shake(40, true), 0);
-            assertEquals(amount == 4, style.bounce(170, false) > 0);
-            assertEquals(amount >= 10, style.shake(40, false) > 0);
-            if (!style.capped()) assertEquals("+" + amount, PenaltyRenderer.penaltyLabel(style).getString());
-            if (amount == 12) {
-                var content = (TranslatableContents) PenaltyRenderer.penaltyLabel(style).getContents();
-                assertEquals("gui.pekora_game_plat.color_cards.penalty_capped", content.getKey());
-                assertArrayEquals(new Object[]{12}, content.getArgs());
-            }
+            assertEquals(0, style.hover(170, true), 0);
+            assertTrue(style.hover(170, false) > 0);
+            assertEquals("+" + amount, style.number());
         }
         assertThrows(IllegalArgumentException.class, () -> PenaltyStyle.of(0));
     }
@@ -88,9 +82,9 @@ public class PenaltyAnimationTest {
         assertEquals(2, p2.amount());
         assertEquals(0, p2.sourceChair());
         assertEquals(1, p2.targetChair());
-        assertEquals(0, p2.style().drops());
+        assertFalse(p2.style().taut());
 
-        // 2) 叠加 +4 -> +6：合并放大并加一滴汗。
+        // 2) 叠加 +4 -> +6，牌摞加厚。
         playback.receive(s2, List.of(new PublicAction(List.of(
                 new Played(30, NONE, WILD_DRAW_FOUR, -1),
                 new ColorChosen(30, GREEN),
@@ -104,10 +98,10 @@ public class PenaltyAnimationTest {
         assertTrue(p6.stacked());
         assertEquals(2, p6.previousAmount());
         assertEquals(6, p6.amount());
-        assertEquals(1, p6.style().drops());
-        assertEquals(0, p6.style().exclamations());
+        assertTrue(p6.style().height() > p2.style().height());
+        assertFalse(p6.style().taut());
 
-        // 3) 叠加 +4 -> +10：启用轻抖与感叹号。
+        // 3) 叠加 +4 -> +10，弹力带绷紧。
         playback.receive(s3, List.of(new PublicAction(List.of(
                 new Played(40, NONE, WILD_DRAW_FOUR, -1),
                 new ColorChosen(40, BLUE),
@@ -116,7 +110,7 @@ public class PenaltyAnimationTest {
         assertTrue(p10.stacked());
         assertEquals(6, p10.previousAmount());
         assertEquals(10, p10.amount());
-        assertEquals(1, p10.style().exclamations());
+        assertTrue(p10.style().taut());
         assertFalse(p10.style().capped());
 
         // 4) 叠加 +2 -> +12：封顶。

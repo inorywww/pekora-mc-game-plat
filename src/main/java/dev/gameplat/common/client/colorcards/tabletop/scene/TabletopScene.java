@@ -27,26 +27,56 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
                             Optional<AnnounceNotice> announceNotice, Optional<RoundEndEffect> roundEndEffect,
                             Optional<RecycleStack> recycleStack, Indicators indicators) {
     /** 随播放进度变化，不能从可能领先多个动作的最新快照取值。 */
-    public record Indicators(boolean clockwise, int penaltySeat, int penalty) {
-        static final Indicators INITIAL = new Indicators(true, -1, 0);
+    public record Indicators(boolean clockwise, int penaltySeat, int penalty, CardColor penaltyColor,
+                             float penaltyOpacity) {
+        static final Indicators INITIAL = new Indicators(true, -1, 0, CardColor.NONE, 1);
 
-        static Indicators from(ColorCardsTabletop view) {
+        static Indicators from(ColorCardsTabletop view, CardColor edge) {
             return view.turn().map(t -> new Indicators(t.clockwise(), t.penalty() > 0 ? t.seat() : -1,
-                    t.penalty())).orElse(INITIAL);
+                    t.penalty(), t.penalty() > 0 ? edge : CardColor.NONE, 1)).orElse(INITIAL);
         }
 
         Indicators reversed(boolean direction) {
-            return new Indicators(direction, penaltySeat, penalty);
+            return new Indicators(direction, penaltySeat, penalty, penaltyColor, penaltyOpacity);
         }
 
         Indicators withoutPenalty() {
-            return new Indicators(clockwise, -1, 0);
+            return new Indicators(clockwise, -1, 0, CardColor.NONE, 1);
         }
+
+        Indicators edge(CardColor color) {
+            return new Indicators(clockwise, penaltySeat, penalty, color, penaltyOpacity);
+        }
+
+        Indicators dimmed(float strength) {
+            return new Indicators(clockwise, penaltySeat, penalty, penaltyColor, 1 - .62f * strength);
+        }
+    }
+
+    /** 传递和判定前半段一律退让。等结果真正揭晓才区分命中与未命中。 */
+    public float penaltyOpacity() {
+        if (lightningStrike.isPresent()) {
+            var strike = lightningStrike.get();
+            return strike.actualDraw() > 0 ? .38f : .38f + .62f * Math.max(0, strike.progress() * 4 - 3);
+        }
+        if (lightningCheck.isPresent()) {
+            var check = lightningCheck.get();
+            if (check.progress() <= LightningCheck.REVEAL || check.hit()) return .38f;
+            return .38f + .62f * check.release();
+        }
+        if (lightning.isPresent()) {
+            var state = lightning.get();
+            if (state.phase() == LightningPhase.PASSING) return 1 - .62f * state.progress();
+            if (state.hit()) return .38f;
+        }
+        return indicators.penaltyOpacity();
     }
 
     public enum ComboKind { SAME_NUMBER, STRAIGHT }
 
-    public enum PenaltyPhase { SEND, ACCEPT }
+    public enum PenaltyPhase { SEND, PRESS, ACCEPT, RELEASE }
+
+    public enum PenaltyMotion { LAUNCH, STACK, PRESS, REFLECT, PASS, SNAP }
 
     public enum LightningPhase { HELD, PASSING }
 
@@ -65,11 +95,35 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
         }
     }
 
-    public record ClearRibbon(int chair, CardColor color, float progress) {}
+    public record ClearRibbon(int chair, CardColor color, float progress, int extra) {}
 
-    public record ReverseEffect(boolean clockwise, boolean defense, int sourceChair, int targetChair, float progress) {}
+    public record ReverseEffect(boolean clockwise, boolean defense, int sourceChair, int targetChair,
+                                float progress, boolean returning) {
+        public int arrivalChair() {
+            return returning ? sourceChair : targetChair;
+        }
 
-    public record SkipEffect(int sourceChair, int targetChair, boolean bypass, int amount, float progress) {}
+        public boolean visualClockwise() {
+            return progress < .5f ? !clockwise : clockwise;
+        }
+    }
+
+    public record SkipEffect(int sourceChair, int targetChair, boolean bypass, int amount, float progress,
+                             int nextChair, boolean clockwise) {
+        /** 木章触桌、头像盖印和木声共用同一拍。 */
+        public static final float STAMP = .4f;
+    }
+
+    public boolean visualClockwise() {
+        return reverseEffect.map(ReverseEffect::visualClockwise).orElse(indicators.clockwise());
+    }
+
+    public int stampedSeat() {
+        var skip = skipEffect.orElse(null);
+        if (skip == null || skip.bypass() || skip.progress() < SkipEffect.STAMP) return -1;
+        for (var hand : hands) if (hand.chairIndex() == skip.targetChair()) return hand.seat();
+        return -1;
+    }
 
     public record BonusNotice(int chair, float alpha) {
         public BonusNotice withAlpha(float nextAlpha) {
@@ -79,7 +133,27 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
 
     public record PenaltyEffect(PenaltyPhase phase, int sourceChair, int targetChair,
                                 int previousAmount, int amount, int actualDraw,
-                                boolean stacked, float progress) {
+                                boolean stacked, float progress, PenaltyMotion motion, CardColor color,
+                                CardColor previousColor, boolean showpiece) {
+        public static final float IMPACT = .30f;
+        public static final float BREAK = .18f;
+
+        public static int previousAmount(CardEffect.PenaltySent sent) {
+            return sent.amount() - switch (sent.via()) {
+                case DRAW_TWO -> 2;
+                case WILD_DRAW_FOUR -> 4;
+                default -> 0;
+            };
+        }
+
+        public int shownAmount() {
+            return stacked && progress < IMPACT ? previousAmount : amount;
+        }
+
+        public CardColor shownColor() {
+            return stacked && progress < IMPACT ? previousColor : color;
+        }
+
         public PenaltyStyle style() {
             return PenaltyStyle.of(amount);
         }
@@ -90,22 +164,25 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
     public record ShieldEffect(int chair, CardEffect.ShieldUse use, float progress) {}
 
     public record LightningState(LightningPhase phase, int chair, int targetChair,
-                                 boolean clockwise, int power, boolean hit, float progress, CardColor targetColor) {
+                                 boolean clockwise, int power, boolean hit, float progress, boolean summoned) {
         public LightningStyle style() {
             return LightningStyle.of(power);
         }
     }
 
-    public record LightningCheck(int chair, CardColor targetColor, CardColor rolledColor,
-                                 int powerAfter, boolean hit, float progress) {}
+    /** 画面不接收判定色。揭晓前威力和命中位也只能取蓄电前的值。 */
+    public record LightningCheck(int chair, int powerAfter, boolean hit, float progress) {
+        public static final float REVEAL = .5f;
 
-    public record LightningStrike(int chair, StrikeOutcome outcome, int power, int actualDraw, float progress, CardColor targetColor) {}
-
-    public record AnnounceNotice(int chair, float alpha) {
-        public AnnounceNotice withAlpha(float nextAlpha) {
-            return new AnnounceNotice(chair, nextAlpha);
+        public float release() {
+            return Math.max(0, (progress - REVEAL) / (1 - REVEAL));
         }
     }
+
+    public record LightningStrike(int chair, StrikeOutcome outcome, int power, int actualDraw,
+                                  float progress, boolean showpiece) {}
+
+    public record AnnounceNotice(int chair, float alpha, long ageMillis) {}
 
     public record RoundEndEffect(OptionalInt winnerChair, float progress) {}
 

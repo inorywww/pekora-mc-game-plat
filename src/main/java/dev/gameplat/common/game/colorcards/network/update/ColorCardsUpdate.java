@@ -25,20 +25,25 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/** 四色牌下行同步包。空快照用于清除客户端缓存并关闭对局界面。 */
-public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel panel, Optional<SpectatorResult> result) {
+/** 四色牌下行同步包。个人视图、局外管理和关闭三者互斥。 */
+public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel panel, Optional<OutsideManagement> management) {
     public ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel panel) {
         this(snapshot, panel, Optional.empty());
     }
 
     public ColorCardsUpdate {
-        if (result.isPresent() && (snapshot.isPresent() || panel != Panel.CLOSE)) {
-            throw new IllegalArgumentException("Spectator result must end the subscription");
+        if (management.isPresent() && (snapshot.isPresent() || panel != Panel.CLOSE)) {
+            throw new IllegalArgumentException("Management excludes the game panel");
         }
-        snapshot.ifPresent(WheelCodec::validate);
+        snapshot.ifPresent(view -> {
+            if (view.personal().isPresent() == view.settlement().isPresent()) {
+                throw new IllegalArgumentException("Expected either a personal view or a settlement");
+            }
+            WheelCodec.validate(view);
+        });
     }
 
-    private enum Payload { CLEAR, VIEW, RESULT }
+    private enum Payload { CLEAR, VIEW, MANAGEMENT }
 
     public enum Panel { KEEP, OPEN, CLOSE }
 
@@ -47,9 +52,9 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
     private static final int MAX_COLORS = 4;
 
     public void encode(FriendlyByteBuf out) {
-        out.writeEnum(snapshot.isPresent() ? Payload.VIEW : result.isPresent() ? Payload.RESULT : Payload.CLEAR);
+        out.writeEnum(snapshot.isPresent() ? Payload.VIEW : management.isPresent() ? Payload.MANAGEMENT : Payload.CLEAR);
         if (snapshot.isEmpty()) {
-            result.ifPresent(value -> value.encode(out));
+            management.ifPresent(value -> value.encode(out));
             return;
         }
         out.writeEnum(panel);
@@ -140,17 +145,13 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         out.writeBoolean(caps.needsMaidReplacement());
         out.writeBoolean(caps.canYield());
         out.writeBoolean(caps.canClear());
-        out.writeVarInt(caps.takeoverSeats().size());
-        for (int s : caps.takeoverSeats()) {
-            out.writeVarInt(s);
-        }
     }
 
     public static ColorCardsUpdate decode(FriendlyByteBuf in) {
         var payload = in.readEnum(Payload.class);
         if (payload == Payload.CLEAR) return new ColorCardsUpdate(Optional.empty(), Panel.CLOSE);
-        if (payload == Payload.RESULT) {
-            return new ColorCardsUpdate(Optional.empty(), Panel.CLOSE, Optional.of(SpectatorResult.decode(in)));
+        if (payload == Payload.MANAGEMENT) {
+            return new ColorCardsUpdate(Optional.empty(), Panel.CLOSE, Optional.of(OutsideManagement.decode(in)));
         }
         Panel panel = in.readEnum(Panel.class);
         var dimension = in.readResourceLocation();
@@ -234,12 +235,7 @@ public record ColorCardsUpdate(Optional<ColorCardsSnapshot> snapshot, Panel pane
         boolean replaceMaid = in.readBoolean();
         boolean canYield = in.readBoolean();
         boolean canClear = in.readBoolean();
-        int takeoverCount = checkRange(in.readVarInt(), 0, MAX_SEATS, "takeoverCount");
-        var takeoverSeats = new ArrayList<Integer>(takeoverCount);
-        for (int i = 0; i < takeoverCount; i++) {
-            takeoverSeats.add(in.readVarInt());
-        }
-        var manage = new ManageCaps(canResume, canYield, canClear, takeoverSeats, revision, replaceMaid);
+        var manage = new ManageCaps(canResume, canYield, canClear, revision, replaceMaid);
 
         return new ColorCardsUpdate(Optional.of(new ColorCardsSnapshot(dimension, center, tableId, roundId,
                 seats, table, personal, settlement, announceSeq, announcedPlayer, manage)), panel);

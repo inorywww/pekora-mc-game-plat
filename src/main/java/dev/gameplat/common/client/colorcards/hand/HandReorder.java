@@ -12,7 +12,7 @@ import javax.annotation.Nullable;
 
 /**
  * 个人手牌平滑重排插值器。
- * 按每张实体牌的唯一标识（{@code card.id()}）在 {@value #DURATION_MS} 毫秒内平滑过渡槽位坐标，
+ * 按每张实体牌的唯一标识（{@code card.id()}）在至多 {@value #DURATION_MS} 毫秒内平滑过渡槽位坐标，
  * 输出与当下画面完全一致的 {@link CardHandLayout}，保证绘制、悬停与点击命中严格对齐。
  * 切换牌桌、局次、席位或窗口尺寸时直接对齐目标，不做跨场景滑行。
  */
@@ -26,9 +26,9 @@ public final class HandReorder {
         }
     }
 
-    private record Track(double fromX, double fromY, int toX, int toY, long startMillis) {
+    private record Track(double fromX, double fromY, int toX, int toY, long startMillis, long duration) {
         static Track settled(int x, int y, long nowMillis) {
-            return new Track(x, y, x, y, nowMillis);
+            return new Track(x, y, x, y, nowMillis, 0);
         }
 
         boolean sameTarget(int x, int y) {
@@ -36,18 +36,18 @@ public final class HandReorder {
         }
 
         boolean moving(long nowMillis) {
-            return (fromX != toX || fromY != toY) && nowMillis < startMillis + DURATION_MS;
+            return (fromX != toX || fromY != toY) && nowMillis < startMillis + duration;
         }
 
         double xAt(long nowMillis) {
             if (fromX == toX) return toX;
-            double t = HandTiming.smoothstep(HandTiming.progress(nowMillis, startMillis, DURATION_MS));
+            double t = HandTiming.smoothstep(HandTiming.progress(nowMillis, startMillis, duration));
             return fromX + (toX - fromX) * t;
         }
 
         double yAt(long nowMillis) {
             if (fromY == toY) return toY;
-            double t = HandTiming.smoothstep(HandTiming.progress(nowMillis, startMillis, DURATION_MS));
+            double t = HandTiming.smoothstep(HandTiming.progress(nowMillis, startMillis, duration));
             return fromY + (toY - fromY) * t;
         }
 
@@ -102,12 +102,15 @@ public final class HandReorder {
 
         Map<String, Track> updated = new LinkedHashMap<>(target.slots().size());
         List<Slot> displayed = new ArrayList<>(target.slots().size());
+        boolean canChoose = target.slots().stream().anyMatch(Slot::interactive);
         for (Slot slot : target.slots()) {
             String cardId = slot.card().id();
             int goalY = targetY(slot, hoveredCardId);
             Track existing = tracks.get(cardId);
             Track active;
-            if (existing == null) {
+            // 等待时沿用跨行滑动。出现选牌机会才跳过会遮挡另一排的前段，含滑动中途进入新决策。
+            if (existing == null || (canChoose && Math.abs(existing.yAt(nowMillis) - goalY)
+                    > HandArea.ROW_STEP - CardHandLayout.CARD_HEIGHT)) {
                 active = Track.settled(slot.x(), goalY, nowMillis);
             } else if (existing.sameTarget(slot.x(), goalY)) {
                 active = existing.moving(nowMillis)
@@ -115,8 +118,14 @@ public final class HandReorder {
                         : Track.settled(slot.x(), goalY, nowMillis);
             } else {
                 // 目标变更（含悬停↔选中）时从当前显示坐标无缝起跳，避免掉回底部或跳变。
+                boolean sameRow = existing.toX == slot.x()
+                        && Math.abs(existing.toY - goalY) <= CardHandLayout.SELECTED_LIFT;
+                long duration = DURATION_MS;
+                if (sameRow && !slot.selected()) {
+                    duration = existing.toY < slot.y() - CardHandLayout.HOVER_LIFT ? 120 : 100;
+                }
                 active = new Track(existing.xAt(nowMillis), existing.yAt(nowMillis),
-                        slot.x(), goalY, nowMillis);
+                        slot.x(), goalY, nowMillis, duration);
             }
             updated.put(cardId, active);
             int displayX = (int) Math.round(active.xAt(nowMillis));

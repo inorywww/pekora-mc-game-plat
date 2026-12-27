@@ -41,8 +41,8 @@ public record RingSeats(List<SeatEntry> clockwise, boolean hasLocalSeat) {
                 }
             }
         }
-        // 无本人席位时以桌子正面起的首个参与席为基准，不为缺椅补占位。
-        return new RingSeats(seats, false);
+        // 错过座位变更的最后一帧也不绘制局外头像和倒计时。
+        return new RingSeats(List.of(), false);
     }
 
     public OptionalInt indexOfSeat(int seat) {

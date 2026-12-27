@@ -11,7 +11,7 @@ import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.MatchPermissions;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
-import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.ManageCaps;
+import dev.gameplat.common.game.colorcards.network.update.OutsideManagement;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableMatchStorage;
@@ -56,9 +56,19 @@ public class RecipientPrivacyTest {
         return game;
     }
 
-    private ColorCardsSnapshot send(ColorCardsSession game, UUID viewer, boolean mounted, ColorCardsSnapshot previous) {
+    private Optional<ColorCardsUpdate> push(ColorCardsSession game, UUID viewer, boolean mounted, ColorCardsSnapshot previous) {
         var view = ColorCardsSync.project(WORLD, BlockPos.ZERO, game, viewer, mounted, false, (x, y) -> false);
-        var update = CardUpdates.next(Optional.of(view), previous, Panel.OPEN, viewer, mounted).orElseThrow();
+        var last = previous == null ? null : new ColorCardsUpdate(Optional.of(previous), Panel.OPEN);
+        return CardUpdates.next(Optional.of(view), Optional.empty(), last, Panel.OPEN, viewer, mounted);
+    }
+
+    private Optional<OutsideManagement> access(ColorCardsSession game, boolean team) {
+        return ColorCardsAccess.project(WORLD, BlockPos.ZERO, game, c, table, false,
+                (x, y) -> team && y.equals(b), holder -> holder.equals(b));
+    }
+
+    private ColorCardsSnapshot send(ColorCardsSession game, UUID viewer, ColorCardsSnapshot previous) {
+        var update = push(game, viewer, true, previous).orElseThrow();
         var bytes = new FriendlyByteBuf(Unpooled.buffer());
         try {
             new CardDelivery(1, 0, CardDelivery.Result.UPDATE, update).encode(bytes);
@@ -75,37 +85,34 @@ public class RecipientPrivacyTest {
         var game = drawWindow(true, clock);
         clock[0] = 2_000;
         game.serverTick();
-        var hand = send(game, b, true, null).personal().orElseThrow().hand();
+        var hand = send(game, b, null).personal().orElseThrow().hand();
         assertTrue(game.updatePresence(b, Presence.OFFLINE));
         clock[0] += 4_999;
         game.serverTick();
-        var offline = send(game, a, true, null);
+        var offline = send(game, a, null);
         assertEquals(SeatStatus.OFFLINE, offline.seats().get(1).status());
         clock[0]++;
         game.serverTick();
-        var managed = send(game, a, true, offline);
+        var managed = send(game, a, offline);
         var seat = managed.seats().get(1);
         assertEquals(3, seat.seat());
         assertEquals(Optional.of(b), seat.playerId());
         assertEquals("TableB", seat.name());
         assertEquals(SeatStatus.MANAGED, seat.status());
-        assertEquals(seat, send(game, c, false, null).seats().get(1));
-        assertTrue(send(game, b, true, null).personal().isEmpty());
-        assertTrue(send(game, c, false, null).manage().takeoverSeats().isEmpty());
-        var offer = ColorCardsSync.project(WORLD, BlockPos.ZERO, game, c, false, false, (x, y) -> y.equals(b));
-        assertTrue(offer.personal().isEmpty());
-        assertEquals(List.of(3), offer.manage().takeoverSeats());
+        assertTrue(push(game, c, false, null).isEmpty());
+        assertTrue(push(game, b, true, null).isEmpty());
+        assertTrue(access(game, false).isEmpty());
+        var offer = access(game, true).orElseThrow();
+        assertEquals(List.of(new OutsideManagement.Seat(3, 2, "TableB")), offer.seats());
         var request = ColorCardsManageRequest.from(offer, ColorCardsManageRequest.Kind.TAKE_OVER, 3);
 
         game.markOnline(b);
         assertFalse(ColorCardsSync.currentManagement(game, request));
         assertFalse(MatchPermissions.canTakeOverSeat(game, 3, c, (x, y) -> true));
-        var online = send(game, b, false, null);
-        assertEquals(seat, online.seats().get(1));
-        assertTrue(online.personal().isEmpty());
-        assertFalse(online.manage().canYield());
+        assertTrue(push(game, b, false, null).isEmpty());
+        assertEquals(seat, send(game, a, managed).seats().get(1));
         assertTrue(game.updatePresence(b, Presence.SEATED));
-        var back = send(game, b, true, online);
+        var back = send(game, b, null);
         assertEquals(SeatStatus.SEATED, back.seats().get(1).status());
         assertEquals(hand, back.personal().orElseThrow().hand());
 
@@ -114,52 +121,41 @@ public class RecipientPrivacyTest {
         game.serverTick();
         assertTrue(game.isManaged(3));
         assertTrue(MatchPermissions.tryTakeOver(game, 3, c, "TableC", (x, y) -> y.equals(b),
-                () -> send(game, c, true, null).personal().isEmpty(), () -> fail("unexpected dismount")));
-        var replacement = send(game, c, true, offer);
+                () -> push(game, c, true, null).isEmpty(), () -> fail("unexpected dismount")));
+        var replacement = send(game, c, null);
         assertEquals(Optional.of(c), replacement.seats().get(1).playerId());
         assertEquals(SeatStatus.SEATED, replacement.seats().get(1).status());
         assertEquals(hand, replacement.personal().orElseThrow().hand());
-        assertTrue(send(game, b, true, back).personal().isEmpty());
+        assertEquals(new ColorCardsUpdate(Optional.empty(), Panel.CLOSE), push(game, b, true, back).orElseThrow());
     }
 
-    @Test public void walkingByWatchingSwitchingAndTakingOverRevokeOldRights() {
+    @Test public void walkingByGivesNoAccessAndTakingOverRevokesOldRights() {
         var game = start(table, false);
-        var first = send(game, a, true, null);
-        var second = send(game, b, true, null);
+        var first = send(game, a, null);
+        var second = send(game, b, null);
         assertTrue(Collections.disjoint(first.personal().orElseThrow().hand(), second.personal().orElseThrow().hand()));
-        assertTrue(CardUpdates.next(Optional.empty(), null, Panel.CLOSE, c, false).isEmpty());
-        var watch = send(game, c, false, null);
-        assertEquals(first.table(), watch.table());
-        assertTrue(watch.personal().isEmpty());
-        assertFalse(watch.manage().canYield());
-        assertFalse(watch.manage().canClear());
-        var other = send(start(UUID.randomUUID(), false), c, false, watch);
-        assertNotEquals(watch.tableId(), other.tableId());
-        assertTrue(other.personal().isEmpty());
-        assertTrue(CardUpdates.next(Optional.empty(), other, Panel.CLOSE, c, false)
-                .orElseThrow().snapshot().isEmpty());
+        assertTrue(push(game, c, false, null).isEmpty());
+        assertTrue(push(start(UUID.randomUUID(), false), c, false, null).isEmpty());
+        assertTrue(access(game, false).isEmpty());
 
         var original = first.personal().orElseThrow();
         var draw = ColorCardsActionRequest.simple(table, original.decision().orElseThrow().token(), Action.DRAW);
         assertTrue(game.updatePresence(a, Presence.OFFLINE));
-        assertTrue(send(game, c, false, null).manage().takeoverSeats().isEmpty());
+        assertTrue(access(game, false).isEmpty());
         game.markOnline(a);
         assertTrue(game.updatePresence(a, Presence.SEATED));
         assertTrue(game.yieldSeat(a));
-        var vacant = send(game, c, false, null);
-        assertTrue(vacant.personal().isEmpty());
-        assertEquals(List.of(8), vacant.manage().takeoverSeats());
+        var vacant = access(game, false).orElseThrow();
+        assertEquals(List.of(new OutsideManagement.Seat(8, 1, "")), vacant.seats());
         var takeover = ColorCardsManageRequest.from(vacant, ColorCardsManageRequest.Kind.TAKE_OVER, 8);
         assertTrue(ColorCardsSync.currentManagement(game, takeover));
         assertTrue(game.takeOverSeat(8, c, "TableC", false));
         assertFalse(ColorCardsSync.currentManagement(game, takeover));
-        assertTrue(send(game, c, false, vacant).personal().isEmpty());
-        assertEquals(original.hand(), send(game, c, true, vacant).personal().orElseThrow().hand());
+        assertTrue(push(game, c, false, null).isEmpty());
+        assertEquals(original.hand(), send(game, c, null).personal().orElseThrow().hand());
         game.markOnline(a);
-        var former = send(game, a, false, first);
-        assertTrue(former.personal().isEmpty());
-        assertFalse(former.manage().canYield());
-        assertFalse(former.manage().canClear());
+        var former = push(game, a, false, first).orElseThrow();
+        assertEquals(new ColorCardsUpdate(Optional.empty(), Panel.CLOSE), former);
         assertFalse(ColorCardsSync.dispatchAction(game, a, draw));
     }
 
@@ -177,17 +173,17 @@ public class RecipientPrivacyTest {
         clock[0] = 2000;
         assertTrue(forced.tick());
         assertTrue(choice.tick());
-        var old = send(forced, a, true, null).personal().orElseThrow().decision().orElseThrow();
+        var old = send(forced, a, null).personal().orElseThrow().decision().orElseThrow();
         assertTrue(old.automatic());
-        assertFalse(send(choice, a, true, null).personal().orElseThrow().decision().orElseThrow().automatic());
+        assertFalse(send(choice, a, null).personal().orElseThrow().decision().orElseThrow().automatic());
         var early = ColorCardsActionRequest.simple(table, old.token(), Action.DRAW);
         assertFalse(ColorCardsSync.dispatchAction(forced, b, early));
         for (long elapsed : List.of(0L, 1000L, 2000L, 2999L)) {
             clock[0] = 2000 + elapsed;
             assertFalse(forced.tick());
             assertArrayEquals(publicBytes(choice), publicBytes(forced));
-            var other = send(forced, b, true, null);
-            var normal = send(choice, b, true, null);
+            var other = send(forced, b, null);
+            var normal = send(choice, b, null);
             assertEquals(normal.table(), other.table());
             assertEquals(normal.personal(), other.personal());
             assertEquals(30_000 - elapsed, other.table().orElseThrow().remainingMillis());
@@ -197,7 +193,7 @@ public class RecipientPrivacyTest {
         assertFalse(ColorCardsSync.dispatchAction(forced, a, early));
         assertTrue(forced.tick());
         assertFalse(ColorCardsSync.dispatchAction(forced, a, early));
-        assertEquals(8, send(forced, a, true, null).personal().orElseThrow().hand().size());
+        assertEquals(8, send(forced, a, null).personal().orElseThrow().hand().size());
         assertEquals(1, forced.drainFrame().actions().size());
         assertFalse(choice.tick());
     }
@@ -245,14 +241,13 @@ public class RecipientPrivacyTest {
         var dispatch = new TabletopDispatch(WORLD, BlockPos.ZERO, game);
         var bytes = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            // 独立开局的局号与管理版本本就不同，仅统一这两个随机值后逐字节比较。
-            var watch = send(game, c, false, null);
-            var caps = watch.manage();
-            var normalized = new ColorCardsSnapshot(watch.dimension(), watch.center(), watch.tableId(), table,
-                    watch.seats(), watch.table(), watch.personal(), watch.settlement(), watch.announceSeq(),
-                    watch.announcedPlayer(), new ManageCaps(caps.canResume(), caps.canYield(), caps.canClear(),
-                            caps.takeoverSeats(), 0));
-            new ColorCardsUpdate(Optional.of(normalized), Panel.OPEN).encode(bytes);
+            assertTrue(push(game, c, false, null).isEmpty());
+            // 即使 OP 获准清空，其管理包也不能随私牌、摸牌堆或自动过牌变化。
+            var op = ColorCardsAccess.project(WORLD, BlockPos.ZERO, game, c, table, true,
+                    (x, y) -> false, id -> false).orElseThrow();
+            var normalized = new OutsideManagement(WORLD, BlockPos.ZERO, op.tableId(), table, 0,
+                    op.accessId(), op.canClear(), op.seats());
+            new ColorCardsUpdate(Optional.empty(), Panel.CLOSE, Optional.of(normalized)).encode(bytes);
             var recipients = new ArrayList<TabletopUpdate>();
             for (int i = 0; i < 3; i++) {
                 var tracker = new TabletopTracker();

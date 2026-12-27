@@ -250,7 +250,7 @@ public class RoomPanelTest {
     }
 
     @Test
-    public void waitingSpectatingAndStartingNeverEnableTheButton() {
+    public void waitingViewingAndStartingNeverEnableTheButton() {
         assertFalse(RoomPanel.actionable(NONE));
         assertFalse(RoomPanel.actionable(START_ACCEPTED));
         assertTrue(RoomPanel.actionable(READY));

@@ -1,6 +1,8 @@
 package dev.gameplat.common.client;
 
+import dev.gameplat.common.client.colorcards.tabletop.animation.PileImpact;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
+import dev.gameplat.common.client.colorcards.tabletop.playback.OpeningBeat;
 import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TurnNotices;
@@ -78,7 +80,7 @@ public final class ClientTabletops {
         int closer = 0;
         for (var entry : TABLES.entrySet()) {
             var other = entry.getKey();
-            if (!other.dimension.equals(dimension) || !entry.getValue().hasMotion(now)) continue;
+            if (!other.dimension.equals(dimension) || !entry.getValue().wantsDecorations(now)) continue;
             double d = other.center.distToCenterSqr(camera);
             if (d < distance || (d == distance && other.center.compareTo(center) < 0)) {
                 if (++closer == 2) return false;
@@ -96,7 +98,7 @@ public final class ClientTabletops {
         return playback == null ? List.of() : playback.notices(now);
     }
 
-    static Optional<TabletopScene> sceneAt(ResourceLocation dimension, BlockPos center, long now) {
+    public static Optional<TabletopScene> sceneAt(ResourceLocation dimension, BlockPos center, long now) {
         var playback = TABLES.get(new Location(dimension, center));
         if (playback == null) return Optional.empty();
         // 保留结算数据，但终局队列播完后，所有人都看到空桌。
@@ -113,6 +115,20 @@ public final class ClientTabletops {
             var table = playback.latest();
             playback.sample(now).ifPresent(frame -> visitor.accept(new TabletopUpdate.Key(
                     dimension, location.center, table.tableId(), table.roundId()), frame));
+        });
+    }
+
+    public static PileImpact impactAt(ResourceLocation dimension, BlockPos center, long now) {
+        var playback = TABLES.get(new Location(dimension, center));
+        return playback == null ? PileImpact.NONE : playback.impact(now);
+    }
+
+    public static void visitOpenings(ResourceLocation dimension, long now, BiConsumer<TabletopUpdate.Key, OpeningBeat> visitor) {
+        TABLES.forEach((location, playback) -> {
+            if (!location.dimension.equals(dimension)) return;
+            var table = playback.latest();
+            playback.openingBeat(now).ifPresent(beat -> visitor.accept(new TabletopUpdate.Key(
+                    dimension, location.center, table.tableId(), table.roundId()), beat));
         });
     }
 
@@ -134,7 +150,7 @@ public final class ClientTabletops {
         return playbackAt(dimension, center, Util.getMillis());
     }
 
-    static Optional<PlaybackFrame> playbackAt(ResourceLocation dimension, BlockPos center, long now) {
+    public static Optional<PlaybackFrame> playbackAt(ResourceLocation dimension, BlockPos center, long now) {
         var playback = TABLES.get(new Location(dimension, center));
         return playback == null ? Optional.empty() : playback.sample(now);
     }
@@ -162,6 +178,11 @@ public final class ClientTabletops {
             }
             p.awaitBatch(until, counts);
         });
+    }
+
+    /** 每次中断更换时间线，音效不得把旧批次的收尾接到新队列。 */
+    public static Optional<PenaltyLandings> landings(ResourceLocation dimension, BlockPos center) {
+        return Optional.ofNullable(TABLES.get(new Location(dimension, center))).map(TabletopPlayback::landings);
     }
 
     static Optional<PenaltyLandings> landings(ColorCardsSnapshot snapshot) {
@@ -213,18 +234,23 @@ public final class ClientTabletops {
             var current = at(key.dimension(), key.center()).orElse(null);
             if (current != null && current.tableId().equals(key.tableId())
                     && current.roundId().equals(key.roundId())) {
-                TABLES.remove(location);
+                TABLES.remove(location).interrupt();
             }
         }
     }
 
     public static void unload(ResourceLocation dimension) {
         // 换维度不换连接，服务端的序号仍在递增。
-        TABLES.keySet().removeIf(location -> location.dimension().equals(dimension));
+        TABLES.entrySet().removeIf(entry -> {
+            if (!entry.getKey().dimension().equals(dimension)) return false;
+            entry.getValue().interrupt();
+            return true;
+        });
         unloadPoker(dimension);
     }
 
     public static void disconnect() {
+        TABLES.values().forEach(TabletopPlayback::interrupt);
         TABLES.clear();
         clearPoker();
         connection = null;

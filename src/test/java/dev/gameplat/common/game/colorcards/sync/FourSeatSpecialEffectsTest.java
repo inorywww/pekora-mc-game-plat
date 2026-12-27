@@ -155,12 +155,12 @@ public class FourSeatSpecialEffectsTest {
         assertEquals(3, checkD.lightning().orElseThrow().power());
         t += 2_000L;
 
-        // D 出绿 7 -> 雷球以威力 3 传给 C(椅2) 并命中双色判定环（GREEN == GREEN）。
+        // D 出绿 7 -> 雷云以威力 3 传给 C(椅2) 并命中。
         finishEffect(session);
         play(session, D, "green/7/1");
         receiveNext(session, tracker, playback, t);
         var checkC = playback.scene(t + 950);
-        assertTrue("C 席应触发闪电命中双色判定环", checkC.lightningCheck().orElseThrow().hit());
+        assertTrue("C 席应触发闪电命中", checkC.lightningCheck().orElseThrow().hit());
         assertEquals(2, checkC.lightningCheck().orElseThrow().chair());
         t += 2_000L;
 

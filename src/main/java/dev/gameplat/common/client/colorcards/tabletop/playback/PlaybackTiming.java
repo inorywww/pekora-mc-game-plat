@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.tabletop.playback;
 import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.DrawAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
+import dev.gameplat.common.client.colorcards.tabletop.animation.VictoryTiming;
 import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
@@ -24,8 +25,8 @@ final class PlaybackTiming {
         return false;
     }
 
-    /** v3 的判色与喷发在同一动作内完成，仍须保留后面的洗牌和两段飞牌。 */
-    static boolean directSodaHit(List<PublicAction> actions) {
+    /** v3 的判定与落雷在同一动作内完成，仍须保留后面的洗牌和两段飞牌。 */
+    static boolean directLightningHit(List<PublicAction> actions) {
         for (var action : actions) {
             var events = action.events();
             for (int i = 1; i < events.size(); i++) {
@@ -38,17 +39,37 @@ final class PlaybackTiming {
         return false;
     }
 
-    static int duration(List<PublicAction> actions) {
-        int total = 0;
+    /** 以首次判定为界单独分配时长。若整批同比缩放，后续是否发牌、是否洗牌会改变蓄电速度。 */
+    record Span(int total, int checkEnd, int ending) {
+        long at(int offset, long budget, int limit) {
+            // 胜利音已按实际落冠时刻合成。积压时只压缩前面的动作，不能加速皇冠。
+            if (ending > 0 && total > budget && budget > ending) {
+                int lead = total - ending;
+                return offset < lead ? offset * (budget - ending) / lead : budget - (total - offset);
+            }
+            if (checkEnd == 0 || limit <= 0) return offset * budget / total;
+            long check = Math.min(checkEnd, Math.min(limit, budget));
+            if (offset <= checkEnd) return offset * check / checkEnd;
+            return check + (offset - checkEnd) * (budget - check) / (total - checkEnd);
+        }
+    }
+
+    static Span measure(List<PublicAction> actions) {
+        int total = 0, checkEnd = 0, ending = 0;
         for (var action : actions) {
             var events = action.events();
             for (int i = 0; i < events.size();) {
                 int count = groupSize(events, i);
-                total += cueDuration(events, i, count);
+                int duration = cueDuration(events, i, count);
+                total += duration;
+                if (events.get(i) instanceof PublicAction.RoundEnded result && result.winner().isPresent()) {
+                    ending = duration;
+                }
+                if (checkEnd == 0 && events.get(i) instanceof LightningEffect.Checked) checkEnd = total;
                 i += count;
             }
         }
-        return total;
+        return new Span(total, checkEnd, ending);
     }
 
     static int groupSize(List<PublicAction.Event> events, int index) {
@@ -74,6 +95,10 @@ final class PlaybackTiming {
                 && events.get(index + 1) instanceof PublicAction.Cleared cleared) {
             return ClearAnimation.duration(cleared.totalRemoved());
         }
+        // 停针声与结果由转盘时钟驱动。实发第一张或回收可同帧启动，无牌可摸仍保留停针事件。
+        if (first instanceof CardEffect.WheelStopped && index + 1 < events.size()
+                && (events.get(index + 1) instanceof PublicAction.Drew
+                || events.get(index + 1) instanceof PublicAction.Recycled)) return 0;
         // 直接罚摸时，传递与接受共享 400 ms 提示。反转、跳过和中途判定仍各自播放。
         if (directPenalty(events, index)) return 150;
         if (directPenalty(events, index - 1)) return 250;
@@ -93,7 +118,9 @@ final class PlaybackTiming {
         if (event instanceof CardEffect.WheelStopped) return 160;
         if (event instanceof PublicAction.Drew draw) return DrawAnimation.duration(draw.count());
         if (event instanceof PublicAction.Played) return TurnPacing.PLAY;
-        if (event instanceof PublicAction.RoundEnded) return 1000;
+        if (event instanceof PublicAction.RoundEnded end) {
+            return end.winner().isPresent() ? VictoryTiming.DURATION_MS : 1000;
+        }
         if (event instanceof CardEffect.Reversed || event instanceof LightningEffect.Checked) return 500;
         if (event instanceof CardEffect.Skipped || event instanceof CardEffect.Shielded
                 || (event instanceof CardEffect.PenaltySent sent && sent.via() == CardKind.SKIP)) return 600;

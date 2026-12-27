@@ -18,7 +18,7 @@ COLORS = ("red", "yellow", "blue", "green")
 NUMBERS = tuple(str(n) for n in range(10))
 ACTIONS = ("reverse", "skip", "draw_two", "clear_color")
 SPECIAL = ("wild", "wild_draw_four", "lightning", "shield", "wheel")
-# 转盘与汽水均自由接色。旧局的防御护盾可以保留原色。
+# 转盘与闪电均自由接色。旧局的防御护盾可以保留原色。
 VARIANTS = ("wild", "wild_draw_four", "shield")
 
 

@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.tabletop.scene;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.*;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.engine.games.colorcards.card.CardColor;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,13 @@ public final class SceneSampler {
     public static TabletopScene sample(ColorCardsTabletop latest, Optional<PlaybackFrame> playback,
                                        Optional<ComboNotice> comboNotice, Optional<ClearNotice> clearNotice,
                                        Optional<BonusNotice> bonusNotice, Optional<AnnounceNotice> announceNotice) {
+        return sample(latest, playback, comboNotice, clearNotice, bonusNotice, announceNotice, latest.piles().faceColor());
+    }
+
+    public static TabletopScene sample(ColorCardsTabletop latest, Optional<PlaybackFrame> playback,
+                                       Optional<ComboNotice> comboNotice, Optional<ClearNotice> clearNotice,
+                                       Optional<BonusNotice> bonusNotice, Optional<AnnounceNotice> announceNotice,
+                                       CardColor edge) {
         boolean paused = latest.phase() == ColorCardsTabletop.Phase.PAUSED;
         Optional<ComboNotice> activeCombo = paused ? Optional.empty() : comboNotice;
         Optional<ClearNotice> activeClear = paused ? Optional.empty() : clearNotice;
@@ -31,7 +39,8 @@ public final class SceneSampler {
                 var state = new SceneProjection(before, latest);
                 if (state.advance(frame)) {
                     // 过渡期间交给投影中的逐帧手牌数判断报单，不能按发完牌的终值提前撤销。
-                    boolean transition = latest.turn().filter(t -> t.transitionMillis() > 0).isPresent();
+                    boolean transition = latest.turn().filter(t -> t.transitionMillis() > 0).isPresent()
+                            || state.drawingPenalty();
                     return state.scene(activeCombo, activeClear, activeBonus, transition ? announceNotice : activeAnnounce);
                 }
             }
@@ -40,7 +49,7 @@ public final class SceneSampler {
                 Optional.empty(), Optional.empty(), activeCombo, activeClear,
                 Optional.empty(), Optional.empty(), Optional.empty(), activeBonus,
                 Optional.empty(), Optional.empty(), Optional.empty(), steadyLightning(latest),
-                Optional.empty(), Optional.empty(), activeAnnounce, Optional.empty(), Optional.empty(), Indicators.from(latest));
+                Optional.empty(), Optional.empty(), activeAnnounce, Optional.empty(), Optional.empty(), Indicators.from(latest, edge));
     }
 
     private static Optional<LightningState> steadyLightning(ColorCardsTabletop latest) {
@@ -59,6 +68,6 @@ public final class SceneSampler {
         if (chair < 0) return Optional.empty();
         var bolt = turn.bolt().get();
         return Optional.of(new LightningState(LightningPhase.HELD, chair, -1,
-                turn.clockwise(), bolt.power(), bolt.hit(), 0f, bolt.targetColor()));
+                turn.clockwise(), bolt.power(), bolt.hit(), 0f, false));
     }
 }

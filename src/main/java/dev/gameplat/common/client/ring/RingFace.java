@@ -40,7 +40,7 @@ public final class RingFace {
         int size = layout.faceSize();
         float scale = Math.min(7f / lineHeight, (size + 4f) / Math.max(1, width));
         int half = (int) Math.ceil(width * scale / 2) + 2;
-        // 旁观视角的底席也能托管，标牌放右侧，避免压住暂停人数。
+        // 托管标牌放右侧，避免压住暂停人数。
         if (slot.y() > layout.center()) {
             return new Badge(slot.x() + size / 2 + 10 + half, slot.y() - 4, half, scale);
         }

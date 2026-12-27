@@ -34,7 +34,7 @@ public final class ClientRoom {
         collapse(-1);
     }
 
-    // 仅从房间主动收起时淡出。退出旁观及服务端关闭不保留原桌画面。
+    // 仅从房间主动收起时淡出。关闭查房及服务端关闭不保留原桌画面。
     public static void collapse(long now) {
         collapsedAt = expanded ? now : -1;
         expanded = false;

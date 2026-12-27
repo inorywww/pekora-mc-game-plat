@@ -1,10 +1,16 @@
 package dev.gameplat.common.client;
 
+import dev.gameplat.common.client.colorcards.DecisionSamples;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
+import dev.gameplat.common.game.colorcards.session.WheelSessionFixture;
 import dev.gameplat.common.game.colorcards.sync.TabletopTracker;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.engine.control.ComputerAppearance;
+import dev.gameplat.engine.control.ComputerRoster;
+import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
@@ -20,9 +26,11 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static dev.gameplat.common.game.colorcards.session.WheelSessionFixture.*;
 import static org.junit.Assert.*;
 
 public class ClientTabletopsTest {
@@ -43,6 +51,64 @@ public class ClientTabletopsTest {
     public void reset() {
         ClientTabletops.disconnect();
         ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+    }
+
+    @Test
+    public void neighboringTablesKeepTheirOwnCloudsForHumanComputerAndMaidEvenWhereBoundsOverlap() throws Exception {
+        long sequence = 0;
+        var centers = List.of(POS, NEXT, POS.south(5));
+        var players = List.of(ComputerRoster.EMPTY, new ComputerRoster(Map.of(13, ComputerAppearance.CAT)),
+                new ComputerRoster(Map.of(), Map.of(13, B)));
+        for (int i = 0; i < players.size(); i++) {
+            var source = WheelSessionFixture.start(3, 2 + 2 * i, 2, () -> 0, 5, 40);
+            var game = ColorCardsSession.restore(new UUID(42, i), source.exportSave(), source.seatChairs(),
+                    Map.of(A, "甲", B, "乙", C, "丙"), 0, null, players.get(i), () -> 0,
+                    () -> fail("Unexpected settlement"), () -> {});
+            game.updatePresence(A, Presence.SEATED);
+            game.updatePresence(C, Presence.SEATED);
+            if (i == 0) game.updatePresence(B, Presence.SEATED);
+            if (i == 2) game.updateComputerPresence(13, true);
+            assertFalse(game.paused());
+            var key = new TabletopUpdate.Key(WORLD, centers.get(i), game.tableId(), game.roundId());
+            ClientTabletops.receive(connection, WORLD, new TabletopUpdate(++sequence, key, Optional.of(game.tabletop())), 0);
+            var token = game.view(A).personal().orElseThrow().decision().orElseThrow().token();
+            assertTrue(game.play(A, token, List.of("red/1/1")).accepted());
+            ClientTabletops.receive(connection, WORLD, new TabletopUpdate(++sequence, key,
+                    Optional.of(game.tabletop()), game.drainFrame().actions()), 0);
+        }
+        for (int i = 0; i < centers.size(); i++) {
+            var table = ClientTabletops.sceneAt(WORLD, centers.get(i), 2000).orElseThrow();
+            var cloud = table.lightning().orElseThrow();
+            assertEquals(3, cloud.chair());
+            assertEquals(3 + 2 * i, cloud.power());
+        }
+        var remove = new TabletopUpdate.Key(WORLD, centers.get(1), new UUID(42, 1), ROUND);
+        ClientTabletops.receive(connection, WORLD, new TabletopUpdate(++sequence, remove, Optional.empty()), 2100);
+        assertTrue(ClientTabletops.sceneAt(WORLD, centers.get(1), 2100).isEmpty());
+        assertEquals(7, ClientTabletops.sceneAt(WORLD, centers.get(2), 2100).orElseThrow().lightning().get().power());
+        ClientTabletops.disconnect();
+        for (var pos : centers) assertTrue(ClientTabletops.sceneAt(WORLD, pos, 2100).isEmpty());
+    }
+
+    @Test
+    public void idleCloudsShareTheTwoTableLimitWithoutHidingTheirState() {
+        var camera = Vec3.atCenterOf(POS);
+        var centers = List.of(NEXT, POS, POS.west(5), POS.south(5));
+        int seq = 0;
+        for (var pos : centers) {
+            var table = view(seq + 1, 1);
+            var turn = new PublicTurn(table.hands().get(0).seat(), false, true, 0,
+                    Optional.of(new PublicTurn.Bolt(8, CardColor.RED, false)));
+            var state = new ColorCardsTabletop(table.tableId(), table.roundId(), table.phase(),
+                    table.piles(), table.hands(), Optional.of(turn));
+            var key = new TabletopUpdate.Key(WORLD, pos, table.tableId(), table.roundId());
+            ClientTabletops.receive(connection, WORLD, new TabletopUpdate(++seq, key, Optional.of(state)), 0);
+        }
+        for (var pos : centers) {
+            assertTrue(ClientTabletops.sceneAt(WORLD, pos, 5000).orElseThrow().lightning().isPresent());
+            assertEquals(pos.equals(POS) || pos.equals(POS.west(5)),
+                    ClientTabletops.showDecorations(WORLD, pos, camera, 5000));
+        }
     }
 
     @Test
@@ -95,6 +161,11 @@ public class ClientTabletopsTest {
         assertTrue(ClientTabletops.showDecorations(WORLD, POS.west(5), camera, 10));
         assertFalse(ClientTabletops.showDecorations(WORLD, NEXT, camera, 10));
         assertTrue(ClientTabletops.playbackAt(WORLD, NEXT, 10).isPresent());
+        // 结束后仍有短暂落牌余波。先画远桌、先画近桌应得到同一结果。
+        assertFalse(ClientTabletops.showDecorations(WORLD, NEXT, camera, 320));
+        for (var pos : positions) ClientTabletops.sceneAt(WORLD, pos, 320);
+        assertFalse(ClientTabletops.showDecorations(WORLD, NEXT, camera, 320));
+        assertTrue(ClientTabletops.showDecorations(WORLD, NEXT, camera, 406));
         assertTrue(ClientTabletops.showDecorations(WORLD, NEXT, camera, 1000));
         assertFalse(ClientTabletops.showDecorations(WORLD, NEXT, camera.add(-1, 0, 0), 1000));
     }
@@ -171,8 +242,9 @@ public class ClientTabletopsTest {
 
     @Test
     public void publicUpdatesAndPersonalPanelNeverClearEachOther() {
-        var snapshot = new ColorCardsSnapshot(WORLD, POS, first.tableId(), first.roundId(), List.of(),
-                Optional.empty(), Optional.empty(), Optional.empty(), 0, Optional.empty());
+        var me = DecisionSamples.penalty(2, "red/reverse/1");
+        var snapshot = new ColorCardsSnapshot(WORLD, POS, first.tableId(), first.roundId(), me.seats(),
+                me.table(), me.personal(), Optional.empty(), 0, Optional.empty());
         ClientColorCards.replace(Optional.of(snapshot), Panel.OPEN);
         receive(1, first);
         remove(2, first);

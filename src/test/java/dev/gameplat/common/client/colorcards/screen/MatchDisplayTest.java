@@ -48,7 +48,7 @@ public class MatchDisplayTest {
     }
 
     private Surface surface(boolean foreground) {
-        return CardInputMode.surface(ClientColorCards.current().orElseThrow(), A, true,
+        return CardInputMode.surface(ClientColorCards.current().orElse(null), A, true,
                 foreground && ClientColorCards.expanded(), false, false);
     }
 
@@ -109,6 +109,9 @@ public class MatchDisplayTest {
         var replacement = new UUID(11, 4);
         assertTrue(game.takeOverSeat(8, replacement, "C", false));
         assertTrue(update(game).personal().isEmpty());
+        assertTrue(ClientColorCards.current().isEmpty());
+        assertTrue(ClientColorCards.progress(now).isEmpty());
+        assertFalse(ClientColorCards.hasActiveMatch());
         assertFalse(selection.hasSelection());
         assertEquals(Surface.NONE, surface(true));
         assertFalse(ClientColorCards.beginSubmission(TABLE, decision.token()));

@@ -15,14 +15,6 @@
       }
     ]
   },
-  "color_cards.soda": {
-    "sounds": [
-      {
-        "name": "pekora_game_plat:color_cards/soda",
-        "attenuation_distance": 8
-      }
-    ]
-  },
   "color_cards.shield": {
     "sounds": [
       {
@@ -108,5 +100,294 @@
       }
     ],
     "subtitle": "subtitles.pekora_game_plat.doudizhu.spring"
+  },
+  "color_cards.hover": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/hover"
+      }
+    ]
+  },
+  "color_cards.riffle": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/riffle"
+      }
+    ]
+  },
+  "color_cards.select": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/select"
+      }
+    ]
+  },
+  "color_cards.deselect": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/deselect"
+      }
+    ]
+  },
+  "color_cards.invalid": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/invalid"
+      }
+    ]
+  },
+  "color_cards.press": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/press"
+      }
+    ]
+  },
+  "color_cards.petal": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/petal"
+      }
+    ]
+  },
+  "color_cards.settle": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/settle"
+      }
+    ]
+  },
+  "color_cards.whip": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/whip",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.tap": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/tap",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.slam": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/slam",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "color_cards.deal": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/deal",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "color_cards.stack": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/stack",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.catch": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/catch",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.recycle": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/recycle",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.reverse": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/reverse",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.stamp": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/stamp",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.bloom": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/bloom",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.swirl": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/swirl",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.tension": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/tension",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.thud": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/thud",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.clasp": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/clasp",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.compress": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/compress",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.rebound": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/rebound",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.vault": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/vault",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.snap": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/snap",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.ratchet": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/ratchet",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.lock_zero": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/lock_zero",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.lock_two": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/lock_two",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.lock_four": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/lock_four",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.lock_eight": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/lock_eight",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.cloud": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/cloud",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.charge": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/charge",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.fizzle": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/fizzle",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.thunder": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/thunder",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.thunder_short": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/thunder_short",
+        "attenuation_distance": 8
+      }
+    ]
+  },
+  "color_cards.finish": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:color_cards/finish"
+      }
+    ]
   }
 }

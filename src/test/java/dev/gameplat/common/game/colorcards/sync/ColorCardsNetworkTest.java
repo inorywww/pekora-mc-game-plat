@@ -42,7 +42,7 @@ public class ColorCardsNetworkTest {
     private static final UUID TABLE_ID = new UUID(20, 1);
     private static final UUID HOST = new UUID(0, 1);
     private static final UUID GUEST = new UUID(0, 2);
-    private static final UUID WATCHER = new UUID(0, 99);
+    private static final UUID OUTSIDER = new UUID(0, 99);
 
     private long now = 10_000L;
 
@@ -87,20 +87,22 @@ public class ColorCardsNetworkTest {
             ClientColorCards.replace(Optional.of(before), Panel.OPEN);
             if (offline) {
                 assertTrue(session.updatePresence(HOST, Presence.OFFLINE));
-                assertFalse(session.takeOverSeat(personal.seat(), WATCHER, "E", false));
+                assertFalse(session.takeOverSeat(personal.seat(), OUTSIDER, "E", false));
             } else {
                 assertTrue(session.yieldSeat(HOST));
             }
             assertTrue(session.view(HOST).personal().isEmpty());
-            assertTrue(session.view(WATCHER).personal().isEmpty());
-            assertTrue(session.takeOverSeat(personal.seat(), WATCHER, "E", offline));
+            assertTrue(session.view(OUTSIDER).personal().isEmpty());
+            assertTrue(session.takeOverSeat(personal.seat(), OUTSIDER, "E", offline));
             session.markOnline(HOST);
             var old = ColorCardsSync.project(DIM, POS, session, HOST);
             assertFalse(old.sameSyncState(before));
-            var packet = encodeAndDecode(new ColorCardsUpdate(Optional.of(old), Panel.KEEP)).update();
+            var clear = CardUpdates.next(Optional.of(old), Optional.empty(), new ColorCardsUpdate(Optional.of(before),
+                    Panel.OPEN), Panel.KEEP, HOST, true).orElseThrow();
+            var packet = encodeAndDecode(clear).update();
             ClientColorCards.replace(packet.snapshot(), packet.panel());
-            assertTrue(ClientColorCards.current().orElseThrow().personal().isEmpty());
-            var next = ColorCardsSync.project(DIM, POS, session, WATCHER);
+            assertTrue(ClientColorCards.current().isEmpty());
+            var next = ColorCardsSync.project(DIM, POS, session, OUTSIDER);
             var inherited = encodeAndDecode(new ColorCardsUpdate(Optional.of(next), Panel.OPEN))
                     .update().snapshot().orElseThrow().personal().orElseThrow();
             assertEquals(personal.hand(), inherited.hand());
@@ -108,7 +110,7 @@ public class ColorCardsNetworkTest {
             assertFalse(session.act(HOST, token, Action.DRAW).accepted());
             assertFalse(session.act(HOST, current, Action.DRAW).accepted());
             assertTrue(session.drainFrame().actions().isEmpty());
-            assertTrue(session.act(WATCHER, current, Action.DRAW).accepted());
+            assertTrue(session.act(OUTSIDER, current, Action.DRAW).accepted());
             assertEquals(List.of(new PublicAction(List.of(new PublicAction.Drew(personal.seat(), 1)))),
                     session.drainFrame().actions());
             assertTrue(ColorCardsSync.project(DIM, POS, session, HOST).personal().isEmpty());
@@ -116,26 +118,22 @@ public class ColorCardsNetworkTest {
     }
 
     @Test
-    public void perRecipientPacketsIsolatePrivateHandsAndSpectatorPayload() {
+    public void perRecipientPacketsIsolatePrivateHandsAndExcludeOutsiders() {
         var session = startScripted();
         var hostPacket = encodeAndDecode(new ColorCardsUpdate(
                 Optional.of(ColorCardsSync.project(DIM, POS, session, HOST)), Panel.OPEN));
         var guestPacket = encodeAndDecode(new ColorCardsUpdate(
                 Optional.of(ColorCardsSync.project(DIM, POS, session, GUEST)), Panel.OPEN));
-        var watchPacket = encodeAndDecode(new ColorCardsUpdate(
-                Optional.of(ColorCardsSync.project(DIM, POS, session, WATCHER)), Panel.OPEN));
-
         var hostSnap = hostPacket.update().snapshot().orElseThrow();
         var guestSnap = guestPacket.update().snapshot().orElseThrow();
-        var watchSnap = watchPacket.update().snapshot().orElseThrow();
-
-        // 公共信息三方一致，旁观者包不携带任何私牌字节。
         assertEquals(hostSnap.table(), guestSnap.table());
-        assertEquals(hostSnap.table(), watchSnap.table());
-        assertEquals(hostSnap.seats(), watchSnap.seats());
-        assertTrue(watchSnap.personal().isEmpty());
-        assertTrue("Spectator payload should be strictly smaller than player payload",
-                watchPacket.bytes() < guestPacket.bytes() && guestPacket.bytes() < hostPacket.bytes());
+        assertEquals(hostSnap.seats(), guestSnap.seats());
+        assertTrue(guestPacket.bytes() < hostPacket.bytes());
+        var outside = ColorCardsSync.project(DIM, POS, session, OUTSIDER);
+        assertThrows(IllegalArgumentException.class, () -> new ColorCardsUpdate(Optional.of(outside), Panel.OPEN));
+        assertTrue(CardUpdates.next(Optional.of(outside), Optional.empty(), null, Panel.OPEN, OUTSIDER, false).isEmpty());
+        assertTrue(CardUpdates.next(Optional.of(hostSnap), Optional.empty(), null, Panel.OPEN, GUEST, true).isEmpty());
+        assertTrue(CardUpdates.reply(Optional.of(hostSnap), GUEST, true).snapshot().isEmpty());
 
         // 玩家 A 与玩家 B 各自仅收到自己的 7 张牌，完全互斥。
         var hostHand = hostSnap.personal().orElseThrow().hand();
@@ -171,12 +169,12 @@ public class ColorCardsNetworkTest {
         assertEquals(Set.of(Action.ACCEPT_PENALTY), accept.actions());
         assertFalse(ColorCardsSync.dispatchAction(session, HOST,
                 ColorCardsActionRequest.simple(TABLE_ID, accept.token(), Action.ACCEPT_PENALTY)));
-        var watched = encodeAndDecode(new ColorCardsUpdate(
-                Optional.of(ColorCardsSync.project(DIM, POS, session, WATCHER)), Panel.KEEP))
+        var opponent = encodeAndDecode(new ColorCardsUpdate(
+                Optional.of(ColorCardsSync.project(DIM, POS, session, HOST)), Panel.KEEP))
                 .update().snapshot().orElseThrow();
-        assertTrue(watched.table().orElseThrow().timer().hasDecision());
-        assertEquals(15_000, watched.table().orElseThrow().remainingMillis());
-        assertTrue(watched.personal().isEmpty());
+        assertTrue(opponent.table().orElseThrow().timer().hasDecision());
+        assertEquals(15_000, opponent.table().orElseThrow().remainingMillis());
+        assertTrue(opponent.personal().orElseThrow().decision().isEmpty());
         assertTrue(session.view(HOST).personal().orElseThrow().decision().isEmpty());
         now += 2_999;
         assertFalse(session.tick());
@@ -205,7 +203,7 @@ public class ColorCardsNetworkTest {
                 session.view(HOST).personal().orElseThrow().decision().orElseThrow().token(),
                 List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1")).announceOne());
         var announceSnap = encodeAndDecode(new ColorCardsUpdate(
-                Optional.of(ColorCardsSync.project(DIM, POS, session, WATCHER)), Panel.KEEP))
+                Optional.of(ColorCardsSync.project(DIM, POS, session, HOST)), Panel.KEEP))
                 .update().snapshot().orElseThrow();
         assertEquals(1L, announceSnap.announceSeq());
         assertEquals(Optional.of(HOST), announceSnap.announcedPlayer());
@@ -236,16 +234,18 @@ public class ColorCardsNetworkTest {
         assertTrue(clear.snapshot().isEmpty());
         assertEquals(Panel.CLOSE, clear.panel());
 
-        // 空席（主动让座）与 ManageCaps 编解码往返：无 NPE，旁观者收到可接手空席列表且仍零私牌。
         var yieldSession = startScripted();
         assertTrue(yieldSession.yieldSeat(GUEST));
-        var specSnap = ColorCardsSync.project(DIM, POS, yieldSession, WATCHER);
-        var specDecoded = encodeAndDecode(new ColorCardsUpdate(Optional.of(specSnap), Panel.OPEN))
-                .update().snapshot().orElseThrow();
-        assertTrue(specDecoded.personal().isEmpty());
-        assertEquals(ColorCardsSnapshot.SeatStatus.VACANT, specDecoded.seats().get(1).status());
-        assertTrue(specDecoded.seats().get(1).playerId().isEmpty());
-        assertEquals(List.of(specDecoded.seats().get(1).seat()), specDecoded.manage().takeoverSeats());
+        var seated = ColorCardsSync.project(DIM, POS, yieldSession, HOST);
+        var vacant = encodeAndDecode(new ColorCardsUpdate(Optional.of(seated), Panel.OPEN))
+                .update().snapshot().orElseThrow().seats().get(1);
+        assertEquals(ColorCardsSnapshot.SeatStatus.VACANT, vacant.status());
+        assertTrue(vacant.playerId().isEmpty());
+        var access = ColorCardsAccess.project(DIM, POS, yieldSession, OUTSIDER, UUID.randomUUID(),
+                false, (a, b) -> false, id -> false);
+        var outside = encodeAndDecode(new ColorCardsUpdate(Optional.empty(), Panel.CLOSE, access)).update();
+        assertTrue(outside.snapshot().isEmpty());
+        assertEquals(vacant.seat(), outside.management().orElseThrow().seats().get(0).id());
     }
 
     @Test
@@ -284,8 +284,9 @@ public class ColorCardsNetworkTest {
 
         // 全部管理请求类型编解码往返（恢复、让座、清空、替补）。
         var view = ColorCardsSync.project(DIM, POS, session, HOST);
-        for (var kind : ColorCardsManageRequest.Kind.values()) {
-            var req = ColorCardsManageRequest.from(view, kind, kind == ColorCardsManageRequest.Kind.TAKE_OVER ? 1 : -1);
+        for (var kind : List.of(ColorCardsManageRequest.Kind.CLEAR, ColorCardsManageRequest.Kind.RESUME,
+                ColorCardsManageRequest.Kind.YIELD, ColorCardsManageRequest.Kind.RESUME_WITH_REPLACEMENT)) {
+            var req = ColorCardsManageRequest.from(view, kind, -1);
             var manageBuf = new FriendlyByteBuf(Unpooled.buffer());
             try {
                 req.encode(manageBuf);
@@ -298,25 +299,19 @@ public class ColorCardsNetworkTest {
     }
 
     @Test
-    public void leavingSpectatorIgnoresInFlightSettlementButAllowsExplicitReentryAndSwitch() {
-        var first = ColorCardsSync.project(DIM, POS, startScripted(), WATCHER);
-        var settlement = new ColorCardsSnapshot(DIM, POS, first.tableId(), first.roundId(), first.seats(),
-                Optional.empty(), Optional.empty(),
-                Optional.of(new dev.gameplat.engine.games.colorcards.view.Settlement(first.roundId(), List.of())),
-                0, Optional.empty());
+    public void lostSeatRejectsOlderPacketsButAllowsExplicitReentryAndSwitch() {
+        var first = ColorCardsSync.project(DIM, POS, startScripted(), HOST);
         receive(1, first, Panel.OPEN);
-        ClientColorCards.exitSpectating();
-        receive(2, first, Panel.KEEP);
-        receive(4, settlement, Panel.KEEP);
+        receive(4, null, Panel.CLOSE);
         receive(3, first, Panel.OPEN);
         assertTrue(ClientColorCards.current().isEmpty());
         assertFalse(ClientColorCards.expanded());
         receive(5, first, Panel.OPEN);
         assertTrue(ClientColorCards.expanded());
         var second = new ColorCardsSnapshot(DIM, POS.east(5), new UUID(20, 2), first.roundId(), first.seats(),
-                first.table(), Optional.empty(), Optional.empty(), 0, Optional.empty());
+                first.table(), first.personal(), Optional.empty(), 0, Optional.empty());
         receive(7, second, Panel.OPEN);
-        receive(6, settlement, Panel.KEEP);
+        receive(6, first, Panel.KEEP);
         assertEquals(Optional.of(second), ClientColorCards.current());
         ClientColorCards.unload(DIM);
         assertTrue(ClientColorCards.current().isEmpty());
@@ -386,16 +381,10 @@ public class ColorCardsNetworkTest {
         assertTrue(ClientColorCards.current().isEmpty());
         assertFalse(ClientColorCards.expanded());
 
-        // 旁观退出后若恰好有在途 KEEP 同步包到达，不能重新展开，直到服务端发来空清除包。
-        var specSnap = ColorCardsSync.project(DIM, POS, nextRound, WATCHER);
-        assertTrue(specSnap.personal().isEmpty());
-        ClientColorCards.replace(Optional.of(specSnap), Panel.OPEN);
-        assertTrue(ClientColorCards.expanded());
-        ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
+        // 原席的迟到推送不应重新打开界面。
+        receive(12, null, Panel.CLOSE);
+        receive(11, nextSnap, Panel.KEEP);
         assertFalse(ClientColorCards.expanded());
-        ClientColorCards.replace(Optional.of(specSnap), Panel.KEEP);
-        assertFalse(ClientColorCards.expanded());
-        ClientColorCards.replace(Optional.empty(), Panel.CLOSE);
         assertTrue(ClientColorCards.current().isEmpty());
     }
 

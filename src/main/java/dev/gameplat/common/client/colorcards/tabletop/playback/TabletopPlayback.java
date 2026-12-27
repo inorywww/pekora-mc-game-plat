@@ -1,10 +1,13 @@
 package dev.gameplat.common.client.colorcards.tabletop.playback;
 
+import dev.gameplat.common.client.colorcards.tabletop.animation.PenaltyChain;
+import dev.gameplat.common.client.colorcards.tabletop.animation.PileImpact;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.scene.SceneSampler;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.TurnPacing;
+import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
@@ -27,6 +30,10 @@ public final class TabletopPlayback {
         // 以原动画时钟采样，避免压缩播放时截断最后一张牌的飞行。
         int elapsed(long now) {
             return (int) ((now - start) * duration / (end - start));
+        }
+
+        long touchTime() {
+            return end - (end - start) * (TurnPacing.PLAY / 5) / duration;
         }
     }
 
@@ -78,7 +85,7 @@ public final class TabletopPlayback {
             int hold = COMBO_NOTICE_MS - COMBO_FADE_MS;
             float alpha = elapsed <= hold ? 1.0f
                     : Math.max(0.0f, 1.0f - (elapsed - hold) / (float) COMBO_FADE_MS);
-            return notice.withAlpha(alpha);
+            return new TabletopScene.AnnounceNotice(notice.chair(), alpha, elapsed);
         }
     }
 
@@ -106,8 +113,12 @@ public final class TabletopPlayback {
         }
         return landings.visibleCount(seat, total, now);
     }
+    private PenaltyChain penalty = PenaltyChain.EMPTY;
     private boolean continuous;
     private OpeningDeal opening;
+    private long lastTouch = -1;
+    private int lastCount;
+    private boolean lastHeavy;
     private ActiveBanner banner;
     private ActiveAnnounce announce;
 
@@ -118,6 +129,18 @@ public final class TabletopPlayback {
     /** 仅查看动画时限，不采样或推进另一桌的播放队列。 */
     public boolean hasMotion(long now) {
         return !queue.isEmpty() && queue.getLast().end() > now;
+    }
+
+    /** 只读其他桌的装饰需求。常驻雷云、开局和落牌余波都可能出现在动作队列之外。 */
+    public boolean wantsDecorations(long now) {
+        if (hasMotion(now) || opening != null && !opening.isFinished(now - PileImpact.LIFE)) return true;
+        if (latest != null && latest.turn().flatMap(PublicTurn::bolt).isPresent()) return true;
+        if (lastTouch >= 0 && now < lastTouch + PileImpact.LIFE) return true;
+        // 另一桌本帧可能尚未采样，已到时的落牌还没移入 lastTouch。
+        var tail = queue.peekLast();
+        return tail != null && now < tail.end() + PileImpact.LIFE
+                && tail.batch().actions().get(tail.action()).events().get(tail.event()) instanceof PublicAction.Played
+                && now < tail.touchTime() + PileImpact.LIFE;
     }
 
     public Optional<PublicWheel> wheelAt(long now) {
@@ -141,8 +164,18 @@ public final class TabletopPlayback {
     }
 
     private void clearQueue() {
-        queue.clear();
+        landings.interrupt();
+        finishQueue();
+    }
+
+    private void finishQueue() {
         landings = new PenaltyLandings();
+        resetMotion();
+    }
+
+    private void resetMotion() {
+        queue.clear();
+        lastTouch = -1;
         banner = null;
         announce = null;
     }
@@ -156,46 +189,69 @@ public final class TabletopPlayback {
         boolean lateDraw = reply != null && now >= reply.until() && !reply.countsBeforeDraw().isEmpty();
         reply = null;
         var before = latest;
-        opening = newDeal && (before == null || !before.roundId().equals(view.roundId())
-                || !before.tableId().equals(view.tableId())) ? new OpeningDeal(view, now) : null;
+        boolean sameRound = before != null && before.roundId().equals(view.roundId())
+                && before.tableId().equals(view.tableId());
+        opening = newDeal && !sameRound ? new OpeningDeal(view, now) : null;
         latest = view;
-        boolean canPlay = continuous && !lateDraw && before.tableId().equals(view.tableId())
-                && before.roundId().equals(view.roundId())
+        var prior = sameRound ? penalty : PenaltyChain.EMPTY;
+        penalty = prior.after(actions).align(view);
+        boolean canPlay = continuous && !lateDraw && sameRound
                 && before.phase() == ColorCardsTabletop.Phase.PLAYING
                 && view.phase() != ColorCardsTabletop.Phase.PAUSED;
         continuous = true;
         if (wheel.update(view, canPlay, now)) return;
         boolean wheelPhase = view.turn().flatMap(PublicTurn::wheel).isPresent();
-        if (wheelPhase || before != null && before.turn().flatMap(PublicTurn::wheel).isPresent()) clearQueue();
         if (!canPlay || view.phase() != ColorCardsTabletop.Phase.PLAYING) notices.clear();
         else notices.receive(view, actions, now);
-        if (!canPlay || actions.isEmpty() || !wheel.follows(before)) {
+        // 结算后的重复快照既不截断正在落下的皇冠，也不能再次发起演出。
+        if (view.phase() == ColorCardsTabletop.Phase.SETTLED && view.equals(before)) return;
+        if (!canPlay || !wheel.follows(before)) {
             clearQueue();
             return;
+        }
+        // 正常过渡结束的包可能比本地落点早一两刻。只在手牌未变、没有新动作时收束最后一批。
+        if (actions.isEmpty()) {
+            boolean finished = before.turn().filter(t -> t.transitionMillis() > 0 || t.wheel().isPresent()).isPresent()
+                    && view.turn().filter(t -> t.transitionMillis() == 0 && t.wheel().isEmpty()).isPresent()
+                    && before.hands().equals(view.hands()) && !hasMotion(now + 150);
+            if (finished) {
+                landings.complete(now);
+                resetMotion();
+            } else if (!hasMotion(now)) finishQueue();
+            else clearQueue();
+            return;
+        }
+        if (wheelPhase || before.turn().flatMap(PublicTurn::wheel).isPresent()) {
+            if (hasMotion(now)) clearQueue();
+            else finishQueue();
         }
 
         expire(now);
         actions = cancelDeclinedBonuses(actions);
-        var batch = new PlaybackFrame.Batch(before, view, actions);
+        var batch = new PlaybackFrame.Batch(before, view, actions, prior);
         long start = queue.isEmpty() ? wheel.start(now) : queue.getLast().end();
-        int natural = PlaybackTiming.duration(actions);
+        var span = PlaybackTiming.measure(actions);
+        int natural = span.total();
         if (natural == 0) return;
         int transition = view.turn().map(PublicTurn::transitionMillis).orElse(0);
         long available = (transition > 0 ? transition : TurnPacing.MAX) - (start - now);
         // 本次过渡包含动画，旧积压会挤掉新提示时，优先从上一份快照播放新批次。
-        if (transition > 0 && natural > available * 2 && !queue.isEmpty()) {
+        boolean victory = span.ending() > 0;
+        if (!queue.isEmpty() && (transition > 0 && natural > available * 2 || victory && natural > available)) {
             clearQueue();
             start = now;
-            available = transition;
+            available = transition > 0 ? transition : TurnPacing.MAX;
         }
         boolean hasPenalty = PlaybackTiming.hasPenalty(actions);
-        boolean timedEffect = wheelPhase || (transition > 0 && PlaybackTiming.directSodaHit(actions));
+        boolean timedEffect = victory || wheelPhase || (transition > 0 && PlaybackTiming.directLightningHit(actions));
         if (!timedEffect && (natural > available * 2 || (natural > available && transition == 0 && !hasPenalty))) {
             clearQueue();
             return;
         }
         landings.begin(view);
         long budget = wheel.budget(natural, (int) available);
+        // 转盘已单独传云，判定占 300 ms。普通两秒过渡包含落牌、传云和判定，给后续留四成。
+        int checkLimit = wheelPhase ? TurnPacing.PLAY : transition > 0 ? (int) available * 3 / 5 : 0;
         long origin = start;
         int offset = 0;
         for (int i = 0; i < actions.size(); i++) {
@@ -208,8 +264,8 @@ public final class TabletopPlayback {
                     continue;
                 }
                 offset += duration;
-                long end = origin + offset * budget / natural;
-                if (hasPenalty || transition > 0) landings.record(batch, i, j, start, end, duration);
+                long end = origin + span.at(offset, budget, checkLimit);
+                if (events.get(j) instanceof PublicAction.Drew) landings.record(batch, i, j, start, end, duration);
                 queue.addLast(new Cue(batch, i, j, count, start, end, duration));
                 start = end;
                 j += count;
@@ -253,7 +309,7 @@ public final class TabletopPlayback {
         if (opening != null) {
             var dealing = opening.sample(latest.piles(), now);
             if (dealing.isPresent()) return dealing.get();
-            opening = null;
+            if (opening.isFinished(now - PileImpact.LIFE)) opening = null;
         }
         var frame = sample(now);
         Optional<TabletopScene.ComboNotice> combo = Optional.empty();
@@ -272,7 +328,7 @@ public final class TabletopPlayback {
             if (announce.expired(now)) announce = null;
             else activeAnnounce = Optional.of(announce.sample(now));
         }
-        return SceneSampler.sample(latest, frame, combo, clear, bonus, activeAnnounce);
+        return SceneSampler.sample(latest, frame, combo, clear, bonus, activeAnnounce, penalty.color());
     }
 
     /** 仅在同桌同局开局发牌且未暂停时返回本席逐张淡入透明度，其他状态直接返回空。 */
@@ -283,11 +339,24 @@ public final class TabletopPlayback {
         if (!latest.tableId().equals(tableId) || !latest.roundId().equals(roundId)) {
             return Optional.empty();
         }
-        if (opening.isFinished(now)) {
-            opening = null;
-            return Optional.empty();
-        }
+        if (opening.isFinished(now)) return Optional.empty();
         return opening.seatFadeAlphas(seat, now);
+    }
+
+    public PileImpact impact(long now) {
+        if (opening != null) {
+            var beat = opening.beat(now);
+            return PileImpact.at(beat.elapsedMillis() - beat.revealAtMillis() - Math.round(.8f * TurnPacing.PLAY),
+                    0, 1, true);
+        }
+        var active = sample(now).map(PileImpact::sample).orElse(PileImpact.NONE);
+        if (active != PileImpact.NONE || lastTouch < 0 || now >= lastTouch + PileImpact.LIFE) return active;
+        return PileImpact.at((int) (now - lastTouch), lastCount - 1, lastCount, lastHeavy);
+    }
+
+    public Optional<OpeningBeat> openingBeat(long now) {
+        return opening != null && !opening.isFinished(now) && latest.phase() == ColorCardsTabletop.Phase.PLAYING
+                ? Optional.of(opening.beat(now)) : Optional.empty();
     }
 
     public Optional<PlaybackFrame> sample(long now) {
@@ -296,12 +365,19 @@ public final class TabletopPlayback {
         if (cue == null || now < cue.start()) return Optional.empty();
         advanceBanner(cue);
         return Optional.of(new PlaybackFrame(cue.batch(), cue.action(), cue.event(), cue.count(),
-                cue.elapsed(now), cue.duration()));
+                cue.elapsed(now), cue.duration(), cue.end(), now - cue.start()));
     }
 
     private void expire(long now) {
         while (!queue.isEmpty() && queue.getFirst().end() <= now) {
-            advanceBanner(queue.removeFirst());
+            var done = queue.removeFirst();
+            var events = done.batch().actions().get(done.action()).events();
+            if (events.get(done.event()) instanceof PublicAction.Played play) {
+                lastTouch = done.touchTime();
+                lastCount = events.get(done.event() + done.count() - 1) instanceof PublicAction.Cleared ? 1 : done.count();
+                lastHeavy = play.kind() != CardKind.NUMBER;
+            }
+            advanceBanner(done);
         }
     }
 
@@ -354,7 +430,7 @@ public final class TabletopPlayback {
         if (!(event instanceof PublicAction.AnnouncedOne one)) return Optional.empty();
         for (var hand : cue.batch().after().hands()) {
             if (hand.seat() == one.seat()) {
-                return Optional.of(new TabletopScene.AnnounceNotice(hand.chairIndex(), 1.0f));
+                return Optional.of(new TabletopScene.AnnounceNotice(hand.chairIndex(), 1.0f, 0));
             }
         }
         return Optional.empty();

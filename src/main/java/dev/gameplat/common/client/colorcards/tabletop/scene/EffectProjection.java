@@ -1,10 +1,12 @@
 package dev.gameplat.common.client.colorcards.tabletop.scene;
 
+import dev.gameplat.common.client.colorcards.tabletop.animation.CardMotion;
 import dev.gameplat.common.client.colorcards.tabletop.animation.DrawAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.*;
 import dev.gameplat.common.client.colorcards.tabletop.style.LightningStyle;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
@@ -30,15 +32,15 @@ final class EffectProjection {
     Indicators indicators;
     private int boltSeat = -1;
     private int boltPower;
-    private CardColor targetColor = CardColor.NONE;
+    private CardColor faceColor = CardColor.NONE;
     private boolean boltHit;
+    private boolean summoning;
 
     EffectProjection(ColorCardsTabletop before, IntUnaryOperator chairOf) {
         this.chairOf = chairOf;
-        indicators = Indicators.from(before);
-        targetColor = before.piles().faceColor();
+        indicators = Indicators.from(before, before.piles().faceColor());
+        faceColor = before.piles().faceColor();
         before.turn().ifPresent(turn -> turn.bolt().ifPresent(bolt -> {
-            targetColor = bolt.targetColor();
             boltSeat = turn.seat();
             boltPower = bolt.power();
             boltHit = bolt.hit();
@@ -46,14 +48,16 @@ final class EffectProjection {
     }
 
     void complete(Event event) {
-        if (event instanceof Played played && played.color() != CardColor.NONE) {
-            targetColor = played.color();
+        if (event instanceof Played played && played.kind() == CardKind.LIGHTNING) {
+            summoning = true;
+        } else if (event instanceof Played played && played.color() != CardColor.NONE) {
+            faceColor = played.color();
         } else if (event instanceof CardEffect.ColorChosen chosen) {
-            targetColor = chosen.color();
+            faceColor = chosen.color();
         } else if (event instanceof CardEffect.Reversed rev) {
             indicators = indicators.reversed(rev.clockwise());
         } else if (event instanceof CardEffect.PenaltySent sent) {
-            indicators = new Indicators(indicators.clockwise(), sent.target(), sent.amount());
+            indicators = new Indicators(indicators.clockwise(), sent.target(), sent.amount(), faceColor, 1);
         } else if (event instanceof CardEffect.PenaltyAccepted
                 || (event instanceof CardEffect.Shielded shield && shield.use() == CardEffect.ShieldUse.ORDINARY)) {
             indicators = indicators.withoutPenalty();
@@ -63,11 +67,11 @@ final class EffectProjection {
             boltPower = 0;
             boltHit = false;
         } else if (event instanceof LightningEffect.Passed passed) {
+            summoning = false;
             boltSeat = passed.target();
             boltPower = passed.power();
             boltHit = false;
         } else if (event instanceof LightningEffect.Checked checked) {
-            targetColor = checked.targetColor();
             boltSeat = checked.seat();
             boltPower = checked.powerAfter();
             boltHit = checked.hit();
@@ -79,14 +83,38 @@ final class EffectProjection {
         }
     }
 
+    /** 防御牌触桌即获胜。只把旧捆绑带解开，不伪造接受、转移、罚摸或第二次强冲击。 */
+    void winningTouch(float progress) {
+        float sinceTouch = (progress - CardMotion.TOUCH) * TurnPacing.PLAY;
+        if (sinceTouch >= -30) releasePenalty(sinceTouch);
+    }
+
+    private void releasePenalty(float millis) {
+        if (indicators.penalty() <= 0 || millis >= 180) return;
+        int chair = chairOf.applyAsInt(indicators.penaltySeat());
+        if (chair < 0) return;
+        float t = PenaltyEffect.BREAK + millis * (millis < 0 ? PenaltyEffect.BREAK / 30 : (1 - PenaltyEffect.BREAK) / 180);
+        penaltyEffect = Optional.of(new PenaltyEffect(PenaltyPhase.RELEASE, chair, chair, indicators.penalty(),
+                indicators.penalty(), 0, false, t, PenaltyMotion.SNAP, indicators.penaltyColor(), indicators.penaltyColor(), false));
+        if (millis >= 0) indicators = indicators.withoutPenalty();
+    }
+
     void resolveHeldBolt() {
         if (lightning.isEmpty() && lightningStrike.isEmpty() && boltSeat >= 0 && boltPower >= LightningStyle.MIN_POWER) {
             int chair = chairOf.applyAsInt(boltSeat);
             if (chair >= 0) {
                 lightning = Optional.of(new LightningState(LightningPhase.HELD, chair, -1,
-                        indicators.clockwise(), boltPower, boltHit, 0f, targetColor));
+                        indicators.clockwise(), boltPower, boltHit, 0f, false));
             }
         }
+    }
+
+    private static int nextChair(ColorCardsTabletop before, int target, boolean clockwise) {
+        for (int step = 1; step < 4; step++) {
+            int chair = Math.floorMod(target + (clockwise ? step : -step), 4);
+            for (var hand : before.hands()) if (hand.chairIndex() == chair) return chair;
+        }
+        return -1;
     }
 
     boolean apply(Event active, PlaybackFrame frame, int available) {
@@ -96,34 +124,52 @@ final class EffectProjection {
             int dst = chairOf.applyAsInt(rev.target());
             if (src < 0 || dst < 0) return false;
             indicators = indicators.reversed(rev.clockwise());
-            reverseEffect = Optional.of(new ReverseEffect(rev.clockwise(), rev.defense(), src, dst, frame.progress()));
+            var events = batch.actions().get(frame.actionIndex()).events();
+            int next = frame.eventIndex() + 1;
+            boolean returning = !rev.defense() && next < events.size()
+                    && events.get(next) instanceof CardEffect.BonusGranted bonus && bonus.seat() == rev.source();
+            reverseEffect = Optional.of(new ReverseEffect(rev.clockwise(), rev.defense(), src, dst,
+                    frame.progress(), returning));
+            if (rev.defense() && indicators.penalty() > 0) {
+                penaltyEffect = Optional.of(new PenaltyEffect(PenaltyPhase.PRESS, src, dst, indicators.penalty(),
+                        indicators.penalty(), 0, false, frame.progress(), PenaltyMotion.PRESS,
+                        indicators.penaltyColor(), indicators.penaltyColor(), frame.penaltyHighlight()));
+            }
         } else if (active instanceof CardEffect.Skipped skip) {
             int src = chairOf.applyAsInt(skip.source());
             int dst = chairOf.applyAsInt(skip.target());
             if (src < 0 || dst < 0) return false;
-            skipEffect = Optional.of(new SkipEffect(src, dst, false, 0, frame.progress()));
+            // 最新快照可能已走过多个回合，按这一拍的方向找被跳过者之后的首个实际椅位。
+            int next = nextChair(batch.before(), dst, indicators.clockwise());
+            if (next < 0) return false;
+            skipEffect = Optional.of(new SkipEffect(src, dst, false, 0, frame.progress(), next, indicators.clockwise()));
         } else if (active instanceof CardEffect.PenaltySent sent) {
             int src = chairOf.applyAsInt(sent.source());
             int dst = chairOf.applyAsInt(sent.target());
             if (src < 0 || dst < 0) return false;
-            int added = sent.via() == CardKind.DRAW_TWO ? 2
-                    : sent.via() == CardKind.WILD_DRAW_FOUR ? 4 : 0;
-            int prev = Math.max(0, sent.amount() - added);
-            boolean stacked = added > 0 && prev > 0;
-            penaltyEffect = Optional.of(new PenaltyEffect(PenaltyPhase.SEND, src, dst, prev,
-                    sent.amount(), 0, stacked, frame.progress()));
+            int prev = PenaltyEffect.previousAmount(sent);
+            var motion = switch (sent.via()) {
+                case SKIP -> PenaltyMotion.PASS;
+                case REVERSE -> PenaltyMotion.REFLECT;
+                default -> prev == 0 ? PenaltyMotion.LAUNCH : PenaltyMotion.STACK;
+            };
+            penaltyEffect = Optional.of(new PenaltyEffect(PenaltyPhase.SEND, src, dst, prev, sent.amount(), 0,
+                    motion == PenaltyMotion.STACK, frame.progress(), motion, faceColor,
+                    indicators.penaltyColor(), frame.penaltyHighlight()));
             if (sent.via() == CardKind.SKIP) {
-                skipEffect = Optional.of(new SkipEffect(src, dst, true, sent.amount(), frame.progress()));
+                skipEffect = Optional.of(new SkipEffect(src, dst, true, sent.amount(),
+                        frame.progress(), dst, indicators.clockwise()));
             } else if (sent.via() == CardKind.REVERSE) {
-                reverseEffect = Optional.of(new ReverseEffect(indicators.clockwise(), true, src, dst, 1.0f));
+                reverseEffect = Optional.of(new ReverseEffect(indicators.clockwise(), true, src, dst, 1.0f, false));
             }
         } else if (active instanceof CardEffect.PenaltyAccepted accepted) {
             int src = chairOf.applyAsInt(accepted.seat());
             if (src < 0) return false;
             int actualDraw = DrawAnimation.penaltyCount(batch.actions().get(frame.actionIndex()).events(),
                     frame.eventIndex(), available);
-            penaltyEffect = Optional.of(new PenaltyEffect(PenaltyPhase.ACCEPT, src, -1, accepted.amount(),
-                    accepted.amount(), actualDraw, false, frame.progress()));
+            penaltyEffect = Optional.of(new PenaltyEffect(PenaltyPhase.ACCEPT, src, src, accepted.amount(),
+                    accepted.amount(), actualDraw, false, frame.progress(), PenaltyMotion.SNAP,
+                    indicators.penaltyColor(), indicators.penaltyColor(), frame.penaltyHighlight()));
         } else if (active instanceof CardEffect.ColorChosen chosen) {
             colorSpread = Optional.of(new ColorSpread(chosen.color(), frame.progress()));
         } else if (active instanceof CardEffect.Shielded shielded) {
@@ -133,45 +179,38 @@ final class EffectProjection {
             if (shielded.use() == CardEffect.ShieldUse.LIGHTNING) {
                 int strikePower = Math.max(LightningStyle.MIN_POWER, boltPower);
                 lightningStrike = Optional.of(new LightningStrike(
-                        chair, StrikeOutcome.SHIELD_BLOCKED, strikePower, 0, frame.progress(), targetColor));
+                        chair, StrikeOutcome.SHIELD_BLOCKED, strikePower, 0, frame.progress(), false));
             }
         } else if (active instanceof LightningEffect.Passed passed) {
             int src = chairOf.applyAsInt(passed.source());
             int dst = chairOf.applyAsInt(passed.target());
             if (src < 0 || dst < 0) return false;
-            // 主动护盾后的顶牌可能无色。只取同一动作中下一次判定的目标，不提前读取结果。
-            if (targetColor == CardColor.NONE) {
-                var events = batch.actions().get(frame.actionIndex()).events();
-                for (int i = frame.eventIndex() + 1; i < events.size(); i++) {
-                    if (events.get(i) instanceof LightningEffect.Checked next) {
-                        if (next.seat() == passed.target()) targetColor = next.targetColor();
-                        break;
-                    }
-                }
-            }
             lightning = Optional.of(new LightningState(LightningPhase.PASSING, src, dst,
-                    passed.clockwise(), passed.power(), false, frame.progress(), targetColor));
+                    passed.clockwise(), passed.power(), false, frame.progress(), summoning));
         } else if (active instanceof LightningEffect.Checked checked) {
             int chair = chairOf.applyAsInt(checked.seat());
             if (chair < 0) return false;
             // 未命中时在判定后半段立即展示增强后的威力，随后等待本席操作结束再传递。
-            int displayPower = (frame.progress() >= 0.5f || boltPower == 0) ? checked.powerAfter() : boltPower;
-            boolean displayHit = checked.hit() && frame.progress() >= 0.5f;
+            boolean revealed = frame.progress() >= LightningCheck.REVEAL;
+            int displayPower = revealed ? checked.powerAfter() : Math.max(LightningStyle.MIN_POWER, boltPower);
+            boolean displayHit = revealed && checked.hit();
             lightning = Optional.of(new LightningState(LightningPhase.HELD, chair, -1,
-                    indicators.clockwise(), displayPower, displayHit, 0f, checked.targetColor()));
-            lightningCheck = Optional.of(new LightningCheck(chair, checked.targetColor(),
-                    checked.rolledColor(), checked.powerAfter(), checked.hit(), frame.progress()));
+                    indicators.clockwise(), displayPower, displayHit, 0f, false));
+            lightningCheck = Optional.of(new LightningCheck(chair, displayPower, displayHit, frame.progress()));
         } else if (active instanceof LightningEffect.Accepted accepted) {
             int chair = chairOf.applyAsInt(accepted.seat());
             if (chair < 0) return false;
             int actualDraw = DrawAnimation.penaltyCount(batch.actions().get(frame.actionIndex()).events(),
                     frame.eventIndex(), available);
             lightningStrike = Optional.of(new LightningStrike(
-                    chair, StrikeOutcome.HAND_STRIKE, accepted.power(), actualDraw, frame.progress(), targetColor));
+                    chair, StrikeOutcome.HAND_STRIKE, accepted.power(), actualDraw, frame.progress(), frame.lightningHighlight()));
             boltSeat = -1;
             boltPower = 0;
             boltHit = false;
         } else if (active instanceof RoundEnded ended) {
+            if (ended.winner().isPresent()) {
+                releasePenalty(frame.elapsedMillis() + TurnPacing.PLAY * (1 - CardMotion.TOUCH));
+            }
             indicators = indicators.withoutPenalty();
             boltSeat = -1;
             boltPower = 0;

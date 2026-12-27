@@ -120,7 +120,7 @@ public final class ChairInteraction {
             }
         }
         if (physical == null) {
-            // 缺椅时保留原席位绑定并提示补放，不把原参与者送入旁观。
+            // 缺椅时保留原席位绑定并提示补放。
             missingChair(player);
             return false;
         }

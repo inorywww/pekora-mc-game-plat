@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.tabletop.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.client.colorcards.tabletop.animation.CardFlight.FlightKind;
+import dev.gameplat.common.client.colorcards.tabletop.animation.CardMotion;
 import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
@@ -9,6 +10,7 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
 import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
@@ -27,6 +29,7 @@ import org.junit.Test;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
@@ -72,12 +75,15 @@ public class ClearAnimationTest {
             var ribbon = scene.clearRibbon().orElseThrow();
             assertEquals(0, ribbon.chair());
             assertEquals(RED, ribbon.color());
+            assertEquals(5, ribbon.extra());
             assertEquals(t / (float) duration, ribbon.progress(), 1e-4f);
 
             for (var flight : scene.flights()) {
                 if (flight.kind() == FlightKind.CLEAR_BACK) {
                     sawBackFlight = true;
                     assertTrue("附带清空的数字牌不得携带公开牌面", flight.face().isEmpty());
+                    assertEquals(5, flight.total());
+                    assertEquals(flight.pileSize() - 2, flight.index());
                 } else {
                     sawClearFlight = true;
                     assertEquals(FlightKind.PLAY, flight.kind());
@@ -137,6 +143,7 @@ public class ClearAnimationTest {
         assertEquals(300, p1.sample(0).orElseThrow().durationMillis());
         var mid = p1.scene(150);
         assertEquals(1, mid.flights().size());
+        assertTrue(mid.clearRibbon().isEmpty());
         assertEquals(FlightKind.PLAY, mid.flights().get(0).kind());
         assertEquals(1, mid.clearNotice().orElseThrow().totalRemoved());
         assertEquals(CLEAR_COLOR, p1.scene(300).piles().kind());
@@ -157,6 +164,58 @@ public class ClearAnimationTest {
         }
         assertEquals(15, p2.scene(dur).clearNotice().orElseThrow().totalRemoved());
         assertEquals(CLEAR_COLOR, p2.scene(dur).piles().kind());
+    }
+
+    @Test
+    public void windGradesUseOnlyExtraCardsAndStopAtFinalTouchWithoutChangingPlaybackLength() {
+        var grades = ClearAnimation.Wind.values();
+        for (int extra : List.of(0, 1, 2, 3, 4, 5, 6, 20)) {
+            assertEquals(grades[extra == 0 ? 0 : extra <= 2 ? 1 : extra <= 4 ? 2 : 3], ClearAnimation.wind(extra));
+            int lead = TurnPacing.clearLead(extra + 1);
+            int duration = ClearAnimation.duration(extra + 1);
+            assertEquals(lead + TurnPacing.PLAY, duration);
+            float touch = (lead + TurnPacing.PLAY * CardMotion.TOUCH) / duration;
+            if (extra > 0) assertEquals(.5f, ClearAnimation.windProgress(extra, touch * .5f), 1e-5f);
+            assertEquals(1, ClearAnimation.windProgress(extra, touch), 0);
+            assertEquals(1, ClearAnimation.windProgress(extra, 1), 0);
+        }
+    }
+
+    @Test
+    public void publicCountClearsEachWindTierAndStaysInsideTableBounds() {
+        double base = TabletopLayout.forFacing(Direction.NORTH).discard().anchor().base().y;
+        for (int extra = 0; extra <= 19; extra++) {
+            double height = NoticeRenderer.clearHeight(extra + 1);
+            double windTop = .14 + (extra == 0 ? 0 : extra <= 2 ? .24 : extra <= 4 ? .36 : .49);
+            assertTrue(height - .08 > windTop);
+            assertTrue(base + height + .08 < 1.75);
+        }
+    }
+
+    @Test
+    public void winningClearHandsOverOnlyAfterTheCoverCardLands() {
+        var playback = new TabletopPlayback();
+        var before = view(6, 7, 100, 1, GREEN, NUMBER, 9);
+        var settled = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.SETTLED,
+                new PublicPiles(100, 7, CLEAR_COLOR, -1, GREEN, false),
+                List.of(new Hand(20, 0, Optional.of(OWNER), 0), new Hand(10, 2, Optional.of(OTHER), 7)),
+                Optional.empty());
+        playback.receive(before, List.of(), 0);
+        playback.receive(settled, List.of(new PublicAction(List.of(new Played(20, GREEN, CLEAR_COLOR, -1),
+                new Cleared(20, 6), new PublicAction.RoundEnded(OptionalInt.of(20))))), 0);
+        int duration = ClearAnimation.duration(6);
+        var sweeping = playback.scene(duration / 2);
+        assertEquals(5, sweeping.clearRibbon().orElseThrow().extra());
+        assertTrue(sweeping.roundEndEffect().isEmpty());
+        var lastFrame = playback.scene(duration - 1);
+        assertEquals(1, lastFrame.flights().size());
+        assertEquals(CLEAR_COLOR, lastFrame.flights().get(0).face().orElseThrow().kind());
+        var victory = playback.scene(duration);
+        assertEquals(CLEAR_COLOR, victory.piles().kind());
+        assertEquals(7, victory.piles().discardSize());
+        assertTrue(victory.flights().isEmpty());
+        assertTrue(victory.clearRibbon().isEmpty());
+        assertEquals(OptionalInt.of(0), victory.roundEndEffect().orElseThrow().winnerChair());
     }
 
     @Test

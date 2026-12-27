@@ -50,7 +50,6 @@ public class ColorCardsMaidResumeTest {
         var view = receive(actor, true);
         assertTrue(view.manage().canResume());
         assertTrue(view.manage().needsMaidReplacement());
-        assertTrue(view.manage().takeoverSeats().isEmpty());
         return view;
     }
 
@@ -62,10 +61,8 @@ public class ColorCardsMaidResumeTest {
         assertEquals("CPU CAT", seat.name());
         assertEquals(ColorCardsSnapshot.SeatStatus.AWAY, seat.status());
         assertEquals(9, view.personal().orElseThrow().seat());
-        var watcher = receive(actor, false);
-        assertFalse(watcher.manage().needsMaidReplacement());
-        assertTrue(watcher.personal().isEmpty());
-        assertTrue(receive(maid, true).personal().isEmpty());
+        assertTrue(CardUpdates.reply(Optional.of(view), actor, false).snapshot().isEmpty());
+        assertTrue(CardUpdates.reply(Optional.of(view), maid, true).snapshot().isEmpty());
         assertFalse(ColorCardsSync.dispatchResume(game, actor, ColorCardsManageRequest.from(view, RESUME, -1)));
         var request = ColorCardsManageRequest.from(view, RESUME_WITH_REPLACEMENT, -1);
         var bytes = new FriendlyByteBuf(Unpooled.buffer());

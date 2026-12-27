@@ -48,6 +48,27 @@ public class DrawAnimationTest {
     }
 
     @Test
+    public void fanSpreadsDuringApproachAndBouncesOnlyOnFinalArrival() {
+        var steady = HandFan.forCount(2).get(0);
+        var wider = HandFan.forCount(3).get(0);
+        assertEquals(steady, HandFan.receiving(2, 0, .8f));
+        assertEquals(wider.right(), HandFan.receiving(2, 0, 1).right(), .0001);
+        double mid = HandFan.receiving(2, 0, .9f).right();
+        assertTrue(mid < steady.right() && mid > wider.right());
+        var playback = start(view(1, 107, 1), view(13, 95, 1), new PenaltyAccepted(SEAT, 12), new Drew(SEAT, 12));
+        var landings = playback.landings();
+        var times = landings.forSeat(SEAT, 13);
+        assertEquals(12, times.size());
+        long last = times.get(11);
+        assertEquals(0, landings.fanLift(SEAT, 13, last - 1), 0);
+        assertEquals(.06, landings.fanLift(SEAT, 13, last + 90), .00001);
+        assertEquals(0, landings.fanLift(SEAT, 13, last + 180), 0);
+        assertFalse(landings.interrupted());
+        playback.interrupt();
+        assertTrue(landings.interrupted());
+    }
+
+    @Test
     public void eachCardFliesFor250msAndBatchesFinishOnTime() {
         for (int count = 1; count <= 12; count++) {
             int duration = count == 1 ? 250 : count <= 4 ? 400 : count <= 8 ? 600 : 800;
@@ -122,7 +143,7 @@ public class DrawAnimationTest {
         var automatic = empty.scene(900);
         assertEquals(1, automatic.flights().size());
         assertTrue(automatic.drawNotice().isEmpty());
-        // 汽水本身刚被回收时的普通摸牌不应在个人手牌里二次等待。
+        // 闪电本身刚被回收时的普通摸牌不应在个人手牌里二次等待。
         assertEquals(List.of(Long.MIN_VALUE), empty.landings().forSeat(SEAT, 8, 1));
         assertEquals(List.of(650L), shortfall.landings().forSeat(SEAT, 8, 1));
         assertEquals(1, automatic.piles().discardSize());
@@ -139,6 +160,23 @@ public class DrawAnimationTest {
         var result = projection.scene(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         assertEquals(after.hands(), result.hands());
         assertEquals(after.piles(), result.piles());
+    }
+
+    @Test
+    public void nextDecisionCanFinishTheLastLandingWithoutInterruptingTheBatch() {
+        var after = view(19, 95, 1);
+        var transition = new ColorCardsTabletop(after.tableId(), after.roundId(), after.phase(),
+                after.piles(), after.hands(), Optional.of(new PublicTurn(SEAT, false, true, 0, Optional.empty(), 1200)));
+        var playback = start(view(7, 107, 1), transition, new PenaltyAccepted(SEAT, 12), new Drew(SEAT, 12));
+        var timeline = playback.landings();
+        assertEquals(18, playback.visibleCount(SEAT, 19, 1178));
+        playback.receive(after, List.of(), 1179);
+        assertSame(timeline, playback.landings());
+        assertFalse(timeline.interrupted());
+        assertEquals(1179, timeline.completedAt());
+        assertEquals(19, playback.visibleCount(SEAT, 19, 1179));
+        assertFalse(playback.hasMotion(1179));
+        assertTrue(timeline.fanLift(SEAT, 19, 1200) > 0);
     }
 
     @Test

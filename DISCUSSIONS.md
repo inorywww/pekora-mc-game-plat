@@ -4,7 +4,17 @@
 
 ## 各游戏讨论
 
-- [ ] 四色牌与斗地主的游玩反馈。玩家觉得两款游戏的反馈感偏弱。先区分选牌和出牌手感、压制与反制的结果、同桌玩家的反应，具体场景及调整方案待讨论。
+- [x] [四色牌 GF8 试玩调整](docs/games/color_cards/decisions.md#gf8-试玩调整)六项及[其他功能牌特效](docs/games/color_cards/decisions.md#其他功能牌特效)四组设计均已确认。以 B 的精致程度为基准，少数关键事件使用 C 档。[六组计划](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划)尚未开工，人工验收只在最后一组进行。
+- [x] 游玩反馈优化方向。以 B（街机卡通风）为主，少数关键事件达到 C（更夸张的演出）。先优化四色牌，斗地主的具体表现留待后续。
+- [x] [四色牌 F-A 基础操作手感](docs/games/color_cards/decisions.md#f-a-基础操作手感) · 悬停、选中与取消、非法选择、蓄力甩牌、操作按钮共 5/5 项设计已确认。[GF2](docs/games/color_cards/plans/game-feel.md#gf2-手牌操作与声音基础)接入操作反馈与服务端确认，GF3 已接入飞行落桌。
+- [x] [四色牌 F-B 卡牌物理表现](docs/games/color_cards/decisions.md#f-b-卡牌物理表现) · 6/6 项设计已确认，[GF3](docs/games/color_cards/plans/game-feel.md#gf3-卡牌运动与发牌) 接入卡牌运动及 F-G.3 动作音。后续逐项注明[音效的听众](docs/games/color_cards/decisions.md#音效的听众)。
+- [x] [四色牌 F-C 普通功能牌](docs/games/color_cards/decisions.md#f-c-普通功能牌) · 主动反转、跳过、万能变色、同色清空共 4/4 项设计已确认，已接入 [GF4](docs/games/color_cards/plans/game-feel.md#gf4-普通功能牌)。[音效范围](docs/games/color_cards/decisions.md#音效的听众)按仅本人、桌边附近、本局参与者三类区分。
+- [x] [四色牌 F-D 惩罚与反制](docs/games/color_cards/decisions.md#f-d-惩罚与反制) · 6/6 项设计已确认，已接入 [GF5](docs/games/color_cards/plans/game-feel.md#gf5-惩罚与反制)。普通惩罚用捆绑牌堆表示，+12 的搭扣标「MAX」。同一笔惩罚最多一次 C 档演出，闪电与普通惩罚分别结算。
+- [x] [四色牌恢复闪电主题](docs/games/color_cards/decisions.md#恢复闪电主题) · [GF6](docs/games/color_cards/plans/game-feel.md#gf6-转盘与闪电) 已接入转盘四档反馈、露天雷云和落雷。命中率仍为 25%，不显示判定色。历史记录保留汽水名称。
+- [x] [四色牌 F-E 转盘与闪电](docs/games/color_cards/decisions.md#f-e-转盘与闪电) · 6/6 项设计已确认。保留转盘节奏与两批独立发牌。闪电固定 25% 命中，不展示判定颜色。仅本桌在座参赛者看到天空变暗，目标头顶聚云，周围可见落雷。首版按露天牌桌设计，室内适配暂缓。
+- [x] [四色牌 F-F 报单与胜利](docs/games/color_cards/decisions.md#f-f-报单胜利与角色反应) · 首版 5/5 项设计已确认。以 A 四色折纸为主，金色折角报单，胜利折出纸皇冠，落冠时加入 C 的四簇像素烟花。庆典先试约 1.5 秒，按实机调整。F-F.3 角色反应暂缓，平局不加新演出。
+- [x] [四色牌 F-G 音效整体设计](docs/games/color_cards/decisions.md#f-g-音效整体设计) · 7/7 项设计已确认。纸牌、木桌、机械声和提示音按动作分配，连续动作协调重音，最多同时听两桌。保留原版音量分类。[三段样音 v1](docs/games/color_cards/history/game-feel.md#gf21-三段连续样音)已试听通过。
+- [x] [移除四色牌局中主动旁观](docs/games/color_cards/decisions.md#移除局中主动旁观) · 局外人仍可看到公开桌面。开局前查房、本人归位与在座管理不变。局外人步行且双手空着，潜行右键桌面仅打开有权限的接替或清空项，均需二次确认。首版共 39 项设计，另见[八阶段计划](docs/games/color_cards/plans/game-feel.md)。
 - [四色牌](docs/games/color_cards/decisions.md) · 4A 默认规则、阶段 5 交互、阶段 6 美术和实服反馈专项。
 - [x] [四色牌转盘与汽水](docs/games/color_cards/decisions.md#转盘与汽水) · 玩法 7/7、动画 2/2 已确认。四张转盘替换护盾，桌心转盘面向观察者，2 秒后停针发牌并显示结果 1.5 秒，有汽水再单独结算 2 秒。[三组开发计划](docs/games/color_cards/plans/wheel.md)已通过自动回归和独立服联调，玩家已确认验收通过。
 - [斗地主](docs/games/doudizhu/README.md) · 8-A～8-F 共 35 项全部确认。取消独立旁观模式，附近玩家仍能看见公开桌面。采用[麦田丰收主题](docs/games/doudizhu/assets.md)，[出牌操作](docs/games/doudizhu/interaction.md#8-e4-操作按钮与过牌)取消整手推荐，保留手动拖选辅助。
@@ -24,7 +34,7 @@
   - [x] 输入采用方案 A。需要玩家操作时默认显示指针，按住右键环顾，松开恢复指针。沿用同一摄像机。
   - [x] 仅做智能模式，不提供常驻光标或模式切换。等待时自由环顾，需要出牌或即时响应时自动显示指针。选牌期间不中断，不抢占其他界面。
   - [x] 等待时可用自定义快捷键临时唤出指针查看手牌。R 默认回正视角，可改键。
-  - [x] Esc 每次处理一层，先关弹窗或取消选牌。房间可收起。本人决策时可[临时收起操作区](docs/common/gameplay.md#对局中临时收起)，再按进入原版菜单。等待与旁观直接操作世界。
+  - [x] Esc 每次处理一层，先关弹窗或取消选牌。房间可收起。本人决策时可[临时收起操作区](docs/common/gameplay.md#对局中临时收起)，再按进入原版菜单。等待与路过时直接操作世界。
   - [x] 不做受击专属提示、自动关界面或自动起身。
   - [x] 默认单击选中后确认，四色牌首版仅用按钮确认，不拖选、不快捷出牌。手牌过多时自适应重叠，不使用滚轮。
   - [x] 第一版通过 UI 完成全部操作，直接点击 3D 桌面留到后续。
@@ -79,7 +89,7 @@
   - [x] 3-A 首位入座的真人为临时房主，开局前离席按真人入座顺序转移。女仆可以先入座，不担任房主。
   - [x] 3-B 达到玩法人数要求且其他参与者已准备，由房主手动开局。
   - [x] 3-C 房主免准备，其他真人手动准备，无准备倒计时。
-  - [x] 3-D 直接在世界中旁观，只接收公开信息，不占席位。
+  - [x] 3-D 路过可直接看公开桌面，不占席位。两款牌桌均不设局中主动旁观，四色牌从[GF1](docs/games/color_cards/plans/game-feel.md#gf1-移除主动旁观)起使用独立局外管理。
   - [x] 3-E 采用右侧半透明面板，目标宽度为屏幕的 20%～25%，不模糊世界画面。
   - [x] 3-F 配套椅首次入座自动打开右侧房间面板，换座保持面板状态，独立椅不打开。松开再按住右键临时环顾，Esc 收起，右键桌面重开。F3.1 更新了最初的手动开面板方案。
   - [x] 3-G 普通玩家准备后收起面板并显示等待状态，房主可手动收起。

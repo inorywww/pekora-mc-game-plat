@@ -45,7 +45,7 @@ public final class DrawAnimation {
                 landed++;
             } else {
                 flights.add(CardFlight.draw(target, firstSlot + i, stock - i,
-                        age / (float) FLIGHT_MS));
+                        age / (float) FLIGHT_MS, i, count));
             }
         }
         return new Transfer(launched, landed);

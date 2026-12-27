@@ -26,7 +26,13 @@
 | 斗地主桌面与界面 | [世界桌面](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java) · [本人手牌与状态](../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) · [操作与结算](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuScreen.java) | 项目原创牌背、中性面、皇冠、麦穗，复用田园控件。[三席圆环](../games/doudizhu/assets.md#8-r-三席圆环与公开提示)和成绩单按公开身份与本人结算绘制。[房间榜单](../../src/main/java/dev/gameplat/common/client/room/LeaderboardPanel.java)沿用四色牌的亚麻面板和前三名奖章，斗地主使用带正负号的净积分，缺图时保留文字名次。[等待手牌](../games/doudizhu/assets.md#第五组显示规格)等比缩小，选中金条绘制在牌下。见[规格、换肤和限制](../games/doudizhu/assets.md#第五组-麦田丰收资源) |
 | 桌游椅 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/game_chair.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/game_chair.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/game_chair.json) | [通用椅源工程](../../artwork/common/furniture/game_chair.bbmodel)。镂空靠背和椅腿共用桌架木纹，红白格坐垫用 `game_chair_cushion.png`（32×32）。独立摆放和配桌使用同一模型 |
 | 桌面外围八格 | [占位模型](../../src/main/resources/assets/pekora_game_plat/models/block/table_space.json) · [状态](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json) | 保持不可见，模型只指定粒子材质。换木材时检查边缘破坏粒子，避免重复绘制桌面 |
-| 转盘与汽水 | [72×104 牌面](../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/wheel.png) · [自适应盘面绘制](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelRenderer.java) | [牌面替换与缺图回退](../games/color_cards/assets/table.md)，[桌心转盘与声音](../games/color_cards/assets/feedback.md#桌心转盘)。旧局保留护盾贴图，转盘过格与停针复用木盾短敲 |
+| 转盘与闪电 | [72×104 牌面](../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/wheel.png) · [自适应盘面绘制](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelRenderer.java) | [牌面替换与缺图回退](../games/color_cards/assets/table.md)，[桌心转盘与声音](../games/color_cards/assets/feedback.md#桌心转盘)。旧局保留护盾贴图和独立木盾声。盘针、四档停针和雷云共 10 个原创音源，沿用项目授权 |
+| 报单与胜利 | [金色折角、四色纸皇冠与烟花](../games/color_cards/assets/feedback.md#报单和落冠) · [音源](../../scripts/assets/sounds/crown.py) | 项目原创程序几何与 44.1 kHz 单声道 OGG，沿用项目授权。音效可按键替换，图形修改需重新构建。保留房主图标及平局提示 |
+| 四色牌甩牌与收牌 | [本人离手与桌面薄牌](../games/color_cards/assets/table.md) · [触桌气浪和轨迹](../games/color_cards/assets/feedback.md) | 项目原创程序几何。沿用卡面、牌背及缺图回退，复用原版白色底材。修改轨迹与几何需重新编译 |
+| 雷云与落雷 | [72×104 闪电牌](../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/lightning.png) · [9×9 闪电](../../src/main/resources/assets/pekora_game_plat/textures/gui/common/lightning.png) | [程序雷云、雷柱与天空](../games/color_cards/assets/feedback.md#田园动画与特效)按席位绘制。牌面与图标由 `cards/symbols.py` 和 `ui/icons.py` 原创生成，沿用项目授权。资源包按原路径替换，缺图时程序绘制金色折线 |
+| 四色牌普通功能牌 | [反转、木章、四色徽记和旋风](../games/color_cards/assets/feedback.md#田园动画与特效) | 项目原创程序几何，沿用白色底材和项目授权。头像使用 `textures/gui/common/skip.png`，缺图绘制禁止标记。音效及图标可按原路径替换，移除覆盖用 F3 + T 恢复 |
+| 四色牌惩罚与反制 | [牌摞与球拍](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/penalty) · [头像标记](../../src/main/java/dev/gameplat/common/client/colorcards/ring/RingPenalty.java) · [音效清单](../games/color_cards/assets/feedback.md#田园音效设计) | 原创程序绘制，像素数字与 MAX 搭扣使用白底材质，形状由代码控制。七个原创短音可按路径覆盖，移除覆盖按 F3 + T 恢复，缺音仍显示动作。沿用项目授权 |
+| 四色牌手牌与按钮 | [HandMotion](../../src/main/java/dev/gameplat/common/client/colorcards/screen/HandMotion.java) · [ButtonMotion](../../src/main/java/dev/gameplat/common/client/colorcards/screen/ButtonMotion.java) · [29 段音效与制作方式](../games/color_cards/assets/feedback.md#田园音效设计) | 原创程序绘制与合成，沿用项目授权。悬停约放大 8%，按钮光效随原布局绘制。沿用原牌面、按钮与声音资源包路径，移除覆盖再按 F3 + T 恢复，缺少单项声音时仍显示画面 |
 | 自动操作反馈 | [斗地主按钮](../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuScreen.java) · [四色牌按钮](../../src/main/java/dev/gameplat/common/client/colorcards/screen/ColorCardsUiLayout.java) · [四色牌席前文字](../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java) | 项目原创程序绘制，沿用项目授权。本人沿用原有操作按钮和进度条，只显示动作名，席前文字 1 秒。语言文件可换文案，移除覆盖即恢复，无新增贴图或音效 |
 | 名称与提示 | [简体中文](../../src/main/resources/assets/pekora_game_plat/lang/zh_cn.json) · [英语](../../src/main/resources/assets/pekora_game_plat/lang/en_us.json) | 两份语言文件保持键名和占位参数一致。按钮文字单独翻译，避免烘焙进贴图 |
 
@@ -51,7 +57,7 @@
 
 - 面板靠右，目标宽度为屏幕的 20%～25%（双按钮并排时宽度至少 150 GUI 单位），半透明背景，不模糊世界。亚麻底板配原版字体，优先保证不同 GUI 缩放下文字清晰。
 - 顶部展示玩法、规则和人数。中部使用玩家皮肤头像、名称、房主及准备状态，空位单独表示。使用皇冠、绿勾、灰点区分状态，空间足够时并列文字，缺图优先显示文字。
-- 底部按身份展示准备、取消准备、开始游戏或等待提示。可补位时房主额外看到「补齐并开局」，两按钮复用现有按钮与字体，间隔 4 GUI 单位。空间足够时下方显示 Esc 收起提示。旁观者只读。面板收起后，等待提示作为独立元素绘制。
+- 底部按身份展示准备、取消准备、开始游戏或等待提示。可补位时房主额外看到「补齐并开局」，两按钮复用现有按钮与字体，间隔 4 GUI 单位。空间足够时下方显示 Esc 收起提示。未入座查房时只读。面板收起后，等待提示作为独立元素绘制。
 - 布局层提供按钮边界与头像位置，绘制和点击使用同一区域。换皮时保留这些区域。`RoomPanelLayout.onButton` 将鼠标坐标除以面板的整数缩放倍数后判断命中。
 
 ### 房间面板替换入口
@@ -101,7 +107,7 @@
 
 各游戏沿用统一界面风格。通用椅、按钮、头像框、确认框、榜单、点击声和纸牌声按需复用。专属桌、牌面、特殊动作及对应特效和音效由各游戏维护。玩家可在本地用资源包覆盖模型、贴图、牌背、界面素材和声音。无需服务器配置或模组内主题菜单。换肤不改变点击区域、规则或存档。方向箭头、进度条、辅助符号等动态元素保留程序绘制。
 
-在 `scripts/assets/` 依次运行 `python3 -B -m furniture.export --check`、`python3 -B -m cards.deck --check`、`python3 -B -m ui.theme --check`，只读核对源工程、模型和导出文件。牌面目录中遗留的多余 PNG 也会报错。回到根目录运行 `./scripts/gradle17 --offline :test --tests "*Orchard*"`，检查模型引用、60 张基础牌面、12 张桌面显色变体与牌背的颜色和尺寸。测试会在内存中模拟缺图、宽度和高度错误。72×104 px 是内置牌图的制作规格，不限制玩家资源包的分辨率。
+在 `scripts/assets/` 依次运行 `python3 -B -m furniture.export --check`、`python3 -B -m cards.deck --check`、`python3 -B -m ui.theme --check`，只读核对源工程、模型和导出文件。牌面目录中遗留的多余 PNG 也会报错。回到根目录运行 `./scripts/gradle17 --offline :test --tests "*Orchard*"`，检查模型引用、61 张基础牌面、12 张桌面显色变体与牌背的颜色和尺寸。测试会在内存中模拟缺图、宽度和高度错误。72×104 px 是内置牌图的制作规格，不限制玩家资源包的分辨率。
 
 发布前在源码仓库根目录检查。以下命令只用于开发验收，Windows 试玩副本无需安装素材制作工具。
 

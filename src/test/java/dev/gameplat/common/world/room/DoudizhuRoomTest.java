@@ -54,17 +54,19 @@ public class DoudizhuRoomTest {
     @Test
     public void boundPlayerRestoresOrReturnsAndNeverRequestsGuestManagement() {
         for (boolean sneaking : new boolean[] {false, true}) {
-            assertEquals(PokerPanels.Click.RESTORE, PokerPanels.click(true, true, sneaking));
-            assertEquals(PokerPanels.Click.RETURN, PokerPanels.click(true, false, sneaking));
+            assertEquals(RoomViews.Click.RESTORE, RoomViews.click(true, true, sneaking, true, true));
+            assertEquals(RoomViews.Click.RETURN, RoomViews.click(true, false, sneaking, true, true));
         }
     }
 
     @Test
     public void onlyExplicitOnFootInteractionRequestsAccessForAnOutsider() {
-        assertEquals(PokerPanels.Click.IGNORE, PokerPanels.click(false, false, false));
-        assertEquals(PokerPanels.Click.IGNORE, PokerPanels.click(false, true, false));
-        assertEquals(PokerPanels.Click.IGNORE, PokerPanels.click(false, true, true));
-        assertEquals(PokerPanels.Click.REQUEST_ACCESS, PokerPanels.click(false, false, true));
+        assertEquals(RoomViews.Click.IGNORE, RoomViews.click(false, false, false, true, true));
+        assertEquals(RoomViews.Click.IGNORE, RoomViews.click(false, true, false, true, true));
+        assertEquals(RoomViews.Click.IGNORE, RoomViews.click(false, true, true, true, true));
+        assertEquals(RoomViews.Click.IGNORE, RoomViews.click(false, false, true, false, true));
+        assertEquals(RoomViews.Click.IGNORE, RoomViews.click(false, false, true, true, false));
+        assertEquals(RoomViews.Click.REQUEST_ACCESS, RoomViews.click(false, false, true, true, true));
     }
 
     private GameRoom readyRoom(GameDefinition game) {
@@ -79,15 +81,16 @@ public class DoudizhuRoomTest {
     }
 
     @Test
-    public void bothGamesOfferStartButOnlyColorCardsOffersSpectating() {
+    public void bothGamesOfferStartAndReadOnlyRoomInspection() {
         var poker = readyRoom(Doudizhu.GAME);
         assertEquals(START, RoomViews.hostAction(Doudizhu.GAME, poker, host, 0b1111));
         assertEquals(NONE, RoomViews.hostAction(Doudizhu.GAME, poker, b, 0b1111));
         assertFalse(poker.startAccepted());
-        assertFalse(WatchTarget.supportsSpectators(Doudizhu.GAME));
+        var target = new WatchTarget(UUID.randomUUID());
+        assertTrue(target.canWatch(Doudizhu.GAME));
 
         var colors = readyRoom(ColorCards.GAME);
-        assertTrue(WatchTarget.supportsSpectators(ColorCards.GAME));
+        assertTrue(target.canWatch(ColorCards.GAME));
         assertEquals(START, RoomViews.hostAction(ColorCards.GAME, colors, host, 0b1111));
         assertTrue(colors.requestStart(host, colors.startRevision()));
         assertEquals(START_ACCEPTED, RoomViews.hostAction(ColorCards.GAME, colors, host, 0b1111));

@@ -6,6 +6,8 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
+import dev.gameplat.engine.games.colorcards.event.CardEffect;
+import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.AnnouncedOne;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
@@ -13,6 +15,7 @@ import dev.gameplat.engine.games.colorcards.event.PublicAction.Played;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.RoundEnded;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
+import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 
@@ -74,6 +77,14 @@ public class AnnounceAndEndAnimationTest {
         assertTrue("同动作报单不打断中央组合提示", mid.comboNotice().isPresent());
         var notice = mid.announceNotice().orElseThrow();
         assertEquals(0, notice.chair());
+        assertEquals(140L, notice.ageMillis());
+        assertFalse(NoticeRenderer.showAnnouncement(mid, notice.chair(), new UUID(1, 1)));
+        assertTrue(NoticeRenderer.showAnnouncement(mid, notice.chair(), new UUID(1, 2)));
+        assertTrue(NoticeRenderer.showAnnouncement(mid, notice.chair(), new UUID(1, 3)));
+        var fold = HandBackRenderer.fold(playback.latest(), mid, mid.hands().get(0), playback.landings(), 600);
+        assertTrue(fold.edge());
+        assertTrue(fold.amount() > 0 && fold.amount() < 1);
+        assertTrue(fold.lift() > .9f);
         assertEquals(1.0f, notice.alpha(), 1e-4f);
         assertTrue("剩 1 张手牌时点亮最后一张泛金",
                 HandBackRenderer.showsLastCardGlow(playback.latest(), mid, mid.hands().get(0)));
@@ -90,17 +101,86 @@ public class AnnounceAndEndAnimationTest {
         assertTrue("报单提示结束后仍保留最后一张常驻泛金直至不再单张",
                 HandBackRenderer.showsLastCardGlow(playback.latest(), steadyOne, steadyOne.hands().get(0)));
 
-        // 3) 报单席摸牌补回 2 张：泛金与提示全部立即清除。
+        // 3) 报单席补回 2 张，落地后金边和提示都应消失。
         var sTwo = playing(ROUND_A, 30, 2, 5, 79, 4, BLUE, NUMBER, 5, Optional.empty());
         playback.receive(sTwo, List.of(new PublicAction(List.of(new Drew(20, 1)))), 2_100);
         var afterDraw = playback.scene(2_400);
         assertTrue(afterDraw.announceNotice().isEmpty());
-        assertFalse("补牌变为 2 张后立即清除最后一张泛金",
+        assertFalse("补牌落手后清除最后一张泛金",
                 HandBackRenderer.showsLastCardGlow(playback.latest(), afterDraw, afterDraw.hands().get(0)));
     }
 
     @Test
-    public void victoryPlays1000msCrownForWinnerAndClearsInRoundEffects() {
+    public void ordinaryDrawFlattensOnlyTheOldBackWhenItsNeighborLands() {
+        var playback = new TabletopPlayback();
+        playback.receive(playing(ROUND_A, 20, 1, 1, 80, 1, RED, NUMBER, 5, Optional.empty()), List.of(), 0);
+        playback.receive(playing(ROUND_A, 30, 2, 1, 79, 1, RED, NUMBER, 5, Optional.empty()),
+                List.of(new PublicAction(List.of(new Drew(20, 1)))), 100);
+        long landing = 100 - playback.landings().unfoldAge(20, 100);
+        assertTrue(landing > 100);
+        for (long now : new long[]{landing - 1, landing, landing + 80, landing + 160}) {
+            var scene = playback.scene(now);
+            var fold = HandBackRenderer.fold(playback.latest(), scene, scene.hands().get(0), playback.landings(), now);
+            assertEquals(now < landing, fold.edge());
+            assertEquals(now < landing + 160, fold.amount() > 0);
+            var other = HandBackRenderer.fold(playback.latest(), scene, scene.hands().get(1), playback.landings(), now);
+            assertTrue(other.edge());
+            assertEquals(0, other.lift(), 0);
+        }
+    }
+
+    @Test
+    public void noArrivalKeepsTargetFoldThroughBothZeroSectorsMissAndRebound() {
+        // 30 号席已经报过单。仅收到指向该席的特效，既不收角也不重新弹起。
+        var base = playing(ROUND_A, 20, 4, 1, 80, 1, RED, NUMBER, 5, Optional.empty());
+        var wheel = playing(ROUND_A, 20, 3, 1, 80, 2, NONE, WHEEL, -1, Optional.empty());
+        for (int sector : new int[]{2, 5}) {
+            var playback = new TabletopPlayback();
+            var spin = new PublicWheel(1, 20, 30, PublicWheel.Stage.SPIN, 0, -1, 0, NONE);
+            var deal = new PublicWheel(1, 20, 30, PublicWheel.Stage.DEAL, 0, sector, 0, NONE);
+            playback.receive(base, List.of(), 0);
+            playback.receive(withTurn(wheel, new PublicTurn(20, false, true, 0, Optional.empty(), 0, Optional.of(spin))),
+                    List.of(new PublicAction(List.of(new Played(20, NONE, WHEEL, -1), new CardEffect.WheelStarted(20, 30)))), 0);
+            assertHeld(playback, 1999);
+            playback.receive(withTurn(wheel, new PublicTurn(20, false, true, 0, Optional.empty(), 0, Optional.of(deal))),
+                    List.of(new PublicAction(List.of(new CardEffect.WheelStopped(30, sector)))), 2000);
+            assertHeld(playback, 2000, 2300, 3499);
+        }
+
+        var miss = new TabletopPlayback();
+        miss.receive(base, List.of(), 0);
+        miss.receive(playing(ROUND_A, 30, 3, 1, 80, 1, RED, NUMBER, 5, Optional.of(new PublicTurn.Bolt(3, RED, false))),
+                List.of(new PublicAction(List.of(new Played(20, NONE, LIGHTNING, -1),
+                        new LightningEffect.Passed(20, 30, true, 2), new LightningEffect.Checked(30, RED, BLUE, 3)))), 0);
+        assertHeld(miss, 500, 900, 1200);
+
+        var rebound = new TabletopPlayback();
+        var penalty = playing(ROUND_A, 20, 4, 1, 80, 1, RED, DRAW_TWO, -1, Optional.empty());
+        var reverse = playing(ROUND_A, 30, 3, 1, 80, 2, RED, REVERSE, -1, Optional.empty());
+        rebound.receive(withTurn(penalty, new PublicTurn(20, false, true, 2, Optional.empty())), List.of(), 0);
+        rebound.receive(withTurn(reverse, new PublicTurn(30, false, false, 2, Optional.empty())),
+                List.of(new PublicAction(List.of(new Played(20, RED, REVERSE, -1), new CardEffect.Reversed(20, 30, false, true),
+                        new CardEffect.PenaltySent(20, 30, REVERSE, 2)))), 0);
+        assertHeld(rebound, 100, 600, 1000, 2000);
+    }
+
+    private static void assertHeld(TabletopPlayback playback, long... timestamps) {
+        for (long now : timestamps) {
+            var scene = playback.scene(now);
+            var fold = HandBackRenderer.fold(playback.latest(), scene, scene.hands().get(1), playback.landings(), now);
+            assertTrue(fold.edge());
+            assertEquals(1, fold.amount(), 0);
+            assertEquals(0, fold.lift(), 0);
+            assertTrue(scene.announceNotice().isEmpty());
+        }
+    }
+
+    private static ColorCardsTabletop withTurn(ColorCardsTabletop view, PublicTurn turn) {
+        return new ColorCardsTabletop(view.tableId(), view.roundId(), view.phase(), view.piles(), view.hands(), Optional.of(turn));
+    }
+
+    @Test
+    public void victoryPlays1500msCrownForWinnerAndClearsInRoundEffects() {
         var playback = new TabletopPlayback();
         var sOne = playing(ROUND_A, 20, 1, 4, 80, 3, RED, NUMBER, 7,
                 Optional.of(new PublicTurn.Bolt(4, RED, false)));
@@ -115,9 +195,9 @@ public class AnnounceAndEndAnimationTest {
                 new Played(20, RED, NUMBER, 5),
                 new RoundEnded(OptionalInt.of(20))))), 0);
 
-        // 300..1300ms：精确 1000ms 胜利落冠指向赢家椅位 0，清除汽水瓶与泛金。
-        assertEquals(1_000, playback.sample(300).orElseThrow().durationMillis());
-        var celebrating = playback.scene(800);
+        // 300～1800ms 胜利落冠指向赢家椅位 0，清除雷云与泛金。
+        assertEquals(1_500, playback.sample(300).orElseThrow().durationMillis());
+        var celebrating = playback.scene(1_050);
         var end = celebrating.roundEndEffect().orElseThrow();
         assertEquals(OptionalInt.of(0), end.winnerChair());
         assertEquals(0.5f, end.progress(), 1e-4f);
@@ -127,8 +207,8 @@ public class AnnounceAndEndAnimationTest {
             assertFalse(HandBackRenderer.showsLastCardGlow(playback.latest(), celebrating, hand));
         }
 
-        // 1300ms 后动画结束，保持终局静态桌面无残留。
-        var done = playback.scene(1_300);
+        // 1800ms 后动画结束，保持终局静态桌面无残留。
+        var done = playback.scene(1_800);
         assertTrue(done.roundEndEffect().isEmpty());
         assertTrue(done.lightning().isEmpty());
     }

@@ -10,6 +10,7 @@ import dev.gameplat.common.game.colorcards.session.WheelSessionFixture;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.games.colorcards.rules.Wheel;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel.Stage;
 import net.minecraft.core.BlockPos;
@@ -94,10 +95,20 @@ public class WheelClientTest {
         assertTrue(times.get(added - 1) <= now + lastMillis);
         var wheel = view.table().orElseThrow().wheel().orElseThrow();
         boolean flying = false, recycling = false;
+        boolean sawHit = false, sawStrike = false;
         int count = initial;
         for (int i = 0; i <= lastMillis; i++) {
             var scene = frame(i);
             long t = now + i;
+            if (wheel.stage() == Stage.SODA) {
+                if (scene.lightningCheck().filter(TabletopScene.LightningCheck::hit).isPresent()) sawHit = true;
+                if (scene.lightningStrike().isPresent()) {
+                    assertTrue(sawHit);
+                    assertEquals(Wheel.amount(wheel.sector()) < 8, scene.lightningStrike().get().showpiece());
+                    sawStrike = true;
+                }
+                if (!scene.flights().isEmpty()) assertTrue(sawStrike);
+            }
             while (count < hand.size() && times.get(count - initial) <= t) {
                 String id = hand.get(count).id();
                 assertEquals(0, ClientColorCards.handArrival().highlightOf(id, t - 1), 0);
@@ -108,10 +119,10 @@ public class WheelClientTest {
             assertEquals(count, scene.hands().get(2).count());
             assertEquals(count, ClientColorCards.visibleHand(view, t).size());
             assertEquals(count, ClientTabletops.visibleCount(view, view.seats().get(2), t));
-            // 牌堆、飞牌、洗牌与手牌逐帧守恒。第二批发完前，汽水仍在本次效果中占一张。
-            int bottle = wheel.power() > 0 && (wheel.stage() != Stage.SODA || count < hand.size()) ? 1 : 0;
+            // 牌堆、飞牌、洗牌与手牌逐帧守恒。第二批发完前，闪电仍在本次效果中占一张。
+            int bolt = wheel.power() > 0 && (wheel.stage() != Stage.SODA || count < hand.size()) ? 1 : 0;
             int hands = scene.hands().stream().mapToInt(h -> h.count()).sum();
-            assertEquals(124, hands + scene.piles().stockSize() + scene.piles().discardSize() + bottle
+            assertEquals(124, hands + scene.piles().stockSize() + scene.piles().discardSize() + bolt
                     + scene.flights().size() + scene.recycleStack().map(r -> r.count()).orElse(0));
             if (scene.recycleStack().isPresent()) recycling = true;
             if (!scene.flights().isEmpty()) {
@@ -140,6 +151,8 @@ public class WheelClientTest {
             advance(2000);
             waiting(Stage.DEAL);
             assertEquals(0, frame(0).lightning().orElseThrow().chair());
+            assertEquals(1, frame(0).flights().size());
+            assertEquals(0, frame(0).flights().get(0).progress(), 0);
             checkBatch(5, 8, 850, stock == 3);
             for (int tick : List.of(850, 1000, 1350, 1499)) {
                 var scene = frame(tick);
@@ -161,7 +174,8 @@ public class WheelClientTest {
             advance(1000);
             waiting(Stage.SODA);
             assertEquals(discard, frame(0).piles().discardSize());
-            assertTrue(frame(0).lightningCheck().orElseThrow().hit());
+            assertFalse(frame(0).lightningCheck().orElseThrow().hit());
+            assertTrue(frame(0).flights().isEmpty());
             checkBatch(13, 8, 1000, stock == 11);
             assertTrue(frame(1000).lightning().isEmpty());
             advance(1000);
@@ -238,7 +252,7 @@ public class WheelClientTest {
         begin(3, 0, 5, 40);
         now += 2000;
         assertTrue(game.tick());
-        now += 680;
+        now += 520;
         var late = dispatch(true);
         int arrived = frame(0).hands().get(2).count();
         assertTrue(arrived > 5 && arrived < 13);
@@ -247,7 +261,7 @@ public class WheelClientTest {
         ClientTabletops.receive(connection, WORLD, new TabletopUpdate(++sequence, KEY, late.tabletop(), late.actions()), now + 40);
         assertEquals(13, frame(100).hands().get(2).count());
         assertTrue(frame(100).flights().isEmpty());
-        assertEquals(780, ClientTabletops.wheelAt(WORLD, POS, now + 100).orElseThrow().elapsedMillis());
+        assertEquals(620, ClientTabletops.wheelAt(WORLD, POS, now + 100).orElseThrow().elapsedMillis());
         ClientTabletops.receive(connection, WORLD, new TabletopUpdate(++sequence, KEY, Optional.empty()), now + 110);
         ClientTabletops.receive(connection, WORLD, late, now + 120);
         assertTrue(ClientTabletops.wheelAt(WORLD, POS, now + 120).isEmpty());

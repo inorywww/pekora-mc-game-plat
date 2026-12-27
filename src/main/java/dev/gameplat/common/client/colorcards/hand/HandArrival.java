@@ -63,16 +63,25 @@ public final class HandArrival {
     // 主动接受时，操作回执可能比刻末的桌面动画先到。缺包时不让手牌无限等待。
     public static final long REPLY_GRACE_MS = 150;
 
+    private record Pending(List<String> ids, long deadline) {}
+
+    private final HandImpact impact = new HandImpact();
     @Nullable private Context context;
     @Nullable private PenaltyLandings timeline;
-    private final Set<String> awaitingBatch = new HashSet<>();
+    private long completedAt = Long.MAX_VALUE;
+    @Nullable private Pending awaiting;
+    @Nullable private String unfoldingCard;
+    @Nullable private String firstExtra;
     private final Set<String> seenIds = new HashSet<>();
     private final Map<String, Long> highlightStarts = new LinkedHashMap<>();
 
     public void reset() {
         context = null;
+        unfoldingCard = firstExtra = null;
+        impact.clear();
         timeline = null;
-        awaitingBatch.clear();
+        completedAt = Long.MAX_VALUE;
+        awaiting = null;
         seenIds.clear();
         highlightStarts.clear();
     }
@@ -96,7 +105,8 @@ public final class HandArrival {
             currentIds.add(card.id());
         }
 
-        boolean immediate = personal.decision().isPresent() || snapshot.table().orElseThrow().paused();
+        boolean paused = snapshot.table().orElseThrow().paused();
+        boolean immediate = personal.decision().isPresent() || paused;
         if (!next.equals(context)) {
             reset();
             context = next;
@@ -104,10 +114,12 @@ public final class HandArrival {
             timeline = landings;
             if (!immediate && landings != null) {
                 var hand = personal.hand();
-                var pending = landings.pending(personal.seat(), hand.size(), nowMillis);
-                for (int i = 0; i < pending.size(); i++) {
-                    var card = hand.get(hand.size() - pending.size() + i);
-                    highlightStarts.put(card.id(), pending.get(i));
+                var times = landings.forSeat(personal.seat(), hand.size());
+                // 先按完整抽取序号对齐，再跳过已到手的牌。跨洗牌后末张可能是立即入手的普通摸牌。
+                int first = hand.size() - times.size();
+                for (int i = 0; i < times.size(); i++) {
+                    long at = times.get(i);
+                    if (at > nowMillis) highlightStarts.put(hand.get(first + i).id(), at);
                 }
             }
             return;
@@ -118,33 +130,76 @@ public final class HandArrival {
                 !currentIds.contains(entry.getKey()) || isExpired(entry.getValue(), nowMillis));
 
         // 服务端按抽取顺序追加，先按实体 ID 配对落点，再交给布局按颜色排序。
-        var added = personal.hand().stream().map(Card::id)
-                .filter(id -> !seenIds.contains(id) || (awaitingBatch.contains(id)
-                        && highlightStarts.getOrDefault(id, 0L) > nowMillis))
-                .toList();
-        awaitingBatch.clear();
-        boolean waiting = !immediate && landings != null && earlyPenalty;
-        var times = immediate || landings == null || waiting || added.isEmpty()
-                ? List.<Long>of() : landings.forSeat(personal.seat(), personal.hand().size(), added.size());
-        for (int i = 0; i < added.size(); i++) {
-            long start = times.isEmpty() || times.get(i) == Long.MIN_VALUE ? nowMillis : times.get(i);
-            if (waiting) {
-                awaitingBatch.add(added.get(i));
-                start = nowMillis + REPLY_GRACE_MS;
+        var added = personal.hand().stream().map(Card::id).filter(id -> !seenIds.contains(id)).toList();
+        if (awaiting != null && !currentIds.equals(seenIds)) {
+            // 未匹配的回执已被新手牌取代，旧牌立即显示，不拿新一批的落点补旧牌。
+            for (String id : awaiting.ids()) highlightStarts.replace(id, nowMillis);
+            awaiting = null;
+        }
+        if (!added.isEmpty()) {
+            if (!immediate && landings != null && earlyPenalty) {
+                long deadline = nowMillis + REPLY_GRACE_MS;
+                awaiting = new Pending(added, deadline);
+                for (String id : added) highlightStarts.put(id, deadline);
+            } else {
+                var times = immediate || landings == null ? List.<Long>of()
+                        : landings.forSeat(personal.seat(), personal.hand().size(), added.size());
+                land(added, times, nowMillis);
             }
-            highlightStarts.put(added.get(i), start);
+        }
+        if (paused || currentIds.size() < seenIds.size()) {
+            impact.clear();
+            unfoldingCard = firstExtra = null;
+        } else if (seenIds.size() == 1 && currentIds.containsAll(seenIds) && !added.isEmpty()) {
+            // 按实体牌记住原来那一张。新牌按颜色插到它左侧时，折角不会跳到新牌上。
+            unfoldingCard = seenIds.iterator().next();
+            firstExtra = added.get(0);
         }
         seenIds.clear();
         seenIds.addAll(currentIds);
     }
 
+    public long unfoldAge(String id, long now) {
+        if (!id.equals(unfoldingCard)) return -1;
+        Long first = highlightStarts.get(firstExtra);
+        return first == null || now < first ? -1 : now - first;
+    }
+
+    private void land(List<String> ids, List<Long> times, long now) {
+        for (int i = 0; i < ids.size(); i++) {
+            long start = times.isEmpty() || times.get(i) == Long.MIN_VALUE ? now : times.get(i);
+            highlightStarts.put(ids.get(i), start);
+        }
+        impact.receive(ids.size(), times, now);
+    }
+
     private void align(@Nullable PenaltyLandings landings, boolean immediate, long now) {
         // 队列中断、换局或需要本人决策时，取消尚未落地的等待，已显示的牌不重播。
-        if (immediate || timeline != landings) {
+        // 只收束一次，防止上一批结束标记吞掉下一次先到的私人回执。
+        boolean finished = timeline != null && timeline.completedAt() <= now && timeline.completedAt() != completedAt;
+        if (finished) impact.complete(timeline.completedAt());
+        completedAt = landings == null ? Long.MAX_VALUE : landings.completedAt();
+        if (immediate || timeline != landings || finished) {
+            if (timeline != null && timeline.interrupted()) impact.clear();
+            else impact.interrupt(now);
             highlightStarts.replaceAll((id, start) -> Math.min(start, now));
-            awaitingBatch.clear();
+            awaiting = null;
+        } else if (awaiting != null && landings != null && context != null) {
+            // 可能先收到重复私包，也可能先绘制再收到刻末私包。两个入口共用同一批次和原截止时间。
+            var times = landings.forSeat(context.seat(), seenIds.size(), awaiting.ids().size());
+            if (!times.isEmpty() || now >= awaiting.deadline()) {
+                land(awaiting.ids(), times, times.isEmpty() ? awaiting.deadline() : now);
+                awaiting = null;
+            }
         }
         timeline = landings;
+    }
+
+    public boolean takeSettle(long now) {
+        // 收起界面时没有画面采样，仍须让已经中断的桌面队列撤销个人收束声。
+        if (timeline != null && timeline.interrupted()) align(null, false, now);
+        else if (awaiting != null) align(timeline, false, now);
+        return impact.takeSettle(now);
     }
 
     /** 布局、分页和命中共用同一份可见列表，未落地的牌不挤开旧牌。 */
@@ -172,17 +227,21 @@ public final class HandArrival {
         float[] alphas = dealAlphas.filter(arr -> arr.length == source.size()).orElse(null);
         List<Slot> adjustedSlots = new ArrayList<>(source.size());
         List<Visual> visuals = new ArrayList<>(source.size());
+        var pose = impact.sample(nowMillis);
 
         for (int i = 0; i < source.size(); i++) {
             Slot slot = source.get(i);
             float alpha = alphas == null ? 1.0f : clamp01(alphas[i]);
-            float highlight = highlightOf(slot.card().id(), nowMillis);
-            int liftY = slot.selected() ? 0 : (int) Math.round(NEW_CARD_LIFT * highlight);
-            Slot adjusted = liftY == 0 ? slot : new Slot(slot.index(), slot.card(),
-                    slot.x(), slot.y() - liftY, slot.width(), slot.height(),
+            String id = slot.card().id();
+            float highlight = highlightOf(id, nowMillis);
+            long elapsed = highlight > 0 ? nowMillis - highlightStarts.get(id) : 0;
+            int liftY = pose.liftY(slot, layout.baseY(), highlight, elapsed);
+            int x = pose.x(layout, adjustedSlots, highlightStarts, nowMillis);
+            Slot adjusted = liftY == 0 && x == slot.x() ? slot : new Slot(slot.index(), slot.card(),
+                    x, slot.y() - liftY, slot.width(), slot.height(),
                     slot.selected(), slot.orderNumber(), slot.interactive());
             adjustedSlots.add(adjusted);
-            float sweep = highlight > 0 ? clamp01((nowMillis - highlightStarts.get(slot.card().id())) / (float) HIGHLIGHT_MS) : 0;
+            float sweep = elapsed / (float) HIGHLIGHT_MS;
             visuals.add(new Visual(alpha, highlight, liftY, sweep));
         }
 

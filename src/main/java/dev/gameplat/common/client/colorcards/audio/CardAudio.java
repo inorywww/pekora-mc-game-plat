@@ -1,18 +1,27 @@
 package dev.gameplat.common.client.colorcards.audio;
 
+import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate.Key;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
-/** 客户端刻驱动。声音从不回传服务器，也不依赖玩家是否展开操作界面。 */
+import javax.annotation.Nullable;
+
+/** 操作声即时触发，提醒与公共桌面由客户端刻驱动。声音均不回传服务器。 */
 public final class CardAudio {
     private static final TableMix TABLES = new TableMix();
     private static final MatchSounds MATCH = new MatchSounds();
     private static MatchSounds.Frame last = MatchSounds.Frame.QUIET;
+    private static final GestureSounds GESTURES = new GestureSounds();
+    private static SoundInstance gesture;
+    private static long priorityUntil;
     private static SoundInstance personal;
     private static SoundInstance shared;
 
@@ -26,15 +35,47 @@ public final class CardAudio {
         }
         var dimension = mc.level.dimension().location();
         var position = mc.player.position();
-        var frameNow = MATCH.poll(dimension, mc.player.getUUID(), now);
-        local(mc, frameNow);
-        TABLES.tick(mc, dimension, position, now, frameNow);
+        // 下椅和服务端撤销私牌可能跨刻到达。先停本人提示，附近的桌面声仍按距离混音。
+        MatchSounds.Frame frameNow;
+        if (ClientColorCards.current().filter(view -> MatchDisplay.mountedHere(mc, view)).isPresent()) {
+            frameNow = MATCH.poll(dimension, mc.player.getUUID(), now);
+        } else {
+            MATCH.reset();
+            frameNow = MatchSounds.Frame.QUIET;
+        }
+        boolean settle = ClientColorCards.handArrival().takeSettle(now);
+        local(mc, frameNow, now);
+        if (settle && frameNow.key() != null && !frameNow.finished()) gesture(CardCue.SETTLE);
+        TABLES.tick(mc, dimension, position, now, frameNow, now < priorityUntil || frameNow.shared() != null);
     }
 
-    private static void local(Minecraft mc, MatchSounds.Frame next) {
+    /** 只由本机交互触发，不影响本席提醒与全桌通知的实例。 */
+    public static void gesture(CardCue cue) {
+        var mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null || mc.level == null || mc.isPaused()) return;
+        var view = ClientColorCards.current().orElse(null);
+        if (view == null || !view.dimension().equals(mc.level.dimension().location())
+                || view.personal().isEmpty() || !MatchDisplay.mountedHere(mc, view)
+                || view.table().filter(table -> !table.paused()).isEmpty()) return;
+        long now = Util.getMillis();
+        var sound = GESTURES.accept(cue, now);
+        if (sound == null || !enabled(mc, sound)) return;
+        var output = mc.getSoundManager();
+        if (gesture != null) output.stop(gesture);
+        gesture = relative(sound, now < priorityUntil ? .60f : 1, GESTURES.nextPitch(sound));
+        output.play(gesture);
+    }
+
+    private static void local(Minecraft mc, MatchSounds.Frame next, long now) {
         var output = mc.getSoundManager();
         boolean reset = next.key() == null || !next.key().equals(last.key()) || next.finished() != last.finished()
                 || !unmuted(mc, SoundSource.PLAYERS);
+        if (reset) {
+            if (gesture != null) output.stop(gesture);
+            gesture = null;
+            priorityUntil = 0;
+            GESTURES.reset();
+        }
         if (personal != null && (reset || next.decision() != last.decision() || next.prompt() != null)) {
             output.stop(personal);
             personal = null;
@@ -44,11 +85,12 @@ public final class CardAudio {
             shared = null;
         }
         if (next.prompt() != null && enabled(mc, next.prompt())) {
+            priorityUntil = now + 320;
             personal = relative(next.prompt(), 1);
             output.play(personal);
         }
         if (next.shared() != null && enabled(mc, next.shared())) {
-            shared = relative(next.shared(), next.prompt() == null ? 1 : .62f);
+            shared = relative(next.shared(), now < priorityUntil ? .62f : 1);
             output.play(shared);
         }
         last = next;
@@ -61,7 +103,10 @@ public final class CardAudio {
 
     static boolean enabled(Minecraft mc, CardCue cue) {
         if (!unmuted(mc, cue.source)) return false;
-        var sounds = mc.getSoundManager().getSoundEvent(cue.id);
+        return available(mc.getSoundManager().getSoundEvent(cue.id));
+    }
+
+    static boolean available(@Nullable WeighedSoundEvents sounds) {
         return sounds != null && sounds.getWeight() > 0;
     }
 
@@ -70,7 +115,11 @@ public final class CardAudio {
     }
 
     static SoundInstance relative(CardCue cue, float gain) {
-        return new SimpleSoundInstance(cue.id, cue.source, cue.volume * gain, 1, SoundInstance.createUnseededRandom(),
+        return relative(cue, gain, 1);
+    }
+
+    private static SoundInstance relative(CardCue cue, float gain, float pitch) {
+        return new SimpleSoundInstance(cue.id, cue.source, cue.volume * gain, pitch, SoundInstance.createUnseededRandom(),
                 false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true);
     }
 
@@ -85,7 +134,10 @@ public final class CardAudio {
     public static void clear(SoundManager output) {
         if (personal != null) output.stop(personal);
         if (shared != null) output.stop(shared);
-        personal = shared = null;
+        if (gesture != null) output.stop(gesture);
+        personal = shared = gesture = null;
+        priorityUntil = 0;
+        GESTURES.reset();
         last = MatchSounds.Frame.QUIET;
         MATCH.reset();
         TABLES.clear(output);

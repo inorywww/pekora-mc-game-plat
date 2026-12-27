@@ -28,7 +28,8 @@ public final class MatchPermissions {
         return seatedPlayer(session, actor);
     }
 
-    private static boolean seatedPlayer(ColorCardsSession session, @Nullable UUID actor) {
+    /** 对局侧的在座与控制权，网络入口仍须核对实际乘坐。 */
+    public static boolean seatedPlayer(ColorCardsSession session, @Nullable UUID actor) {
         if (actor == null || !session.isActive()) return false;
         var seat = session.seatOf(actor);
         return seat.isPresent() && session.controls().allowsPlayer(seat.getAsInt(), actor)

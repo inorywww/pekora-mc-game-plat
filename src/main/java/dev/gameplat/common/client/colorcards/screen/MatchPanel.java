@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.screen;
 
+import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.client.ui.UiFrame;
@@ -13,7 +14,7 @@ import net.minecraft.network.chat.Component;
 
 import static dev.gameplat.common.client.colorcards.screen.ScreenStyle.*;
 
-record MatchPanel(Font font, int width, boolean looking) {
+record MatchPanel(Font font, int width, boolean looking, ButtonMotion motion) {
     void renderActions(GuiGraphics g, ColorCardsSnapshot snapshot, Table table,
                        HandPanel.Sample sample, int mouseX, int mouseY) {
         var preview = sample.preview();
@@ -45,6 +46,9 @@ record MatchPanel(Font font, int width, boolean looking) {
                 UiFrame.COCOA.draw(g, (width - hw) / 2, statusY - 5, hw, font.lineHeight + 9);
                 g.drawCenteredString(font, hint.get(), width / 2, statusY, TEXT_MAIN);
             }
+            long left = ClientColorCards.progress(sample.now())
+                    .map(progress -> progress.forViewer(snapshot).remainingMillis()).orElse(0L);
+            boolean urgent = sample.choosing() && left > 0 && left <= 5000;
             for (Button button : buttons) {
                 var label = buttonLabel(button, snapshot);
                 UiIcon icon = null;
@@ -59,18 +63,13 @@ record MatchPanel(Font font, int width, boolean looking) {
                         icon = DecisionOverlay.counterIcon(defense.get().effect());
                     }
                 }
-                if (button.kind() == ButtonKind.CONFIRM_PLAY && button.enabled()) {
-                    if (preview.outcome().winning()) {
-                        for (int i = 3; i > 0; i--) {
-                            g.renderOutline(button.x() - i, button.y() - i, button.width() + i * 2,
-                                    button.height() + i * 2, ((4 - i) * 72 << 24) | 0xFFCE57);
-                        }
-                    } else if (preview.outcome().clearCount() > 0) {
-                        label = label.copy().append("  -" + preview.outcome().clearCount());
-                    }
+                boolean confirm = button.kind() == ButtonKind.CONFIRM_PLAY && button.enabled();
+                boolean winning = confirm && preview.outcome().winning();
+                if (confirm && !winning && preview.outcome().clearCount() > 0) {
+                    label = label.copy().append("  -" + preview.outcome().clearCount());
                 }
-                style(button.kind()).draw(g, font, label, button.x(), button.y(), button.width(), button.height(),
-                        button.enabled(), !looking && button.contains(mouseX, mouseY), icon);
+                motion.draw(g, font, button, label, icon, !looking && button.contains(mouseX, mouseY),
+                        winning, urgent, sample.now());
             }
         } else if (table.paused()) {
             var resumeBtnOpt = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);

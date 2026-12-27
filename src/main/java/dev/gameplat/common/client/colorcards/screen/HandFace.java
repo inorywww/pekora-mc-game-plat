@@ -11,9 +11,10 @@ import java.util.List;
 
 /** 放大只作用于绘制。命中、动画和跨页选择仍使用原始槽位。 */
 record HandFace(int x, int y, int width, int height, boolean bright, int badge) {
-    static HandFace of(Slot slot, boolean choosing, boolean multiple, boolean hover) {
-        int w = hover ? Math.round(slot.width() * 1.15f) : slot.width();
-        int h = hover ? Math.round(slot.height() * 1.15f) : slot.height();
+    static HandFace of(Slot slot, boolean choosing, boolean multiple, float emphasis) {
+        float scale = 1 + emphasis * .08f;
+        int w = Math.round(slot.width() * scale);
+        int h = Math.round(slot.height() * scale);
         return new HandFace(slot.x() - (w - slot.width()) / 2, slot.y() - (h - slot.height()),
                 w, h, !choosing || slot.interactive(), multiple ? slot.orderNumber() : 0);
     }
@@ -31,6 +32,10 @@ record HandFace(int x, int y, int width, int height, boolean bright, int badge) 
     void draw(GuiGraphics g, Font font, Slot slot, Visual visual, boolean hover, boolean compact,
               HandSelection.Preview preview) {
         boolean automatic = preview.outcome().automatic().contains(slot.card().id());
+        if (slot.selected()) {
+            g.fill(x + 2, y + 4, x + width + 3, y + height + 5, 0x9027130C);
+            g.fill(x + 4, y + height + 5, x + width + 2, y + height + 7, 0x4827130C);
+        }
         CardFaceRenderer.drawCard(g, font, slot.card(), x, y, width, height, bright || automatic,
                 slot.selected(), badge, hover, visual.alpha(), visual.highlight(), compact);
         if (visual.highlight() > 0 && !slot.selected()) {

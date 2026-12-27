@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** 共用半透明几何与原版白底材质。保持顶点在桌心方块 1.75 格上界内，不改变光照。 */
 final class EffectGeometry {
+    // 下方几何同时提交正反两面。立体特效使用 entityTranslucentCull，避免反向法线在同一深度交替显色。
     static final ResourceLocation WHITE = ResourceLocation.tryParse("minecraft:textures/block/white_concrete.png");
 
     private EffectGeometry() {}

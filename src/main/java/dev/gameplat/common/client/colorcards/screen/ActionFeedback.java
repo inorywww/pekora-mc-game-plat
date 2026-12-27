@@ -39,6 +39,12 @@ final class ActionFeedback {
         return token != null && id.equals(invalid) && now < flashUntil;
     }
 
+    float shake(String id, long now) {
+        if (!flashing(id, now)) return 0;
+        float t = 1 - (flashUntil - now) / 150f;
+        return (float) Math.sin(4 * Math.PI * t) * 3 * (1 - .5f * t);
+    }
+
     boolean timeout(boolean expired, long now) {
         if (!expired || token == null) {
             expiredAt = -1;

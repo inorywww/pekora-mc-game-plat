@@ -9,15 +9,19 @@ import zlib
 
 import soundfile as sf
 
+import crown
 import doudizhu
 import orchard
+import storm
 from orchard import RATE
 
 ROOT = Path(__file__).resolve().parents[3]
 MOD = next(s.split("=", 1)[1] for s in (ROOT / "gradle.properties").read_text().splitlines()
            if s.startswith("mod_id="))
 ASSETS = ROOT / "src/main/resources/assets" / MOD
-WORLD = {"place", "draw", "shield", "soda"}
+WORLD = {"place", "draw", "shield", "whip", "tap", "slam", "deal", "stack", "catch", "recycle",
+         "reverse", "stamp", "bloom", "swirl", "tension", "thud", "clasp", "compress", "rebound", "vault", "snap",
+         *storm.CUES}
 
 
 def stable_pages(data, name):
@@ -53,7 +57,8 @@ def verify(path, frames):
         if (f.format, f.subtype, f.samplerate, f.channels) != ("OGG", "VORBIS", RATE, 1):
             raise ValueError(f"错误格式 {path}")
         samples = array("f", bytes(f.buffer_read(-1, "float32")))
-    if not 0.1*RATE <= len(samples) == frames <= 1.2*RATE:
+    limit = 1.5 if path.stem in {"win", "finish"} else 1.2
+    if not 0.1*RATE <= len(samples) == frames <= limit*RATE:
         raise ValueError(f"音频长度异常 {path}")
     level = 20*log10(max(map(abs, samples)))
     if not -30 <= level <= -5 or max(abs(samples[0]), abs(samples[-1])) > .015:
@@ -62,7 +67,10 @@ def verify(path, frames):
 
 
 def export(check, game="color_cards"):
-    bank = doudizhu if game == "doudizhu" else orchard
+    banks = (doudizhu,) if game == "doudizhu" else (orchard, storm, crown)
+    catalog = {name: bank.render for bank in banks for name in bank.CUES}
+    if len(catalog) != sum(len(bank.CUES) for bank in banks):
+        raise ValueError("音源名称重复")
     dest = ASSETS / "sounds" / game
     manifest = ASSETS / "sounds.json"
     sounds = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
@@ -70,15 +78,18 @@ def export(check, game="color_cards"):
     expected = {k: v for k, v in sounds.items() if not k.startswith(game + ".")}
     if not check:
         dest.mkdir(parents=True, exist_ok=True)
-    for name in bank.CUES:
+    for name, render in catalog.items():
         entry = {"name": f"{MOD}:{game}/{name}"}
         if game == "doudizhu" or name in WORLD:
             entry["attenuation_distance"] = 8
+        # 开局连续发牌和起始牌重拍紧跟入座，首次异步解码可能导致集中起音或重拍错位。
+        if game == "color_cards" and name in {"deal", "slam"}:
+            entry["preload"] = True
         event = {"sounds": [entry]}
         if game == "doudizhu":
             event["subtitle"] = f"subtitles.{MOD}.{game}.{name}"
         expected[f"{game}.{name}"] = event
-        samples = bank.render(name)
+        samples = render(name)
         path = dest / (name + ".ogg")
         data = encode(name, samples)
         if check:
@@ -87,7 +98,7 @@ def export(check, game="color_cards"):
         else:
             path.write_bytes(data)
         verify(path, len(samples))
-    if set(p.stem for p in dest.glob("*.ogg")) != set(bank.CUES):
+    if set(p.stem for p in dest.glob("*.ogg")) != set(catalog):
         raise ValueError("音源目录含未登记条目")
     if not check:
         # 重做其中一款时，保留其他游戏在清单中的原来位置。

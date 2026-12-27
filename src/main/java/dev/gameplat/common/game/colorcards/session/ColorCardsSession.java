@@ -325,7 +325,7 @@ public final class ColorCardsSession implements SeatSession {
 
     public record DispatchFrame(List<PublicAction> actions, boolean opening) {}
 
-    /** 每刻由桌面分发统一取走动作和开局标志，旁观人数不影响消费次数。 */
+    /** 每刻由桌面分发统一取走动作和开局标志，附近人数不影响消费次数。 */
     public DispatchFrame drainFrame() {
         return new DispatchFrame(pending.drain(), consumeOpening());
     }

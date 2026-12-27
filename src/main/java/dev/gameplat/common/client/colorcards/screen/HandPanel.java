@@ -1,7 +1,10 @@
 package dev.gameplat.common.client.colorcards.screen;
 
+import com.mojang.math.Axis;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.colorcards.audio.CardAudio;
+import dev.gameplat.common.client.colorcards.audio.CardCue;
 import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.card.HandTray;
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
@@ -10,6 +13,7 @@ import dev.gameplat.common.client.colorcards.hand.HandDeparture;
 import dev.gameplat.common.client.colorcards.hand.HandReorder;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.hand.HandTransform;
+import dev.gameplat.common.client.colorcards.hand.LocalThrow;
 import dev.gameplat.common.client.colorcards.hand.DefensePreview;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Personal;
@@ -22,6 +26,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import java.util.Optional;
 
 final class HandPanel {
+    private final HandMotion motion = new HandMotion();
     private final HandReorder handReorder = new HandReorder();
     private final HandDeparture handDeparture = new HandDeparture();
     private final ActionFeedback feedback = new ActionFeedback();
@@ -56,6 +61,7 @@ final class HandPanel {
                 preview.orderMap(), preview.interactiveIds(), page, preview.outcome().automatic());
         if (page != handTarget.pages().page()) {
             inspection.reset();
+            motion.reset();
             hovered = null;
         }
         page = handTarget.pages().page();
@@ -69,7 +75,13 @@ final class HandPanel {
                 && (mc.player.getArmorValue() > 0 || mc.player.getMaxHealth() + mc.player.getAbsorptionAmount() > 20
                 || mc.player.getAirSupply() < mc.player.getMaxAirSupply());
         var transform = zoom.sample(width, height, compact, extraRow, now);
-        hovered = blocked ? null : handFrame.hoverTarget(transform.localX(mouseX), transform.localY(mouseY), hovered).orElse(null);
+        double pointer = transform.localX(mouseX);
+        var next = blocked ? null : handFrame.hoverTarget(pointer, transform.localY(mouseY), hovered).orElse(null);
+        if (next != null && !next.equals(hovered) && !ClientColorCards.alreadySubmitted(snapshot)) {
+            CardAudio.gesture(CardCue.HOVER);
+        }
+        hovered = next;
+        motion.update(handFrame.layout().slots(), hovered, pointer, now);
         feedback.sync(snapshot);
         return new Sample(snapshot, handFrame, handContext, hovered, now, transform,
                 personal.decision().filter(d -> !d.automatic()).isPresent(), preview, DefensePreview.from(snapshot, preview));
@@ -78,21 +90,26 @@ final class HandPanel {
     void draw(GuiGraphics g, Font font, Sample sample) {
         var transform = sample.transform();
         presented = new Presented(sample.frame(), transform);
+        var flight = LocalThrow.sample(sample.snapshot().center(), sample.now());
         g.pose().pushPose();
         try {
             g.pose().translate(transform.offsetX(), transform.offsetY(), 0);
             g.pose().scale(transform.scale(), transform.scale(), 1);
-            drawCards(g, font, sample);
+            drawCards(g, font, sample, flight);
         } finally {
             g.pose().popPose();
         }
+        ThrowOverlay.draw(g, font, flight);
     }
 
-    private void drawCards(GuiGraphics g, Font font, Sample sample) {
+    private void drawCards(GuiGraphics g, Font font, Sample sample, LocalThrow flight) {
         var handFrame = sample.frame();
         var handLayout = handFrame.layout();
         var hoveredCardId = sample.hoveredCardId();
-        var departingGhosts = handDeparture.sample(sample.context(), handFrame, sample.now());
+        // 回执先到时仍在近景持牌。只有等不到公共批次时才沿用短淡出。
+        var departingGhosts = flight == null
+                ? handDeparture.sample(sample.context(), handFrame, sample.now(), ClientColorCards.playLaunch())
+                : java.util.List.<HandDeparture.Ghost>of();
 
         // 放大牌最后绘制，不能由右侧邻牌或离手残影遮挡。
         HandTray.draw(g, handLayout);
@@ -107,9 +124,7 @@ final class HandPanel {
                 top = i;
                 continue;
             }
-            var face = HandFace.of(slot, sample.choosing(), sample.multiple(), false);
-            face.draw(g, font, slot, visual, false, HandFace.covered(slots, i), sample.preview());
-            flash(g, face, slot.card().id(), sample.now());
+            drawFace(g, font, sample, i, false);
         }
         for (var ghost : departingGhosts) {
             CardFaceRenderer.drawCard(g, font, ghost.card(), ghost.x(), ghost.y(),
@@ -118,15 +133,13 @@ final class HandPanel {
         HandPageControls.draw(g, handLayout);
         if (top >= 0) {
             var slot = slots.get(top);
-            var face = HandFace.of(slot, sample.choosing(), sample.multiple(), true);
             // 字体阴影也会写深度，单靠绘制顺序不能完全盖住邻牌文字。
             g.pose().pushPose();
             try {
                 g.pose().translate(0, 0, 10);
-                face.draw(g, font, slot, visuals.get(top), true, false, sample.preview());
+                var face = drawFace(g, font, sample, top, true);
                 boolean overLimit = sample.defense().filter(d -> d.before().active())
                         .filter(d -> d.exceedsLimit(slot.card().kind())).isPresent();
-                flash(g, face, slot.card().id(), sample.now());
                 String reason = null;
                 if (sample.choosing() && !slot.interactive() && !slot.selected()) {
                     reason = overLimit ? "over_limit" : ActionFeedback.reason(sample.snapshot(), slot.card().kind(),
@@ -141,6 +154,38 @@ final class HandPanel {
         }
     }
 
+    private HandFace drawFace(GuiGraphics g, Font font, Sample sample, int index, boolean over) {
+        var slots = sample.frame().layout().slots();
+        var slot = slots.get(index);
+        String id = slot.card().id();
+        var launch = ClientColorCards.playLaunch();
+        var pose = motion.pose(slots, index, launch.charging(id), sample.now());
+        var face = HandFace.of(slot, sample.choosing(), sample.multiple(), pose.emphasis());
+        float dx = pose.offsetX() + feedback.shake(id, sample.now());
+        var fold = HandCorner.sample(sample, id);
+        float dy = pose.offsetY() - 6 * fold.lift();
+        float cx = face.x() + face.width() / 2f, cy = face.y() + face.height() / 2f;
+        g.pose().pushPose();
+        try {
+            g.pose().translate(dx, dy, 0);
+            float tilt = pose.tilt() * (1 - fold.lift());
+            if (tilt != 0) {
+                g.pose().translate(cx, cy, 0);
+                g.pose().mulPose(Axis.ZP.rotationDegrees(tilt));
+                g.pose().translate(-cx, -cy, 0);
+            }
+            face.draw(g, font, slot, sample.frame().visuals().get(index), over,
+                    !over && HandFace.covered(slots, index), sample.preview());
+            HandCorner.draw(g, face, fold);
+            flash(g, face, id, sample.now());
+            launch.present(sample.context(), sample.transform(), id, face.x() + dx, face.y() + dy,
+                    face.width(), face.height());
+            return face;
+        } finally {
+            g.pose().popPose();
+        }
+    }
+
     private void flash(GuiGraphics g, HandFace face, String id, long now) {
         if (!feedback.flashing(id, now)) return;
         for (int i = 0; i < 2; i++) {
@@ -151,6 +196,7 @@ final class HandPanel {
     void invalid(String id) {
         inspection.reset();
         feedback.invalid(id, Util.getMillis());
+        CardAudio.gesture(CardCue.INVALID);
     }
 
     void drawNotice(GuiGraphics g, Font font, Sample sample) {
@@ -175,6 +221,7 @@ final class HandPanel {
         hovered = null;
         page = next;
         presented = null;
+        motion.reset();
         handReorder.reset();
         handDeparture.reset();
         inspection.reset();
@@ -188,6 +235,7 @@ final class HandPanel {
         pageContext = null;
         presented = null;
         zoom.reset();
+        motion.reset();
         handReorder.reset();
         handDeparture.reset();
     }

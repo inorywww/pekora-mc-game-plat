@@ -27,11 +27,11 @@ def images():
     yield from room()
     yield from decisions()
     yield "turn_track", track()
-    yield "soda", icon((
-        "..#####..", "..#rrr#..", "..#www#..",
-        "..#waw#..", "..#waa#..", ".#wyaaa#.",
-        ".#wrrrw#.", ".#aaaaa#.", "..#####..",
-    ), {"r": "e35039", "w": "fff2d3", "y": "ffd463", "a": "e88619", "#": "462414"})
+    yield "lightning", icon((
+        "....####.", "...#www#.", "..#wyy#..",
+        ".#wyya##.", "#wyyyyya#", ".###yy#..",
+        "...#ya#..", "..#ya#...", "..##.....",
+    ), {"w": "fff7c9", "y": "ffdd41", "a": "ee9523", "#": "392651"})
 
 
 def leaf(dx, dy, base, shadow):

@@ -1,6 +1,6 @@
 package dev.gameplat.common.client;
 
-/** 只有操作界面的手动环顾需要改变光标，等待和旁观交给原版。 */
+/** 只有操作界面的手动环顾需要改变光标，等待和路过交给原版。 */
 enum TableLook {
     OFF, RIGHT_BUTTON;
 

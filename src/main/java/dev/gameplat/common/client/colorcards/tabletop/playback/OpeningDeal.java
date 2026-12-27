@@ -34,10 +34,15 @@ final class OpeningDeal {
         revealAt = (total - 1) * INTERVAL_MS + FLIGHT_MS;
     }
 
+    OpeningBeat beat(long now) {
+        int elapsed = (int) Math.max(0, now - start);
+        return new OpeningBeat(elapsed, Math.min(total, elapsed / INTERVAL_MS + 1), total, revealAt);
+    }
+
     Optional<TabletopScene> sample(PublicPiles piles, long now) {
         long elapsed = Math.max(0, now - start);
         if (elapsed >= revealAt + REVEAL_MS) return Optional.empty();
-        int launched = Math.min(total, (int) elapsed / INTERVAL_MS + 1);
+        int launched = beat(now).launched();
         int landed = elapsed < FLIGHT_MS ? 0 : Math.min(total, (int) (elapsed - FLIGHT_MS) / INTERVAL_MS + 1);
         int initialStock = piles.stockSize() + total + 1;
         var hands = new ArrayList<Hand>(seats.size());

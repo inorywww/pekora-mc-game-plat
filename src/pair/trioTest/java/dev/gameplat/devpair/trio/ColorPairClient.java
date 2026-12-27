@@ -10,6 +10,7 @@ import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsActionRequest;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.forge.network.ColorCardsNetwork;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -30,6 +31,7 @@ final class ColorPairClient {
     private static boolean captured;
     private static long window = -1, actAt;
     private static boolean acted, settled;
+    private static long resultAt = -1;
 
     private ColorPairClient() {}
 
@@ -50,6 +52,12 @@ final class ColorPairClient {
             if (!has("verified")) return true;
             if (snapshot.settlement().get().entries().size() != 2 || snapshot.personal().isPresent()) {
                 throw new IllegalStateException("Bad settlement");
+            }
+            // 默认立即重开，另用 Listen 保留整段末手、落冠和成绩单供混音验证。
+            if (LISTEN) {
+                long now = Util.getMillis();
+                if (resultAt < 0) resultAt = now;
+                if (now - resultAt < TurnPacing.MAX) return true;
             }
             for (var id : read("verified").split(",")) {
                 long remaining = observed.getOrDefault(Long.parseLong(id), 0L);

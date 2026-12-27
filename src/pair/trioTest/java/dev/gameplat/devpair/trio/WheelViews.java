@@ -2,6 +2,7 @@ package dev.gameplat.devpair.trio;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.Util;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
@@ -29,16 +30,26 @@ final class WheelViews {
 
     private WheelViews() {}
 
+    static int profiles() {
+        // 保留原八组截图机位。GF6 额外和第二组同规格比较背后视角。
+        return PROFILES.size() + (TrioRun.STORM ? 1 : 0);
+    }
+
     static final class Capture {
         private final UUID round;
         private final Profile profile;
+        private final CameraType perspective;
         private final long start = Util.getMillis();
         private long stableSince;
         private boolean ready;
 
         Capture(Minecraft mc, UUID round) {
             this.round = round;
-            profile = PROFILES.get(Integer.parseInt(TrioRun.read("view-" + round)));
+            int index = Integer.parseInt(TrioRun.read("view-" + round));
+            boolean rear = index == PROFILES.size();
+            profile = PROFILES.get(rear ? 1 : index);
+            perspective = rear ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON;
+            mc.options.setCameraType(perspective);
             mc.options.fov().set(profile.fov());
             var window = mc.getWindow();
             // GLFW 按逻辑窗口大小工作。Retina 上截图的宽高则来自实际帧缓冲。
@@ -74,7 +85,8 @@ final class WheelViews {
             return window.getWidth() == profile.width() && window.getHeight() == profile.height()
                     && output.width == profile.width() && output.height == profile.height()
                     && mc.options.fov().get() == profile.fov() && Math.abs(camera.getXRot() - profile.pitch()) < .01f
-                    && Math.abs(camera.getYRot()) < .01f;
+                    && Math.abs(camera.getYRot()) < .01f && mc.options.getCameraType() == perspective
+                    && camera.isDetached() == (perspective == CameraType.THIRD_PERSON_BACK);
         }
 
         void verify(Minecraft mc) {
@@ -87,7 +99,7 @@ final class WheelViews {
             var output = mc.getMainRenderTarget();
             var camera = mc.gameRenderer.getMainCamera();
             return "frame=" + output.width + "x" + output.height + " fov=" + mc.options.fov().get()
-                    + " pitch=" + camera.getXRot() + " yaw=" + camera.getYRot() + " eye=" + camera.getPosition()
+                    + " camera=" + perspective + " pitch=" + camera.getXRot() + " yaw=" + camera.getYRot() + " eye=" + camera.getPosition()
                     + " window=" + window.getScreenWidth() + "x" + window.getScreenHeight() + " requested=" + profile;
         }
     }

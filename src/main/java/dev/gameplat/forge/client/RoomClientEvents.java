@@ -7,6 +7,7 @@ import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.audio.CardAudio;
 import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
+import dev.gameplat.common.client.colorcards.screen.OutsideManagementScreen;
 import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
@@ -66,17 +67,20 @@ public final class RoomClientEvents {
 
     @SubscribeEvent
     public static void onFurnitureUse(PlayerInteractEvent.RightClickBlock event) {
-        if (!event.getLevel().isClientSide || event.getEntity().isShiftKeyDown()) return;
+        if (!event.getLevel().isClientSide) return;
         // 入座会转向桌子。阻止原版长按连用把同一次点击重复发送到桌面。
         var block = event.getLevel().getBlockState(event.getPos()).getBlock();
-        if (block instanceof GameChairBlock || block instanceof TableBlock || block instanceof TableSpaceBlock) {
+        var player = event.getEntity();
+        boolean table = block instanceof TableBlock || block instanceof TableSpaceBlock;
+        if (player.isShiftKeyDown() && (!table || !player.getMainHandItem().isEmpty()
+                || !player.getOffhandItem().isEmpty())) return;
+        if (block instanceof GameChairBlock || table) {
             CardWorldInput.consumeFurnitureUse(Minecraft.getInstance());
         }
     }
 
     static void openCards(Minecraft mc, Integer inspectKey) {
-        mc.setScreen(new ColorCardsScreen(ColorCardsNetwork::sendAction, ColorCardsNetwork::sendManage,
-                RoomNetwork::sendStopWatching, inspectKey));
+        mc.setScreen(new ColorCardsScreen(ColorCardsNetwork::sendAction, ColorCardsNetwork::sendManage, inspectKey));
     }
 
     static Surface cardSurface(Minecraft mc) {
@@ -95,9 +99,7 @@ public final class RoomClientEvents {
         if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
         CardAudio.tick(mc, Util.getMillis());
-        ClientColorCards.notice(Util.getMillis()).ifPresent(notice -> {
-            if (ClientRoom.expanded() || !notice.valid(mc)) ClientColorCards.clearNotice();
-        });
+        OutsideManagementScreen.sync(mc, ColorCardsNetwork::sendManage);
         // 背包和聊天只接管输入，不中断已有请求的状态核对。
         if (mc.level != null && mc.player != null && mc.getConnection() != null) {
             ClientColorCards.pollRefresh(Util.getMillis()).ifPresent(ColorCardsNetwork::refresh);
@@ -144,9 +146,6 @@ public final class RoomClientEvents {
             return;
         }
         if (ClientRoom.expanded()) return;
-        long now = Util.getMillis();
-        ClientColorCards.notice(now).filter(notice -> notice.valid(mc))
-                .ifPresent(notice -> notice.draw(event.getGuiGraphics(), mc, now));
         // Esc 立即释放鼠标。收起动效只借用当前房间快照，不在其他界面上方继续绘制。
         float opacity = ClientRoom.closingOpacity(Util.getMillis());
         if (opacity > 0 && ClientColorCards.current().isEmpty()) {

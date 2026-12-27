@@ -120,13 +120,13 @@ public final class CardFaceRenderer {
         }
 
         Component corner = cornerLabel(card);
-        boolean soda = card.kind() == CardKind.LIGHTNING;
-        int textColor = soda ? 0xFFFFCC72 : TEXT_LIGHT;
+        boolean lightning = card.kind() == CardKind.LIGHTNING;
+        int textColor = lightning ? 0xFFFFCC72 : TEXT_LIGHT;
         g.drawString(font, corner, x + 3, y + 3, textColor, true);
         if (!compact) {
             int labelY = y + (height - font.lineHeight) / 2 + 1;
-            if (soda && height >= 44 && width >= 24) {
-                EffectIcons.drawSoda(g, x + width / 2 - 3, y + height / 2 - 10);
+            if (lightning && height >= 44 && width >= 24) {
+                EffectIcons.drawLightning(g, x + width / 2 - 3, y + height / 2 - 10);
                 labelY += 7;
             }
             g.drawCenteredString(font, centerLabel(card), x + width / 2, labelY, textColor);

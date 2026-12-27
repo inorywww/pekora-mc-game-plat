@@ -102,11 +102,15 @@ public class ReverseSkipAnimationTest {
         assertTrue(playback.scene(150).indicators().clockwise());
         assertTrue(playback.scene(150).bonusNotice().isEmpty());
 
-        // 300..800ms（精确 500ms）：方向箭头翻转并沿新方向指向对席。
+        // 桌面与头像在翻转中点换向，追加出牌时箭头收回原席。
+        assertTrue(playback.scene(549).visualClockwise());
+        assertFalse(playback.scene(550).visualClockwise());
         assertEquals(500, playback.sample(300).orElseThrow().durationMillis());
         var midRev = playback.scene(550).reverseEffect().orElseThrow();
         assertFalse(midRev.clockwise());
         assertFalse(midRev.defense());
+        assertTrue(midRev.returning());
+        assertEquals(0, midRev.arrivalChair());
         assertEquals(0, midRev.sourceChair());
         assertEquals(2, midRev.targetChair());
         assertEquals(0.5f, midRev.progress(), 1e-4f);
@@ -145,13 +149,18 @@ public class ReverseSkipAnimationTest {
                 new Played(20, BLUE, SKIP, -1), new Skipped(20, 10)))), 0);
         assertTrue(p1.scene(200).skipEffect().isEmpty());
         assertEquals(600, p1.sample(300).orElseThrow().durationMillis());
+        assertEquals(-1, p1.scene(539).stampedSeat());
+        assertEquals(10, p1.scene(540).stampedSeat());
         var midSkip = p1.scene(600).skipEffect().orElseThrow();
         assertEquals(0, midSkip.sourceChair());
         assertEquals(2, midSkip.targetChair());
         assertFalse(midSkip.bypass());
+        assertEquals(0, midSkip.nextChair());
+        assertTrue(midSkip.clockwise());
         assertEquals(0, midSkip.amount());
         assertEquals(0.5f, midSkip.progress(), 1e-4f);
         assertTrue(p1.scene(900).skipEffect().isEmpty());
+        assertEquals(-1, p1.scene(900).stampedSeat());
 
         // 情况 B：目标席持有闪电时，出跳过牌先不触发禁止符号；等闪电防御完成后才播放 600ms 延后跳过。
         var p2 = new TabletopPlayback();
@@ -175,6 +184,35 @@ public class ReverseSkipAnimationTest {
         assertFalse(deferred.bypass());
         assertEquals(0.5f, deferred.progress(), 1e-4f);
         assertTrue(p2.scene(2_000).skipEffect().isEmpty());
+    }
+
+    @Test
+    public void reverseAndSkipUseTheCurrentEventEvenWithAnEmptyChairAndALaterTurnInTheBatch() {
+        var before = threePlayer(true, 1, RED, NUMBER, 9);
+        var after = threePlayer(false, 3, RED, SKIP, -1);
+        var playback = new TabletopPlayback();
+        playback.receive(before, List.of(), 0);
+        playback.receive(after, List.of(
+                new PublicAction(List.of(new Played(20, RED, REVERSE, -1), new Reversed(20, 50, false, false))),
+                new PublicAction(List.of(new Played(50, RED, SKIP, -1), new Skipped(50, 40)))), 0);
+        var reverse = playback.scene(520).reverseEffect().orElseThrow();
+        assertFalse(reverse.returning());
+        assertEquals(3, reverse.arrivalChair());
+        var scene = playback.scene(1450);
+        var skip = scene.skipEffect().orElseThrow();
+        assertFalse(skip.clockwise());
+        assertEquals(40, scene.stampedSeat());
+        assertEquals(0, skip.nextChair());
+        assertEquals(2, skip.targetChair());
+    }
+
+    private static ColorCardsTabletop threePlayer(boolean clockwise, int discard, CardColor color, CardKind kind, int number) {
+        int count = discard == 1 ? 6 : 5;
+        return new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PLAYING,
+                new PublicPiles(90, discard, kind, number, color, false),
+                List.of(new Hand(20, 0, Optional.empty(), count), new Hand(40, 2, Optional.empty(), 6),
+                        new Hand(50, 3, Optional.empty(), count)),
+                Optional.of(new PublicTurn(20, false, clockwise, 0, Optional.empty())));
     }
 
     @Test
@@ -212,6 +250,7 @@ public class ReverseSkipAnimationTest {
         assertEquals(600, playback.sample(2_300).orElseThrow().durationMillis());
         var bypass = playback.scene(2_600).skipEffect().orElseThrow();
         assertTrue(bypass.bypass());
+        assertEquals(-1, playback.scene(2_600).stampedSeat());
         assertEquals(6, bypass.amount());
         assertEquals(0, bypass.sourceChair());
         assertEquals(3, bypass.targetChair());

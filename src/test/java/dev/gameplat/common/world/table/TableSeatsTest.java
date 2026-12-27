@@ -14,6 +14,18 @@ import static net.minecraft.core.Direction.*;
 import static org.junit.Assert.*;
 
 public class TableSeatsTest {
+    @Test
+    public void renderingCoversCloudsOverAllFourSeatsWithoutExpandingFurniture() {
+        var pos = new BlockPos(-53, 72, 321);
+        var cloud = TableBlockEntity.stormBounds(pos);
+        var base = TableBlockEntity.tabletopBounds(pos);
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var high = net.minecraft.world.phys.Vec3.atCenterOf(pos).relative(side, 4.3).add(0, 5.8, 0);
+            assertTrue(cloud.contains(high));
+            assertFalse(base.contains(high));
+        }
+    }
+
     private static final BlockPos CENTER = new BlockPos(11, 64, -7);
     private static final List<Direction> CLOCKWISE = List.of(NORTH, EAST, SOUTH, WEST);
 

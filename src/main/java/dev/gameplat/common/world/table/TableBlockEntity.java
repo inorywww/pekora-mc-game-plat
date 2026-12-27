@@ -60,10 +60,14 @@ public final class TableBlockEntity extends BlockEntity {
 
     @Override
     public AABB getRenderBoundingBox() {
+        // 雷云可移动到任意席位，席心离桌心 2 格，满威力云宽约 4 格。只扩展渲染范围。
+        if (ColorCards.GAME.equals(game)) return stormBounds(worldPosition);
         var bounds = tabletopBounds(worldPosition);
-        if (!computerChairs().isEmpty()) bounds = bounds.inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0);
-        // 仅四色牌有高于飞牌的转盘。给宽视野下的指针留出空间，不改变碰撞和交互范围。
-        return ColorCards.GAME.equals(game) ? bounds.expandTowards(0, 2, 0) : bounds;
+        return computerChairs().isEmpty() ? bounds : bounds.inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0);
+    }
+
+    static AABB stormBounds(BlockPos center) {
+        return new AABB(center).inflate(4.5, 0, 4.5).expandTowards(0, 5.5, 0);
     }
 
     public static AABB tabletopBounds(BlockPos center) {

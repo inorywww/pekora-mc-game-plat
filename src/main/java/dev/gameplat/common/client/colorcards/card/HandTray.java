@@ -30,6 +30,10 @@ public final class HandTray {
                 Math.min(area.width(), right + 7), area.progressY() - 2);
     }
 
+    public static int top(CardHandLayout layout) {
+        return bounds(layout).top();
+    }
+
     public static void draw(GuiGraphics g, CardHandLayout layout) {
         if (layout.slots().isEmpty()) return;
         var box = bounds(layout);

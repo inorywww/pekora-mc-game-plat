@@ -31,7 +31,8 @@ public class TurnProgressTest {
                 80, 8, true, 0, 0, false, remaining, paused, timer);
         var view = new ColorCardsSnapshot(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
                 new UUID(544, 2), new UUID(544, 3), List.of(new ColorCardsSnapshot.SeatEntry(8, PLAYER, "A", 5)),
-                Optional.of(table), Optional.empty(), Optional.empty(), 0, Optional.empty());
+                Optional.of(table), Optional.of(new Personal(8, List.of(), Optional.empty())),
+                Optional.empty(), 0, Optional.empty());
         ClientColorCards.replace(Optional.of(view), panel, now);
     }
 
@@ -64,11 +65,12 @@ public class TurnProgressTest {
         for (var action : List.of(Action.DRAW, Action.PASS_EMPTY, Action.PASS_BONUS,
                 Action.ACCEPT_PENALTY, Action.ACCEPT_LIGHTNING)) {
             var me = DecisionSamples.view(action, 0, 0, true, 1, hand, List.of());
-            var spectator = new ColorCardsSnapshot(me.dimension(), me.center(), me.tableId(), me.roundId(),
-                    me.seats(), me.table(), Optional.empty(), Optional.empty(), 0, Optional.empty());
+            var otherSeat = new ColorCardsSnapshot(me.dimension(), me.center(), me.tableId(), me.roundId(),
+                    me.seats(), me.table(), Optional.of(new Personal(8, hand, Optional.empty())),
+                    Optional.empty(), 0, Optional.empty());
             var table = me.table().orElseThrow();
             var publicProgress = TurnProgress.sample(table, 700, 2200).orElseThrow();
-            assertSame(publicProgress, publicProgress.forViewer(spectator));
+            assertSame(publicProgress, publicProgress.forViewer(otherSeat));
             assertEquals(table.timer().durationMillis() - 1500, publicProgress.remainingMillis());
             assertEquals(1500, publicProgress.forViewer(me).remainingMillis());
             assertEquals(.5f, publicProgress.forViewer(me).fraction(), .0001f);
@@ -105,7 +107,7 @@ public class TurnProgressTest {
     }
 
     @Test
-    public void interpolateEveryDurationWithoutPersonalData() {
+    public void interpolateEveryDurationWithoutActiveDecision() {
         for (long duration : List.of(30000L, 15000L, 10000L)) {
             receive(new PublicTimer(1, duration), duration, false, Panel.OPEN, 100);
             check(90, duration, 1f);
@@ -122,7 +124,7 @@ public class TurnProgressTest {
         receive(timer, 10000, false, Panel.CLOSE, 0);
         check(500, 9500, .95f);
         receive(timer, 8800, false, Panel.KEEP, 1000);
-        assertFalse(ClientColorCards.expanded());
+        assertTrue(ClientColorCards.expanded());
         check(1100, 8700, .87f);
         receive(timer, 8000, false, Panel.OPEN, 2000);
         assertTrue(ClientColorCards.expanded());

@@ -21,7 +21,7 @@ public enum CardInputMode {
      */
     public static CardInputMode resolve(@Nullable ColorCardsSnapshot snapshot, UUID viewer,
                                         boolean foreground, boolean managementOpen, boolean inspectHeld) {
-        if (!foreground || snapshot == null) return VANILLA;
+        if (!foreground || snapshot == null || !participating(snapshot, viewer)) return VANILLA;
         if (snapshot.settlement().isPresent()) return POINTER;
         if (snapshot.table().isEmpty()) return VANILLA;
         if (managementOpen || needsPlayerInput(snapshot, viewer)) return POINTER;
@@ -49,11 +49,18 @@ public enum CardInputMode {
         fold.clear();
     }
 
-    /** 订阅只表示可以展示。本人离座或席位被替换时，连上一帧手牌也不能展示。 */
+    /** 结算没有私牌，按终局名单核实身份。局外管理不属于任何一个对局视图。 */
+    public static boolean participating(ColorCardsSnapshot snapshot, UUID viewer) {
+        if (snapshot.settlement().isPresent()) {
+            return snapshot.settlement().get().entries().stream().anyMatch(entry -> viewer.equals(entry.player()));
+        }
+        return snapshot.personal().filter(p -> isSeated(snapshot, viewer, p.seat())).isPresent();
+    }
+
+    /** 本人离座或席位被替换时，连上一帧手牌也不能展示。 */
     public static Surface surface(@Nullable ColorCardsSnapshot snapshot, UUID viewer, boolean mounted,
                                   boolean foreground, boolean managementOpen, boolean inspectHeld) {
-        if (snapshot != null && snapshot.personal().isPresent()
-                && (!mounted || !isSeated(snapshot, viewer, snapshot.personal().get().seat()))) return Surface.NONE;
+        if (!mounted) return Surface.NONE;
         return switch (resolve(snapshot, viewer, foreground, managementOpen, inspectHeld)) {
             case VANILLA -> Surface.NONE;
             case FREE_LOOK -> Surface.HUD;

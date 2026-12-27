@@ -42,51 +42,63 @@ public final class RoomViews {
         CHAIRS.sit(player, chair);
     }
 
+    enum Click { RETURN, RESTORE, REQUEST_ACCESS, IGNORE }
+
+    static Click click(boolean bound, boolean mounted, boolean sneaking, boolean mainEmpty, boolean offEmpty) {
+        if (bound) return mounted ? Click.RESTORE : Click.RETURN;
+        // 在模组物品允许潜行交互时也必须双手空着，避免普通路人失去世界输入。
+        return !mounted && sneaking && mainEmpty && offEmpty ? Click.REQUEST_ACCESS : Click.IGNORE;
+    }
+
     public static void inspect(ServerPlayer player, TableBlockEntity table) {
-        if (table.hasBlockedCorruptSnapshot()) return;
-        // 对局进行中，若是本局已绑定的离座参与者右键桌面，按本人绑定自动归位而非进入旁观。
+        if (player.isSpectator() || !player.isAlive() || player.isSleeping() || table.hasBlockedCorruptSnapshot()) return;
+        MatchPanels.leaveOtherTables(player, table);
         var session = table.activeSeats();
-        if (Doudizhu.GAME.equals(table.game()) && session.isPresent()) {
+        if (session.isPresent()) {
             boolean bound = session.get().seatOf(player.getUUID()).isPresent();
-            switch (PokerPanels.click(bound, player.isPassenger(), player.isShiftKeyDown())) {
+            var action = click(bound, player.isPassenger(), player.isShiftKeyDown(),
+                    player.getMainHandItem().isEmpty(), player.getOffhandItem().isEmpty());
+            switch (action) {
                 case RETURN -> CHAIRS.tryReturnToMatchSeat(player, table);
-                case RESTORE, REQUEST_ACCESS -> PokerPanels.inspect(player, table);
+                case RESTORE -> {
+                    if (ColorCards.GAME.equals(table.game())) {
+                        // 从独立椅或准备房间返回原局时，仍由椅子逻辑检查缺椅和跨局换座。
+                        if (subscribedTable(player).orElse(null) == table) MatchPanels.inspect(player, table);
+                        else CHAIRS.tryReturnToMatchSeat(player, table);
+                    } else if (Doudizhu.GAME.equals(table.game())) {
+                        PokerPanels.inspect(player, table);
+                    }
+                }
+                case REQUEST_ACCESS -> {
+                    stopWatching(player);
+                    if (ColorCards.GAME.equals(table.game())) {
+                        PokerPanels.forget(player);
+                        MatchPanels.requestOutside(player, table);
+                    } else if (Doudizhu.GAME.equals(table.game())) {
+                        PokerPanels.inspect(player, table);
+                    }
+                }
                 case IGNORE -> { }
             }
             return;
         }
-        var target = new WatchTarget(table.tableId(), session.map(s -> s.roundId()));
-        var prior = WATCHING.get(player);
-        var action = target.click(prior != null && prior.table().get() == table ? prior.target() : null,
-                session.filter(s -> s.seatOf(player.getUUID()).isPresent()).isPresent());
-        if (action == WatchTarget.Action.RETURN) {
-            if (player.isPassenger() && player.getVehicle() instanceof SeatEntity seat
-                    && seat.belongsTo(table) && seat.getFirstPassenger() == player) {
-                MatchPanels.inspect(player, table);
-            } else {
-                CHAIRS.tryReturnToMatchSeat(player, table);
-            }
-            return;
-        }
         if (player.isPassenger()) {
-            if (!(player.getVehicle() instanceof SeatEntity seat) || !seat.belongsTo(table)
-                    || seat.getFirstPassenger() != player) return;
+            if (subscribedTable(player).orElse(null) != table) return;
         } else {
+            var target = new WatchTarget(table.tableId());
             if (!target.canWatch(table.game())) return;
             stopWatching(player);
-            if (action == WatchTarget.Action.STOP) return;
+            MatchPanels.forgetOutside(player);
+            PokerPanels.forget(player);
             WATCHING.put(player, new Watch(new WeakReference<>(table), target));
         }
-        // 对局进行中通知对局同步展开，准备阶段则打开准备面板。
-        if (table.hasActiveMatch()) {
-            MatchPanels.inspect(player, table);
-        } else {
-            PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
-        }
+        PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
     }
 
     public static void returnedToMatch(ServerPlayer player, TableBlockEntity table) {
         WATCHING.remove(player);
+        MatchPanels.forgetOutside(player);
+        PokerPanels.forget(player);
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
         if (ColorCards.GAME.equals(table.game())) MatchPanels.inspect(player, table);
         // 同一刻内起身再归位可能没有中间的退订包，也要显式恢复收起的操作。
@@ -99,10 +111,12 @@ public final class RoomViews {
 
     private static void seated(ServerPlayer player, TableBlockEntity table) {
         WATCHING.remove(player);
+        MatchPanels.forgetOutside(player);
+        PokerPanels.forget(player);
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
     }
 
-    /** 未入座玩家主动退出旁观时清除服务端订阅；在座玩家不受影响。 */
+    /** 只关闭准备房间的查房订阅，不影响在座玩家或局外管理。 */
     public static void stopWatching(ServerPlayer player) {
         WATCHING.remove(player);
         if (!player.isPassenger()) {
@@ -167,26 +181,16 @@ public final class RoomViews {
             var reference = WATCHING.get(player);
             if (reference == null) return Optional.empty();
             table = reference.table().get();
-            if (table == null || !reference.target().matches(table.tableId(),
-                    table.latestSession().map(s -> s.roundId()), table.hasActiveMatch())) {
+            if (table == null || !reference.target().matches(table.tableId(), table.hasActiveMatch())) {
                 stopWatching(player);
                 return Optional.empty();
             }
         }
-        if (table == null || !player.isAlive()
-                || !WatchTarget.inRange(table.getLevel() == player.level(), !table.isRemoved(),
-                        table.getBlockPos(), player.position())
-                || !player.level().hasChunkAt(table.getBlockPos())
-                || player.level().getBlockEntity(table.getBlockPos()) != table) {
+        if (!WatchTarget.reachable(player, table)) {
             stopWatching(player);
             return Optional.empty();
         }
         return Optional.of(table);
-    }
-
-    public static boolean watchingMatch(ServerPlayer player) {
-        var watch = WATCHING.get(player);
-        return watch != null && watch.target().round().isPresent();
     }
 
     private static boolean canStart(GameDefinition game) {
@@ -236,7 +240,7 @@ public final class RoomViews {
         var resolved = subscribedTable(player);
         if (resolved.isEmpty()) return Optional.empty();
         var table = resolved.get();
-        if (watchingMatch(player) || table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()) return Optional.empty();
+        if (table.hasActiveMatch() || table.hasBlockedCorruptSnapshot()) return Optional.empty();
 
         int mask = 0;
         var occupants = new HashMap<Integer, Occupant>();

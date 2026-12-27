@@ -18,14 +18,6 @@ public final class PokerPanels {
 
     private PokerPanels() {}
 
-    enum Click { RETURN, RESTORE, REQUEST_ACCESS, IGNORE }
-
-    static Click click(boolean bound, boolean mounted, boolean sneaking) {
-        if (bound) return mounted ? Click.RESTORE : Click.RETURN;
-        // 普通右键不应让路过的队友、管理员或有资格接替空席的人突然失去世界输入。
-        return !mounted && sneaking ? Click.REQUEST_ACCESS : Click.IGNORE;
-    }
-
     static void inspect(ServerPlayer player, TableBlockEntity table) {
         if (player.isSpectator() || !player.isAlive()) return;
         var session = table.latestDoudizhu().orElseThrow();
@@ -45,11 +37,7 @@ public final class PokerPanels {
         var target = REQUESTED.get(player);
         if (target == null) return Optional.empty();
         var table = target.table().get();
-        if (table == null || !player.isAlive() || player.isSpectator()
-                || !WatchTarget.inRange(table.getLevel() == player.level(), !table.isRemoved(),
-                        table.getBlockPos(), player.position())
-                || !player.level().hasChunkAt(table.getBlockPos())
-                || player.level().getBlockEntity(table.getBlockPos()) != table
+        if (player.isSpectator() || !WatchTarget.reachable(player, table)
                 || table.latestDoudizhu().filter(s -> s.isActive() && s.roundId().equals(target.round())).isEmpty()) {
             forget(player);
             return Optional.empty();

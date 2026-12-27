@@ -146,7 +146,7 @@ public final class RoomPanel {
             case NEED_CHAIRS -> "need_chairs";
             case START_ACCEPTED -> "start_accepted";
             case NONE -> {
-                if (!host) yield "watching";
+                if (!host) yield "viewing";
                 // 满员且准备齐全，服务端仍未开放开局时，不再提示房主等待其他人。
                 boolean ready = room.members().size() == room.capacity()
                         && room.members().stream().allMatch(m -> m.host() || m.ready());

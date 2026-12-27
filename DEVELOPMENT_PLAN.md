@@ -25,12 +25,38 @@
 | 范围 | 计划和验收 |
 | --- | --- |
 | 1～3 公共平台 | [开发任务](docs/common/plan.md) · [验收](docs/common/verification.md) |
-| 4～6 四色牌 | [按阶段查开发与验收](docs/games/color_cards/README.md#计划与验收)，包含专项重构 R、实服反馈 F 和[转盘专项 W](#四色牌转盘专项) |
+| 4～6 四色牌 | [按阶段查开发与验收](docs/games/color_cards/README.md#计划与验收)，包含专项重构 R、实服反馈 F、[转盘专项 W](#四色牌转盘专项)与[游玩反馈优化 GF](#四色牌游玩反馈优化) |
 | 7 整合包 | [朋友自用范围与原任务](docs/compatibility/plan.md) · [验收通过及未测范围](docs/compatibility/stage7.md#朋友自用验收结论) |
 | 8 斗地主 | [规则与讨论](docs/games/doudizhu/README.md) · [六组任务与验收](docs/games/doudizhu/plan.md#开发与验收) |
 | 四色牌与斗地主维护 | [两款游戏计时专项](#两款游戏计时专项)，自动操作可点击，未点击等 3 秒，公开展示统一为 1、2、3 秒 |
 | 9 内置 AI 与车万女仆 | [9.1～9.4 父项](docs/games/roadmap.md#阶段-9--内置-ai-与车万女仆) · [六组 26 项](docs/common/ai_plan.md) · [最新验收记录](docs/common/verification.md#阶段-9-第六组) |
 | 10～14 后续玩法 | [德州扑克讨论](docs/games/texas_holdem/README.md) · [后续游戏路线](docs/games/roadmap.md#第四部分--扩展游戏类型) |
+
+## 四色牌游玩反馈优化
+
+[设计 39/39 已确认](docs/games/color_cards/decisions.md#游玩反馈优化) · [八阶段详细任务](docs/games/color_cards/plans/game-feel.md) · [当前交接](TASKS.md#当前计划--四色牌游玩反馈)。本专项每阶段一个开发组，验收 47/48 项。F-G 音效随对应动作开发，保留原路线图阶段号。
+
+- [x] GF1 移除主动旁观（7 项）。[自动验证与三端联调](docs/games/color_cards/history/game-feel.md#gf1-移除主动旁观)通过。保留查房、归位、局外管理和附近公开桌面。
+- [x] GF2 手牌操作与声音基础（6 项）。[三段样音已确认，手牌、出牌回执与分端混音自动验证通过](docs/games/color_cards/history/game-feel.md#gf2-手牌操作与声音基础)。
+- [x] GF3 卡牌运动与发牌（6 项）。[本人离手、组合落点、分档收牌、开局与回收通过自动验证和三端联调](docs/games/color_cards/history/game-feel.md#gf3-卡牌运动与发牌)。
+- [x] GF4 普通功能牌（4 项）。[主动反转、跳过、变色与清空通过自动验证和三端联调](docs/games/color_cards/history/game-feel.md#gf4-普通功能牌)。
+- [x] GF5 惩罚与反制（6 项）。[叠加、反弹、转移、接受及汽水优先结算通过自动验证和三端联调](docs/games/color_cards/history/game-feel.md#gf5-惩罚与反制)。
+- [x] GF6 转盘与闪电（8 项）。[转盘停针、露天雷云、两批发牌与中断恢复通过自动验证和三端联调](docs/games/color_cards/history/game-feel.md#gf6-转盘与闪电)。
+- [x] GF7 报单与胜利（5 项）。[金色折角、末手重拍、四色折纸皇冠、烟花和成绩单通过自动验证和三端联调](docs/games/color_cards/history/game-feel.md#gf7-报单与胜利)。
+- [ ] GF8 综合回归与验收（6 项）。[GF8.1～5 独立服、兼容、画面、声音与审查](docs/games/color_cards/history/game-feel.md#gf8-综合回归与验收)完成。GF8.6 已完成首轮试玩，[调整设计](docs/games/color_cards/decisions.md#gf8-试玩调整)已确认。按下方六组计划实施，最终人工验收仍计入 GF8.6。
+
+### GF8 试玩调整
+
+[六组详细任务与验收](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划) · 当前尚未开工。前五组共 24 个开发与自验子项，独立跟踪。第六组沿用 GF8.6，原验收总数仍为 48 项。
+
+| 顺序 | 交付范围 | 完成条件 |
+| --- | --- | --- |
+| [GF8-R1](docs/games/color_cards/plans/game-feel.md#gf8-r1-界面与女仆头像) | 界面与女仆头像 | 按钮去投影、头像一致、自动操作灰化和牌距通过验证 |
+| [GF8-R2](docs/games/color_cards/plans/game-feel.md#gf8-r2-动画节奏与普通功能牌) | 动画节奏与普通功能牌 | 反转、跳过、变色、清空看得清，操作时限不变 |
+| [GF8-R3](docs/games/color_cards/plans/game-feel.md#gf8-r3-惩罚与反制) | 叠加、反弹、转移和接受 | 张数、方向、目标和实际发牌一致 |
+| [GF8-R4](docs/games/color_cards/plans/game-feel.md#gf8-r4-转盘与闪电) | 转盘精修、B+C 闪电 | 两批发牌正确，连续演出至多一次 C 档 |
+| [GF8-R5](docs/games/color_cards/plans/game-feel.md#gf8-r5-综合自验与审查) | 干净构建、独立服联调、画面和音效回归 | 自验通过后审查，修复、复测、复查并留存证据 |
+| [GF8-R6](docs/games/color_cards/plans/game-feel.md#gf8-r6-最终人工验收) | 唯一人工验收 | 玩家体验最终版本后明确确认通过 |
 
 ## 四色牌转盘专项
 

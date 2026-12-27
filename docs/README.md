@@ -10,7 +10,7 @@
 | 哪些决定已经确定 | [设计决定](games/color_cards/decisions.md) | [8-A～8-F 清单](games/doudizhu/README.md) · [麦田丰收方案](games/doudizhu/assets.md) |
 | 开发到哪里 | [按阶段查计划和验收](games/color_cards/README.md#计划与验收) | [六组计划与试玩](games/doudizhu/plan.md#开发与验收) |
 
-[游戏目录](games/README.md) · [两款游戏计时专项](common/verification.md#两款游戏计时专项) · [四色牌转盘计划](games/color_cards/plans/wheel.md) · [阶段 9 六组计划](common/ai_plan.md) · [后续游戏](games/roadmap.md)
+[游戏目录](games/README.md) · [两款游戏计时专项](common/verification.md#两款游戏计时专项) · [四色牌游玩反馈优化](games/color_cards/plans/game-feel.md) · [四色牌转盘计划](games/color_cards/plans/wheel.md) · [阶段 9 六组计划](common/ai_plan.md) · [后续游戏](games/roadmap.md)
 
 ## 查公共内容
 

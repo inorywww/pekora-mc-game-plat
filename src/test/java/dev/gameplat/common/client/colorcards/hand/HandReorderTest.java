@@ -271,7 +271,7 @@ public class HandReorderTest {
         double mouseX = redSlot.x() + 12;
         double bottomEdgeY = baseY + CardHandLayout.CARD_HEIGHT - 2; // 牌底最后 2px，用于检查防抖动。
 
-        // 2) 鼠标移到牌底边缘：触发悬停上浮，180ms 后停在 baseY - HOVER_LIFT，且底部边缘持续命中不抖动。
+        // 2) 鼠标移到牌底边缘：触发悬停上浮，100ms 后停在 baseY - HOVER_LIFT，且底部边缘持续命中不抖动。
         assertEquals(Optional.of("red/5/1"), new HandArrival().apply(unselectedTarget, Optional.empty(), 1000).hoverTarget(mouseX, bottomEdgeY, null));
         var hoverStart = reorder.sample(ctx, unselectedTarget, "red/5/1", 1_000L);
         assertEquals(baseY, slotOf(hoverStart, "red/5/1").y());

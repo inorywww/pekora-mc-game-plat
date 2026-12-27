@@ -24,7 +24,9 @@ public final class ClientNetworkRegistration {
                 (source, delivery) -> {
                     var mc = Minecraft.getInstance();
                     if (mc.getConnection() == null || mc.getConnection().getConnection() != source || mc.level == null) return;
-                    if (delivery.update().snapshot().filter(s -> !s.dimension().equals(mc.level.dimension().location())).isPresent()) return;
+                    var dimension = mc.level.dimension().location();
+                    if (delivery.update().snapshot().filter(s -> !dimension.equals(s.dimension())).isPresent()
+                            || delivery.update().management().filter(m -> !dimension.equals(m.dimension())).isPresent()) return;
                     ClientColorCards.receive(delivery, net.minecraft.Util.getMillis());
                 },
                 ClientLeaderboard::receive,

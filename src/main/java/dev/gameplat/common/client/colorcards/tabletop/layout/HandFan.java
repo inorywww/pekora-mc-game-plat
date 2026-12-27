@@ -32,6 +32,17 @@ public final class HandFan {
         return LAYOUTS.get(Math.min(count, LIMIT));
     }
 
+    /** 按下一张的最后一段飞行展开，到达前只移动已有牌，满扇面仍按预留槽位绘制。 */
+    public static Placement receiving(int count, int slot, float progress) {
+        var current = forCount(count).get(slot);
+        var next = forCount(count + 1).get(slot);
+        float t = Math.max(0, Math.min(1, (progress - .8f) * 5));
+        t = t * t * (3 - 2 * t);
+        return new Placement(current.right + (next.right - current.right) * t,
+                current.outward + (next.outward - current.outward) * t,
+                current.roll + (next.roll - current.roll) * t, current.lift + (next.lift - current.lift) * t);
+    }
+
     public static List<Placement> excluding(List<Placement> fan, int count, int first, int reserved) {
         return IntStream.range(0, fan.size()).filter(i -> i < first || i >= first + reserved)
                 .limit(count).mapToObj(fan::get).toList();

@@ -17,7 +17,7 @@ import static org.junit.Assert.*;
 public class ManagePanelTest {
     private final List<ColorCardsManageRequest> sent = new ArrayList<>();
     private final ManagePanel panel = new ManagePanel(sent::add);
-    private final ColorCardsSnapshot view = managed(new ManageCaps(false, true, true, List.of(), 1));
+    private final ColorCardsSnapshot view = managed(new ManageCaps(false, true, true, 1));
 
     private static ColorCardsSnapshot managed(ManageCaps caps) {
         var v = DecisionSamples.penalty(2, "red/reverse/1");
@@ -27,32 +27,29 @@ public class ManagePanelTest {
 
     @Test
     public void onlyClearingOrYieldingUsesDestructiveColors() {
-        var view = managed(new ManageCaps(false, true, true, List.of(3), 1));
         var choices = ColorCardsUiLayout.manageButtons(427, view);
-        assertEquals(3, choices.size());
+        assertEquals(2, choices.size());
         assertTrue(ManagePanel.danger(choices.get(0)));
-        assertFalse(ManagePanel.danger(choices.get(1)));
-        assertTrue(ManagePanel.danger(choices.get(2)));
+        assertTrue(ManagePanel.danger(choices.get(1)));
         assertFalse(ManagePanel.danger(ColorCardsUiLayout.confirmBox(427, 240).cancelButton()));
     }
 
     @Test
     public void gearRequiresManagementBeyondResumeAndFitsSmallScreen() {
         assertTrue(ColorCardsUiLayout.gear(320, managed(ManageCaps.NONE)).isEmpty());
-        assertTrue(ColorCardsUiLayout.gear(320, managed(new ManageCaps(true, false, false, List.of(), 3))).isEmpty());
-        var watcher = managed(new ManageCaps(false, false, true, List.of(8, 3, 6, 1), 3));
+        assertTrue(ColorCardsUiLayout.gear(320, managed(new ManageCaps(true, false, false, 3))).isEmpty());
         for (int width : new int[]{320, 427, 854}) {
-            var gear = ColorCardsUiLayout.gear(width, watcher).orElseThrow();
+            var gear = ColorCardsUiLayout.gear(width, view).orElseThrow();
             assertTrue(gear.contains(width - 12, 10));
-            var rows = ColorCardsUiLayout.manageButtons(width, watcher);
-            assertEquals(5, rows.size());
+            var rows = ColorCardsUiLayout.manageButtons(width, view);
+            assertEquals(2, rows.size());
             int bottom = gear.y() + gear.size();
             for (var row : rows) {
                 assertTrue(row.x() > width / 2 && row.x() + row.width() <= width);
                 assertTrue(row.y() > bottom);
                 bottom = row.y() + row.height();
             }
-            assertTrue(bottom < ColorCardsUiLayout.exitSpectatingButton(width, 240).y());
+            assertTrue(bottom < 240);
         }
     }
 
@@ -94,7 +91,7 @@ public class ManagePanelTest {
 
     @Test
     public void resumeOnlyPromptsForMaidReplacementAndNeverSendsOnCancelOrStaleState() {
-        var replace = managed(new ManageCaps(true, false, false, List.of(), 17, true));
+        var replace = managed(new ManageCaps(true, false, false, 17, true));
         var resume = new ColorCardsUiLayout.Button(ColorCardsUiLayout.ButtonKind.RESUME_MATCH, 0, 0, 88, 20, true);
         panel.resume(replace, resume);
         assertTrue(panel.open());
@@ -104,7 +101,7 @@ public class ManagePanelTest {
         assertFalse(panel.open());
         assertFalse(panel.confirming());
         panel.resume(replace, resume);
-        var plain = managed(new ManageCaps(true, false, false, List.of(), 17));
+        var plain = managed(new ManageCaps(true, false, false, 17));
         confirm(plain);
         assertFalse(panel.confirming());
         assertFalse(panel.open());
@@ -122,10 +119,8 @@ public class ManagePanelTest {
 
     @Test
     public void eachActionRequiresConfirmationAndDoubleClickSendsOnlyOnce() {
-        var cases = List.of(view, managed(new ManageCaps(false, false, true, List.of(), 2)),
-                managed(new ManageCaps(false, false, false, List.of(8), 3)));
-        var kinds = List.of(ColorCardsManageRequest.Kind.YIELD, ColorCardsManageRequest.Kind.CLEAR,
-                ColorCardsManageRequest.Kind.TAKE_OVER);
+        var cases = List.of(view, managed(new ManageCaps(false, false, true, 2)));
+        var kinds = List.of(ColorCardsManageRequest.Kind.YIELD, ColorCardsManageRequest.Kind.CLEAR);
         for (int i = 0; i < cases.size(); i++) {
             var current = cases.get(i);
             openFirst(current);
@@ -138,7 +133,6 @@ public class ManagePanelTest {
             assertEquals(current.manage().revision(), sent.get(i).revision());
             assertFalse(panel.open());
         }
-        assertEquals(8, sent.get(2).targetSeat());
     }
 
     @Test
@@ -157,7 +151,7 @@ public class ManagePanelTest {
 
     @Test
     public void cannotRetargetConfirmationAfterSeatChangeOrRevocation() {
-        var target = managed(new ManageCaps(false, false, false, List.of(8), 5));
+        var target = managed(new ManageCaps(false, false, true, 5));
         var changedTable = new ColorCardsSnapshot(view.dimension(), view.center(), UUID.randomUUID(),
                 target.roundId(), view.seats(), view.table(), view.personal(), view.settlement(), 0,
                 view.announcedPlayer(), target.manage());
@@ -165,8 +159,8 @@ public class ManagePanelTest {
                 UUID.randomUUID(), view.seats(), view.table(), view.personal(), view.settlement(), 0,
                 view.announcedPlayer(), target.manage());
         for (var changed : List.of(changedTable, changedRound, managed(ManageCaps.NONE),
-                managed(new ManageCaps(false, false, false, List.of(8), 6)),
-                managed(new ManageCaps(false, false, false, List.of(7), 5)))) {
+                managed(new ManageCaps(false, false, true, 6)),
+                managed(new ManageCaps(false, true, false, 5)))) {
             openFirst(target);
             confirm(changed);
             assertFalse(panel.confirming());

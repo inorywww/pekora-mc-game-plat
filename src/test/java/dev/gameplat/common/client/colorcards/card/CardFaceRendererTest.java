@@ -28,7 +28,10 @@ public class CardFaceRendererTest {
         assertFalse(zhKeys.contains("gui.pekora_game_plat.color_cards.hint_ready_play"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_play"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.close_settlement"));
-        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_exit_spectating"));
+        assertFalse(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_exit_spectating"));
+        assertFalse(zhKeys.contains("gui.pekora_game_plat.color_cards.watch_win"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.manage_table"));
+        assertTrue(zhKeys.contains("gui.pekora_game_plat.room.viewing"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_resume"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_yield"));
         assertTrue(zhKeys.contains("gui.pekora_game_plat.color_cards.btn_clear_match"));
@@ -60,29 +63,29 @@ public class CardFaceRendererTest {
             String shield = lang.get(prefix + "title_shield").getAsString();
             assertFalse(lang.get(prefix + "inspect_lightning").getAsString().contains(shield));
         }
-        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/lightning/1")), "汽");
-        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/lightning/1")), "汽水");
+        assertCardLabel(zh, CardFaceRenderer.cornerLabel(card("none/lightning/1")), "闪");
+        assertCardLabel(zh, CardFaceRenderer.centerLabel(card("none/lightning/1")), "闪电");
         assertEquals("5", CardFaceRenderer.cornerLabel(card("red/5/1")).getString());
         assertEquals("+2", CardFaceRenderer.centerLabel(card("red/draw_two/1")).getString());
         assertEquals("+4", CardFaceRenderer.centerLabel(card("none/wild_draw_four/1")).getString());
     }
 
     @Test
-    public void sodaKeepsLegacyKeysAndFormatArguments() throws Exception {
+    public void lightningShowsOnlyPowerWithLegacyKeys() throws Exception {
         var zh = readJson("/assets/pekora_game_plat/lang/zh_cn.json");
         var en = readJson("/assets/pekora_game_plat/lang/en_us.json");
-        var soda = card("none/lightning/1");
-        assertCardLabel(en, CardFaceRenderer.cornerLabel(soda), "S");
-        assertCardLabel(en, CardFaceRenderer.centerLabel(soda), "Soda");
+        var bolt = card("none/lightning/1");
+        assertCardLabel(en, CardFaceRenderer.cornerLabel(bolt), "L");
+        assertCardLabel(en, CardFaceRenderer.centerLabel(bolt), "Lightning");
         String prefix = "gui.pekora_game_plat.color_cards.";
         for (String key : Set.of("inspect_lightning", "lightning_hit", "lightning_active", "lightning_none",
                 "shield_only", "bolt_active", "lightning_power", "lightning_capped")) {
             String cn = zh.get(prefix + key).getAsString();
             String us = en.get(prefix + key).getAsString();
-            assertTrue(key, cn.contains("汽水") && us.contains("Soda"));
+            assertTrue(key, cn.contains("闪电") && us.contains("Lightning"));
             for (String text : Set.of(cn, us)) {
                 String formatted = text.formatted(7, "blue");
-                assertEquals(key, key.equals("lightning_hit") || key.equals("lightning_active"), formatted.contains("blue"));
+                assertFalse(key, formatted.contains("blue") || formatted.contains("判定色"));
                 assertEquals(key, Set.of("lightning_hit", "lightning_active", "lightning_power", "lightning_capped")
                         .contains(key), formatted.contains("+7"));
             }

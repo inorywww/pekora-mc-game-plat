@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.audio;
 
+import dev.gameplat.common.client.colorcards.tabletop.playback.OpeningBeat;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate.Key;
 import dev.gameplat.common.game.colorcards.sync.TabletopTracker;
@@ -21,6 +22,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -38,6 +40,26 @@ public class TableSoundsTest {
     private final PublicAction.Played number = new PublicAction.Played(1, CardColor.RED, CardKind.NUMBER, 2);
     private final PublicAction.Played shield = new PublicAction.Played(1, CardColor.NONE, CardKind.SHIELD, -1);
 
+    @Test
+    public void normalTransitionFinishesTheCatchOnceEvenWhenNextDecisionIsEarly() {
+        var playback = new TabletopPlayback();
+        var finalView = new ColorCardsTabletop(view.tableId(), view.roundId(), Phase.PLAYING,
+                new PublicPiles(99, 1, CardKind.NUMBER, 7, CardColor.RED, false),
+                List.of(new Hand(1, 0, Optional.empty(), 15), view.hands().get(1)), view.turn());
+        var transition = new ColorCardsTabletop(view.tableId(), view.roundId(), Phase.PLAYING,
+                finalView.piles(), finalView.hands(), Optional.of(new PublicTurn(1, false, true, 0, Optional.empty(), 1000)));
+        playback.receive(view, List.of(), 0);
+        playback.receive(transition, List.of(new PublicAction(List.of(new CardEffect.PenaltyAccepted(1, 8),
+                new PublicAction.Drew(1, 8)))), 0);
+        var track = new TableSounds();
+        var times = playback.landings();
+        track.poll(playback.sample(930).orElseThrow());
+        assertTrue(track.landing(968).isEmpty());
+        playback.receive(finalView, List.of(), 969);
+        assertEquals(CATCH, track.landing(970, times.completedAt()).orElseThrow().sample());
+        assertTrue(track.landing(1000, times.completedAt()).isEmpty());
+    }
+
     private List<CardCue> sounds(PublicAction.Event... events) {
         var playback = new TabletopPlayback();
         playback.receive(view, List.of(), 0);
@@ -45,6 +67,8 @@ public class TableSoundsTest {
         var track = new TableSounds();
         var out = new ArrayList<CardCue>();
         for (int ms = 0; ms <= 3000; ms += 50) {
+            track.landing(ms).map(TableSounds.Tone::sample).ifPresent(out::add);
+            assertTrue(track.landing(ms).isEmpty());
             playback.sample(ms).flatMap(track::poll).map(TableSounds.Tone::sample).ifPresent(out::add);
             assertTrue(playback.sample(ms).flatMap(track::poll).isEmpty());
         }
@@ -52,36 +76,148 @@ public class TableSoundsTest {
     }
 
     @Test
-    public void onePaperSoundPerOperationEvenWithRecycleOrManyCards() {
-        assertEquals(List.of(PLACE), sounds(number, number, number));
-        assertEquals(List.of(PLACE), sounds(new PublicAction.Played(1, CardColor.BLUE, CardKind.CLEAR_COLOR, -1),
+    public void eachGroupStartsWithAirAndFinishesWithOneImpactEvenOnTheLastPlay() {
+        for (int count = 1; count <= 5; count++) {
+            var expected = new ArrayList<>(List.of(WHIP));
+            expected.addAll(Collections.nCopies(count - 1, TAP));
+            expected.add(SLAM);
+            assertEquals(expected, sounds(Collections.nCopies(count, number).toArray(PublicAction.Event[]::new)));
+        }
+        assertEquals(List.of(SWIRL, SLAM), sounds(new PublicAction.Played(1, CardColor.BLUE, CardKind.CLEAR_COLOR, -1),
                 new PublicAction.Cleared(1, 5)));
-        assertEquals(List.of(DRAW), sounds(new CardEffect.PenaltyAccepted(1, 12), new PublicAction.Drew(1, 4),
-                new PublicAction.Recycled(21), new PublicAction.Drew(1, 8)));
-        assertTrue(sounds(number, new PublicAction.RoundEnded(OptionalInt.of(1))).isEmpty());
-        assertTrue(sounds(new PublicAction.Played(1, CardColor.NONE, CardKind.WHEEL, -1),
-                new PublicAction.RoundEnded(OptionalInt.of(1))).isEmpty());
+        assertEquals(List.of(WHIP, SLAM), sounds(number, new PublicAction.RoundEnded(OptionalInt.of(1))));
+        assertEquals(List.of(WHIP, SLAM), sounds(new PublicAction.Played(1, CardColor.NONE, CardKind.WHEEL, -1),
+                new PublicAction.RoundEnded(OptionalInt.of(1))));
     }
 
     @Test
-    public void onlyActualHitsAndBlocksMakeSpecialSounds() {
-        assertEquals(List.of(PLACE), sounds(shield, new CardEffect.Shielded(1, ACTIVE)));
+    public void straightUsesActualTouchTimesAndGetsHeavierEvenWhenAlreadySettled() {
+        var playback = new TabletopPlayback();
+        playback.receive(view, List.of(), 0);
+        var events = new ArrayList<PublicAction.Event>();
+        for (int i = 5; i > 0; i--) events.add(new PublicAction.Played(1, CardColor.RED, CardKind.NUMBER, i));
+        events.add(new PublicAction.RoundEnded(OptionalInt.of(1)));
+        var after = new ColorCardsTabletop(view.tableId(), view.roundId(), Phase.SETTLED,
+                view.piles(), view.hands(), Optional.empty());
+        playback.receive(after, List.of(new PublicAction(events)), 0);
+        var track = new TableSounds();
+        assertEquals(WHIP, playback.sample(0).flatMap(track::poll).orElseThrow().sample());
+        float gain = 0;
+        for (int i = 0; i < 5; i++) {
+            int ms = 240 + 80 * i;
+            assertTrue(playback.sample(ms - 1).flatMap(track::poll).isEmpty());
+            var tone = playback.sample(ms).flatMap(track::poll).orElseThrow();
+            assertEquals(i == 4 ? SLAM : TAP, tone.sample());
+            assertTrue(tone.gain() > gain);
+            gain = tone.gain();
+            assertTrue(playback.sample(ms).flatMap(track::poll).isEmpty());
+        }
+        assertTrue(playback.sample(620).flatMap(track::poll).isEmpty());
+    }
+
+    @Test
+    public void openingSkipsMissedCardsAndHitsOnceWhenTheStarterTouches() {
+        var track = new TableSounds();
+        var first = new OpeningBeat(0, 1, 28, 1600);
+        assertEquals(DEAL, track.opening(first).orElseThrow().sample());
+        assertTrue(track.opening(first).isEmpty());
+        assertEquals(DEAL, track.opening(new OpeningBeat(420, 9, 28, 1600)).orElseThrow().sample());
+        assertTrue(track.opening(new OpeningBeat(1839, 28, 28, 1600)).isEmpty());
+        assertEquals(SLAM, track.opening(new OpeningBeat(1840, 28, 28, 1600)).orElseThrow().sample());
+        assertTrue(track.opening(new OpeningBeat(1899, 28, 28, 1600)).isEmpty());
+    }
+
+    @Test
+    public void aCompressedFlightCanCrossItsWholeImpactWindowBetweenTicks() {
+        var playback = new TabletopPlayback();
+        playback.receive(view, List.of(), 0);
+        var after = new ColorCardsTabletop(view.tableId(), view.roundId(), Phase.PLAYING, view.piles(),
+                view.hands(), Optional.of(new PublicTurn(1, false, true, 0, Optional.empty(), 200)));
+        playback.receive(after, List.of(new PublicAction(List.of(number))), 0);
+        var track = new TableSounds();
+        assertEquals(WHIP, playback.sample(0).flatMap(track::poll).orElseThrow().sample());
+        assertTrue(playback.sample(150).flatMap(track::poll).isEmpty());
+        assertTrue(track.landing(199).isEmpty());
+        assertTrue(playback.sample(200).isEmpty());
+        assertEquals(SLAM, track.landing(200).orElseThrow().sample());
+        assertTrue(track.landing(200).isEmpty());
+    }
+
+    @Test
+    public void oneDrawPerBatchAndOneAccentOnlyAtTheVeryLastArrival() {
+        assertEquals(List.of(DRAW), sounds(new PublicAction.Drew(1, 1)));
+        for (int count = 2; count <= 12; count++) {
+            var expected = new ArrayList<>(List.of(DRAW));
+            expected.addAll(Collections.nCopies(count - 1, count <= 4 ? TAP : count <= 8 ? DEAL : STACK));
+            expected.add(CATCH);
+            assertEquals(expected, sounds(new PublicAction.Drew(1, count)));
+        }
+        var split = sounds(new CardEffect.PenaltyAccepted(1, 12), new PublicAction.Drew(1, 4),
+                new PublicAction.Recycled(21), new PublicAction.Drew(1, 8));
+        assertEquals(List.of(SNAP, DRAW, STACK, STACK, STACK, STACK, RECYCLE,
+                STACK, STACK, STACK, STACK, STACK, STACK, STACK, CATCH), split);
+        assertEquals(List.of(SNAP, DRAW, TAP, CATCH),
+                sounds(new CardEffect.PenaltyAccepted(1, 12), new PublicAction.Drew(1, 2)));
+    }
+
+    @Test
+    public void legacyBlocksKeepTheirOwnCueAndOnlyAcceptedHitsThunder() {
+        assertEquals(List.of(WHIP, SLAM), sounds(shield, new CardEffect.Shielded(1, ACTIVE)));
         assertEquals(List.of(SHIELD), sounds(shield, new CardEffect.Shielded(1, ORDINARY)));
         assertEquals(List.of(SHIELD), sounds(shield, new CardEffect.Shielded(1, LIGHTNING)));
-        assertEquals(List.of(SODA, DRAW), sounds(new LightningEffect.Accepted(1, 3), new PublicAction.Drew(1, 3)));
-        assertEquals(List.of(PLACE, SODA, DRAW), sounds(number, new LightningEffect.Passed(1, 2, true, 2),
+        assertEquals(List.of(THUNDER, DRAW, TAP, TAP, CATCH),
+                sounds(new LightningEffect.Accepted(1, 3), new PublicAction.Drew(1, 3)));
+        assertEquals(List.of(WHIP, SLAM, CLOUD, CHARGE, THUNDER, DRAW, TAP, CATCH),
+                sounds(number, new LightningEffect.Passed(1, 2, true, 2),
                 new LightningEffect.Checked(2, CardColor.RED, CardColor.RED, 2),
                 new LightningEffect.Accepted(2, 2), new PublicAction.Drew(2, 2)));
-        assertTrue(sounds(new LightningEffect.Passed(1, 2, true, 2),
-                new LightningEffect.Checked(2, CardColor.RED, CardColor.BLUE, 3)).isEmpty());
+        assertEquals(List.of(CLOUD, CHARGE, FIZZLE), sounds(new LightningEffect.Passed(1, 2, true, 2),
+                new LightningEffect.Checked(2, CardColor.RED, CardColor.BLUE, 3)));
     }
 
     @Test
-    public void aNormalDrawThenDirectSodaPenaltyHasTwoPaperSoundsInOneAction() {
-        assertEquals(List.of(DRAW, SODA, DRAW), sounds(new PublicAction.Drew(1, 1),
+    public void aNormalDrawThenDirectLightningPenaltyHasTwoPaperSoundsInOneAction() {
+        assertEquals(List.of(DRAW, CLOUD, CHARGE, THUNDER, DRAW, TAP, RECYCLE, TAP, CATCH),
+                sounds(new PublicAction.Drew(1, 1),
                 new LightningEffect.Passed(1, 2, true, 3), new LightningEffect.Checked(2, CardColor.RED, CardColor.RED, 3),
                 new LightningEffect.Accepted(2, 3), new PublicAction.Drew(2, 1),
                 new PublicAction.Recycled(15), new PublicAction.Drew(2, 2)));
+    }
+
+    @Test
+    public void sameChargeUntilRevealThenMissAtHalfwayOrSingleStrikeAtAcceptance() {
+        for (int power = 2; power <= 8; power++) {
+            var track = new TableSounds();
+            var check = new LightningEffect.Checked(1, CardColor.RED, CardColor.RED, power);
+            var playback = new TabletopPlayback();
+            playback.receive(view, List.of(), 0);
+            playback.receive(view, List.of(new PublicAction(List.of(check, new LightningEffect.Accepted(1, power)))), 0);
+            var charge = new TableSounds.Tone(CHARGE);
+            assertEquals(charge, playback.sample(0).flatMap(track::poll).orElseThrow());
+            assertTrue(playback.sample(250).flatMap(track::poll).isEmpty());
+            assertTrue(playback.sample(499).flatMap(track::poll).isEmpty());
+            var hit = playback.sample(500).flatMap(track::poll).orElseThrow();
+            assertEquals(THUNDER, hit.sample());
+            assertEquals(power < 5 ? .72f : power < 8 ? .87f : 1, hit.gain(), 0);
+            assertTrue(playback.sample(500).flatMap(track::poll).isEmpty());
+            assertTrue(playback.sample(550).flatMap(track::poll).isEmpty());
+            assertTrue(playback.sample(900).isEmpty());
+            var miss = new LightningEffect.Checked(1, CardColor.BLUE, CardColor.GREEN, Math.min(power + 1, 8));
+            playback.receive(view, List.of(new PublicAction(List.of(miss))), 900);
+            assertEquals(charge, playback.sample(900).flatMap(track::poll).orElseThrow());
+            assertTrue(playback.sample(1149).flatMap(track::poll).isEmpty());
+            assertEquals(FIZZLE, playback.sample(1150).flatMap(track::poll).orElseThrow().sample());
+            assertTrue(playback.sample(1150).flatMap(track::poll).isEmpty());
+            assertTrue(playback.sample(1399).flatMap(new TableSounds()::poll).isEmpty());
+        }
+    }
+
+    @Test
+    public void legacyHitStillWaitsForTheDecisionAndEmptyStockNeverMakesPaperSounds() {
+        var check = new LightningEffect.Checked(1, CardColor.RED, CardColor.RED, 8);
+        assertEquals(List.of(CHARGE), sounds(check));
+        assertEquals(List.of(CHARGE, SHIELD), sounds(check, shield, new CardEffect.Shielded(1, LIGHTNING)));
+        assertEquals(List.of(CHARGE, THUNDER), sounds(check, new LightningEffect.Accepted(1, 8)));
     }
 
     @Test
@@ -94,10 +230,10 @@ public class TableSoundsTest {
         assertTrue(playback.sample(200).flatMap(a::poll).isEmpty());
         playback.receive(view, List.of(play, play), 2500);
         assertTrue(playback.sample(2600).flatMap(a::poll).isEmpty());
-        for (long t : List.of(2650L, 2950L)) {
+        for (long t : List.of(2740L, 3040L)) {
             var frame = playback.sample(t).orElseThrow();
-            assertEquals(PLACE, a.poll(frame).orElseThrow().sample());
-            assertEquals(PLACE, b.poll(frame).orElseThrow().sample());
+            assertEquals(SLAM, a.poll(frame).orElseThrow().sample());
+            assertEquals(SLAM, b.poll(frame).orElseThrow().sample());
             assertTrue(a.poll(frame).isEmpty());
         }
         playback.interrupt();
@@ -113,7 +249,9 @@ public class TableSoundsTest {
         var center = Vec3.atCenterOf(pos);
         assertTrue(TabletopTracker.nearby(world, center.add(7.99, 0, 0), world, pos));
         assertFalse(TabletopTracker.nearby(world, center.add(8, 0, 0), world, pos));
-        for (var cue : List.of(DRAW, PLACE, SODA, SHIELD)) {
+        for (var cue : List.of(DRAW, PLACE, SHIELD, WHIP, TAP, SLAM, DEAL, STACK, CATCH, RECYCLE,
+                RATCHET, LOCK_ZERO, LOCK_TWO, LOCK_FOUR, LOCK_EIGHT, CLOUD, CHARGE, FIZZLE, THUNDER, THUNDER_SHORT,
+                REVERSE, STAMP, BLOOM, SWIRL, TENSION, THUD, CLASP, COMPRESS, REBOUND, VAULT, SNAP)) {
             var sound = CardAudio.spatial(new TableSounds.Tone(cue), key, 1);
             assertEquals(SoundSource.BLOCKS, sound.getSource());
             assertEquals(SoundInstance.Attenuation.LINEAR, sound.getAttenuation());

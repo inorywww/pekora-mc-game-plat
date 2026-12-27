@@ -20,7 +20,7 @@ import java.util.Set;
 public final class ColorCardsUiLayout {
     public enum ButtonKind {
         CONFIRM_PLAY, DRAW, PASS_EMPTY, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
-        CLEAR_SELECTION, CLOSE_SETTLEMENT, EXIT_SPECTATING, RESUME_MATCH,
+        CLEAR_SELECTION, CLOSE_SETTLEMENT, RESUME_MATCH,
         YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE
     }
 
@@ -101,7 +101,7 @@ public final class ColorCardsUiLayout {
     static Optional<Gear> gear(int width, ColorCardsSnapshot snapshot) {
         var caps = snapshot.manage();
         if (snapshot.table().isEmpty() || snapshot.settlement().isPresent()
-                || !(caps.canYield() || caps.canClear() || !caps.takeoverSeats().isEmpty())) return Optional.empty();
+                || snapshot.personal().isEmpty() || !(caps.canYield() || caps.canClear())) return Optional.empty();
         return Optional.of(new Gear(width - 28, 8, 20));
     }
 
@@ -114,9 +114,6 @@ public final class ColorCardsUiLayout {
         int y = gear.get().y() + gear.get().size() + 4;
         var buttons = new ArrayList<Button>();
         if (caps.canYield()) buttons.add(new Button(ButtonKind.YIELD_SEAT, x, y, w, BUTTON_HEIGHT, true));
-        for (int seat : caps.takeoverSeats()) {
-            buttons.add(new Button(ButtonKind.TAKE_OVER_SEAT, x, y + 22 * buttons.size(), w, BUTTON_HEIGHT, true, seat));
-        }
         if (caps.canClear()) {
             buttons.add(new Button(ButtonKind.CLEAR_MATCH, x, y + 22 * buttons.size(), w, BUTTON_HEIGHT, true));
         }
@@ -142,14 +139,6 @@ public final class ColorCardsUiLayout {
     public record ConfirmBox(int left, int top, int width, int height, Button confirmButton, Button cancelButton) {
         public int right() { return left + width; }
         public int bottom() { return top + height; }
-    }
-
-    /** 旁观对局时底部的退出旁观按钮。 */
-    public static Button exitSpectatingButton(int screenWidth, int screenHeight) {
-        int buttonWidth = Math.min(112, Math.max(84, screenWidth - 24));
-        return new Button(ButtonKind.EXIT_SPECTATING,
-                (screenWidth - buttonWidth) / 2, Math.max(76, screenHeight - BUTTON_HEIGHT - 10),
-                buttonWidth, BUTTON_HEIGHT, true);
     }
 
     /** 独立结算面板的边界与底部关闭按钮。 */

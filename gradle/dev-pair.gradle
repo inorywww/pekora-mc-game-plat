@@ -61,7 +61,10 @@ if (automated) {
     launch.property 'pekora.trio.farmers', project.hasProperty('trioFarmers').toString()
     launch.property 'pekora.trio.role', role
 }
-tasks.named('jar') { exclude 'dev/gameplat/devpair/**' }
+tasks.named('jar') {
+    exclude 'dev/gameplat/devpair/**'
+    exclude 'dev/gameplat/forge/network/TrioCardProbe*.class'
+}
 
 if (!server) {
     launch.args '--username', names[role],

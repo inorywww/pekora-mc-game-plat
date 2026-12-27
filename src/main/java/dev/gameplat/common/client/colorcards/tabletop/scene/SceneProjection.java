@@ -4,6 +4,7 @@ import dev.gameplat.common.client.colorcards.tabletop.animation.CardFlight;
 import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.DrawAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
+import dev.gameplat.common.client.colorcards.tabletop.animation.VictoryTiming;
 import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.*;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
@@ -29,7 +30,7 @@ final class SceneProjection {
     private Optional<RecycleStack> recycleStack = Optional.empty();
     private int penaltyTotal;
     private int penaltyRemaining;
-    private boolean sodaPenalty;
+    private boolean lightningPenalty;
     private PublicPiles top;
     private int stock;
     private int discard;
@@ -49,6 +50,7 @@ final class SceneProjection {
 
     boolean advance(PlaybackFrame frame) {
         var batch = frame.batch();
+        effects.indicators = effects.indicators.edge(batch.penalty().color());
         if (hands.size() != batch.after().hands().size()) return false;
         for (int i = 0; i <= frame.actionIndex(); i++) {
             penaltyRemaining = 0;
@@ -60,7 +62,7 @@ final class SceneProjection {
                         || event instanceof CardEffect.WheelStopped) {
                     penaltyTotal = DrawAnimation.penaltyCount(events, j, stock + discard - 1);
                     penaltyRemaining = penaltyTotal;
-                    sodaPenalty = event instanceof LightningEffect.Accepted;
+                    lightningPenalty = event instanceof LightningEffect.Accepted;
                 }
                 if (!complete(events, j)) return false;
             }
@@ -74,8 +76,8 @@ final class SceneProjection {
                 ok = play(play, frame);
             }
         } else {
-            // 最后一组出牌落地后，顶牌以服务端为准。挡汽水护盾不盖顶，场上汽水不进弃牌堆。
-            // 罚摸结束后失效的汽水才会归堆，不能用后续回收量反推本次喷发可摸牌数。
+            // 最后一组出牌落地后，顶牌以服务端为准。挡闪电护盾不盖顶，场上闪电不进弃牌堆。
+            // 罚摸结束后失效的闪电才会归堆，不能用后续回收量反推本次落雷可摸牌数。
             if (!(active instanceof LightningEffect.Accepted) && !alignTop(frame)) return false;
             if (active instanceof Drew draw) {
                 ok = draw(draw, frame);
@@ -89,6 +91,15 @@ final class SceneProjection {
             }
         }
         if (!ok) return false;
+        if (lightningPenalty && penaltyRemaining > 0 && effects.indicators.penalty() > 0) {
+            // 闪电已从持有位移除，普通牌摞仍须在回收和整批发牌时退让，末张落手再恢复。
+            boolean last = active instanceof Drew draw && draw.count() == penaltyRemaining;
+            effects.indicators = effects.indicators.dimmed(last ? Math.min(1, 5 * (1 - frame.progress())) : 1);
+        }
+        if (VictoryTiming.winningPlay(frame)) {
+            int last = active instanceof Played play && play.kind() == CardKind.CLEAR_COLOR ? 0 : frame.eventCount() - 1;
+            effects.winningTouch(frame.launchProgress(last));
+        }
         effects.resolveHeldBolt();
         return true;
     }
@@ -97,28 +108,28 @@ final class SceneProjection {
         var actions = frame.batch().actions();
         var finalTop = frame.batch().after().piles();
         int size = finalTop.discardSize();
-        // 喷发前和罚摸中，沿用已播放动作算出的牌堆。最终快照包含这一瓶失效汽水，
+        // 落雷前和罚摸中，沿用已播放动作算出的牌堆。最终快照包含这张失效闪电，
         // 它只有在最后一张罚牌落地后才归堆，跨洗牌时也不能提前算入可回收的牌。
-        boolean pendingBottle = sodaPenalty && penaltyRemaining > 0;
+        boolean pendingBolt = lightningPenalty && penaltyRemaining > 0;
         for (int i = frame.actionIndex(); i < actions.size(); i++) {
             var events = actions.get(i).events();
             int start = i == frame.actionIndex() ? frame.eventIndex() : 0;
             for (int j = start; j < events.size(); j++) {
                 var event = events.get(j);
                 if (event instanceof Played || event instanceof CardEffect.ColorChosen) return true;
-                if (event instanceof LightningEffect.Accepted) pendingBottle = true;
+                if (event instanceof LightningEffect.Accepted) pendingBolt = true;
                 if (event instanceof Recycled recycled) size += recycled.count();
                 if (event instanceof Cleared clear) size -= clear.totalRemoved() - 1;
             }
         }
         top = finalTop;
-        if (!pendingBottle) discard = size;
+        if (!pendingBolt) discard = size;
         return discard >= 1;
     }
 
     private boolean complete(List<Event> events, int index) {
         var event = events.get(index);
-        // 出彩色牌与选色既更新顶牌也更新汽水标签，不能在两个投影间二选一。
+        // 公开效果与牌堆共用同一条事件，完整投影后再处理牌数。
         effects.complete(event);
         if (event instanceof Drew draw) {
             penaltyRemaining = Math.max(0, penaltyRemaining - draw.count());
@@ -127,14 +138,14 @@ final class SceneProjection {
         }
         if (event instanceof Recycled recycled) {
             stock += recycled.count();
-            // 回收后只保留顶牌，刚失效的汽水也可能被洗回。
+            // 回收后只保留顶牌，刚失效的闪电也可能被洗回。
             discard = 1;
             return true;
         }
         if (event instanceof Played play) {
             if (!change(play.seat(), -1)) return false;
             if (play.kind() == CardKind.LIGHTNING && lightningPassedAfter(events, index)) {
-                // 非收尾汽水直接放到场上，不进入弃牌堆也不替换顶牌。
+                // 非收尾闪电直接放到场上，不进入弃牌堆也不替换顶牌。
                 return true;
             }
             land(play, shieldUseAfter(events, index));
@@ -178,7 +189,7 @@ final class SceneProjection {
     private void land(Played play, Optional<CardEffect.ShieldUse> shieldUse) {
         discard++;
         if (shieldUse.isPresent()) {
-            // 挡汽水不盖顶，普通防御护盾盖顶但沿用原底色，主动护盾清空当前牌色。
+            // 挡闪电不盖顶，普通防御护盾盖顶但沿用原底色，主动护盾清空当前牌色。
             if (shieldUse.get() == CardEffect.ShieldUse.LIGHTNING) {
                 top = new PublicPiles(stock, discard, top.kind(), top.number(), top.faceColor(), top.awaitingColor());
                 return;
@@ -210,6 +221,8 @@ final class SceneProjection {
         var events = frame.events();
         if (hand.count() < events.size()) return false;
         int last = HandFan.forCount(hand.count()).size() - 1;
+        boolean straight = events.size() > 1 && events.get(1) instanceof Played next
+                && first.kind() == CardKind.NUMBER && next.number() != first.number();
         for (int i = 0; i < events.size(); i++) {
             if (!(events.get(i) instanceof Played card) || card.seat() != first.seat()) return false;
             float progress = frame.playProgress(i);
@@ -217,7 +230,7 @@ final class SceneProjection {
             change(card.seat(), -1);
             if (progress >= 1) land(card);
             else flights.add(CardFlight.play(hand, Math.max(0, last - i), discard + flights.size() + 1,
-                    card, progress));
+                    card, progress, i, events.size(), straight, VictoryTiming.winningPlay(frame)));
         }
         return true;
     }
@@ -233,7 +246,10 @@ final class SceneProjection {
         // 被清空的同色数字牌以牌背进入弃牌堆，不替换旧顶牌，直至清空牌最后落地盖顶。
         discard += transfer.backsLanded();
         if (transfer.clearLanded()) land(clearCard);
-        clearRibbon = Optional.of(new ClearRibbon(hand.chairIndex(), clearCard.color(), frame.progress()));
+        int extra = cleared.totalRemoved() - 1;
+        if (extra > 0) {
+            clearRibbon = Optional.of(new ClearRibbon(hand.chairIndex(), clearCard.color(), frame.progress(), extra));
+        }
         return true;
     }
 
@@ -259,6 +275,10 @@ final class SceneProjection {
 
     private static Hand withCount(Hand hand, int count) {
         return new Hand(hand.seat(), hand.chairIndex(), hand.operator(), count);
+    }
+
+    boolean drawingPenalty() {
+        return notice.isPresent() || penaltyRemaining > 0;
     }
 
     TabletopScene scene(Optional<ComboNotice> comboNotice, Optional<ClearNotice> clearNotice,
