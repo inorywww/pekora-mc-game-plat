@@ -2,17 +2,17 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · P6 文档整理已完成 D1～D3**。[三组计划](docs/common/documentation_plan.md)按 D1 → D2 → D3 执行。
+2026-12-28 · **平台优化 · P6 文档整理已完成 D1～D4，4/5 组**。[D5](docs/common/documentation_plan.md#d5-现行文档去重与后续归档规范)已列入计划，尚未开始。
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由 `main` 的 `b540912` 建立。整理计划提交为 `4a51336`，D3 基线为 `9985025` |
-| 授权与分工 | 主 Agent 本轮已完成 [D3 校验与维护演练](docs/common/documentation_plan.md#d3-校验与维护演练)。可分批本地提交，不推送 |
-| 已核对 | [D3 核对记录](docs/common/documentation_plan.md#d3-核对记录)已归档，文档检查、历史入口、同步与维护演练通过。可用 `python3 -B scripts/docs/check.py` 复查 |
-| 首个待办 | 下一次按[平台优化专项](DEVELOPMENT_PLAN.md#平台优化专项)从 P1 游戏注册与公共逻辑解耦开始。先核对两款游戏开局、存档和渲染的选择入口，按依赖分组。P1 尚未执行 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由 `main` 的 `b540912` 建立。D4 基线 `6470c35` 已归档 CR3.4 |
+| 授权与分工 | 本轮追加 D4、D5，只执行 D4。按专题分工，主 Agent 统一复核验收、入口及同步。按组本地提交，未推送 |
+| 已核对 | [D4 核对记录](docs/common/documentation_plan.md#d4-核对记录)列出精简范围、保留项与未测范围。可用 `python3 -B scripts/docs/check.py --compare 6470c35` 复查 |
+| 首个待办 | D5.1 先对照[文档分工](docs/common/documentation_plan.md#每类信息在哪里维护)与两款游戏的现行说明，找出重复维护的内容。D5 完成后接续[平台优化 P1](DEVELOPMENT_PLAN.md#平台优化专项) |
 | 阻塞 | 无 |
 
-**恢复现场**　Mac 先按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。可用 `git diff --stat 9985025` 对照 D3。Windows 试玩副本先核对 `.pekora-version`，跳过 Git。
+**恢复现场**　Mac 先按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。可用 `git diff --stat 6470c35` 对照 D4。Windows 试玩副本先核对 `.pekora-version`，跳过 Git。
 
 ## 独立待反馈与暂缓事项
 

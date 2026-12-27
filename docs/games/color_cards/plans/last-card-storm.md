@@ -1,6 +1,8 @@
 # 两款游戏报单与四色牌雷暴
 
-2026-12-28 · 在 `fix/color-cards-feedback` 已验收的 [CF](live-feedback.md) 基础上另计三组。[报单决定](../../../../DISCUSSIONS.md#报单提示调整) · [雷暴参数](../decisions.md#雷暴观感调整讨论) · [当前交接](../../../../TASKS.md#当前步骤与交接)。两组开发分别自验。综合回归与人工试玩都放在第三组。按玩家最新安排先开试玩，再并行回归，确认两者使用相同代码。
+2026-12-28 · `fix/color-cards-feedback` 上的 [CF](live-feedback.md) 与本专项分开计数。**[CR3.4 玩家验收](#cr34-玩家试玩)通过，3/3 组、14/14 项。** [报单决定](../../../../DISCUSSIONS.md#报单提示调整) · [雷暴参数](../decisions.md#雷暴观感调整讨论) · [当前交接](../../../../TASKS.md#当前步骤与交接)
+
+**共用验证条件**　Mac、Java 17、简中。画面采样用 Forge 47.4.20、车万女仆、1920×1080、GUI 3，实座后固定场景仅验证画面。`./scripts/gradle17 --offline` 运行 Gradle。各组临时工具和日志在 `.local/cr1/`、`.local/cr2/`、`.local/cr3/`，前两组先用 `python3 -B prepare.py` 准备，按组用 `-I .local/<组>/inspect.gradle jar` 构建采样包，`play.py` 输出至 `run/automation/<组>/<用例>/screenshots/`。临时类不进发布包。
 
 ## CR1 两款游戏报单
 
@@ -11,12 +13,9 @@
 
 ### CR1 自验记录
 
-2026-12-28 · **CR1.1～CR1.4 开发自验通过。** 相对 CF 交付基线，本组只改客户端、语言资源、测试和文档。保留原有音效和回合时序，未改服务端、协议及存档。
+**CR1.1～CR1.4 自验通过**　仅改客户端、语言、测试与说明，未改音效、时序、服务端、协议和存档。定向 65 项，`:test` 根工程 229 类 1108 项全过，覆盖补牌、整手、多人、1.5 秒边界、跟牌、重连、邻桌、角座和终局。
 
-- **自动测试。** `./scripts/gradle17 --offline :test --tests '*LastCard*' --tests '*AnnounceAndEndAnimationTest' --tests '*ColorCardsNetworkTest' --tests '*SeatRingTest' --tests '*PokerTabletopTest' --tests '*TurnRingTest' --tests '*SkipStampTest' --tests '*DoudizhuClientTest'` 首轮 65 项通过。最终 `./scripts/gradle17 --offline :test` 主工程 229 个测试类、1,108 项通过，无失败或跳过。覆盖整手出完、实际补入首张、1.5 秒边界、多人报单、跟牌切换、重连、邻桌、终局与不同朝向的角座。
-- **实机画面。** Mac 本地 Forge 47.4.20、Java 17、简体中文、车万女仆、无光影。隔离副本中实际入座后注入固定牌局数据。窗口和原图均为 1920×1080，界面倍率 3，FOV 90。四色牌 9 张、斗地主 5 张。第一轮发现近角牌背压住金边，调整立牌与牌背间距后复验。核对本人手牌与通知、女仆头像、长名缩略、多人同时立牌、跳过印记共存和离席清理。
-- **本地复核。** 采样使用本机临时工具 `python3 -B .local/cr1/prepare.py` 和 `./scripts/gradle17 --offline -I .local/cr1/inspect.gradle jar`，依次运行 `python3 -B .local/cr1/play.py poker2 vanilla maid poker` 和 `python3 -B .local/cr1/play.py cards4 vanilla maid`。复测使用新目录名。原图保留在 `run/automation/cr1/{poker2,cards4}/screenshots/`，日志在 `.local/cr1/`。临时采样类未进入主工程。两次均正常存盘退出。
-- **范围。** 两份日志均有车万女仆首次赠书缺少 `patchouli:guide_book` 的既有报错，未影响入座与报单。未使用玩家的 YSM 皮肤或 Windows 光影环境。完整联机回归、最终审查与玩家试玩归 CR3。
+无光影、FOV 90。`poker2 vanilla maid poker` 5 张和 `cards4 vanilla maid` 9 张。修复近角牌背遮金边，复验本人、女仆头像、长名、多人立牌、印章共存和离席清理，两次正常保存。
 
 ## CR2 四色牌雷暴
 
@@ -29,21 +28,18 @@
 
 ### CR2 自验记录
 
-2026-12-28 · **CR2.1～CR2.6 开发自验通过。** 四色牌协议 v24，房间 v9、斗地主 v7。客户端和服务端须同步更新。尚未交付新包。
+**CR2.1～CR2.6 自验通过**　四色牌 v24、房间 v9、斗地主 v7，双端须同步更新。当时尚未交付。
 
-- **雷暴。** 云底基准统一为桌面上方 3.01 格，按威力改变宽高，远席及大视野有限补偿。+8 每 0.8～1.5 秒安排 4～6 道云内电弧，错时展开。满威力落雷含蓄势约 1 秒。主雷过后罚牌才起飞，复闪和余辉可延续到发牌。短窗口收尾压缩，转盘和下一席不额外等待。
-- **跳过。** 原来只有 2 秒公开展示和印章。现在实际被跳过的本人能点击「跳过」，服务端确认一次，超时照常继续。转罚无此窗口，旧局正在走的过渡按原计时继续。组内复查修正了提前确认打断演出、闪电罚摸时本人手牌过早显示的问题。两款原有无解操作仍为 3 秒，斗地主王炸等公开效果保持原流程。
-- **界面。** 两款左上圆环与顶牌按 1.2 倍放大，极窄窗口按可用空间限制。顶部上沿保持 5 个 GUI 单位。四色牌转盘升起时保留原有横向避让。核对整合包副本中的 Jade 11.13.2 和配置，按玩家最新决定不因信息框下移，仍可能重叠。对准雷云时顶牌可遮住部分云顶。
-- **自动回归。** `./scripts/gradle17 --offline :test :engine:test --continue` 主工程 1,121 项、引擎 400 项通过，无失败、跳过或错误。覆盖传云、放电、短时落雷、转盘衔接、补牌时机、印章、跳过权限、重复点击、1,999 与 2,000 毫秒边界、暂停与旧存档、窄屏与长牌组。组内检查包括新增文件、文案、文档链接和同步清单。
-- **实机复核。** Mac、Java 17、Forge 47.4.20、简中、车万女仆，隔离存档，窗口与截图均为 1920×1080，GUI 3。用 `python3 -B .local/cr2/prepare.py`、`./scripts/gradle17 --offline -I .local/cr2/inspect.gradle jar` 生成专用采样包。下表参数接在 `python3 -B .local/cr2/play.py` 后，复测改用新目录名。原图在 `run/automation/cr2/<目录名>/screenshots/`，日志在 `.local/cr2/`。采样代码不进主工程。
+- +8 每 0.8～1.5 秒错开放出 4～6 道云内电弧。主雷后发牌，复闪和余辉可延续。短窗口压缩收尾，转盘与下家不额外等待。
+- 修复提前确认打断演出、闪电罚摸提前显牌。仅被跳过者可确认一次，转罚无窗口，旧过渡沿原计时。两款无解操作仍为 3 秒，王炸等公开演出不变。
+- 极窄窗口限制放大，上沿留 5 个 GUI 单位。核对 Jade 11.13.2 后按决定保留顶部锚点，信息框可能重叠，顶牌也可能遮云顶。
+- `:test :engine:test --continue` 1121 + 400 项全过，含 1999/2000 ms 边界、重复点击、旧存档、暂停和窄屏。以下为 `.local/cr2/play.py` 参数，采样后已保存退出。
 
 | 目录名和参数 | 验证内容 |
 | --- | --- |
 | `click3 vanilla jade maid skip`、`auto3 vanilla maid skip auto` | 八席开局固定种子 77，实际走发牌和跳过流程。分别点击屏幕按钮、等待超时，两次均观察到换席，每次 2 张。 |
 | `storm2 vanilla maid storm`、`photon2 mac low maid storm`、`storm3 mac low maid storm offcenter` | 实际入座后用固定场景采样 +2、+4、+6、+8、传云、蓄势、主雷、余光，含 FOV 70、90、110。无光影、Photon 定制包低预设及光影下斜视角各 14 张。Mac 关闭彩色光照。 |
 | `poker2 vanilla maid poker` | 斗地主入座后固定场景，核对顶部居中、圆环、手牌与报单，共 5 张。 |
-
-所有采样客户端和内置服均存盘退出。女仆首次赠书缺少 Patchouli，光影组有 Oculus 修改 Embeddium 的兼容提示，未阻断测试。固定场景只作画面核对。未在 Windows 整合包、4K 或玩家 YSM 皮肤下复验。整局联机、最终审查与玩家验收留给 CR3。
 
 ## CR3 综合验收和人工试玩
 
@@ -56,13 +52,13 @@
 
 2026-12-28 · **CR3.1～CR3.3 通过。** 基线为 `fix/color-cards-feedback` 和 `main` 的共同提交 `55ef1b8`，包括 144 份已跟踪改动与 27 份新增文件。先启用玩家固定试玩，再在独立副本跑验证，不操作试玩存档。下列脚本均为本机临时工具，不打进候选包。
 
-- **干净构建。** 在 `.local/cr3/repro/` 从工作区复制源码与构建输入。运行 `./scripts/gradle17 --offline clean build --rerun-tasks --continue`，主工程 230 类 1,121 项，引擎 70 类 400 项，均无失败、错误或跳过。`python3 -B -m unittest discover -s scripts/assets -p 'test_verify_jar.py'` 的 8 项通过，`python3 -B scripts/assets/verify_jar.py` 通过，771 个类、255 份资源、231 对语言键。
-- **五局联机。** 本机 Forge 47.4.28、Java 17、简中、车万女仆。`python3 -B .local/cr3/live.py cr3live01` 在隔离副本依次调用 `./scripts/gradle17 --offline -PwithMaid -Ptrio -PtrioTest=cr3live01 -I .local/cr3/mix.gradle` 配合服务端和 A、B 角色。服务端仅监听 `127.0.0.1:25566`。两名测试玩家、两名女仆、四名电脑满桌各发 7 张。TableB 实际重连，先清空旧视图，再归位到同局同席。结算后房主离席，旧补齐请求失效，新房主普通开始只发三席。斗地主移除女仆，中途接替仅本局有效。两人时普通开始被拒绝，明确补齐才加电脑。女仆回来后三席普通开始，真人退席旧请求失效。两局四色牌、三局斗地主均正常结算，无电脑残留、无真人榜写入。非采样段加速决策时钟。两端日志比对 7 个自动窗口，含 2 秒公开跳过和斗地主无解跟牌，只有当事人收到操作和本人读条。
-- **转盘接闪电。** 第二次用 `.local/cr3/wheel.py` 切换测试脚本后运行 `python3 -B .local/cr3/live.py cr3live02`。固定种子 489，实际提交 A 的闪电和 B 的转盘，按正常游戏时钟核对。旋转、减速、停针发牌、传云、闪电结算依次在第 1、41、61、91、111 刻采到。A 手牌依次为 6、6、8、8、11，B 始终 6 张。两端都收到五个阶段，未提前发牌。两次联调共 41 张 1920×1080 截图，见副本下 `run/trio/{a,b}/automation-cr3live0{1,2}/screenshots/`。
-- **1K 实机。** 通过 `./scripts/gradle17 --offline -I .local/cr3/inspect.gradle jar` 编译隔离采样包。Mac Forge 47.4.20、简中、车万女仆、GUI 3。使用 `.local/cr3/play.py` 依次运行 `cycle`、`side`、`guest`、`cards`、`poker`。实际入座后固定演出和牌面，留图在 `run/automation/cr3/<用例>/screenshots/`，共 56 张 1920×1080 原图。Photon 定制包低预设、关闭彩色光照，同局关闭再开启光影并重载资源。核对 FOV 70、90、110 下的传云和落雷，与邻桌同时存在时的本桌天气、离席后的天气清理。三组天气场景共 44 个采样点的绘制状态均复原。另核对正座与角座的报单、印章、两款圆环、顶牌、女仆头像与结算。临时工具只在专用测试进程隐藏窗口、禁用抢焦点和指针移动，未改动玩家客户端。画面采样不代替实际出牌回归。
+- **构建**　`.local/cr3/repro/` 跑 `clean build --rerun-tasks --continue`，根工程 230 类 1121 项、引擎 70 类 400 项全过。`python3 -B -m unittest discover -s scripts/assets -p 'test_verify_jar.py'` 8 项和 `python3 -B scripts/assets/verify_jar.py` 通过，771 类、255 资源、231 对语言键。
+- **五局联机**　Forge 47.4.28，`.local/cr3/live.py cr3live01` 配 `-PwithMaid -Ptrio -PtrioTest=cr3live01 -I .local/cr3/mix.gradle`，仅回环 `127.0.0.1:25566`。四色牌两局，2 真人、2 女仆、4 电脑各 7 张，B 真重连清旧视图再归位，房主离席旧补齐无效，新房主普通开局仅三席。斗地主三局，收女仆仅当局接替，两人拒绝普通开局，明确补齐才加电脑，女仆回归可正常开局，真人离席旧请求失效。均正常结算，无电脑残留、无真人榜写入。非采样段加速。7 个自动窗口含跳过和无解跟牌，仅本人获动作和读条。
+- **转盘接闪电**　`.local/cr3/wheel.py` 切换后跑 `live.py cr3live02`，种子 489，正常时钟，实打 A 闪电与 B 转盘。第 1、41、61、91、111 刻分别旋转、减速、停针发牌、传云、闪电结算。A 为 6、6、8、8、11 张，B 始终 6 张，双端一致。两次联调共 41 张 1K 图在 `run/trio/{a,b}/automation-cr3live0{1,2}/screenshots/`。
+- **画面**　`.local/cr3/play.py` 的 cycle、side、guest、cards、poker 共 56 张 1K 原图。定制 Photon 低预设关彩色光照，同局切换光影并重载。FOV 70/90/110 的传云、落雷、邻桌隔离、离席清理共 44 个采样点绘制状态均复原。复核正座与角座、报单、印章、两款圆环、顶牌、头像与结算。隐藏窗口及限制焦点仅用于专用进程。
 - **候选实装。** `python3 -B .local/cr3/smoke.py` 在 `run/automation/cr3/packaged/` 用 Forge 47.4.20 与 Java 17，服务端和客户端仅安装候选 JAR。TableA 接入并收到两种牌桌和椅子，测试端断开后脚本结束该客户端，服务端正常停服存盘。候选与这两份实装包逐字节一致，未混入联调、采样或窗口工具。保存在 `.local/cr3/candidate-8abd862bb36a/pekora_game_plat-0.1.0-SNAPSHOT.jar`，4,011,504 字节。SHA-256 为 `8abd862bb36ae4586a6d21543b2e768880206ee340b32b1e4b2ee08a07f272c5`。房间 v9、四色牌 v24、斗地主 v7，须双端同步更新。
-- **审查。** 按 Bugbot 方式对比共同基线和工作区，含新增文件。复核普通开局与补齐的点击范围、跳过和倒计时的权限与旧存档、私人视图、动画与补牌次序、报单清理、光影回退、测试和文档。未发现需修正的功能缺陷。`python3 -B .local/cr3/check.py` 核对代码、测试和截图记录。干净构建与试玩快照中 771 个类文件逐一一致。未提交或推送，未更新共享或正式服。
-- **范围。** 此轮没有复测 Windows 整合包、4K 和玩家 YSM 皮肤。车万女仆未安装 Patchouli 时首次赠书的战利品表报错，Oculus 对 Embeddium 的兼容提示仍在。本轮不影响联机与截图。顶牌保持原位，未对 Jade 信息框额外避让。
+- **审查**　Bugbot 复核全量差异及新增文件，`.local/cr3/check.py` 核对代码、测试与截图。干净构建和试玩快照 771 个类逐一一致，无待修缺陷。该轮未提交、推送或更新共享及正式服。
+- **范围**　CR1～3 未重测 Windows 整合包、4K 或玩家 YSM。女仆首次赠书缺 `patchouli:guide_book`、光影组 Oculus 对 Embeddium 的兼容提示未阻断测试。
 
 ### CR3.4 玩家试玩
 
@@ -74,7 +70,7 @@
 
 2026-12-28 · 玩家确认将默认视线抬高 10°。四色牌与斗地主共用配套椅，入座和换座由下俯 15° 改为 5°，独立椅保持平视。保留 FOV、座位朝向、自由环顾和 R 键回正。四色牌转盘起转时接受 5°～18.5° 的实际俯角，范围外回退到 5°，避免按旧角度定位。角座手动低头时仍给满牌堆让位。
 
-- **构建与测试。** 在隔离副本 `.local/seat5/repro/` 运行 `./scripts/gradle17 --offline clean build --rerun-tasks --continue`，主工程 1,122 项、引擎 400 项全部通过。运行 `python3 -B -m unittest discover -s scripts/assets -p 'test_verify_jar.py'` 和 `python3 -B scripts/assets/verify_jar.py`，8 项脚本测试与包检查均通过。转盘测试覆盖正座、角座、FOV 30～110、满牌堆和环顾。
+- **构建**　`.local/seat5/repro/` 沿用 CR3 干净构建与包检查，1122 + 400 项、脚本 8 项通过。覆盖正座、角座、FOV 30～110、满牌堆和环顾。
 - **两款实机。** Mac、简中、车万女仆、1920×1080、GUI 3、FOV 70。用 `.local/seat5/play.py` 运行 `seatfivecards1` 和 `seatfivepoker1`，不由脚本设置俯角。两款游戏从正座换至另一配套椅、独立椅，再回原座，实测分别为 5°、5°、0°、5°。四色牌角座朝向 135°，斗地主侧座 90°。
-- **双端联调。** `python3 -B .local/seat5/live.py cr3live05` 启动隔离独立服及 TableA、TableB。转盘旋转、减速、发牌、传云和闪电结算时两端均为下俯 5°。第 1、41、61、91、111 刻 TableA 手牌分别为 6、6、8、8、11 张，TableB 始终为 6 张。联调结束后双端和测试服正常退出。
+- **双端**　`python3 -B .local/seat5/live.py cr3live05` 重测上述五个转盘与闪电采样点，两端始终下俯 5°，手牌逐点一致，正常退出。
 - **交付范围。** 新包为 `.local/delivery/seat5-35ebe1577e2b/pekora_game_plat-0.1.0-SNAPSHOT.jar`，SHA-256 为 `35ebe1577e2b4676d1b44b48686553b12ce601bccb16c8f530cd9368829261cc`。相较 CR3 候选，仅座椅和转盘定位的 3 个类变化，沿用房间 v9、四色牌 v24、斗地主 v7。此次未重测 Windows 整合包、光影和 YSM，未代替 CR3.4 玩家验收。
