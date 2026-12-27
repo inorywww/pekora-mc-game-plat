@@ -1,6 +1,6 @@
 # Pekora Game Plat 开发进度
 
-更新于 2026-12-28 · 核心设计 7/7 已确认。阶段 1～9 已通过验收，阶段 7 按朋友自用范围归档。两款游戏计时专项和四色牌转盘专项均已通过玩家验收。[阶段 9 最终验收](docs/common/verification.md#阶段-9-最终验收)通过。[四色牌游玩反馈](docs/games/color_cards/plans/game-feel.md)已完成全部 8 个阶段，[GF8.6 玩家最终验收](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)通过。[CF 实服反馈与读条计划](docs/games/color_cards/plans/live-feedback.md)已通过验收。当前推进[两款游戏报单与四色牌雷暴](docs/games/color_cards/plans/last-card-storm.md)。德州暂缓在 11-C。
+更新于 2026-12-28 · 核心设计 7/7 已确认。阶段 1～9 已通过验收，阶段 7 按朋友自用范围归档。两款游戏计时专项和四色牌转盘专项均已通过玩家验收。[阶段 9 最终验收](docs/common/verification.md#阶段-9-最终验收)通过。[四色牌游玩反馈](docs/games/color_cards/plans/game-feel.md)已完成全部 8 个阶段，[GF8.6 玩家最终验收](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)通过。[CF 实服反馈与读条计划](docs/games/color_cards/plans/live-feedback.md)已通过验收。[CR3.4](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)另待玩家反馈。德州暂缓在 11-C，先推进[平台优化专项](DEVELOPMENT_PLAN.md#平台优化专项)。
 
 要按步骤推进某一阶段，请查看 [详细开发计划](DEVELOPMENT_PLAN.md)。两份文档共用阶段编号。
 
@@ -22,6 +22,7 @@
 | 阶段 9 · 内置 AI 与车万女仆 | 已通过，6/6 组 | [公共控制](docs/common/verification.md#阶段-9-第一组)、[两款策略](docs/common/verification.md#阶段-9-第二组)、[普通电脑开局](docs/common/verification.md#阶段-9-第三组)、[掉线托管与战绩归属](docs/common/verification.md#阶段-9-第四组)、[可选女仆联动](docs/common/verification.md#阶段-9-第五组)及[综合验收](docs/common/verification.md#阶段-9-第六组)通过自动验证。[六组计划](docs/common/ai_plan.md)已验收 26/26 项，[普通电脑试玩](docs/common/verification.md#阶段-9-玩家试玩)与[9.4.4 玩家最终验收](docs/common/verification.md#阶段-9-最终验收)通过 |
 | 四色牌实服反馈与两款牌局读条 | 5/5 组，验收 20/20 项 | [CF1 普通开局与补位](docs/games/color_cards/plans/live-feedback.md#cf1-自验记录)、[CF2 光影雷暴](docs/games/color_cards/plans/live-feedback.md#cf2-自验记录)、[CF3 报单与跳过提示](docs/games/color_cards/plans/live-feedback.md#cf3-自验记录)、[CF4 个人读条](docs/games/color_cards/plans/live-feedback.md#cf4-自验记录)通过开发自验。[CF5 本地回归与审查](docs/games/color_cards/plans/live-feedback.md#cf5-自验记录)和 [CF5.4 玩家验收](docs/games/color_cards/plans/live-feedback.md#cf54-玩家最终验收)通过。[CF5.2 Windows 光影复测](docs/games/color_cards/plans/live-feedback.md#cf52-windows-光影复测)通过 |
 | 两款游戏报单与四色牌雷暴 | 2/3 组 | [CR1 报单自验通过](docs/games/color_cards/plans/last-card-storm.md#cr1-自验记录)，[CR2 雷暴、跳过确认与界面自验通过](docs/games/color_cards/plans/last-card-storm.md#cr2-自验记录)，[CR3 综合回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)通过，待玩家反馈 |
+| 平台优化专项 | 0/7 组 | [范围与顺序已确认](DISCUSSIONS.md#平台优化决定)，先执行 [P6 文档整理](docs/common/documentation_plan.md) |
 | 阶段 11 · 德州扑克 | 暂缓讨论，未开发 | [11-A 人数与场制、11-B 下注流程](docs/games/texas_holdem/rules.md)已确认，恢复时继续 [11-C 比牌与结算](docs/games/texas_holdem/README.md#后续讨论) |
 
 **2026-12-28**　[两款游戏入座视角](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角)从下俯 15° 调至 5°。1,522 项 Java 测试和 8 项打包脚本测试通过。实测两款游戏入座、换椅及四色牌双端转盘接闪电，CR3.4 另待玩家反馈。

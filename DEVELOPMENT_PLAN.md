@@ -32,6 +32,18 @@
 | 9 内置 AI 与车万女仆 | [9.1～9.4 父项](docs/games/roadmap.md#阶段-9--内置-ai-与车万女仆) · [六组 26 项](docs/common/ai_plan.md) · [最新验收记录](docs/common/verification.md#阶段-9-最终验收) |
 | 10～14 后续玩法 | [德州扑克讨论](docs/games/texas_holdem/README.md) · [后续游戏路线](docs/games/roadmap.md#第四部分--扩展游戏类型) |
 
+## 平台优化专项
+
+[专项决定](DISCUSSIONS.md#平台优化决定) · 德州扑克开发前执行，保留原游戏阶段编号。先做 P6 的文档整理 D1～D3，再做 P1～P5、P6 余项和 P7。分组编号代表范围，分项计划与验收另计。
+
+- [ ] P1 游戏注册与公共逻辑解耦。开局、存档与渲染按游戏选择实现。
+- [ ] P2 桌型与座位布局。分离桌面尺寸、物理椅位、参与人数及行动顺序。
+- [ ] P3 公共界面、输入与跨游戏交互规范。
+- [ ] P4 固定场景、实机截图与独立服联调工具。
+- [ ] P5 动画时序、事件与可复用特效。
+- [ ] P6 [文档整理](docs/common/documentation_plan.md)、构建流程与临时文件管理。三项分别验收。
+- [ ] P7 综合回归、独立服联调、审查与最终人工验收。
+
 ## 两款游戏报单与四色牌雷暴
 
 [三组计划与验证](docs/games/color_cards/plans/last-card-storm.md)，独立于已验收的 CF。

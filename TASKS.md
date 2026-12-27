@@ -2,9 +2,9 @@
 
 ## 当前步骤与交接
 
-**当前步骤**　2026-12-28 · [两款游戏入座视角](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角)调整与回归完成。[CR3.1～CR3.3 综合回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)通过，首个待办是 [CR3.4 玩家反馈](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)。试玩与隔离测试均已退出，未替换正式服。
+**当前步骤**　2026-12-28 · 从与远端一致的 `main`（`b540912`）创建本地 `feature/platform-optimization`。玩家确认文档分工与先行顺序。本轮由主 Agent 只执行 [D1 精简接手入口](docs/common/documentation_plan.md#d1-精简接手入口)。首项 D1.1 固定迁移前清单，基线含上轮五份规划文档。分批本地提交，不推送。
 
-**本轮交接**　基线为本地 `55ef1b8` 加 CF、CR 共 171 份工作区改动。玩家授权将配套椅视角抬高 10°，审查通过后推送 `fix/color-cards-feedback` 并合入 `main`。主 Agent 负责调整、回归、审查及合并。最新构建和联调记录在 `.local/seat5/`，交付件在 `.local/delivery/seat5-35ebe1577e2b/`。此前 `.local/cr3/` 的采样与候选包使用旧俯角 15°。
+**上轮交接**　[两款游戏入座视角](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角)调整已随 CF、CR 合入主线。[CR3.1～CR3.3 综合回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)通过，[CR3.4 玩家反馈](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)单独待确认。最新构建和联调记录在 `.local/seat5/`，交付件在 `.local/delivery/seat5-35ebe1577e2b/`。此前 `.local/cr3/` 的采样与候选包使用旧俯角 15°。
 
 **CR2 交接**　授权基线为 `55ef1b8` 加 106 份本地改动。并行完成头顶云、天空与落雷、两款界面布局，主 Agent 负责跳过确认、协议、集成、自验和交接。顶牌只放大，保留原位。1,521 项自动测试通过，1K 隔离客户端已退出。四色牌 v24 需两端同步更新，临时采样包不可交付。
 
