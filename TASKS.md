@@ -2,17 +2,17 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · P6 文档整理已完成 D1**。[三组计划](docs/common/documentation_plan.md)按 D1 → D2 → D3 执行。
+2026-12-28 · **平台优化 · P6 文档整理已完成 D2**。[三组计划](docs/common/documentation_plan.md)按 D1 → D2 → D3 执行。
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由 `main` 的 `b540912` 建立。整理前的计划提交为 `4a51336` |
-| 授权与分工 | 主 Agent 只整理 [D1 根目录入口](docs/common/documentation_plan.md#d1-精简接手入口)。可分批本地提交，不推送 |
-| 已核对 | [D1.1～D1.3 核对记录](docs/common/documentation_plan.md#d1-核对记录)已归档，原章节与本地同步检查通过 |
-| 首个待办 | 下次继续时从 [D2.1 总览与游戏入口](docs/common/documentation_plan.md#d2-分开现行规则与历史记录)开始。D2、D3 未执行 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由 `main` 的 `b540912` 建立。整理计划提交为 `4a51336`，D2 基线为 `4485ffa` |
+| 授权与分工 | 主 Agent 本轮已完成 [D2 导航、现行规则与历史记录](docs/common/documentation_plan.md#d2-分开现行规则与历史记录)。可分批本地提交，不推送 |
+| 已核对 | [D1](docs/common/documentation_plan.md#d1-核对记录)、[D2](docs/common/documentation_plan.md#d2-核对记录)已归档。D2 的规则核对、1,522 项测试、链接与临时目录同步检查通过 |
+| 首个待办 | 下次继续时从 [D3.1 本地文档校验](docs/common/documentation_plan.md#d3-校验与维护演练)开始。D3 尚未执行 |
 | 阻塞 | 无。CR3.4 玩家反馈独立跟进 |
 
-**恢复现场**　Mac 先按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。可用 `git diff --stat 4a51336` 对照本轮整理。Windows 试玩副本先核对 `.pekora-version`，跳过 Git。
+**恢复现场**　Mac 先按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。可用 `git diff --stat 4485ffa` 对照本轮整理。Windows 试玩副本先核对 `.pekora-version`，跳过 Git。
 
 ## 独立待反馈与暂缓事项
 

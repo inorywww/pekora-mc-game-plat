@@ -8,7 +8,7 @@
 
 | 当前事项 | 状态 | 核对入口 |
 | --- | --- | --- |
-| [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 0/7 组 | [P6 文档整理](docs/common/documentation_plan.md#d1-核对记录)完成 1/3 组，D1 已核对。P6 还包括构建与临时文件管理 |
+| [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 0/7 组 | [P6 文档整理](docs/common/documentation_plan.md#d2-核对记录)完成 2/3 组，D1、D2 已核对。P6 还包括构建与临时文件管理 |
 | 两款游戏报单与四色牌雷暴 CR | 2/3 组 | [CR3.1～3.3 回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)通过，[CR3.4 玩家反馈](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)待确认 |
 | 两款游戏入座视角 | 已单独复验 | [入座与换座、双端转盘接闪电、交付包](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角) |
 

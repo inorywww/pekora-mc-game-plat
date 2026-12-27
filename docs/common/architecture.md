@@ -81,9 +81,9 @@
 
 ### 普通电脑的开局与恢复
 
-房间协议 v9 支持四色牌八个物理椅位，保留 v8 的成员女仆标识和 v7 的 `StartRequest` 补位椅位掩码。零值表示按当前实际在座的真人和女仆开局。补位时服务端逐位核对实椅、占用、房主、真人准备和当前开局序号。[MatchLineup](../../src/main/java/dev/gameplat/common/world/table/MatchLineup.java) 只向本局添加临时成员，不改准备房间。电脑从空闲逻辑席号中分配，外观从七种中不放回抽取。外观、策略和牌局随机互相独立。
+[房间协议](../compatibility/README.md#当前版本与升级)从 v9 起支持四色牌八个物理椅位，保留 v8 的成员女仆标识和 v7 的 `StartRequest` 补位椅位掩码。零值表示按当前实际在座的真人和女仆开局。补位时服务端逐位核对实椅、占用、房主、真人准备和当前开局序号。[MatchLineup](../../src/main/java/dev/gameplat/common/world/table/MatchLineup.java) 只向本局添加临时成员，不改准备房间。电脑从空闲逻辑席号中分配，外观从七种中不放回抽取。外观、策略和牌局随机互相独立。
 
-[ComputerRoster](../../engine/src/main/java/dev/gameplat/engine/control/ComputerRoster.java) 按逻辑席保存普通电脑外观或女仆实体 UUID。方块实体 `MatchSnapshot` 的 `FormatVersion` 在含女仆绑定时为四色牌 5、斗地主 3。仅有普通电脑的混合局仍为 4、2，所有女仆被替补后也按此写出。牌组版本、全真人写档格式及旧局读法不变。[ComputerNbt](../../src/main/java/dev/gameplat/common/game/ComputerNbt.java) 核对电脑数量、席号、参赛 UUID、外观和至少一个真人名额，异常时保留原档。还原控制器后仍等真人归座。电脑缺椅视作暂离，所有真人离座时暂停。结算按冻结的开局阵容过滤战绩，混合局不写主账本或待补队列。
+[ComputerRoster](../../engine/src/main/java/dev/gameplat/engine/control/ComputerRoster.java) 按逻辑席保存普通电脑外观或女仆实体 UUID。方块实体 `MatchSnapshot` 的 [`FormatVersion`](../compatibility/README.md#四色牌存档与回退) 按写入时的陪玩类型确定。牌组版本、全真人写档格式及旧局读法不变。[ComputerNbt](../../src/main/java/dev/gameplat/common/game/ComputerNbt.java) 核对电脑数量、席号、参赛 UUID、外观和至少一个真人名额，异常时保留原档。还原控制器后仍等真人归座。电脑缺椅视作暂离，所有真人离座时暂停。结算按冻结的开局阵容过滤战绩，混合局不写主账本或待补队列。
 
 [TableComputers](../../src/main/java/dev/gameplat/common/world/table/TableComputers.java) 按实椅投影显示中的电脑。区块初始同步与后续更新只发送 `ComputerChairs` 中的椅位和外观，回房发空映射。两款游戏的头像和结算沿用公开姓名字段传递 `CPU` 加生物标识，客户端在局内保留前缀，结算时仅显示本地化物种名。权限、私牌和战绩均不依赖显示名。渲染见[普通电脑外观](assets.md#普通电脑外观)。
 
@@ -137,7 +137,7 @@
 
 [第四组接入](../games/doudizhu/stage8.md#第四组-三人联机可玩)复用准备房间和真实乘坐校验。`SeatSession` 统一在线状态、归位和时钟入口，`TableMatchStorage` 位于 `common.world.table`，按桌型读写一份快照。斗地主沿用逻辑席，存档恢复和接替更新操作窗口。加倍三席共享窗口，单席提交只锁定本人。
 
-`doudizhu` v7 独立于房间 v9 和四色牌 v24。牌桌公开计时仍按整秒向上取整。仅有本人操作权时，[DoudizhuUpdate](../../src/main/java/dev/gameplat/common/game/doudizhu/network/DoudizhuUpdate.java) 在个人包追加当前秒内已过的毫秒数（0～999），重连、恢复和其他人完成加倍时可继续走剩余进度。是否发包仍比较原视图，毫秒偏移不触发额外发包。为区分同名女仆，参赛者的个人包按桌面席位顺序为女仆席附带可选实体 UUID，供圆环与结算头像匹配。公开桌面、局外管理和替补确认不附带此映射。新旧协议不能混用，存档版本不变。两款游戏同步公开女仆标识和提前恢复确认状态。公开席位仅在托管时追加原玩家 UUID，保留实际在座状态。四色牌在原席位状态中增加 `MANAGED`。阶段 8 第五组将个人包的结算分数改为可选的结算明细，仅在本局结束后向参与者附带叫抢倍数、王炸、春天类型和三席净变化。阶段 8 第六组在公开桌面增加新发牌标识和春天类型，由客户端比对相邻快照播放一次动画与声音。净积分榜只返回前十和本人排名，不发送玩家 UUID。全真人对局沿用原存档版本。服务端按连接分别同步附近公开桌面和经授权的本人数据。客户端只提交意图，管理与替补确认重新检查权限。独立服不加载界面或渲染类。联机两端需要同时更新。
+斗地主、房间与四色牌分别执行[协议匹配](../compatibility/README.md#当前版本与升级)。牌桌公开计时仍按整秒向上取整。仅有本人操作权时，[DoudizhuUpdate](../../src/main/java/dev/gameplat/common/game/doudizhu/network/DoudizhuUpdate.java) 在个人包追加当前秒内已过的毫秒数（0～999），重连、恢复和其他人完成加倍时可继续走剩余进度。是否发包仍比较原视图，毫秒偏移不触发额外发包。为区分同名女仆，参赛者的个人包按桌面席位顺序为女仆席附带可选实体 UUID，供圆环与结算头像匹配。公开桌面、局外管理和替补确认不附带此映射。新旧协议不能混用，存档版本不变。两款游戏同步公开女仆标识和提前恢复确认状态。公开席位仅在托管时追加原玩家 UUID，保留实际在座状态。四色牌在原席位状态中增加 `MANAGED`。阶段 8 第五组将个人包的结算分数改为可选的结算明细，仅在本局结束后向参与者附带叫抢倍数、王炸、春天类型和三席净变化。阶段 8 第六组在公开桌面增加新发牌标识和春天类型，由客户端比对相邻快照播放一次动画与声音。净积分榜只返回前十和本人排名，不发送玩家 UUID。全真人对局沿用原存档版本。服务端按连接分别同步附近公开桌面和经授权的本人数据。客户端只提交意图，管理与替补确认重新检查权限。独立服不加载界面或渲染类。联机两端需要同时更新。
 
 ## 5. 存档与一致性
 

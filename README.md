@@ -2,17 +2,15 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-**当前可玩内容**　[四色牌](docs/games/color_cards/rules.md)支持 2～8 人联机、断线续局、真人接替和胜场榜。阶段 1～6 已完成，四色牌进入维护。[斗地主](docs/games/doudizhu/README.md)已通过[三人联机验收](docs/games/doudizhu/stage8.md#玩家最终验收)，使用麦田丰收牌桌，可点选、拖选，等待出牌时按住左 Alt 预选。房间内可查看[净积分榜](docs/games/doudizhu/scoring.md#接替结算与排名)。已接入[四色牌转盘](docs/games/color_cards/rules.md#转盘)和[两款游戏的自动操作](docs/common/gameplay.md#自动操作与公开展示)。房间协议 v9、四色牌 v24、斗地主 v7，需两端同时更新。
+**现在能玩什么**　[四色牌](docs/games/color_cards/README.md)支持 2～8 人个人战，按胜场排名。[斗地主](docs/games/doudizhu/README.md)固定三人，按累计净积分排名。两款游戏都可以中途离席、断线续局或找朋友接替。
 
-**单人试玩**　分别摆好四色牌桌和 [2～8 把椅子](docs/games/color_cards/play.md#试玩桌椅)，或斗地主桌和至少 3 把椅子。右键椅子坐下，点击[补齐并开局](docs/common/gameplay.md#普通电脑补位)。其他真人须先准备。无需安装女仆模组。混合局显示本局结果，只有全真人开局才累计战绩。
+**开第一局**　摆好专属牌桌和配套椅子，右键椅子入座。第一位真人是房主。等其他真人准备好，点「开始游戏」只用已坐下的成员。想单人玩，摆够椅子后点[补齐并开局](docs/common/gameplay.md#房主与准备)，无需安装其他模组。
 
-**女仆陪玩**　两端安装[车万女仆](docs/common/development.md#可选女仆联动)后，主人可把自己的女仆切换到「桌游陪玩」。她会在 8 格内找桌，走到空椅后自动准备。首位真人入座后成为房主，可以直接开局或用电脑补齐。详见[入座和离席规则](docs/common/gameplay.md#车万女仆入座)。
+**可选陪玩**　两端装好[车万女仆](docs/common/development.md#可选女仆联动)，把自己的女仆切到[桌游陪玩](docs/common/gameplay.md#车万女仆入座)。她坐下后自动准备。[长期战绩](docs/common/gameplay.md#5-积分与战绩)只统计全真人开局。
 
-**中途掉线**　仍有真人在座时，连续掉线 5 秒开始[托管](docs/common/gameplay.md#陪玩离场与恢复)，坐回原桌即可接回。在线暂离不会触发托管。最后一名真人离席时暂停。
+[读条和自动操作](docs/common/gameplay.md#自动操作与公开展示) · [报单提示](docs/common/gameplay.md#报单提示) · [掉线与托管](docs/common/gameplay.md#陪玩离场与恢复)
 
-**版本与实测**　工程版本为 `0.1.0-SNAPSHOT`。下列整合包记录对应先前版本。干净 Forge 47.4.20 已验证双人对局与第三人接替。仅排除 SeedGen 的《剑与王国》隔离副本已完成[双机首局和重开](docs/compatibility/history/paired.md#双机联合试玩)，并复验[左 Alt](docs/compatibility/history/paired.md#左-alt-联合复验)和[罚摸动画](docs/compatibility/history/paired.md#罚摸动画联合复验)。完整组合仍有[保存退出异常](docs/compatibility/history/launch.md#后续整合包处理)。主线的[过渡时间调整](docs/games/color_cards/history/feedback.md#过渡时间调优)和本次[计时专项](docs/common/verification.md#两款游戏计时专项)分别记录。计时与转盘专项均已通过玩家验收，阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)通过，未核实的面板服场景单列。
-
-> 更新时请核对 [JAR 的 SHA-256](docs/common/development.md#阶段-7-的候选-jar-交付)。协议和文件名相同的构建仍可能有不同的动画节奏。四色牌新局 124 张，含 4 张闪电和 4 张转盘。v1 旧局为 122 张、2 张闪电，v2 旧局为 124 张、4 张闪电。两种旧局均保留护盾，原桌重开才换转盘。升级前请[备份世界](docs/compatibility/README.md#四色牌存档与回退)，服务端和所有玩家须使用同一份 JAR。
+> 升级前停服备份世界和原 JAR。服务端与所有客户端使用同一份 JAR，核对完整 SHA-256。详见[当前版本与升级](docs/compatibility/README.md#当前版本与升级)和[旧局与回退](docs/compatibility/README.md#四色牌存档与回退)。
 
 ## 从哪里开始
 

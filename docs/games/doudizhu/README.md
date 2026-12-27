@@ -1,14 +1,25 @@
 # 斗地主
 
-[返回目录](../README.md)
+[返回目录](../README.md) · [开局与补位](../../common/gameplay.md#房主与准备) · [自动操作](../../common/gameplay.md#自动操作与公开展示) · [女仆入座](../../common/gameplay.md#车万女仆入座) · [更新要求](../../compatibility/README.md#当前版本与升级)
+
+**固定三人。** 地主与两名农民对战，按累计净积分排名。
+
+| 查找顺序 | 入口 |
+| --- | --- |
+| 摆桌与开局 | [合成](rules.md#生存合成) · [三人入座](rules.md#开局与座位) |
+| 规则与操作 | [玩法与叫抢](rules.md) · [界面](interaction.md) · [跟牌与过牌](rules.md#跟牌与过牌) |
+| 计分与陪玩 | [计分算例](scoring.md#算例) · [陪玩策略](rules.md#斗地主陪玩策略) |
+| 设计与验收 | [美术与表现](assets.md) · [计划](plan.md) · [玩家最终验收](stage8.md#玩家最终验收) · [当前任务](../../../TASKS.md) |
+
+## 计划与验收
+
+下方保留原阶段的版本和验收结果。现行[报单](../../common/gameplay.md#报单提示)与[读条](../../common/gameplay.md#自动操作与公开展示)按公共玩法查阅。
 
 - [x] 2026-12-28 · [CR1 共用报单](../color_cards/plans/last-card-storm.md#cr1-两款游戏报单)用中下方通知和席前立牌替代 CF3 的头顶报单。
 
-- [x] 2026-12-28 · [CF 跨游戏调整](../color_cards/plans/live-feedback.md)设计已确认。[重开与女仆离场已自验](../color_cards/plans/live-feedback.md#cf1-自验记录)。[CF3](../color_cards/plans/live-feedback.md#cf3-自验记录) 已接入头顶报单、圆环与结算女仆头像，结算使用原名。[CF4](../color_cards/plans/live-feedback.md#cf4-自验记录) 已让结算按钮随面板同步淡入缩放，统一两款游戏的自动操作手牌变灰、金色按钮和读条。斗地主协议 v7 需两端同时更新。保留两张头像警示、阵营座次与「不要」提示。
+- [x] 2026-12-28 · [CF 跨游戏调整](../color_cards/plans/live-feedback.md)设计已确认。[重开与女仆离场已自验](../color_cards/plans/live-feedback.md#cf1-自验记录)。[CF3](../color_cards/plans/live-feedback.md#cf3-自验记录) 已接入头顶报单、圆环与结算女仆头像，结算使用原名。[CF4](../color_cards/plans/live-feedback.md#cf4-自验记录) 已让结算按钮随面板同步淡入缩放，统一两款游戏的自动操作手牌变灰、金色按钮和读条。该次联调使用斗地主协议 v7。保留两张头像警示、阵营座次与「不要」提示。
 
-**阶段 8 已于 2026-12-26 通过[玩家最终验收](stage8.md#玩家最终验收)。** 8-A～8-F 共 35 项设计已确认，[六组计划](plan.md#开发与验收) 25/25 项完成。三人对局按累计净积分排名。
-
-[玩法规则](rules.md) · [操作与交互](interaction.md) · [计分算例](scoring.md#算例) · [美术与表现](assets.md) · [开发计划](plan.md) · [共用座位与存档](../../common/gameplay.md) · [当前任务](../../../TASKS.md)
+**阶段 8 已于 2026-12-26 通过[玩家最终验收](stage8.md#玩家最终验收)。** 8-A～8-F 共 35 项设计已确认，[六组计划](plan.md#开发与验收) 25/25 项完成。
 
 [第三次试玩优化](feedback.md)共 8 项设计已确认。[第一组输入与离座](stage8.md#8-r-第一组-输入与离座)、[第二组时限与亮底](stage8.md#8-r-第二组-时限与亮底)、[第三组房间与圆环](stage8.md#8-r-第三组-房间与圆环)和[第四组中央出牌与整体验证](stage8.md#8-r-第四组-中央出牌与整体验证)均已自动验证通过。专项 12/12 项，[第四次试玩反馈](feedback.md#第四次试玩反馈)已完成顶部牌面和按钮调整，均已纳入最终验收。
 

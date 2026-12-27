@@ -59,10 +59,10 @@
 
 ![方案 B，玩家坐在桌边，右侧半透明面板展示三个玩家、一个空位和准备按钮](../assets/room-panel-concept.png)
 
-上图为项目讨论中生成的布局参考图。以[玩法设计](gameplay.md#入座与准备界面)的尺寸与操作约定为准。示意图保留在文档目录，不作为游戏背景或正式贴图。
+上图为项目讨论中生成的布局参考图。尺寸见下方规格，操作见[准备界面](gameplay.md#入座与准备界面)。示意图保留在文档目录，不作为游戏背景或正式贴图。
 
 - 面板靠右，目标宽度为屏幕的 20%～25%（双按钮并排时宽度至少 150 GUI 单位），半透明背景，不模糊世界。亚麻底板配原版字体，优先保证不同 GUI 缩放下文字清晰。
-- 顶部展示玩法、规则和人数。中部使用玩家皮肤头像、名称、房主及准备状态，空位单独表示。使用皇冠、绿勾、灰点区分状态，空间足够时并列文字，缺图优先显示文字。
+- 顶部展示玩法、规则和人数。中部使用玩家皮肤头像、名称、房主及准备状态，空位按各游戏规则处理。使用皇冠、绿勾、灰点区分状态，空间足够时并列文字，缺图优先显示文字。
 - 底部按身份展示准备、取消准备、开始游戏或等待提示。可补位时房主额外看到「补齐并开局」，两按钮复用现有按钮与字体，间隔 4 GUI 单位。空间足够时下方显示 Esc 收起提示。未入座查房时只读。面板收起后，等待提示作为独立元素绘制。
 - 布局层提供按钮边界与头像位置，绘制和点击使用同一区域。换皮时保留这些区域。`RoomPanelLayout.onButton` 将鼠标坐标除以面板的整数缩放倍数后判断命中。
 
@@ -72,7 +72,7 @@
 | --- | --- |
 | 面板布局 | [RoomPanelLayout](../../src/main/java/dev/gameplat/common/client/room/RoomPanelLayout.java) 按缩放后的 GUI 宽度取约 23%，窄屏至少 110 个布局单位。高分辨率时再整数倍绘制。两款游戏均以 320×240 GUI 单位为最小检查尺寸 |
 | 面板底板与边框 | [RoomPanel](../../src/main/java/dev/gameplat/common/client/room/RoomPanel.java) 用亚麻底板、红缝线和细分隔线。内边距 8，标题区高 42，席位行高 21～34，底部操作区高 20。换皮时保持边框厚度，避免拉伸四角 |
-| 头像与文字 | 头像为 12 或 16 单位正方形，优先使用玩家皮肤，缺失时按 UUID 回退原版头像。名称超宽时保留状态列并截短名称。游戏名用 `game.pekora_game_plat.<游戏 ID>`，其他文字用 `gui.pekora_game_plat.room.*`。[RoomRows](../../src/main/java/dev/gameplat/common/client/room/RoomRows.java) 在斗地主房间按房主、逆时针已入座者、空位和缺椅顺序排三行。四色牌仍按物理椅位画四行。人数上限按玩法显示 |
+| 头像与文字 | 头像为 12 或 16 单位正方形，优先使用玩家皮肤，缺失时按 UUID 回退原版头像。名称超宽时保留状态列并截短名称。游戏名用 `game.pekora_game_plat.<游戏 ID>`，其他文字用 `gui.pekora_game_plat.room.*`。[RoomRows](../../src/main/java/dev/gameplat/common/client/room/RoomRows.java) 在斗地主房间按房主、逆时针已入座者、空位和缺椅顺序排三行。四色牌按[已入座成员](../games/color_cards/interaction.md#桌椅布局)绘制，房间人数分母取实际椅数 |
 | 渲染入口 | [RoomPanelScreen](../../src/main/java/dev/gameplat/common/client/room/RoomPanelScreen.java) 仅在面板处于前台时读取客户端房间视图，HUD 不重复绘制。底板和按钮使用[共用贴图](../games/color_cards/assets/ui.md#界面贴图与回退) |
 | 已准备提示 | `RoomClientEvents.drawReadyHint` 调用 `RoomPanel.drawReadyHint`，左上角留 8 个 GUI 单位，深棕底米白字显示玩法、人数和已准备，文字随翻译变化 |
 | 开局校验反馈 | `RoomPanel.drawAction` 在原按钮区域绘制禁用的灰棕按钮，复用原版字体和 `gui.pekora_game_plat.room.start_accepted`，无需新增贴图 |
