@@ -4,46 +4,47 @@
 
 > **仅源仓库**　方桌源工程在 `artwork/`，牌面生成工具在 `scripts/assets/`。Windows 试玩副本使用成品模型与贴图。
 
-阶段 1～4 用原版材质、简易模型和程序绘制验证玩法。阶段 4 做最小换肤测试，阶段 5 让世界桌面与个人界面共用外观映射，阶段 6 按[田园像素风](../decisions.md#阶段-6--田园像素风美术)制作四色牌美术。桌布采用奶油白亚麻布和红色缝线，沿用第一组 Windows 试玩通过的外观。具体安排见[开发计划](../../../../DEVELOPMENT_PLAN.md)。
+[田园像素风](../decisions.md#阶段-6--田园像素风美术)沿用 Windows 首轮通过的桌布。阶段 1～4 原型、单张换肤、阶段 5 桌面与手牌共用外观及阶段 6 定稿见[历次验收](../README.md#计划与验收)。模型与替换通则见[公共资源](../../../common/assets.md#资源清单)。
 
 ## 四色牌桌面坐标
 
-[TabletopLayout](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/layout/TabletopLayout.java) 以桌心方块为局部原点。牌底高度为 15/16 + 1/512 格。立放手牌 0.28 × 0.40 格。以桌子正面为准，摸牌堆向左、向远端各偏移 9/16 格，斜放 20°，尺寸 0.245 × 0.35 格。弃牌堆居中，尺寸 0.35 × 0.50 格。两堆分别按 0.875、1.25 倍缩放牌面、边框和双向标识，厚度不变。世界模型比例为 7:10，与手牌共用 72×104 像素贴图及缺图回退。立放牌的布局锚点距桌心 15/16 格，按实际椅位顺时针编号。替换模型时保留桌面高度和可用范围，改轮廓后运行 `TabletopLayoutTest` 并实机复查边缘。
+[TabletopLayout](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/layout/TabletopLayout.java) 以桌心方块为局部原点。牌底高 15/16 + 1/512 格，宽高比 7∶10，牌面、边框和双向标识同步缩放，厚度不变。换轮廓后跑 `TabletopLayoutTest` 并实机查边缘。
+
+| 对象 | 尺寸（格） | 以桌子正面定位 |
+| --- | --- | --- |
+| 立放手牌 | 0.28×0.40 | 按[实际椅号](../implementation.md#八人桌)定位，底边中点到桌心的距离为正座 15/16 格、角座 1.35 格 |
+| 摸牌堆 | 0.245×0.35（0.875 倍） | 向左、向远端各偏 9/16 格，斜放 20° |
+| 弃牌堆 | 0.35×0.50（1.25 倍） | 居中 |
 
 ## 世界薄牌原型
 
-- [TableRendererRegistration](../../../../src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) 仅客户端注册。[TabletopRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/TabletopRenderer.java) 统一调度绘制。[PileRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/PileRenderer.java) 在摸牌位置画牌背，在弃牌位置画公开顶牌。[HandBackRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/HandBackRenderer.java) 负责对手的扇形手牌、隐藏面和报单金光。由 [PileProfile](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/layout/PileProfile.java) 按实际张数（含顶牌）控制厚度。空堆隐藏，前四张每张 0.012 格，后续每张增加 0.00125 格，限高 0.20 格。只绘制顶面、底面及最多十层交替着色的侧壁，无逐张内部几何。
-- [ThinCardModel](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/ThinCardModel.java) 由项目代码生成六面薄牌，厚 0.012 格。程序牌面与边框共边，字形略抬高，正反两个阅读方向各显示一次标识，6 和 9 带底线。颜色与语言键复用个人界面。底材运行时引用原版 `minecraft:textures/block/white_concrete.png`，不分发原版图片，无新增第三方素材。
-- 复用下方 `CardTextures` 的牌面和牌背路径。自定义图覆盖整个上表面，使用 72×104 不透明图并自带双向角标。移除覆盖图后按 F3 + T 回到内置贴图或程序绘制。模型几何或厚度调整需要重新编译。
-- 世界顶牌按服务端展示色查图。万能变色、万能摸四、防御护盾可选配 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png`，其中颜色为 `red`、`yellow`、`blue`、`green`，牌型为 `wild`、`wild_draw_four`、`shield`。例如蓝色摸四使用 `blue/wild_draw_four.png`。12 张变体均已内置。外部资源包可只覆盖其中部分，内外都缺图时直接按指定色绘制原符号，避免无色整图挡住底色。手牌和无色状态仍用 `none/` 下的图，闪电图案使用 `none/lightning.png`。
-- [CardMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/CardMotion.java) 复用静态薄牌的中心与朝向，基础弧高 0.23 格，顺子中段增加最多 0.075 格。同点牌横向展开后合拢。出牌绕长轴翻面，摸牌从格纹朝上过渡至水印朝向持牌者。平面按两端尺寸过渡，厚度固定。轨迹由项目代码计算，无新增素材。替换几何、弧高或尺寸后复跑 `CardMotionTest`，检查牌角是否仍在桌心方块底部以上 1.75 格的渲染范围内。
+[TableRendererRegistration](../../../../src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) 仅在客户端注册，[TabletopRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/TabletopRenderer.java) 调度 [PileRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/PileRenderer.java) 绘制摸牌堆的牌背和公开顶牌，[HandBackRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/HandBackRenderer.java) 画扇形手牌、隐藏面与报单金光。[PileProfile](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/layout/PileProfile.java) 按含顶牌的张数计厚。空堆隐藏，前四张各 0.012 格，之后各加 0.00125 格，限高 0.20 格。只画顶底和最多十层交替着色侧壁。
+
+[ThinCardModel](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/ThinCardModel.java) 生成厚 0.012 格的六面薄牌，底材用原版 `minecraft:textures/block/white_concrete.png`。贴图覆盖整个上表面，程序牌面与边框共边，双向字形略抬高。颜色与文字复用[手牌](#四色牌牌面与换肤约定)。
 
 ## 飞牌与静态桌面
 
-[TabletopScene](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/scene/TabletopScene.java) 为飞牌预留扇面位置，静态牌堆只画尚未起飞或已落地的牌。`PileRenderer` 调用 `ThinCardModel.drawFlying` 绘制公开出牌，沿用单牌 0.012 格厚度、7:10 世界模型比例及现有牌背。正反贴图可独立替换，缺失时分别回退到程序牌面或深色金边牌背。摸牌使用 `drawHidden`，沿用下方的格纹与水印。无新增外部素材。替换后用 F3 + T 重载，修改几何后复跑 `TabletopSceneTest`、`TabletopRendererTest`、`HandBackModelTest` 和 `CardMotionTest`。
+[TabletopScene](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/scene/TabletopScene.java) 为飞牌预留扇面位置，静态堆只画未起飞或已落地的牌。`PileRenderer` 调用 `ThinCardModel.drawFlying` 画公开出牌，摸牌用 `drawHidden`。改几何后跑 `TabletopSceneTest`、`TabletopRendererTest`、`HandBackModelTest` 和 `CardMotionTest`，牌角按桌心方块底部以上 1.75 格检查。
 
-[OpeningDeal](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/OpeningDeal.java) 按先手和顺时针席位轮流发牌，每 50 毫秒起飞一张，飞行 250 毫秒，最后由 `CardMotion.opening` 在 300 毫秒内从摸牌堆翻至中央。发牌沿用格纹与水印，起始牌沿用公开顶牌与牌背的贴图、尺寸及程序回退。无新增素材。调整动线或牌面尺寸后运行 `OpeningDealTest` 和 `CardMotionTest`。
+[CardMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/CardMotion.java) 按静态两端的中心、朝向和尺寸插值。弧高 0.23 格，顺子中段最多再加 0.075 格。同点牌展开再合拢，出牌绕长轴翻面，摸牌从格纹朝上过渡到水印朝持牌者。[PlaybackTiming](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/PlaybackTiming.java) 计算分组和原时长。优先使用服务端过渡余时，未给过渡时队列上限 3 秒。估算最低时长时，普通动作取一半，跳过、变色、主动反转和带附牌的清空取三分之一。普通批次仍放不下时直接同步终态，转盘、落雷和胜利另算。替换动画按原时长采样，避免重复加速。
 
-[CardMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/CardMotion.java) 按桌心局部坐标驱动发牌、出牌、清空和回收。回收 400 毫秒，保留有效顶牌，下层侧抽 0.45 格，最多分 5 小叠散开、翻面、理齐，公共视角只画牌背。修改几何或曲线后重编并运行 `CardMotionTest` 和 `RecycleAnimationTest`。
+| 动作 | 时序及绘制 | 复测 |
+| --- | --- | --- |
+| [OpeningDeal](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/OpeningDeal.java) | 从先手顺时针发牌，每张飞行 250 毫秒。2～4 人间隔 50 毫秒，5～8 人缩短间隔，在 1350 毫秒内发出全部牌。`CardMotion.opening` 用 300 毫秒将起始牌翻到中央 | `OpeningDealTest` |
+| 回收 | 留顶牌，下层侧抽 0.45 格，最多 5 叠散开、翻面、理齐，共 400 毫秒，公开视角只画牌背 | `RecycleAnimationTest` |
+| [DrawAnimation](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/DrawAnimation.java) | 同段依次起飞，各飞 250 毫秒。`NoticeRenderer.drawNotice` 在席位锚点向内 0.12、向上 0.55 格画金色 `+N`，0.022 格/像素，带阴影 | `DrawAnimationTest`、四向遮挡 |
+| [组合出牌](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/TabletopPlayback.java) | 每张错开 80 毫秒，五张共 620 毫秒。`NoticeRenderer.drawComboNotice` 在弃牌堆上方 0.52 格画金字，0.020 格/像素。持续 1500 毫秒，末 300 毫秒淡出，下一独立动作立即打断 | `ComboAnimationTest`、5.2.21 实机遮挡 |
+| [ClearAnimation](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/ClearAnimation.java) | `CardMotion.clearBack` 只画附带牌的格纹和水印，清空牌最后翻面盖顶 | 对照持牌者身后与桌心 |
 
-替换桌面提示文字时，普通提示和惩罚提示共用 [NoticeRenderer.drawLabel](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java)。护盾与换色圆环共用 [EffectGeometry](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/EffectGeometry.java) 的扇区绘制。手牌动画的公共时间计算在 [HandTiming](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandTiming.java)。这些入口沿用程序绘制和原有资源，无新增素材。
-
-[DrawAnimation](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/DrawAnimation.java) 复用格纹、水印与扇面槽位。每张飞行 250 毫秒，同段牌依次起飞。`NoticeRenderer.drawNotice` 在席位锚点向内 0.12 格、向上 0.55 格处绘制朝向观察者的金色 `+N`，使用游戏字体与阴影，缩放 0.022 格/像素。提示由项目代码绘制，无外部素材。牌背沿用下方资源与回退方式。调整数字位置、颜色或节奏需重新编译，运行 `DrawAnimationTest` 并实机检查四向遮挡。
-
-[PlaybackTiming](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/PlaybackTiming.java) 统一计算动画分组和原始时长。含接受惩罚的批次在 3 秒队列剩余时间内最多加速至两倍，仍超限时直接显示最终桌面。替换动画时按原始时长采样，避免重复加速。沿用项目自绘效果，无新增外部素材。
-
-组合出牌在 [TabletopPlayback](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/TabletopPlayback.java) 按每张 80 毫秒错峰起落（五张 620 毫秒完成），并由 `NoticeRenderer.drawComboNotice` 在中央弃牌堆上方 0.52 格处绘制朝向观察者的金色组合提示（缩放 0.020 格/像素，持续 1500 毫秒、尾段 300 毫秒淡出，下一独立动作开始立即打断），文本走 `gui.pekora_game_plat.color_cards.combo_{same_number,straight}`，无新增外部素材。调整位置或时长需重新编译，运行 `ComboAnimationTest` 并在 5.2.21 实机复查遮挡。
-
-[ClearAnimation](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/ClearAnimation.java) 与 `CardMotion.clearBack` 让附带数字牌全程以格纹和水印收拢，清空牌最后翻面盖顶。报单使用[中下方通知与席前立牌](../../../common/assets.md#报单通知与桌牌)。组合减牌数和双人反转奖励由 [NoticeRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java) 使用本地化文字绘制。特效与替换入口见[田园动画与特效](feedback.md#田园动画与特效)。
+[NoticeRenderer.drawLabel](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java) 共用于普通和惩罚提示。组合文字用 `gui.pekora_game_plat.color_cards.combo_{same_number,straight}`，与摸牌数同朝观察者。组合减牌数、双人反转奖励也走本地化。护盾与换色共用 [EffectGeometry](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/EffectGeometry.java) 的扇区。手牌时序见 [HandTiming](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandTiming.java)，另见[中下方通知与席前立牌](../../../common/assets.md#报单通知与桌牌)及[田园动画与特效](feedback.md#田园动画与特效)。
 
 ## 席位扇形牌背
 
-立放手牌朝桌心保留红白格纹苹果牌背，朝持牌者统一显示奶油白底、浅米边框和浅色苹果水印。本人不画自己的世界手牌。两侧都不读取隐藏牌的内容。
+[HandFan](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/layout/HandFan.java) 只按公开张数、椅位和当前操作者 UUID 布局。本人一排始终隐藏，暂停或暂离保留绑定，让座空席对所有人显示牌背。正座预留 1.5×0.25 格，牌顶内倾 7°，两侧最多各展 12°。前 7 张横距 0.16 格，之后压缩，最多排 12 张。角座横距与展角减半，深度错开均为 0.016 格。改尺寸复跑 `HandFanTest` 和 `TabletopLayoutTest`。
 
-2026-12-24 · v15 候选已核对 74 张牌图、扇面四向、飞牌端点和缺图回退。请在[统一试玩](../../../compatibility/history/feedback.md#实服反馈候选与统一试玩)时从桌心和持牌者身后看同一手牌，检查静止、摸牌和同色清空三个时刻。定制 Photon 的透明排序与遮挡仍待整合包复验。
+两侧都不读私牌。`ThinCardModel.drawHidden` 经 `CardTextures` 独立读取 `assets/pekora_game_plat/textures/gui/color_cards/` 下的两张不透明图。朝桌心用 `card_back.png`，缺图退回深色金边。朝持牌者用 [card_hidden.png](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/card_hidden.png)，缺图退回奶油白。
 
-- [HandFan](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/layout/HandFan.java) 按实际椅位、公开张数定位。按本桌当前操作者 UUID 隐藏本人一排，不依赖面板开合。暂离或暂停保留绑定，让座后的空席对所有人显示牌背。每席预留 1.5 × 0.25 格，牌顶向桌心倾斜 7°，两侧最多展开 12°。前 7 张横向间隔 0.16 格，之后压缩间隔，超过 12 张保持 12 张的布局。相邻牌沿深度错开 0.016 格，改牌厚或尺寸时复跑 `HandFanTest` 和 `TabletopLayoutTest`。
-- `ThinCardModel.drawHidden` 使用 `assets/pekora_game_plat/textures/gui/color_cards/` 下的 `card_back.png` 与 [card_hidden.png](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/card_hidden.png)，均为 72×104 不透明 PNG。资源包可分别覆盖，移除覆盖包后按 F3 + T 恢复。内置图也缺失时，格纹侧回退深色金边，水印侧回退奶油白。两张图均为项目原创像素模板生成，沿用项目授权，无第三方素材。
+2026-12-24 · v15 候选当时已核对 74 张牌图、四向扇面、飞牌端点及缺图回退。[统一试玩](../../../compatibility/history/feedback.md#实服反馈候选与统一试玩)当时要求从两侧复查静止、摸牌和清空，定制 Photon 的透明排序和遮挡当时待整合包复验。
 
 ## 桌面换肤示例
 
@@ -62,11 +63,11 @@
 
 2. 复制桌布 PNG 至资源包的 `assets/pekora_game_plat/textures/block/color_cards_tablecloth.png`。沿用项目提供的模型。
 3. 五段顶面 UV 拼成贴图左上角 88×88 像素，外圈 4 像素为木边，四角阶梯裁切。保留北侧绿叶，在中央留出牌堆的位置。
-4. 在游戏里启用资源包，检查已放置的桌子。修改资源后按 **F3 + T** 重载，Mac 可能需要 **fn + F3 + T**。关闭资源包后检查原外观能否恢复。Java 代码和碰撞逻辑的修改仍需重新编译。
+4. 启用后检查已放置的桌子，修改或移除覆盖后按 **F3 + T** 重载，检查恢复。
 
 ## 田园四色牌制作规格
 
-[6-C 已确认](../decisions.md#阶段-6--田园像素风美术)，第二组已按下方约定生成 72×104 px 的 PNG，显示时沿用 36×52 GUI 单位的手牌布局。像素切角、深棕细描边、奶油白边框和轻微纸纹。主符号米白，带深色投影，黄牌加深投影。色板为苹果红、蜂蜜黄、天空蓝、草地绿和无色牌的炭黑。
+[6-C 已确认](../decisions.md#阶段-6--田园像素风美术)，第二组起按 72×104 px 制作不透明 PNG。像素切角、深棕细描边、奶油白框和轻纸纹，主符号米白带深色投影，黄牌加深。底色用苹果红、蜂蜜黄、天空蓝、草地绿、炭黑。正面左上与右下角标互转 180°，最小步进 18 时仍须可读。说明留给悬停文案。
 
 | 类型 | 数量 | 图案与用途 |
 | --- | ---: | --- |
@@ -77,43 +78,32 @@
 | 牌背 | 1 | 红白格纹配像素苹果，所有四色牌共用 |
 | 隐藏面 | 1 | 浅色苹果水印，与实际手牌无关 |
 
-已接入[整套基础牌与牌背](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards)。进入 `scripts/assets/` 运行 `python3 -B -m cards.deck`，用[原创模板与角标](../../../../scripts/assets/cards)生成 61 张基础牌、12 张显色变体、1 张牌背和 1 张隐藏面，追加 `--check` 可逐字节复核。与桌布共用[像素苹果](../../../../scripts/assets/pixel.py)，未引入第三方字体或图案。资源包按下节路径覆盖单张 PNG，禁用后恢复内置牌面。闪电沿用 `none/lightning.png`，缺图时手牌使用 `EffectIcons.drawLightning` 和本地化牌名。
-
-共 75 张内置贴图。所有可见牌值的正面都要画左上角标及旋转 180° 的右下角标，补齐概念图遗漏的符号。手牌重叠至 18 GUI 单位步进时检查左上角可读性。牌面不写说明，沿用本地化悬停提示。
+在 `scripts/assets/` 执行 `python3 -B -m cards.deck`，从[原创模板与角标](../../../../scripts/assets/cards)和桌布共用的[像素苹果](../../../../scripts/assets/pixel.py)生成[整套基础牌与牌背](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards)，追加 `--check` 逐字节核对。现共 75 张（61 种基础正面、12 张变体及牌背、隐藏面各一张），无第三方字体或图案。
 
 ### 转盘牌与旧版护盾
 
 v1（122 张）和 v2（124 张）保留 [none/shield.png](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/shield.png)。v3（124 张）用四张转盘替换四张护盾，手牌、飞牌和桌面顶牌共用 [none/wheel.png](../../../../src/main/resources/assets/pekora_game_plat/textures/gui/color_cards/cards/none/wheel.png)，无需显色变体。每副牌各用 60 种正面。
 
-[symbols.py](../../../../scripts/assets/cards/symbols.py) 用项目原创图元在 72×104 像素炭黑底上绘制八格木盘、苹果、铆钉和指针，角标为 `+?`，沿用项目授权。移除单张覆盖图后按 F3 + T 恢复内置图。内置图也缺失时，中文手牌显示「转／转盘」，英文为「+?／Wheel」，世界薄牌使用双向本地化牌名。旧局护盾的贴图与文字独立回退。替换牌图不会改变[桌心转盘动画](feedback.md#桌心转盘)或落点。
-
-状态反馈由程序叠加。悬停上移放大并浅色描边，选中抬高并加暖金细边和微光，多选标序号。不可出时降低亮度，非法点击短暂闪红，新牌淡入高亮。沿用现有命中、等待和出牌逻辑，资源缺失时保留程序绘制回退。
+[symbols.py](../../../../scripts/assets/cards/symbols.py) 用原创图元画炭黑底、木盘、苹果、铆钉和指针，角标 `+?`。缺图时英文手牌用「+?／Wheel」，中文见下表，世界薄牌双向显示本地化牌名。旧局护盾独立回退。换图不改变[桌心转盘动画](feedback.md#桌心转盘)和落点。
 
 ## 四色牌牌面与换肤约定
 
-四色牌布局、输入判定与外观绘制相互独立，优先读取资源包和内置贴图。没有图片的牌面继续由程序绘制。
+[CardTextures](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardTextures.java) 按 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png` 查找。`<color>` 为下表目录或 `none`，`<face>` 为牌名，同面副本共用路径。推荐 72×104，亦可用 36×52、144×208 等 9∶13 PNG。牌背完整路径为 `assets/pekora_game_plat/textures/gui/color_cards/card_back.png`。[CardFaceRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 拉伸到原矩形并逐张回退。
 
-| 对象 | 位置与约定 |
+| 图面 | 键与回退 |
 | --- | --- |
-| 手牌底板 | [HandTray](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/HandTray.java) 按当前页最宽行和页点确定底板宽度，深棕半透明底配浅木细边，左右留 7 个 GUI 单位。底板与手牌共用缩放，底部避开计时条。选中时由 `CardFaceRenderer` 在牌外叠加暖金边和微光。使用 `cocoa.png`，保留相同布局与程序回退 |
-| 手牌布局与命中 | [CardHandLayout](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/CardHandLayout.java) 单牌布局尺寸为 **36×52** GUI 单位（宽高比 9:13），默认间距 4，颜色组间额外留 6。先收组间距，再叠至最小步进 18。HandArea 按窗口空间决定单双排，HandRow 计算行宽，HandPages 按容量分页，左右按钮翻页。选中上移 12，悬停可操作牌上移 5。[HandReorder](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandReorder.java) 按 `card.id()` 对槽位坐标与悬停/选中高度统一做 180 毫秒 `smoothstep` 连续插值（无新增贴图），悬停点击选中直接从当前悬停高度平滑继续上浮，原牌底边只保持悬停防抖，点击按动画中的实际槽位判断，**不受 PNG 像素尺寸影响** |
-| 收牌淡入与高光 | [HandArrival](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandArrival.java) 配合 [OpeningDeal](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/OpeningDeal.java) 在发牌牌背临近本人席位最后 40%（约 100 毫秒）平滑淡入个人手牌；罚摸由 [PenaltyLandings](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/PenaltyLandings.java) 按实际飞行落点逐张入手，本人有决策或动画中断时立即展示。新摸牌按 `card.id()` 抬高 8 像素并由 [CardFaceRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 叠加金白高光共 600 毫秒（无新增外部贴图，程序卡面与自定义 PNG 均直接生效，关闭重开界面不误亮） |
-| 出牌离手 | [ThrowOverlay](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/ThrowOverlay.java) 从本人最后呈现的位置起飞，经 [LocalThrow](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/LocalThrow.java) 接入世界薄牌。未等到公开批次才由 HandDeparture 短暂淡出。复用原卡面、背面和程序绘制回退，无额外外部素材 |
-| 选牌状态机 | [HandSelection](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandSelection.java) 保留逐张点选顺序，排序不改变序号；取消中间牌导致组合失效时保留选择、禁用出牌并提示原因，换回合或超时自动清除 |
-| 牌面资源路径 | [CardTextures](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardTextures.java) 按 `assets/pekora_game_plat/textures/gui/color_cards/cards/<color>/<face>.png` 查找正面覆盖图，`<color>` 为 `red`、`yellow`、`blue`、`green`、`none`，`<face>` 为 `0`～`9`、`reverse`、`skip`、`draw_two`、`clear_color`、`wild`、`wild_draw_four`、`shield`、`wheel`、`lightning`。同牌面的所有副本共享同一路径 |
-| 牌背资源路径 | `assets/pekora_game_plat/textures/gui/color_cards/card_back.png` |
-| 推荐规格与回退 | 推荐 PNG 尺寸为 **72×104 px**（或 36×52、144×208 等 9:13 比例）。[CardFaceRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/CardFaceRenderer.java) 在原布局矩形内拉伸绘制存在覆盖图的牌，缺失某张图时按牌回退程序绘制；禁用遮罩、悬停边框与选中金色边框/序号徽章独立叠加在最上层 |
-| 程序卡面文字本地化 | 语言键 `gui.pekora_game_plat.color_cards.card_{corner,center}_*` 及 `card_back_mark` 跟随游戏语言。简体中文使用 `反/反转`、`跳/跳过`、`清/清空`、`变/变色`、`盾/护盾`、`转/转盘`、`闪/闪电`、牌背 `牌`。数字 `0`～`9` 与 `+2`/`+4` 保持符号。移除资源包重载后优先使用内置 PNG，仍缺图时显示回退文字 |
-| 重载刷新 | [ClientResourceRegistration](../../../../src/main/java/dev/gameplat/forge/client/ClientResourceRegistration.java) 监听资源重载（F3 + T）自动清空路径存在性缓存，切换或移除资源包无需改代码或重建对局 |
+| 彩色 | `red`、`yellow`、`blue`、`green` 下的 `0`～`9`、`reverse`、`skip`、`draw_two`、`clear_color` |
+| 无色 | `none/` 下的 `wild`、`wild_draw_four`、`shield`、`wheel`、`lightning`。`none/lightning.png` 缺图时手牌用 `EffectIcons.drawLightning` 和本地化牌名 |
+| 指定色 | 前三种无色牌的公开顶牌查对应色，如 `blue/wild_draw_four.png`。缺图直接按指定色画原符号，避免无色整图遮底 |
+| 语言 | `gui.pekora_game_plat.color_cards.card_{corner,center}_*` 和 `card_back_mark`。简中用 `反/反转`、`跳/跳过`、`清/清空`、`变/变色`、`盾/护盾`、`转/转盘`、`闪/闪电`、牌背 `牌`。数字和 `+2`、`+4` 保留符号 |
+
+**[手牌布局](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand)与命中检查**　[状态反馈](ui.md#四色牌对局界面)独立叠加，不随贴图像素尺寸变化。
+
+- [HandTray](../../../../src/main/java/dev/gameplat/common/client/colorcards/card/HandTray.java) 按最宽行和页点定宽，左右各留 7，`cocoa.png` 随手牌缩放并避开底条。[CardHandLayout](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/CardHandLayout.java) 单牌 36×52 GUI 单位。HandArea 定单双排，行首相隔 76。HandRow 先收起颜色组间额外留白（最多 4），再从默认间距 2 开始叠牌，横向步进最小为 18。HandPages 按容量分页。
+- [HandReorder](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandReorder.java) 按 `card.id()` 对槽位和高度做 180 毫秒 `smoothstep` 插值，悬停抬 5、选中抬 12，连续上浮。原底边只防悬停抖动，点击取当前槽位。[HandSelection](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandSelection.java) 保留点选顺序，非法组合及清除条件见[出牌操作](../interaction.md#四色牌出牌操作)。
+- [HandArrival](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/HandArrival.java) 在发牌末 40%（约 100 毫秒）淡入。罚摸由 [PenaltyLandings](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/PenaltyLandings.java) 按落点入手，有决策或中断时立即显示。新牌按 ID 抬高 8 像素，金白高光 600 毫秒，重开不重播。
+- [ThrowOverlay](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/ThrowOverlay.java) 从本人最后显示位置飞出，[LocalThrow](../../../../src/main/java/dev/gameplat/common/client/colorcards/hand/LocalThrow.java) 接入世界薄牌。未收到公开批次才由 HandDeparture 短暂淡出。
 
 ## 后续制作清单
 
-以下为制作目标。未确定的文件名、像素尺寸和资源键在对应功能落地时填写，避免美术按假定规格批量出图。
-
-| 对象 | 原型与正式素材 | 需要补录或验证 |
-| --- | --- | --- |
-| 房间与对局 UI | 已接入浅深底板、按钮、状态图标、等待提示和成绩单 | 普通、悬停、按下、禁用状态，文字安全区和长名称处理 |
-| 四色牌正面 | 已内置 61 种基础牌面和 12 张桌面显色变体 | 牌面宽高比、资源键、选中偏移、缺图时按牌回退。选中与禁用反馈独立绘制 |
-| 牌背、牌堆和公共桌面 | 个人手牌与世界模型共用外观映射，隐藏牌只展示牌背 | 正反面方向、厚度、堆叠间距、遮挡和远近可读性。资源包不得改变手牌可见权限 |
-| 正式桌椅与装饰 | 按 6-B 定稿浅木、奶油白桌布、红白格椅面和装饰 | 四向模型、粒子、物品显示、旧存档、碰撞、坐姿和牌面高度 |
-| 音效 | [18 种原创田园音效](feedback.md#田园音效设计)，桌面声跟随方块音量，提醒跟随玩家音量 | 声音事件、触发时机、音量和来源。音效与动画不决定规则结果 |
+按[公共清单](../../../common/assets.md#替换验收清单)复查桌椅与界面。另核对牌面比例、资源键、选中偏移、禁用遮罩和单张回退，实看牌背方向、厚度、堆叠间距、远近遮挡及私牌隔离。音效按[现行清单](feedback.md#田园音效设计)核对来源、事件、音量和时机。未定规格待落地后再登记。
