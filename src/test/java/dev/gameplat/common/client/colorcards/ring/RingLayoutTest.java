@@ -38,6 +38,19 @@ public class RingLayoutTest {
     }
 
     @Test
+    public void wholeRingIsScaledTogetherWithMouseAndBounds() {
+        for (int seats : new int[]{2,3,4,8}) {
+            var ring = seats(seats, true).layout(640, 360);
+            assertEquals(1.2f, ring.scale(), .001f);
+            assertTrue(ring.right() >= 2 * ring.center() * 1.2f);
+            for (var slot : ring.slots()) {
+                assertEquals(slot.x(), ring.local(Math.round(slot.x() * ring.scale())));
+                assertEquals(slot.y(), ring.local(Math.round(slot.y() * ring.scale())));
+            }
+        }
+    }
+
+    @Test
     public void bottomLeftTopRightStayInChairOrderWithOnlyOneLocalMarker() {
         var ring = seats(4, true).layout(427, 240);
         int mid = ring.center(), r = ring.radius();

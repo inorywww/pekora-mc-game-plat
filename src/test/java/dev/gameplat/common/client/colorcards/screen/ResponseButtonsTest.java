@@ -26,7 +26,7 @@ public class ResponseButtonsTest {
 
     @Test
     public void automaticResponsesOfferASingleCenteredButtonWithoutTimerText() {
-        for (var action : List.of(Action.PASS_EMPTY, Action.DRAW, Action.PASS_BONUS,
+        for (var action : List.of(Action.CONFIRM_SKIP, Action.PASS_EMPTY, Action.DRAW, Action.PASS_BONUS,
                 Action.ACCEPT_PENALTY, Action.ACCEPT_LIGHTNING)) {
             var view = view(action, 8, 5, true, 1, List.of(card("blue/1/1")), List.of());
             var row = buttons(view);

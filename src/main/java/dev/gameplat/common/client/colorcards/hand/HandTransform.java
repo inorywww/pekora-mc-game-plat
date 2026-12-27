@@ -13,6 +13,12 @@ public record HandTransform(float scale, float offsetX, float offsetY) {
         return new HandTransform(.8f, width * .1f, height * .2f - lift);
     }
 
+    /** Esc 后状态栏立即出现，缩放的第一帧也得给底条留出空间。 */
+    private HandTransform above(int height, int usableBottom) {
+        float maxY = usableBottom - height * scale;
+        return offsetY <= maxY ? this : new HandTransform(scale, offsetX, maxY);
+    }
+
     /** 反复按放查看键时从当前比例折返，不跳回端点。 */
     public static final class Motion {
         private static final long DURATION_MS = 200;
@@ -21,7 +27,12 @@ public record HandTransform(float scale, float offsetX, float offsetY) {
         private long changedAt;
 
         public HandTransform sample(int width, int height, boolean compact, boolean extraRow, long now) {
-            var next = fit(width, height, compact, extraRow);
+            return sample(width, height, compact, extraRow, height, now);
+        }
+
+        public HandTransform sample(int width, int height, boolean compact, boolean extraRow, int handBottom, long now) {
+            // 保留真实显示的目标坐标，展开时从上帧避让过状态栏的位置出发。
+            var next = fit(width, height, compact, extraRow).above(height, handBottom);
             if (target == null) {
                 start = target = next;
                 changedAt = now;
@@ -32,6 +43,7 @@ public record HandTransform(float scale, float offsetX, float offsetY) {
                     : new HandTransform(start.scale + (target.scale - start.scale) * progress,
                             start.offsetX + (target.offsetX - start.offsetX) * progress,
                             start.offsetY + (target.offsetY - start.offsetY) * progress);
+            current = current.above(height, handBottom);
             if (!next.equals(target)) {
                 start = current;
                 target = next;

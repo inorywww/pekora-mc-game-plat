@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
+import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiIcon;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -47,7 +48,7 @@ final class ButtonMotion {
     }
 
     void draw(GuiGraphics g, Font font, Button button, Component label, @Nullable UiIcon icon,
-              boolean hover, boolean win, boolean urgent, long now) {
+              boolean hover, boolean win, boolean urgent, boolean automatic, long now) {
         Pose pose = sample(button, hover, urgent, now);
         int x = button.x(), y = button.y(), w = button.width(), h = button.height();
         float cx = x + w * .5f, cy = y + h * .5f;
@@ -56,7 +57,8 @@ final class ButtonMotion {
             g.pose().translate(cx, cy + pose.offset(), 0);
             g.pose().scale(pose.scale(), pose.scale(), 1);
             g.pose().translate(-cx, -cy, 0);
-            ScreenStyle.style(button.kind()).draw(g, font, label, x, y, w, h, button.enabled(), hover, icon);
+            var style = automatic ? UiButton.PRIMARY : ScreenStyle.style(button.kind());
+            style.draw(g, font, label, x, y, w, h, button.enabled(), hover, icon);
             if (pose.pulse() != 0) {
                 g.fill(x + 2, y + 2, x + w - 2, y + h - 2, (pose.pulse() << 24) | 0xFFFFCB);
             }

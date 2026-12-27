@@ -22,8 +22,8 @@ public class TableSeatsTest {
         var cloud = TableBlockEntity.stormBounds(pos);
         var base = TableBlockEntity.tabletopBounds(pos);
         for (var seat : TableSeats.positions(pos, NORTH, ColorCards.GAME)) {
-            var high = Vec3.atCenterOf(seat.chair()).relative(seat.facing().getOpposite(), 1.6).add(0, 4.2, 0);
-            if (seat.diagonal()) high = high.relative(seat.facing().getCounterClockWise(), 1.6);
+            var high = Vec3.atCenterOf(seat.chair()).relative(seat.facing().getOpposite(), 3.5).add(0, 7.2, 0);
+            if (seat.diagonal()) high = high.relative(seat.facing().getCounterClockWise(), 3.5);
             assertTrue(cloud.contains(high));
             assertFalse(base.contains(high));
         }

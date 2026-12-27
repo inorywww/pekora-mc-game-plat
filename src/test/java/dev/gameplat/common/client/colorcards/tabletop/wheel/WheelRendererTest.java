@@ -22,6 +22,7 @@ public class WheelRendererTest {
     @Test
     public void seatsAndSpectatorSeeAnUprightPointerAndResultAboveTheTallestStack() {
         for (Direction side : Direction.Plane.HORIZONTAL) {
+            check(side, side.toYRot(), 5, placement(5, 70));
             check(side, side.toYRot(), 15, placement(15, 70));
         }
         check(Direction.SOUTH, 37, 55, WheelPlacement.SPECTATOR);

@@ -87,15 +87,9 @@ public record StormSky(float intensity, float gather, float power, float flash, 
     }
 
     static boolean matches(ColorCardsSnapshot view, ColorCardsTabletop latest, ResourceLocation dimension, UUID player) {
-        // 结算私包可能先于公开桌面抵达，任一通道结束就停止天气。
-        if (view.settlement().isPresent() || latest.phase() != ColorCardsTabletop.Phase.PLAYING
-                || !dimension.equals(view.dimension())
-                || !latest.tableId().equals(view.tableId()) || !latest.roundId().equals(view.roundId())
-                || view.personal().isEmpty() || view.table().filter(t -> !t.paused()).isEmpty()) return false;
-        int seat = view.personal().get().seat();
-        return latest.hands().stream().anyMatch(h -> h.seat() == seat && h.operator().filter(player::equals).isPresent())
-                && view.seats().stream().anyMatch(e -> e.seat() == seat && e.playerId().filter(player::equals).isPresent()
-                && e.status() == ColorCardsSnapshot.SeatStatus.SEATED);
+        return latest.phase() == ColorCardsTabletop.Phase.PLAYING
+                && view.table().filter(t -> !t.paused()).isPresent()
+                && MatchDisplay.participating(view, latest, dimension, player);
     }
 
     static StormSky sample(TabletopScene scene) {

@@ -29,7 +29,7 @@ public final class ColorCardsStrategy implements Function<ColorCardsInput, Color
             return new ColorCardsIntent.Simple(ACCEPT_LIGHTNING);
         }
         if (!input.actions().contains(PLAY)) {
-            for (Action action : List.of(ACCEPT_LIGHTNING, ACCEPT_PENALTY, PASS_BONUS, PASS_EMPTY, DRAW)) {
+            for (Action action : List.of(ACCEPT_LIGHTNING, ACCEPT_PENALTY, PASS_BONUS, PASS_EMPTY, CONFIRM_SKIP, DRAW)) {
                 if (input.actions().contains(action)) return new ColorCardsIntent.Simple(action);
             }
             throw new IllegalArgumentException("No legal action");

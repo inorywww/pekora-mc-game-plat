@@ -46,6 +46,7 @@ final class ScreenStyle {
         return switch (button.kind()) {
             case CONFIRM_PLAY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_play");
             case DRAW -> Component.translatable("gui.pekora_game_plat.color_cards.btn_draw");
+            case CONFIRM_SKIP -> Component.translatable("gui.pekora_game_plat.color_cards.btn_confirm_skip");
             case PASS_EMPTY -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_empty");
             case PASS_BONUS -> Component.translatable("gui.pekora_game_plat.color_cards.btn_pass_bonus");
             case ACCEPT_LIGHTNING, ACCEPT_PENALTY -> {

@@ -334,6 +334,7 @@ public class RandomMatchAcceptanceTest {
             case DRAW -> round.draw(actor, window);
             case KEEP -> round.keep(actor, window);
             case PASS_BONUS -> round.passBonus(actor, window);
+            case CONFIRM_SKIP -> round.confirmSkip(actor, window);
             case PASS_EMPTY -> round.passEmpty(actor, window);
             case CHOOSE_COLOR -> round.chooseColor(actor, window, choice.color());
             case ACCEPT_LIGHTNING -> round.acceptLightning(actor, window);

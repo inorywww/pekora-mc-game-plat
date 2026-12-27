@@ -1,5 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
+import dev.gameplat.common.client.colorcards.hand.HandArea;
+import dev.gameplat.common.client.ui.TableHud;
 import dev.gameplat.common.client.ui.UiMotion;
 import org.junit.Test;
 
@@ -40,6 +42,30 @@ public class PanelMotionTest {
                 assertEquals(card.width(), wheel.width());
                 assertTrue(wheel.left() > card.left() + card.width());
                 assertTrue(wheel.left() + wheel.width() < width - 28);
+            }
+        }
+    }
+
+    @Test
+    public void enlargedTopKeepsItsOriginalPositionAndLeavesThePickerAndPenaltyReadable() {
+        assertEquals(5, TableHud.TOP);
+        assertEquals(44, CurrentCard.layout(640, 360, false).width());
+        assertEquals(48, CurrentCard.layout(1920, 1080, false).width());
+        for (int[] size : new int[][]{{320,240}, {360,240}, {427,240}, {480,270}, {640,360}, {640,480}, {960,540}}) {
+            for (int cards : new int[]{1,124}) {
+                int width = size[0], height = size[1];
+                var area = HandArea.fit(width, height, cards);
+                var wheel = area.wheel();
+                int r = ColorWheel.outer(wheel, true);
+                var card = CurrentCard.layout(width, height, false);
+                assertTrue(wheel.y() - r >= TableHud.TOP);
+                assertTrue(wheel.x() - r > card.left() + card.width() || wheel.x() + r < card.left()
+                        || wheel.y() - r > TableHud.TOP + card.height());
+                int hint = CurrentCard.choiceHintY(area);
+                assertTrue(hint + 14 < area.baseY() - HandArea.MAX_LIFT);
+                assertTrue(wheel.x() - r > width / 2 + 36 || hint + 14 < wheel.y() - r
+                        || hint - 6 > wheel.y() + r);
+                assertTrue(TableHud.TOP + card.height() + 8 + 14 < HandArea.buttonY(area.baseY()));
             }
         }
     }

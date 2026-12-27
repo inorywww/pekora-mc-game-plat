@@ -15,8 +15,8 @@ import net.minecraft.network.chat.Component;
 import java.util.Optional;
 import java.util.UUID;
 
-record RingPortrait(Optional<UUID> player, SeatStatus status, String name, Optional<UUID> maidId) {
-    static RingPortrait from(SeatEntry entry) {
+public record RingPortrait(Optional<UUID> player, SeatStatus status, String name, Optional<UUID> maidId) {
+    public static RingPortrait from(SeatEntry entry) {
         if (entry.status() == SeatStatus.VACANT || entry.playerId().isEmpty()) {
             return new RingPortrait(Optional.empty(), SeatStatus.VACANT, "", Optional.empty());
         }
@@ -30,15 +30,19 @@ record RingPortrait(Optional<UUID> player, SeatStatus status, String name, Optio
         return maidId.isPresent();
     }
 
-    void draw(GuiGraphics g, Font font, BlockPos center, RingLayout layout, RingLayout.Slot slot) {
-        int size = layout.faceSize();
-        int x = slot.x() - size / 2, y = slot.y() - size / 2;
-        RingFace.frame(g, slot, size);
+    public void face(GuiGraphics g, Font font, BlockPos center, int x, int y, int size) {
         if (maid()) {
             MaidPortrait.draw(g, font, center, maidId.orElseThrow(), x, y, size);
         } else if (status == SeatStatus.MANAGED || !ComputerPortrait.draw(g, name, x, y, size)) {
             player.ifPresent(id -> PlayerPortrait.draw(g, id, x, y, size));
         }
+    }
+
+    void draw(GuiGraphics g, Font font, BlockPos center, RingLayout layout, RingLayout.Slot slot) {
+        int size = layout.faceSize();
+        int x = slot.x() - size / 2, y = slot.y() - size / 2;
+        RingFace.frame(g, slot, size);
+        face(g, font, center, x, y, size);
         if (status == SeatStatus.MANAGED) {
             RingFace.managed(g, font, layout, slot);
         } else if (status != SeatStatus.SEATED) {

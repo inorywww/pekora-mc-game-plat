@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.weather;
 
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
+import dev.gameplat.common.client.colorcards.tabletop.lightning.StrikePulse;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningPhase;
@@ -139,6 +140,55 @@ public class StormSkyTest {
                     if (strike >= 0 && ms - strike >= StormRecovery.DURATION_MS) assertEquals(StormSky.CLEAR, sky);
                 }
                 assertTrue(flashed && dealt);
+            }
+        }
+    }
+
+    @Test
+    public void fullStrikeSharesTheDealWithoutStartingAnotherFlashClockOrDelayingAnyCard() throws Exception {
+        for (boolean spin : List.of(false, true)) {
+            for (boolean recycle : List.of(false, true)) {
+                int start = spin ? 5500 : 0;
+                int end = spin ? 6500 : 2000;
+                var track = turn(8, 3, spin, recycle ? (spin ? 10 : 2) : 40);
+                int strikeStart = -1, contact = -1, firstFlight = -1, firstReveal = -1;
+                boolean overlapsFlight = false, overlapsRecycle = false;
+                float previous = -1;
+                var recovery = new StormRecovery();
+                for (int ms = start; ms < end; ms++) {
+                    var scene = track.scene(ms);
+                    if (firstReveal < 0 && scene.lightningCheck().filter(TabletopScene.LightningCheck::hit).isPresent()) {
+                        firstReveal = ms;
+                    }
+                    if (firstFlight < 0 && !scene.flights().isEmpty() && firstReveal >= 0) firstFlight = ms;
+                    var hit = scene.lightningStrike().orElse(null);
+                    if (hit == null) continue;
+                    if (strikeStart < 0) strikeStart = ms;
+                    assertTrue(hit.progress() >= previous);
+                    previous = hit.progress();
+                    assertEquals(ms - strikeStart, hit.ageMillis());
+                    if (contact < 0 && StrikePulse.sample(8, hit.progress()).reach() == 1) contact = ms;
+                    if (!scene.flights().isEmpty() || scene.recycleStack().isPresent()) {
+                        assertTrue(hit.afterglow() && hit.progress() >= .4f);
+                        overlapsFlight |= !scene.flights().isEmpty();
+                        overlapsRecycle |= scene.recycleStack().isPresent();
+                    }
+                    var frame = track.sample(ms).orElseThrow();
+                    var sky = recovery.sample(KEY, 13, scene, ms, frame.wallElapsedMillis());
+                    assertEquals(1 - StormSky.ease((ms - strikeStart) / 1750f), sky.visibility(), .0001f);
+                }
+                assertTrue(firstReveal > start && strikeStart > firstReveal);
+                assertTrue(contact > strikeStart && firstFlight > contact);
+                assertTrue(overlapsFlight);
+                assertEquals(recycle, overlapsRecycle);
+                assertTrue(previous > .99f);
+                assertTrue(track.scene(end).lightningStrike().isEmpty());
+                assertTrue(track.scene(end).flights().isEmpty());
+                if (!recycle) {
+                    assertEquals(spin ? 700 : 800, end - strikeStart);
+                    assertEquals(spin ? 105 : 120, contact - strikeStart);
+                    assertEquals(spin ? 280 : 320, firstFlight - strikeStart);
+                }
             }
         }
     }

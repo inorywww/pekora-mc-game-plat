@@ -11,7 +11,7 @@ public class ButtonMotionTest {
     public void buttonEndsAtItsBevelAndDisabledButtonsStayStill() {
         var motion = new ButtonMotion();
         for (var kind : java.util.List.of(ButtonKind.CLEAR_SELECTION, ButtonKind.CONFIRM_PLAY,
-                ButtonKind.ACCEPT_PENALTY, ButtonKind.PASS_EMPTY)) {
+                ButtonKind.ACCEPT_PENALTY, ButtonKind.CONFIRM_SKIP, ButtonKind.PASS_EMPTY)) {
             var button = new Button(kind, 120, 80, 78, 20, false);
             assertTrue(button.contains(121, 99));
             assertFalse(button.contains(121, 100));

@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.doudizhu;
 
 import dev.gameplat.common.client.ring.RingLayout;
+import dev.gameplat.common.client.ui.TableHud;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
@@ -77,6 +78,7 @@ public class TopCardsTest {
 
     @Test
     public void topIsStableAndBothCornersStayReadableAcrossLayouts() {
+        int top = 5;
         for (var layout : List.of(new MatchLayout(320, 240), new MatchLayout(427, 240),
                 new MatchLayout(480, 360), new MatchLayout(640, 480), new MatchLayout(1920, 1080))) {
             int width = layout.width(), height = layout.height();
@@ -89,10 +91,14 @@ public class TopCardsTest {
                         var box = layout.topCard(count, i, ring, icon);
                         assertEquals(box, waiting.topCard(count, i, ring, icon));
                         assertEquals(box.w() * 3, box.h() * 2);
-                        assertTrue(box.y() >= 0 && box.y() + box.h() <= 68);
-                        assertTrue(box.x() >= 2 * ring.center());
+                        assertTrue(box.y() >= top && box.y() + box.h() < layout.phaseY());
+                        assertTrue(box.y() + box.h() < MatchLayout.waiting(width, height, height).handTop());
+                        assertTrue(box.x() >= ring.right());
                         assertTrue(box.x() + box.w() < MatchLayout.gear(width, icon).x());
-                        if (count <= 3) assertTrue(box.w() >= 32 && box.y() == 5);
+                        if (count <= 3) {
+                            assertEquals(TableHud.cardWidth(width, height), box.w());
+                            assertEquals(top, box.y());
+                        }
                         if (last != null && box.y() == last.y()) {
                             assertTrue(box.x() - last.x() >= 12);
                             if (count <= 3) assertTrue(box.x() >= last.x() + last.w());

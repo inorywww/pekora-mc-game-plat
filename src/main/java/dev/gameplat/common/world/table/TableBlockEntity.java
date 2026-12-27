@@ -61,14 +61,14 @@ public final class TableBlockEntity extends BlockEntity {
 
     @Override
     public AABB getRenderBoundingBox() {
-        // 席心半径 2 格，满威力云半径约 1.1 格，另留出飘动、云尾和召唤升降的范围。
+        // 覆盖八席的放大雷云，给传递弧线、云尾和视野补偿留出空间。
         if (ColorCards.GAME.equals(game)) return stormBounds(worldPosition);
-        var bounds = tabletopBounds(worldPosition);
-        return computerChairs().isEmpty() ? bounds : bounds.inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0);
+        // 斗地主保留席前标记和牌桌周围的动画范围。
+        return tabletopBounds(worldPosition).inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0);
     }
 
     static AABB stormBounds(BlockPos center) {
-        return new AABB(center).inflate(3.5, 0, 3.5).expandTowards(0, 4.0, 0);
+        return new AABB(center).inflate(5.5, 0, 5.5).expandTowards(0, 7.0, 0);
     }
 
     public static AABB tabletopBounds(BlockPos center) {

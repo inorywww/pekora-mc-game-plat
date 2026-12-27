@@ -120,6 +120,17 @@ final class EffectProjection {
         return -1;
     }
 
+    boolean strike(LightningEffect.Accepted accepted, PlaybackFrame frame, int actualDraw) {
+        int chair = chairOf.applyAsInt(accepted.seat());
+        if (chair < 0) return false;
+        var timing = frame.strike().orElse(null);
+        lightningStrike = Optional.of(new LightningStrike(chair, StrikeOutcome.HAND_STRIKE,
+                accepted.power(), actualDraw, timing == null ? frame.progress() : timing.progress(),
+                frame.lightningHighlight(accepted), timing == null ? frame.wallElapsedMillis() : timing.ageMillis(),
+                timing != null && timing.event() < frame.eventIndex()));
+        return true;
+    }
+
     boolean apply(Event active, PlaybackFrame frame, int available) {
         var batch = frame.batch();
         if (active instanceof CardEffect.Reversed rev) {
@@ -202,12 +213,9 @@ final class EffectProjection {
                     indicators.clockwise(), displayPower, displayHit, 0f, false));
             lightningCheck = Optional.of(new LightningCheck(chair, displayPower, displayHit, frame.progress(), previous));
         } else if (active instanceof LightningEffect.Accepted accepted) {
-            int chair = chairOf.applyAsInt(accepted.seat());
-            if (chair < 0) return false;
             int actualDraw = DrawAnimation.penaltyCount(batch.actions().get(frame.actionIndex()).events(),
                     frame.eventIndex(), available);
-            lightningStrike = Optional.of(new LightningStrike(
-                    chair, StrikeOutcome.HAND_STRIKE, accepted.power(), actualDraw, frame.progress(), frame.lightningHighlight()));
+            if (!strike(accepted, frame, actualDraw)) return false;
             boltSeat = -1;
             boltPower = 0;
             boltHit = false;

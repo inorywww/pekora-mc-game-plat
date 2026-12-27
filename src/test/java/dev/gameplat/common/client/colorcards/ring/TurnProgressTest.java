@@ -71,12 +71,29 @@ public class TurnProgressTest {
             var table = me.table().orElseThrow();
             var publicProgress = TurnProgress.sample(table, 700, 2200).orElseThrow();
             assertSame(publicProgress, publicProgress.forViewer(otherSeat));
+            assertTrue(publicProgress.personalBar(otherSeat).isEmpty());
+            var bar = publicProgress.personalBar(me).orElseThrow();
+            assertTrue(bar.automatic());
+            assertEquals(1500, bar.remainingMillis());
+            assertEquals(.5f, bar.fraction(), 0);
             assertEquals(table.timer().durationMillis() - 1500, publicProgress.remainingMillis());
             assertEquals(1500, publicProgress.forViewer(me).remainingMillis());
             assertEquals(.5f, publicProgress.forViewer(me).fraction(), .0001f);
             assertEquals(1, TurnProgress.sample(table, 700, 3699).orElseThrow().forViewer(me).remainingMillis());
             assertEquals(0, TurnProgress.sample(table, 700, 3700).orElseThrow().forViewer(me).remainingMillis());
         }
+    }
+
+    @Test
+    public void skipConfirmationSharesThePublicTwoSecondsAndNeverShowsAThird() {
+        var me = DecisionSamples.view(Action.CONFIRM_SKIP, 0, 0, true, 4,
+                List.of(DecisionSamples.card("red/1/1")), List.of());
+        var table = me.table().orElseThrow();
+        var halfway = TurnProgress.sample(table, 240, 1240).orElseThrow().personalBar(me).orElseThrow();
+        assertTrue(halfway.automatic());
+        assertEquals(1000, halfway.remainingMillis());
+        assertEquals(.5f, halfway.fraction(), 0);
+        assertEquals(0, TurnProgress.sample(table, 240, 2240).orElseThrow().forViewer(me).remainingMillis());
     }
 
     @Test
@@ -92,6 +109,24 @@ public class TurnProgressTest {
         var paused = waitingForTick(3, true);
         var frozen = TurnProgress.sample(paused.table().orElseThrow(), 3000, 9000).orElseThrow();
         assertSame(frozen, frozen.forViewer(paused));
+        assertTrue(frozen.personalBar(paused).isEmpty());
+        assertTrue(progress.personalBar(mine).isEmpty());
+    }
+
+    @Test
+    public void lastThreeSecondsDoNotMoveManualChoicesToTheAutomaticBar() {
+        var hand = List.of(DecisionSamples.card("red/1/1"));
+        for (var action : List.of(Action.CHOOSE_COLOR, Action.DRAW, Action.PASS_BONUS,
+                Action.ACCEPT_PENALTY, Action.ACCEPT_LIGHTNING)) {
+            var mine = DecisionSamples.view(action, 0, 0, true, 1, hand,
+                    action == Action.CHOOSE_COLOR ? List.of() : hand);
+            var table = mine.table().orElseThrow();
+            var bar = TurnProgress.sample(table, 0, table.remainingMillis() - 1999)
+                    .orElseThrow().personalBar(mine).orElseThrow();
+            assertFalse(bar.automatic());
+            assertEquals(1999L, bar.remainingMillis());
+            assertEquals(234, bar.top(240, 130));
+        }
     }
 
     private static ColorCardsSnapshot waitingForTick(int viewerSeat, boolean paused) {

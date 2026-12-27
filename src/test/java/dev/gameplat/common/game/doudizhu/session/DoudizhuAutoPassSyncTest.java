@@ -98,6 +98,24 @@ public class DoudizhuAutoPassSyncTest {
     }
 
     @Test
+    public void onlyTheActingSeatGetsSubsecondPrecisionOnReconnect() {
+        var blocked = lead(12, "small_joker");
+        blocked.round().advance(1000);
+        var start = received(blocked, B);
+        blocked.round().advance(837);
+        var actor = received(blocked, B);
+        assertEquals(start, actor); // 同一秒内不因毫秒变化重发整份视图。
+        assertTrue(actor.automaticPass());
+        var remaining = blocked.round().publicRemainingMillis();
+        assertEquals(837, DoudizhuUpdate.sample(actor, true, remaining).elapsedInSecond());
+        for (var other : List.of(A, C)) {
+            var waiting = received(blocked, other);
+            assertEquals(0, DoudizhuUpdate.sample(waiting, false, remaining).elapsedInSecond());
+            assertThrows(IllegalArgumentException.class, () -> new DoudizhuUpdate(Optional.of(waiting), true, 837));
+        }
+    }
+
+    @Test
     public void clickingBeforeOrAtTheDeadlineAdvancesExactlyOneSeat() {
         for (long delay : List.of(0L, 2_999L, 3_000L)) {
             var game = lead(11, "big_joker");
@@ -247,10 +265,11 @@ public class DoudizhuAutoPassSyncTest {
                 true, false, (a, b) -> false, (a, b) -> false);
         var buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            PokerCodec.writeView(new DoudizhuUpdate(view, false), buf);
+            var update = DoudizhuUpdate.sample(view.orElseThrow(), false, game.round().publicRemainingMillis());
+            PokerCodec.writeView(update, buf);
             var result = PokerCodec.readView(buf);
             assertFalse(buf.isReadable());
-            assertEquals(view, result.view());
+            assertEquals(update, result);
             return result.view().orElseThrow();
         } finally {
             buf.release();

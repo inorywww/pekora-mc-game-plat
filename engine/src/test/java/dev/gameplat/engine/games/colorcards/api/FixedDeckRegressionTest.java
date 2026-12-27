@@ -552,7 +552,7 @@ public class FixedDeckRegressionTest {
             var open = games[0].exportSnapshot().openDecision().orElseThrow();
             boolean auto = open.timeoutKind().startsWith("auto_");
             if (table.timer().hasDecision() && !auto) return;
-            now += (auto ? 3000 : open.durationMillis()) - open.elapsedMillis();
+            now += (auto ? Math.min(3000, open.durationMillis()) : open.durationMillis()) - open.elapsedMillis();
             for (var game : games) assertTrue(game.tick());
         }
         fail("No actionable decision");

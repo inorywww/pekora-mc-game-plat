@@ -19,6 +19,7 @@ import java.util.UUID;
 
 import static dev.gameplat.common.world.table.TableMatchStorage.KEY_MATCH_SNAPSHOT;
 import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.ACCEPT_PENALTY;
+import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.CONFIRM_SKIP;
 import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.DRAW;
 import static org.junit.Assert.*;
 
@@ -318,14 +319,36 @@ public class PreparationPersistenceTest {
     }
 
     @Test
+    public void skipConfirmationResumesWithTheRemainingTimeAndANewToken() {
+        var session = start("red/skip/1");
+        now = 2000;
+        assertTrue(session.tick());
+        var token = session.view(B).personal().orElseThrow().decision().orElseThrow().token();
+        now += 820;
+        var restored = load(save(session)).activeSession().orElseThrow();
+        assertTrue(restored.view(B).table().orElseThrow().paused());
+        now += 60_000;
+        restored.updatePresence(A, Presence.SEATED);
+        restored.updatePresence(B, Presence.SEATED);
+        assertEquals(1180, restored.view(B).table().orElseThrow().remainingMillis());
+        var decision = restored.view(B).personal().orElseThrow().decision().orElseThrow();
+        assertEquals(java.util.Set.of(CONFIRM_SKIP), decision.actions());
+        assertFalse(restored.act(B, token, CONFIRM_SKIP).accepted());
+        assertTrue(restored.act(B, decision.token(), CONFIRM_SKIP).accepted());
+        assertEquals(8, restored.view(A).table().orElseThrow().actingSeat());
+        assertEquals(30_000, restored.view(A).table().orElseThrow().remainingMillis());
+    }
+
+    @Test
     public void previouslySavedSkipKeepsItsOriginalDeadline() {
         var session = start("red/skip/1");
         now = 2000;
         assertTrue(session.tick());
         now += 400;
         var tag = save(session);
-        // 上版跳过的总时长是 1 秒，读档时应只剩 600 ms。
+        // 历史的跳过存为 after_turn，旧时长 1 秒，读档后仍只剩 600 ms。
         var window = tag.getCompound(KEY_MATCH_SNAPSHOT).getCompound("OpenDecision");
+        window.putString("Timeout", "after_turn");
         window.putLong("DurationMs", 1000);
         window.putLong("LimitMs", 1000);
         var restored = load(tag).activeSession().orElseThrow();

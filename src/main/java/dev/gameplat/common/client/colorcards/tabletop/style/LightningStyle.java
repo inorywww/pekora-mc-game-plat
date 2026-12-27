@@ -4,7 +4,8 @@ package dev.gameplat.common.client.colorcards.tabletop.style;
 public record LightningStyle(int power, double width, double height, int branches, double level) {
     public static final int MIN_POWER = 2;
     public static final int MAX_POWER = 8;
-    private static final double[] WIDTH = {1.4, 1.44, 1.5, 1.72, 1.8, 1.88, 2.2};
+    private static final double[] WIDTH = {1.9, 2.1, 2.3, 2.6, 2.9, 3.25, 3.6};
+    private static final double[] HEIGHT = {.8, .925, 1.05, 1.175, 1.3, 1.45, 1.6};
 
     public static LightningStyle of(int power) {
         return of(power, power);
@@ -17,8 +18,9 @@ public record LightningStyle(int power, double width, double height, int branche
         int left = Math.min((int) visible, MAX_POWER - 1) - MIN_POWER;
         double mix = visible - MIN_POWER - left;
         double width = WIDTH[left] + (WIDTH[left + 1] - WIDTH[left]) * mix;
+        double height = HEIGHT[left] + (HEIGHT[left + 1] - HEIGHT[left]) * mix;
         double level = (visible - MIN_POWER) / (MAX_POWER - MIN_POWER);
-        return new LightningStyle(power, width, .59 + .36 * level, power < 5 ? 0 : power == MAX_POWER ? 3 : 2, level);
+        return new LightningStyle(power, width, height, power < 5 ? 0 : power == MAX_POWER ? 3 : 2, level);
     }
 
     public boolean capped() {

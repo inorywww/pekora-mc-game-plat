@@ -1,14 +1,17 @@
 package dev.gameplat.common.client;
 
+import dev.gameplat.common.client.colorcards.hand.HandArrival;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PileImpact;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
 import dev.gameplat.common.client.colorcards.tabletop.playback.OpeningBeat;
 import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
+import dev.gameplat.common.client.colorcards.tabletop.playback.SkipMarks;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TurnNotices;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.doudizhu.PokerTabletop;
 import dev.gameplat.common.client.doudizhu.audio.PokerAudio;
+import dev.gameplat.common.client.effect.LastCardMarker;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
@@ -94,6 +97,11 @@ public final class ClientTabletops {
         return sceneAt(dimension, center, Util.getMillis());
     }
 
+    public static List<SkipMarks.Mark> skipMarksAt(ResourceLocation dimension, BlockPos center, long now) {
+        var playback = TABLES.get(new Location(dimension, center));
+        return playback == null ? List.of() : playback.skipMarks(now);
+    }
+
     public static List<TurnNotices.Notice> noticesAt(ResourceLocation dimension, BlockPos center, long now) {
         var playback = TABLES.get(new Location(dimension, center));
         return playback == null ? List.of() : playback.notices(now);
@@ -156,6 +164,14 @@ public final class ClientTabletops {
         return playback == null ? Optional.empty() : playback.sample(now);
     }
 
+    public static boolean announcing(ColorCardsSnapshot snapshot, long now) {
+        return matching(snapshot).filter(p -> p.announcing(now)).isPresent();
+    }
+
+    public static long lastCardAge(ColorCardsSnapshot snapshot, ColorCardsTabletop.Hand hand, long now) {
+        return matching(snapshot).map(p -> p.lastCardAge(hand, now)).orElse(LastCardMarker.STEADY);
+    }
+
     public static int visibleCount(ColorCardsSnapshot snapshot, ColorCardsSnapshot.SeatEntry entry, long now) {
         return matching(snapshot).map(p -> p.visibleCount(entry.seat(), entry.remaining(), now))
                 .orElse(entry.remaining());
@@ -174,7 +190,7 @@ public final class ClientTabletops {
     static void awaitBatch(ColorCardsSnapshot snapshot, long until, boolean earlyPenalty) {
         if (snapshot.personal().isEmpty() || snapshot.table().filter(t -> !t.paused()).isEmpty()) return;
         var personal = snapshot.personal().get();
-        int immediate = earlyPenalty && personal.decision().isEmpty() ? -1 : personal.seat();
+        int immediate = earlyPenalty && !HandArrival.needsHandNow(personal) ? -1 : personal.seat();
         matching(snapshot).ifPresent(p -> {
             var counts = new HashMap<Integer, Integer>();
             for (var hand : p.latest().hands()) {

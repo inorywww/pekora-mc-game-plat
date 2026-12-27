@@ -16,6 +16,16 @@ public class RingTimerTest {
     }
 
     @Test
+    public void onlyOrdinaryDecisionsWarnDuringTheLastFiveSeconds() {
+        for (int ms : new int[]{3000, 1, 0}) {
+            assertEquals(0xFFFFC337, new DecisionBar(true, ms, 0f).color());
+            assertEquals(0xFFFF6033, new DecisionBar(false, ms, 0f).color());
+        }
+        assertEquals(0xFFFFC337, new DecisionBar(false, 5001, .2f).color());
+        assertEquals(0xFFFF6033, new DecisionBar(false, 5000, .2f).color());
+    }
+
+    @Test
     public void localAndOpponentProgressKeepOnePixelUntilZero() {
         for (int size : new int[]{112, 128, 144, 160, 240}) {
             assertEquals(size, RingTimer.filled(size, 1));

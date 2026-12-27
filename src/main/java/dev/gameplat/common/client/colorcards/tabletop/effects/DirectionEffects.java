@@ -84,6 +84,11 @@ public final class DirectionEffects {
         }
     }
 
+    public static void drawSkipMark(TabletopLayout layout, int chair, float alpha, PoseStack pose,
+                                    MultiBufferSource buffers, int overlay) {
+        SkipStamp.imprint(layout, chair, alpha, pose, buffers.getBuffer(RenderType.entityTranslucentCull(WHITE)), overlay);
+    }
+
     public static void drawSkipEffect(TabletopLayout layout, TabletopScene.SkipEffect skip, boolean decorate,
                                       PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         // 防御跳过由牌摞的跳板承担，不盖禁止章。

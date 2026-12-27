@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.render;
 
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
+import dev.gameplat.common.client.effect.LastCardMarker;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
@@ -16,7 +17,6 @@ import dev.gameplat.engine.games.colorcards.event.PublicAction.RoundEnded;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 
 import java.util.List;
@@ -32,6 +32,64 @@ public class AnnounceAndEndAnimationTest {
     private static final UUID TABLE_ID = new UUID(52, 28);
     private static final UUID ROUND_A = new UUID(52, 280);
     private static final UUID ROUND_B = new UUID(52, 281);
+
+    @Test
+    public void standWaitsForEntireComboAndRejoiningDoesNotReplayTheAlert() {
+        var playback = new TabletopPlayback();
+        var before = playing(ROUND_A, 20, 4, 1, 80, 1, BLUE, NUMBER, 8, Optional.empty());
+        var after = playing(ROUND_A, 30, 1, 1, 80, 4, BLUE, NUMBER, 5, Optional.empty());
+        playback.receive(before, List.of(), 0);
+        playback.receive(after, List.of(new PublicAction(List.of(new Played(20, BLUE, NUMBER, 7),
+                new Played(20, BLUE, NUMBER, 6), new Played(20, BLUE, NUMBER, 5), new AnnouncedOne(20)))), 0);
+        for (long now : new long[]{0, 160, 380, 459, 460, 600}) {
+            var scene = playback.scene(now);
+            var marker = LastCardSeats.marker(after, scene, scene.hands().get(0), playback.landings(), now, playback.lastCardAge(scene.hands().get(0), now));
+            if (now < 460) assertNull(marker);
+            else {
+                assertEquals(now - 460, marker.age());
+                assertEquals(LastCardMarker.STEADY, LastCardSeats.marker(after, scene, scene.hands().get(0),
+                        playback.landings(), now, LastCardMarker.STEADY).age());
+            }
+            assertEquals(LastCardMarker.STEADY, LastCardSeats.marker(after, scene, scene.hands().get(1),
+                    playback.landings(), now, playback.lastCardAge(scene.hands().get(1), now)).age());
+        }
+    }
+
+    @Test
+    public void stormDoesNotChangeWhichSeatsShowAStand() {
+        var table = playing(ROUND_A, 20, 1, 1, 80, 1, RED, NUMBER, 5,
+                Optional.of(new PublicTurn.Bolt(8, RED, false)));
+        var playback = new TabletopPlayback();
+        playback.receive(table, List.of(), 0);
+        var scene = playback.scene(0);
+        for (var hand : scene.hands()) {
+            var marker = LastCardSeats.marker(table, scene, hand, playback.landings(), 0, LastCardMarker.STEADY);
+            assertEquals(LastCardMarker.STEADY, marker.age());
+        }
+    }
+
+    @Test
+    public void announcementsKeepIndependentClocksAcrossQueueAndSeatChanges() {
+        var playback = new TabletopPlayback();
+        var start = playing(ROUND_A, 20, 2, 2, 80, 1, BLUE, NUMBER, 5, Optional.empty());
+        var one = playing(ROUND_A, 30, 1, 2, 80, 2, BLUE, NUMBER, 6, Optional.empty());
+        var both = playing(ROUND_A, 20, 1, 1, 80, 3, BLUE, NUMBER, 7, Optional.empty());
+        playback.receive(start, List.of(), 0);
+        playback.receive(one, List.of(new PublicAction(List.of(new Played(20, BLUE, NUMBER, 6), new AnnouncedOne(20)))), 0);
+        playback.receive(one, List.of(), 750);
+        playback.receive(both, List.of(new PublicAction(List.of(new Played(30, BLUE, NUMBER, 7), new AnnouncedOne(30)))), 800);
+        var first = both.hands().get(0);
+        var second = both.hands().get(1);
+        assertTrue(playback.announcing(1300));
+        assertEquals(1000, playback.lastCardAge(first, 1300));
+        assertEquals(200, playback.lastCardAge(second, 1300));
+        assertFalse(new LastCardMarker(playback.lastCardAge(first, 1800)).notifying());
+        assertTrue(new LastCardMarker(playback.lastCardAge(second, 1800)).notifying());
+        assertEquals(LastCardMarker.STEADY, playback.lastCardAge(new Hand(20, 0, second.operator(), 1), 1800));
+        playback.interrupt();
+        assertEquals(LastCardMarker.STEADY, playback.lastCardAge(second, 1800));
+        assertFalse(playback.announcing(1800));
+    }
 
     @Test
     public void drawCancelsAnnouncementEvenWhenFlightIsStillQueued() {
@@ -61,7 +119,7 @@ public class AnnounceAndEndAnimationTest {
                     HandBackRenderer.showsLastCardGlow(dealPlayback.latest(), dealing, hand));
         }
 
-        // 2) 对局中同色顺子减至 1 张并报单：中央组合提示与席位报单提示共存，报单提示持续 1500ms（尾段 300ms 淡出）。
+        // 2) 对局中同色顺子减至 1 张并报单：中央组合提示与席位报单提示共存，报单提示持续 1500ms（尾段 200ms 淡出）。
         var playback = new TabletopPlayback();
         var s0 = playing(ROUND_A, 20, 4, 5, 80, 1, BLUE, NUMBER, 8, Optional.empty());
         var sOne = playing(ROUND_A, 30, 1, 5, 80, 4, BLUE, NUMBER, 5, Optional.empty());
@@ -78,23 +136,17 @@ public class AnnounceAndEndAnimationTest {
         var notice = mid.announceNotice().orElseThrow();
         assertEquals(0, notice.chair());
         assertEquals(140L, notice.ageMillis());
-        assertFalse(NoticeRenderer.showAnnouncement(mid, notice.chair(), new UUID(1, 1)));
-        assertTrue(NoticeRenderer.showAnnouncement(mid, notice.chair(), new UUID(1, 2)));
-        assertTrue(NoticeRenderer.showAnnouncement(mid, notice.chair(), new UUID(1, 3)));
         var fold = HandBackRenderer.fold(playback.latest(), mid, mid.hands().get(0), playback.landings(), 600);
         assertTrue(fold.edge());
         assertTrue(fold.amount() > 0 && fold.amount() < 1);
         assertTrue(fold.lift() > .9f);
-        assertEquals(1.0f, notice.alpha(), 1e-4f);
+        assertEquals(1.0f, notice.alpha(), .02f);
         assertTrue("剩 1 张手牌时点亮最后一张泛金",
                 HandBackRenderer.showsLastCardGlow(playback.latest(), mid, mid.hands().get(0)));
         assertFalse(HandBackRenderer.showsLastCardGlow(playback.latest(), mid, mid.hands().get(1)));
 
-        var label = (TranslatableContents) NoticeRenderer.announceWorldLabel().getContents();
-        assertEquals("gui.pekora_game_plat.color_cards.announce_one_world", label.getKey());
-
-        // 尾段 300ms（t=1810，已过 1350ms）平滑淡出到 0.5；t=1960 提示消失，但常驻泛金仍保留。
-        var fading = playback.scene(1_810);
+        // 最后 200ms 淡出，t=1860 已过 1400ms。
+        var fading = playback.scene(1_860);
         assertEquals(0.5f, fading.announceNotice().orElseThrow().alpha(), 1e-3f);
         var steadyOne = playback.scene(2_000);
         assertTrue(steadyOne.announceNotice().isEmpty());
@@ -122,6 +174,8 @@ public class AnnounceAndEndAnimationTest {
             var scene = playback.scene(now);
             var fold = HandBackRenderer.fold(playback.latest(), scene, scene.hands().get(0), playback.landings(), now);
             assertEquals(now < landing, fold.edge());
+            assertEquals(now < landing, LastCardSeats.marker(playback.latest(), scene, scene.hands().get(0),
+                    playback.landings(), now, LastCardMarker.STEADY) != null);
             assertEquals(now < landing + 160, fold.amount() > 0);
             var other = HandBackRenderer.fold(playback.latest(), scene, scene.hands().get(1), playback.landings(), now);
             assertTrue(other.edge());

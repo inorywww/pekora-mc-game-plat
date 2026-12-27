@@ -2,11 +2,23 @@
 
 ## 当前步骤与交接
 
-**本次续接**　2026-12-27 · 玩家确认 9.4.4 通过。[阶段 9](docs/common/verification.md#阶段-9-最终验收)已验收 26/26 项。本地 `main` 已从 `91ee17e` 快进至 `feature/game-feel` 的 `483d9b5`。
+**当前步骤**　2026-12-28 · [两款游戏入座视角](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角)调整与回归完成。[CR3.1～CR3.3 综合回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)通过，首个待办是 [CR3.4 玩家反馈](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)。试玩与隔离测试均已退出，未替换正式服。
 
-**本轮范围**　主 Agent 归档验收、合并本地主线并从归档后的 `main` 新建 `feature/texas-holdem`。不推送，不操作面板服。
+**本轮交接**　基线为本地 `55ef1b8` 加 CF、CR 共 171 份工作区改动。玩家授权将配套椅视角抬高 10°，审查通过后推送 `fix/color-cards-feedback` 并合入 `main`。主 Agent 负责调整、回归、审查及合并。最新构建和联调记录在 `.local/seat5/`，交付件在 `.local/delivery/seat5-35ebe1577e2b/`。此前 `.local/cr3/` 的采样与候选包使用旧俯角 15°。
 
-**德州扑克**　[11-A 人数与场制和 11-B 下注流程](docs/games/texas_holdem/rules.md)已确认。当前讨论 [11-C 比牌与结算](docs/games/texas_holdem/README.md#后续讨论)，从三人不同筹码的牌例核对分池、摊牌与平分。尚未开发。
+**CR2 交接**　授权基线为 `55ef1b8` 加 106 份本地改动。并行完成头顶云、天空与落雷、两款界面布局，主 Agent 负责跳过确认、协议、集成、自验和交接。顶牌只放大，保留原位。1,521 项自动测试通过，1K 隔离客户端已退出。四色牌 v24 需两端同步更新，临时采样包不可交付。
+
+**CR1 交接**　2026-12-28 · `fix/color-cards-feedback` 基线为 `55ef1b8` 加 CF 和讨论共 95 份本地改动。主 Agent 按授权完成 [CR1 两款游戏报单与桌面立牌](docs/games/color_cards/plans/last-card-storm.md#cr1-自验记录)和组内自验。测试客户端与内置服均已退出。未提交、未推送，未替换 CF 交付件。
+
+**此前续接**　2026-12-28 · `fix/color-cards-feedback` 基于本地 `main` 的 `55ef1b8`。[四色牌实服反馈与两款牌局读条](docs/games/color_cards/plans/live-feedback.md#cf5-自验记录)共 5 组 20 项，已完成 20/20。与 GF8.6、阶段 9 和计时专项独立计数。
+
+**此前基线**　CF1～CF4 共 93 份本地改动，1,504 项通过。CF5 在此基础上修改斗地主按钮校验和回归测试，CF5 本地交付时共 94 份改动。没有提交、推送、共享或替换正式服。
+
+**CF5 完成**　主 Agent 按授权完成 [CF5 本地回归、独立服联调、审查和复验](docs/games/color_cards/plans/live-feedback.md#cf5-自验记录)。修复斗地主跨秒点击，1,505 项 Java 测试和 8 项打包脚本测试通过。复建后用正式 JAR 在隔离的 Forge 47.4.20 双端验证，测试服已退出。斗地主 v7 需双端同步更新。
+
+**CF5 交接**　[CF5.4 玩家验收](docs/games/color_cards/plans/live-feedback.md#cf54-玩家最终验收)已通过。带车万女仆的简中单客户端已退出，`Playground` 各维度存盘完成。已核对并留存本地交付件 `.local/delivery/cf5-bc12b10a6a50/pekora_game_plat-0.1.0-SNAPSHOT.jar`，与双端实测包一致。未推送。
+
+**德州扑克暂缓**　[11-A、11-B](docs/games/texas_holdem/rules.md)已确认，11-C 仍为讨论稿。原分支 `feature/texas-holdem` 保留在 `55ef1b8`。未提交的讨论稿已单独保存并核对文件内容。恢复德州时切回该分支，检查工作区后用 `git stash apply e2924e3` 取回草稿。
 
 ## 当前计划 · 四色牌游玩反馈
 

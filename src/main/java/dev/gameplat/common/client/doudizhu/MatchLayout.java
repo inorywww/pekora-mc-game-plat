@@ -1,6 +1,8 @@
 package dev.gameplat.common.client.doudizhu;
 
 import dev.gameplat.common.client.ring.RingLayout;
+import dev.gameplat.common.client.ring.DecisionBar;
+import dev.gameplat.common.client.ui.TableHud;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 
 import java.util.List;
@@ -14,7 +16,7 @@ record MatchLayout(int width, int height, int waitingInset) {
 
     static MatchLayout waiting(int width, int height, int hudHeight) {
         // 至少让出快捷栏，极高的模组状态栏也不能把手牌推到上方的座位区。
-        return new MatchLayout(width, height, Math.max(24, Math.min(hudHeight, height / 3)));
+        return new MatchLayout(width, height, DecisionBar.hudInset(height, hudHeight));
     }
 
     boolean waiting() {
@@ -28,8 +30,7 @@ record MatchLayout(int width, int height, int waitingInset) {
     }
 
     private int growth() {
-        int scale = Math.min((width - 320) / 22, (height - 240) / 30);
-        return Math.max(0, Math.min(8, scale));
+        return TableHud.growth(width, height);
     }
 
     // 两种尺寸均保持 2:3，等待时等比缩小整张牌，20 张在最窄窗口仍露出 14 单位角标。
@@ -43,18 +44,23 @@ record MatchLayout(int width, int height, int waitingInset) {
 
     // 顶部不随操作面板缩放。先压缩间距，过窄再分两排，两行角标都露出。
     Box topCard(int count, int index, RingLayout ring, boolean gearIcon) {
-        int left = ring.center() * 2;
+        int left = ring.right();
         int right = gear(width, gearIcon).x() - 4;
         int room = right - left;
-        int w = 32 + 2 * (growth() / 2);
-        boolean wrap = w + 14 * (count - 1) > room;
+        int w = TableHud.cardWidth(width, height);
+        boolean wrap = w + Math.max(14, w * 3 / 8) * (count - 1) > room;
         int columns = wrap ? (count + 1) / 2 : count;
-        if (wrap) w = 26;
+        // 无齿轮图标的最窄窗口仍保留 12 单位的牌角，双排至少露出两行文字。
+        if (wrap) {
+            int maxBottom = waiting(width, height, height).handTop() - 2;
+            w = room >= 32 + 14 * (columns - 1) && TableHud.TOP + 80 <= maxBottom ? 32 : 26;
+        }
         int spacing = Math.min(w + 2, (room - w) / Math.max(1, columns - 1));
         int rowSize = index < columns ? columns : count - columns;
         int span = w + spacing * (rowSize - 1);
         int x = Math.max(left, Math.min((width - span) / 2, right - span));
-        return new Box(x + (index % columns) * spacing, index < columns ? 5 : 29, w, w * 3 / 2);
+        int y = TableHud.TOP + (index < columns ? 0 : 24);
+        return new Box(x + (index % columns) * spacing, y, w, w * 3 / 2);
     }
 
     private int step(int count) {
@@ -70,7 +76,7 @@ record MatchLayout(int width, int height, int waitingInset) {
         int w = cardWidth(), h = w * 3 / 2;
         int step = step(count);
         int left = (width - w - (count - 1) * step) / 2;
-        int top = height - (waiting() ? waitingInset : 8) - h;
+        int top = usableBottom() - DecisionBar.CLEARANCE - h;
         if (selected) top -= waiting() ? 3 : 8;
         if (hovered && !waiting()) top -= 3;
         return new Box(left + index * step, top, w, h);
@@ -81,9 +87,17 @@ record MatchLayout(int width, int height, int waitingInset) {
         return new Box(card.x(), card.y() + card.h(), card.w(), waiting() ? 2 : 4);
     }
 
-    int timerY() {
-        // 临时收起后底部是原版快捷栏，倒计时移到缩小手牌上方。
-        return waiting() ? hand(1, 0, false).y() - 7 : height - 7;
+    int usableBottom() {
+        return height - waitingInset;
+    }
+
+    int phaseY() {
+        return waiting() ? handTop() - 11 : action(1, 0).y() - 13;
+    }
+
+    int handTop() {
+        // 自动过牌保留预选的抬升，读条不能遮住角标。
+        return hand(1, 0, true).y();
     }
 
     int dragIndex(int count, double x) {
@@ -101,9 +115,9 @@ record MatchLayout(int width, int height, int waitingInset) {
     }
 
     Box action(int count, int index) {
-        // 以手牌能抬到的最高点为准，绘制与点击共用边界，预留 4 单位空隙。
+        // 按钮下方为读条留出空间，绘制与点击共用边界。
         int buttonHeight = 20;
-        int top = hand(1, 0, true, true).y() - 4 - buttonHeight;
+        int top = handTop() - DecisionBar.CLEARANCE - buttonHeight;
         return new Box(width / 2 - count * 41 + index * 82 + 2, top, 78, buttonHeight);
     }
 }

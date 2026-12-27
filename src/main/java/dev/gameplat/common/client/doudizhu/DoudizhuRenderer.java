@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.doudizhu;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.gameplat.common.client.effect.EffectFrame;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.gameplat.common.client.ClientTabletops;
@@ -36,7 +37,8 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
     private static final ResourceLocation CROWN = ResourceLocation.tryBuild(GamePlat.MOD_ID,
             "textures/gui/doudizhu/crown.png");
     private static final int FAN_LIMIT = 10;
-    private static final float FAN_SCALE = 1.3f;
+    static final float FAN_SCALE = 1.3f;
+    static final float HAND_DISTANCE = 1.16f;
     private static final List<List<Standing>> FANS = IntStream.rangeClosed(0, FAN_LIMIT)
             .mapToObj(DoudizhuRenderer::layoutFan).toList();
     private final Font font;
@@ -54,7 +56,8 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         if (scene == null) return;
         var board = scene.board();
         var front = table.getBlockState().getValue(TableBlock.FACING);
-        int self = viewerSeat(board, DoudizhuClient.visible(Minecraft.getInstance()));
+        var view = DoudizhuClient.visible(Minecraft.getInstance());
+        int self = viewerSeat(board, view);
         long now = Util.getMillis();
         var frame = TableAnimation.sample(scene.motion(), now);
         var back = PokerSurfaces.back();
@@ -127,6 +130,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
             centerRow(pose, buffers, surface, light, overlay, scene, frame, viewer);
         }
         pose.popPose();
+        if (self >= 0) PokerLastCards.draw(table, front, scene, view.orElseThrow(), EffectFrame.time(now), pose, buffers);
     }
 
     private void centerRow(PoseStack pose, MultiBufferSource buffers, Function<ResourceLocation, VertexConsumer> surface,
@@ -279,7 +283,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
             float right = index * step;
             float roll = -right * 40;
             float lift = PokerSurfaces.WIDTH * FAN_SCALE * .5f * Math.abs((float) Math.sin(Math.toRadians(roll)));
-            return new Standing(right, 1.16f + index * .009f, roll, lift);
+            return new Standing(right, HAND_DISTANCE + index * .009f, roll, lift);
         }).toList();
     }
 

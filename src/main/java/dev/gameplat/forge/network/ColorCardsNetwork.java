@@ -31,8 +31,8 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class ColorCardsNetwork {
     static final class Protocol {
-        // v23 增加独立减速阶段，旧客户端会误读为停针，要求两端同时升级。
-        static final String VERSION = "23";
+        // v24 增加被跳过时的两秒确认窗口与 CONFIRM_SKIP 动作。
+        static final String VERSION = "24";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);

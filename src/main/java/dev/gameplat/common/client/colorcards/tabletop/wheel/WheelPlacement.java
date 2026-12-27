@@ -1,5 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.wheel;
 
+import dev.gameplat.common.world.seat.SeatEntity;
+
 import java.util.UUID;
 
 /** 世界坐标下的展开位置和每个盘面像素的格数。屏幕比例按透视投影的竖轴计算。 */
@@ -25,7 +27,8 @@ record WheelPlacement(float centerY, float unit) {
                 distance = horizontal;
                 eye = eyeHeight;
                 // 环顾时可能恰巧起转，只在看向牌桌的俯角范围取样，其他角度采用初始坐姿。
-                pitch = Math.toRadians(lookDown >= 9 && lookDown <= 18.5f ? lookDown : 15);
+                pitch = Math.toRadians(lookDown >= SeatEntity.TABLE_PITCH && lookDown <= 18.5f
+                        ? lookDown : SeatEntity.TABLE_PITCH);
             }
             if (!Float.isFinite(projectionY) || projectionY <= 0 || distance <= 0) return SPECTATOR;
 

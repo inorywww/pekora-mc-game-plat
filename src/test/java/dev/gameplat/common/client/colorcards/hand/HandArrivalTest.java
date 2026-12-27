@@ -15,6 +15,8 @@ import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.PenaltyAccepted;
+import dev.gameplat.engine.games.colorcards.event.CardEffect.Skipped;
+import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.Drew;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
@@ -263,6 +265,35 @@ public class HandArrivalTest {
         arrival.reset();
         arrival.sync(after, second + 1);
         assertEquals(-1, arrival.unfoldAge(original, second + 1));
+    }
+
+    @Test
+    public void confirmingSkipDoesNotRevealLightningCardsBeforeTheyLand() {
+        var arrival = new HandArrival();
+        var playback = new TabletopPlayback();
+        var cards = StandardDeck.cards().subList(0, 9);
+        playback.receive(viewWithCount(7), List.of(), 0);
+        arrival.sync(snapshot(ROUND_ID, 0, cards.subList(0, 7), false), 0, playback.landings(), false);
+        var next = viewWithCount(9);
+        var skip = new ColorCardsTabletop(TABLE_ID, ROUND_ID, Phase.PLAYING, next.piles(), next.hands(),
+                Optional.of(new PublicTurn(0, false, true, 0, Optional.empty(), 2000)));
+        var decision = new Decision(new Token(ROUND_ID, 2, 0), Set.of(Action.CONFIRM_SKIP),
+                List.of(), false, List.of());
+        var after = snapshot(ROUND_ID, 0, cards, false);
+        var view = new ColorCardsSnapshot(DIM, BlockPos.ZERO, TABLE_ID, ROUND_ID, after.seats(), after.table(),
+                Optional.of(new Personal(0, cards, Optional.of(decision))), Optional.empty(), 0, Optional.empty());
+        playback.receive(skip, List.of(new PublicAction(List.of(new LightningEffect.Accepted(0, 2),
+                new Drew(0, 2), new Skipped(1, 0)))), 100);
+        arrival.sync(view, 100, playback.landings(), false);
+        var times = playback.landings().forSeat(0, 9, 2);
+        assertEquals(2, times.size());
+        assertEquals(7, arrival.visibleHand(cards, playback.landings(), 100).size());
+        playback.receive(next, List.of(), 130);
+        arrival.sync(after, 130, playback.landings(), false);
+        assertTrue(playback.hasMotion(130));
+        assertEquals(7, arrival.visibleHand(cards, playback.landings(), times.get(0) - 1).size());
+        assertEquals(8, arrival.visibleHand(cards, playback.landings(), times.get(0)).size());
+        assertEquals(cards, arrival.visibleHand(cards, playback.landings(), times.get(1)));
     }
 
     private static ColorCardsTabletop viewWithCount(int count) {

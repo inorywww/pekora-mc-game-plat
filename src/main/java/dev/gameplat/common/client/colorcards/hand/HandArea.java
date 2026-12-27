@@ -1,5 +1,7 @@
 package dev.gameplat.common.client.colorcards.hand;
 
+import dev.gameplat.common.client.ui.TableHud;
+
 import static dev.gameplat.common.client.colorcards.hand.CardHandLayout.*;
 
 /** 所有坐标均为 GUI 单位。底部依次保留页点和计时条，缩放后重新计算。 */
@@ -36,11 +38,6 @@ public record HandArea(int width, int height, int rows, int baseY) {
         return height - 5;
     }
 
-    // 收起后原版快捷栏重新出现。跟随手牌缩放，把计时条移到托板上方。
-    public int foldedProgressY(HandTransform transform) {
-        return Math.max(4, Math.round(baseY * transform.scale() + transform.offsetY()) - 10);
-    }
-
     public record Wheel(int x, int y, int radius) {}
 
     public Wheel wheel() {
@@ -50,13 +47,17 @@ public record HandArea(int width, int height, int rows, int baseY) {
         if (bottom - 2 * radius >= height / 2 + 14) return new Wheel(mid, bottom - radius, radius);
         // 低窗口先尝试右移。右侧还有管理按钮时，宁可在桌心上方留一只小圆盘。
         int right = width - 8 - Math.min(104, Math.max(76, width / 4));
-        if (mid + 22 + 2 * radius + 6 <= right) return new Wheel(mid + 22 + radius, bottom - radius, radius);
-        int topSpace = Math.min(bottom, height / 2 - 18);
-        // 上方留给叠加张数，极窄窗口在圆环与管理列之间居中，预留悬停外扩。
-        int ringEdge = 100;
-        int cx = Math.max(mid, Math.min(ringEdge + radius + 4, (ringEdge + right) / 2));
-        int available = Math.min(cx - ringEdge, right - cx) - 4;
-        radius = Math.min(radius, Math.max(1, Math.min((topSpace - 26) / 2, available)));
-        return new Wheel(cx, topSpace - radius, radius);
+        int sideRadius = Math.min(radius, (right - mid - 48) / 2);
+        if (sideRadius >= 27) return new Wheel(mid + 42 + sideRadius, bottom - sideRadius, sideRadius);
+        // 矮窗维持顶牌居中，选色盘放在其右下方，给下方的惩罚摘要留一行。
+        if (width >= 320) {
+            int top = TableHud.TOP + TableHud.cardWidth(width, height) * 3 / 2 + 3;
+            return new Wheel(mid + 41, top + 30, 27);
+        }
+        int topSpace = Math.min(bottom, height / 2 - 16);
+        int ringEdge = Math.max(100, mid - 26);
+        int top = 26;
+        radius = Math.min(radius, Math.max(1, Math.min((topSpace - top) / 2, (right - ringEdge) / 2 - 4)));
+        return new Wheel(Math.max(mid, ringEdge + radius + 4), topSpace - radius, radius);
     }
 }

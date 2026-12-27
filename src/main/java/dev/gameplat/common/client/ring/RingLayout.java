@@ -1,10 +1,13 @@
 package dev.gameplat.common.client.ring;
 
+import dev.gameplat.common.client.ui.TableHud;
+import net.minecraft.client.gui.GuiGraphics;
+
 import java.util.ArrayList;
 import java.util.List;
 
-/** 全部坐标为缩放后的 GUI 单位。只依赖参与席位和窗口，镜头与行牌方向不参与布局。 */
-public record RingLayout(int center, int radius, int faceSize, List<Slot> slots) {
+/** 头像、角标和轨道共用局部坐标。对外报告的占位边界与鼠标坐标使用屏幕 GUI 单位。 */
+public record RingLayout(int center, int radius, int faceSize, List<Slot> slots, float scale) {
     public record Slot(int seat, int x, int y, boolean local) {}
 
     public RingLayout {
@@ -30,14 +33,41 @@ public record RingLayout(int center, int radius, int faceSize, List<Slot> slots)
             int y = center + (int) Math.round(Math.cos(angle) * radius);
             slots.add(new Slot(seats.get(i), x, y, i == 0 && hasLocalSeat));
         }
-        return new RingLayout(center, radius, size, slots);
+        // 矮窗口在手牌和按钮上方止步。窄窗口给顶牌留位，三人桌还要放下双排长组合。
+        int maxRight = seats.size() == 3 ? width / 3 : width / 2 - 26;
+        float fit = Math.min((float) maxRight / (2 * center), (height - 113f) / (2 * center - 5));
+        return new RingLayout(center, radius, size, slots, Math.max(1, Math.min(TableHud.SCALE, fit)));
     }
 
     public boolean dense() {
         return slots.size() >= 5;
     }
 
+    public RingLayout fitAbove(int limit) {
+        if (bottom() < limit) return this;
+        float fit = (limit - 1f) / (center + radius + faceSize / 2 + 10);
+        return new RingLayout(center, radius, faceSize, slots, Math.max(1, fit));
+    }
+
+    public int right() {
+        return (int) Math.ceil(2 * center * scale);
+    }
+
     public int bottom() {
-        return center + radius + faceSize / 2 + 10;
+        return (int) Math.ceil((center + radius + faceSize / 2 + 10) * scale);
+    }
+
+    public int local(int coordinate) {
+        return Math.round(coordinate / scale);
+    }
+
+    public void draw(GuiGraphics g, Runnable content) {
+        g.pose().pushPose();
+        try {
+            g.pose().scale(scale, scale, 1);
+            content.run();
+        } finally {
+            g.pose().popPose();
+        }
     }
 }

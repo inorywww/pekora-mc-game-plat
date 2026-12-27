@@ -2,9 +2,9 @@ package dev.gameplat.common.client.ring;
 
 import net.minecraft.client.gui.GuiGraphics;
 
-/** 本人使用横条，对手看头像外沿。只读取公开进度，不影响输入。 */
+/** 对手的头像外沿计时。只读取公开进度，不影响输入。 */
 public final class RingTimer {
-    private static final int TRACK = 0xEB492D23;
+    static final int TRACK = 0xEB492D23;
 
     private RingTimer() {}
 
@@ -14,14 +14,6 @@ public final class RingTimer {
 
     static int tint(long remainingMillis) {
         return remainingMillis <= 5000 ? 0xFFFF6033 : 0xFFFFC337;
-    }
-
-    public static void drawBar(GuiGraphics g, int y, float fraction, long remainingMillis) {
-        int width = Math.min(240, g.guiWidth() / 2);
-        int x = (g.guiWidth() - width) / 2;
-        g.fill(x - 1, y - 1, x + width + 1, y + 3, TRACK);
-        int len = filled(width, fraction);
-        if (len > 0) g.fill(x, y, x + len, y + 2, tint(remainingMillis));
     }
 
     public static void drawOuter(GuiGraphics g, RingLayout layout, RingLayout.Slot slot,

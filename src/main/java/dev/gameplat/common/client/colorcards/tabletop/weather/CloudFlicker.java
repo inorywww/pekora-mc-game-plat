@@ -5,84 +5,95 @@ import java.util.List;
 import java.util.SplittableRandom;
 import java.util.UUID;
 
-/** 远云放电只读公开威力。计时跨越换人和未中，按真实时间采样，慢帧不追补闪光。 */
+/** 远云放电只读公开威力。跨越换人和未中，按真实时间采样，慢帧不追补闪光。 */
 final class CloudFlicker {
     record Pulse(double yaw, double pitch, double length, double seed, float energy, int branches) {}
+
+    private record Arc(long offset, double yaw, double pitch, double length, double seed,
+                       float gain, int branches, boolean echo) {
+        Pulse sample(float energy) {
+            return new Pulse(yaw, pitch, length, seed, gain * energy, branches);
+        }
+    }
 
     private UUID round;
     private SplittableRandom random;
     private long next, start;
-    private boolean first;
-    private int power;
-    private double yaw, pitch, seed;
-    private boolean echo;
     private int scheduledPower;
+    private final List<Arc> arcs = new ArrayList<>(6);
 
     void reset() {
         round = null;
+        arcs.clear();
     }
 
     List<Pulse> sample(UUID id, long now, float visiblePower, double facing, float check) {
-        if (visiblePower < 4) {
+        int level = Math.round(visiblePower);
+        if (level < 2) {
             reset();
             return List.of();
         }
-        int level = Math.round(visiblePower);
         if (!id.equals(round)) {
             round = id;
             random = new SplittableRandom(id.getMostSignificantBits() ^ id.getLeastSignificantBits());
-            first = true;
-            power = level;
-            start = now - 1000;
+            arcs.clear();
             scheduledPower = level;
             next = now + delay(random, level);
         } else if (level > scheduledPower) {
-            // 增压时缩短低威力留下的长等待，不重播正在消散的电弧。
+            // 增压不重播正在消散的电弧。
             scheduledPower = level;
             next = Math.min(next, now + delay(random, level));
         }
-        // 首次蓄电可引出一次云内短闪，揭晓前无论命中与否时机都相同。之后遵守间隔。
-        if ((first && check >= .23f && check < .46f) || now >= next) {
-            // 正坐时顶牌在视野正中，主弧落在两边的云带。固定世界方向，不随环顾漂移。
-            double offset = first ? random.nextDouble(.235, .315) : random.nextDouble(.215, .64);
-            yaw = facing + (random.nextBoolean() ? offset : -offset);
-            pitch = random.nextDouble(.255, .325);
-            seed = random.nextDouble(500);
-            first = false;
-            echo = level == 8 && random.nextDouble() < .35;
-            power = level;
+        // 首次蓄电可引出一组短闪，揭晓前命中与否时机完全相同。之后遵守间隔。
+        if (now >= next || arcs.isEmpty() && level >= 4 && check >= .23f && check < .46f) {
             start = now;
-            scheduledPower = level;
-            next = start + delay(random, power);
+            next = now + delay(random, level);
+            plan(level, facing);
         }
-        long age = now - start;
-        if (age < 0 || age >= 500) return List.of();
+        if (arcs.isEmpty() || now - start >= 1_020) return List.of();
         var pulses = new ArrayList<Pulse>(3);
-        double length = .20 + .15 * Math.max(0, power - 6);
-        float energy = envelope(age, echo) * (.40f + .15f * (power - 4));
-        if (energy > .005f) pulses.add(new Pulse(yaw, pitch, length, seed, energy, Math.max(0, power - 5)));
-
-        // 副弧在相邻云块错时亮起。位置在一轮放电内固定，减弱亮度，保留主雷的层次。
-        if (power >= 6) {
-            double side = Math.sin(seed) < 0 ? -1 : 1;
-            float near = envelope(age - 65 - Math.round(18 * Math.cos(seed)), false);
-            if (near > .005f) pulses.add(new Pulse(yaw + side * (length * .65 + .06), pitch + .022,
-                    length * .58, seed + 17, near * .52f, power == 8 ? 2 : 1));
-            if (power == 8) {
-                float far = envelope(age - 130 - Math.round(22 * Math.sin(seed)), false);
-                if (far > .005f) pulses.add(new Pulse(yaw - side * .49, pitch - .026,
-                        length * .52, seed + 31, far * .42f, 1));
-            }
+        for (var arc : arcs) {
+            float energy = envelope(now - start - arc.offset(), arc.echo());
+            if (energy * arc.gain() > .005f) pulses.add(arc.sample(energy));
         }
         return pulses;
     }
 
+    private void plan(int power, double facing) {
+        int count = switch (power) {
+            case 8 -> random.nextInt(4, 7);
+            case 7 -> random.nextInt(3, 5);
+            case 6 -> 3;
+            case 4, 5 -> random.nextInt(1, 3);
+            default -> 1;
+        };
+        // 首尾电弧起点在 450～700 ms 内铺开，末弧完全暗下才开启下一组。
+        int spread = power == 8 ? random.nextInt(450, (int) Math.min(700, next - start - 320) + 1)
+                : (count - 1) * random.nextInt(95, 146);
+        double side = random.nextBoolean() ? 1 : -1;
+        double offset = arcs.isEmpty() ? random.nextDouble(.235, .315) : random.nextDouble(.215, .58);
+        arcs.clear();
+        for (int i = 0; i < count; i++) {
+            // 一组内按世界方向交替照亮两侧云带。环顾时保留原有的世界位置。
+            double yaw = facing + side * (i == 0 ? offset : random.nextDouble(.225, .68));
+            double pitch = random.nextDouble(.255, .325) + (i / 2) * .053;
+            double length = (.24 + .105 * Math.max(0, power - 5)) * (i == 0 ? 1 : random.nextDouble(.54, .84));
+            long at = i == 0 ? 0 : Math.round(spread * (i + (i == count - 1 ? 0 : random.nextDouble(-.19, .19))) / (count - 1));
+            float gain = power < 4 ? .30f : (.56f + .11f * (power - 4)) * (i == 0 ? 1 : random.nextFloat(.57f, .89f));
+            int branches = power < 4 ? 0 : Math.max(1, power - (i == 0 ? 5 : 6));
+            arcs.add(new Arc(at, yaw, pitch, length, random.nextDouble(500), gain, branches,
+                    i == 0 && power == 8 && random.nextDouble() < .35));
+            side = -side;
+        }
+    }
+
     static int delay(SplittableRandom rng, int level) {
         return switch (level) {
-            case 8 -> rng.nextInt(1200, 2601);
-            case 7 -> rng.nextInt(2000, 3501);
-            case 6 -> rng.nextInt(2500, 4001);
-            default -> rng.nextInt(5000, 8001);
+            case 8 -> rng.nextInt(800, 1501);
+            case 7 -> rng.nextInt(1100, 1901);
+            case 6 -> rng.nextInt(1500, 2401);
+            case 4, 5 -> rng.nextInt(2500, 4001);
+            default -> rng.nextInt(4000, 6001);
         };
     }
 

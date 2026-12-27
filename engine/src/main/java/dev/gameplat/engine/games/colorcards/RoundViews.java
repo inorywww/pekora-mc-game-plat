@@ -59,6 +59,9 @@ final class RoundViews {
         var actions = EnumSet.noneOf(Action.class);
         List<Card> playable;
         boolean combinations = false;
+        if (round.confirmingSkip()) {
+            return new Decision(token, EnumSet.of(CONFIRM_SKIP), List.of(), false, List.of());
+        }
         if (round.awaitingColor()) {
             return new Decision(token, EnumSet.of(CHOOSE_COLOR), List.of(), false,
                     List.of(CardColor.RED, CardColor.YELLOW, CardColor.BLUE, CardColor.GREEN));

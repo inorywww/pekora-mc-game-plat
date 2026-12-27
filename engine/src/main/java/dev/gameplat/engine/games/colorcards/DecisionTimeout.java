@@ -26,6 +26,8 @@ public enum DecisionTimeout {
     BONUS("bonus", 10),
     ORDINARY("ordinary", 15),
     LIGHTNING("lightning", 10),
+    // 复用公开跳过演出的两秒，提前确认不会再开启额外的过渡。
+    AUTO_SKIP("auto_skip", CardTiming.EFFECT_MS, true),
     // 公开时限与有选择的窗口一致，内部执行截止点单独限制在 3 秒。
     AUTO_NORMAL("auto_normal", NORMAL.millis, true),
     AUTO_BONUS("auto_bonus", BONUS.millis, true),

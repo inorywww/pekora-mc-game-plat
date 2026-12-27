@@ -72,8 +72,10 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
             FlightEffects.impact(layout, scene.piles().discardSize(), impact, pose, buffers, light, overlay);
         }
         boolean paused = latestOpt.map(v -> v.phase() == ColorCardsTabletop.Phase.PAUSED).orElse(false);
-        HandBackRenderer.drawHands(layout, latestOpt.orElse(null), scene,
-                ClientTabletops.landings(dimension, center).orElse(null), paused, nowMillis, pose, buffers, light, overlay);
+        var landings = ClientTabletops.landings(dimension, center).orElse(null);
+        HandBackRenderer.drawHands(layout, latestOpt.orElse(null), scene, landings, paused, nowMillis,
+                pose, buffers, light, overlay);
+        latestOpt.ifPresent(latest -> LastCardSeats.draw(table, layout, latest, scene, landings, nowMillis, pose, buffers));
         if (scene.openingProgress().isEmpty() && latestOpt.isPresent()) {
             var latest = latestOpt.get();
             if (scene.reverseEffect().isPresent()
@@ -102,6 +104,9 @@ public final class TabletopRenderer implements BlockEntityRenderer<TableBlockEnt
                 layout, scene.piles().discardSize(), spread, decorate, pose, buffers, light, overlay));
         scene.shieldEffect().ifPresent(shield -> ShieldEffects.drawShieldEffect(layout, shield, pose, buffers, light, overlay));
         scene.clearRibbon().ifPresent(ribbon -> ColorEffects.drawClearRibbon(layout, ribbon, decorate, pose, buffers, light, overlay));
+        for (var mark : ClientTabletops.skipMarksAt(dimension, center, nowMillis)) {
+            DirectionEffects.drawSkipMark(layout, mark.chair(), mark.alpha(), pose, buffers, overlay);
+        }
         scene.skipEffect().ifPresent(skip -> DirectionEffects.drawSkipEffect(layout, skip, decorate, pose, buffers, light, overlay));
         scene.penaltyEffect().ifPresent(effect ->
                 PenaltyEffects.model(pose, buffers, light, overlay, decorate).draw(layout, effect));

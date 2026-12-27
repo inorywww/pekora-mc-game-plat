@@ -29,7 +29,11 @@ public class StrikeModelTest {
             assertTrue(out.softEdge && !out.violet);
             var core = out.core;
             double width = core.get(0).distanceTo(core.get(3));
-            assertTrue(width > previous && width < .018);
+            assertTrue(width > previous && width < .029);
+            if (power == 8) {
+                double ratio = width / (2 * .0069 * 1.08);
+                assertTrue(ratio >= 1.6 && ratio <= 2);
+            }
             previous = width;
             for (int i = 4; i < core.size(); i += 4) {
                 // 两条边逐段相接，不用方形补片掩盖拐角。
@@ -101,9 +105,12 @@ public class StrikeModelTest {
     public void leaderExtendsBeforeImpactThenOnlyTheChannelBrightensAgain() {
         var camera = new Quaternionf();
         var start = draw(hit(8, .035f, true), 0, camera, true);
-        var extending = draw(hit(8, .084f, true), 0, camera, true);
+        var extending = draw(hit(8, .075f, true), 0, camera, true);
         assertTrue(start.leader > 0 && extending.leader > start.leader && extending.tipY < start.tipY);
-        assertEquals(0, extending.core.size() + extending.firstRim + extending.secondRim + extending.forks);
+        assertEquals(0, extending.core.size() + extending.firstRim + extending.secondRim);
+        assertEquals(0, start.forks);
+        assertEquals(2 * 4, extending.forks);
+        assertEquals(0, extending.reflected);
         assertFalse(extending.corners);
         for (double t : new double[]{.22, .45, .63}) {
             var bright = draw(hit(8, (float) t, false), 0, camera, true);

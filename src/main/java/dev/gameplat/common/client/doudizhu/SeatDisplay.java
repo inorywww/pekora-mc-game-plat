@@ -17,11 +17,13 @@ record SeatDisplay(DoudizhuBoard board, List<Seat> seats, RingLayout layout) {
     static SeatDisplay arrange(DoudizhuBoard board, int self, int width, int height) {
         var seats = relative(board, self);
         var layout = RingLayout.arrange(seats.stream().map(Seat::id).toList(), true,
-                RingLayout.Order.COUNTERCLOCKWISE, width, height);
+                RingLayout.Order.COUNTERCLOCKWISE, width, height)
+                .fitAbove(MatchLayout.waiting(width, height, height).phaseY());
         return new SeatDisplay(board, seats, layout);
     }
 
-    int hovered(int x, int y) {
+    int hovered(int screenX, int screenY) {
+        int x = layout.local(screenX), y = layout.local(screenY);
         int half = layout.faceSize() / 2 + 5;
         for (int i = 0; i < seats.size(); i++) {
             var slot = layout.slots().get(i);
@@ -42,7 +44,7 @@ record SeatDisplay(DoudizhuBoard board, List<Seat> seats, RingLayout layout) {
         return "DOUBLE".equals(board.phase()) && seat.chosen();
     }
 
-    // 同时加倍时可有多个行动者。本人仍用手牌旁的进度条，其他人只看公开计时。
+    // 同时加倍时可有多个行动者。本人用底部决策条，其他人只看公开计时。
     float outerTimer(Seat seat) {
         if (!active(seat) || seat.id() == seats.get(0).id() || board.seconds() <= 0) return 0;
         int limit = limitSeconds(board, seat.count());

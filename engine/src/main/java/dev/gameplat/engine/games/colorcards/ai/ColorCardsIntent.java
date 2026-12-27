@@ -23,7 +23,7 @@ public sealed interface ColorCardsIntent {
     record Simple(Action action) implements ColorCardsIntent {
         public Simple {
             switch (action) {
-                case DRAW, PASS_BONUS, PASS_EMPTY, ACCEPT_LIGHTNING, ACCEPT_PENALTY -> {}
+                case DRAW, PASS_BONUS, PASS_EMPTY, CONFIRM_SKIP, ACCEPT_LIGHTNING, ACCEPT_PENALTY -> {}
                 default -> throw new IllegalArgumentException("Expected a simple action");
             }
         }

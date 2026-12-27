@@ -11,6 +11,16 @@ public final class HandTray {
 
     record Bounds(int left, int top, int right, int bottom) {}
 
+    public static int firstRow(CardHandLayout layout) {
+        var area = layout.pages().area();
+        // 末页只剩一排时靠底。选中、收牌与悬停只抬高牌，避免底板跟着跳动。
+        int firstRow = area.baseY();
+        if (area.rows() == 2 && layout.slots().size() <= HandArea.capacity(area.width())) {
+            firstRow += HandArea.ROW_STEP;
+        }
+        return firstRow;
+    }
+
     static Bounds bounds(CardHandLayout layout) {
         var area = layout.pages().area();
         int left = area.width(), right = 0;
@@ -18,15 +28,10 @@ public final class HandTray {
             left = Math.min(left, slot.x());
             right = Math.max(right, slot.x() + slot.width());
         }
-        // 末页只剩一排时靠底。选中、收牌与悬停只抬高牌，避免底板跟着跳动。
-        int firstRow = area.baseY();
-        if (area.rows() == 2 && layout.slots().size() <= HandArea.capacity(area.width())) {
-            firstRow += HandArea.ROW_STEP;
-        }
         int halfDots = layout.pages().count() > 1 ? layout.pages().count() * 5 : 0;
         left = Math.min(left, area.width() / 2 - halfDots);
         right = Math.max(right, area.width() / 2 + halfDots);
-        return new Bounds(Math.max(0, left - 7), firstRow - 6,
+        return new Bounds(Math.max(0, left - 7), firstRow(layout) - 6,
                 Math.min(area.width(), right + 7), area.progressY() - 2);
     }
 

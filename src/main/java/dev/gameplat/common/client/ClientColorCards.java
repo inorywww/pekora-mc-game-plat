@@ -13,6 +13,7 @@ import dev.gameplat.common.game.colorcards.network.update.OutsideManagement;
 import dev.gameplat.common.client.colorcards.ring.TurnProgress;
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
@@ -47,6 +48,12 @@ public final class ClientColorCards {
     private static final Map<UUID, UUID> DISMISSED = new HashMap<>();
     private static final long ANNOUNCEMENT_MS = 1_500;
     private static long announcementUntil;
+    // 私人序号只决定是否可播，实际弹出时刻由公开落牌帧决定。重新入座不补播。
+    private static final Map<Integer, UUID> announcedSeats = new HashMap<>();
+
+    public static boolean sawAnnouncement(ColorCardsTabletop.Hand hand) {
+        return hand.operator().filter(id -> id.equals(announcedSeats.get(hand.seat()))).isPresent();
+    }
 
     private ClientColorCards() {}
 
@@ -237,6 +244,7 @@ public final class ClientColorCards {
             current = Optional.empty();
             expanded = false;
             announcementUntil = 0;
+            announcedSeats.clear();
             HAND_ARRIVAL.reset();
             return;
         }
@@ -254,7 +262,14 @@ public final class ClientColorCards {
         submissions.sync(snapshot, nowMillis);
         PLAY_LAUNCH.sync(snapshot, sameSeat, nowMillis);
 
-        // 报单序号是事件，首次订阅、重发和重新入座都不重播旧提示。
+        if (!sameSeat || snapshot.table().filter(t -> !t.paused()).isEmpty() || snapshot.settlement().isPresent()) {
+            announcedSeats.clear();
+        } else if (snapshot.announceSeq() > current.orElseThrow().announceSeq()) {
+            snapshot.announcedPlayer().ifPresent(id -> snapshot.seats().stream()
+                    .filter(s -> s.playerId().filter(id::equals).isPresent()).findFirst()
+                    .ifPresent(s -> announcedSeats.put(s.seat(), id)));
+        }
+        // 保持原有圆环和声音的起点。
         if (!sameSeat || snapshot.table().filter(t -> !t.paused()).isEmpty() || !hasSingleCard(snapshot, nowMillis)) {
             announcementUntil = 0;
         } else if (snapshot.announceSeq() > current.orElseThrow().announceSeq()) {

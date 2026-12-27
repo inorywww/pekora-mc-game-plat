@@ -150,8 +150,9 @@ final class TurnProgression {
     }
 
     private void skip() {
-        state.emit(new CardEffect.Skipped(state.turns.previousSeat(), state.turns.current().seat()));
-        finishSeat();
+        int seat = state.turns.current().seat();
+        state.emit(new CardEffect.Skipped(state.turns.previousSeat(), seat));
+        state.decisions.open(seat, DecisionTimeout.AUTO_SKIP);
     }
 
     void resumeTurn(int blocked) {

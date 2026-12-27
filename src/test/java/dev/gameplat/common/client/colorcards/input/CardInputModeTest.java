@@ -205,7 +205,7 @@ public class CardInputModeTest {
 
     @Test
     public void automaticActionsOpenAnInteractiveScreenWithoutInspection() {
-        for (var action : List.of(DRAW, PASS_EMPTY, ACCEPT_PENALTY, ACCEPT_LIGHTNING, PASS_BONUS)) {
+        for (var action : List.of(DRAW, PASS_EMPTY, CONFIRM_SKIP, ACCEPT_PENALTY, ACCEPT_LIGHTNING, PASS_BONUS)) {
             var auto = snapshot(new Decision(TOKEN, Set.of(action), List.of(), false, List.of()));
             assertTrue(automatic(auto));
             assertEquals(Surface.SCREEN, surface(auto, A, true, true, false, false));

@@ -12,8 +12,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.UUID;
-
 /** 绘制公开动作的短时文字提示。 */
 final class NoticeRenderer {
     private final Font font;
@@ -25,10 +23,6 @@ final class NoticeRenderer {
     void draw(TabletopLayout layout, TabletopScene scene, boolean showDrawLabel, PoseStack pose, MultiBufferSource buffers, int light) {
         if (showDrawLabel) scene.drawNotice().ifPresent(notice -> drawNotice(layout, notice, pose, buffers, light));
         scene.bonusNotice().ifPresent(notice -> drawBonusNotice(layout, notice, pose, buffers, light));
-        // 自己已有折角和头像双响提示，近景再挂一行「报单」会压在组合文字上。
-        var player = Minecraft.getInstance().player;
-        scene.announceNotice().filter(n -> player == null || showAnnouncement(scene, n.chair(), player.getUUID()))
-                .ifPresent(notice -> drawAnnounceNotice(layout, notice, pose, buffers, light));
         scene.comboNotice().ifPresent(notice -> drawComboNotice(layout, notice, pose, buffers, light));
         scene.clearNotice().ifPresent(notice -> drawClearNotice(layout, notice, pose, buffers, light));
     }
@@ -101,20 +95,6 @@ final class NoticeRenderer {
         drawLabel(point, label, color, 0.020f, pose, buffers, light);
     }
 
-    static boolean showAnnouncement(TabletopScene scene, int chair, UUID viewer) {
-        return scene.hands().stream().noneMatch(h -> h.chairIndex() == chair && h.operator().filter(viewer::equals).isPresent());
-    }
-
-    private void drawAnnounceNotice(TabletopLayout layout, TabletopScene.AnnounceNotice notice, PoseStack pose,
-                                    MultiBufferSource buffers, int light) {
-        int alpha = Math.round(notice.alpha() * 255);
-        if (alpha <= 4) return;
-        var point = layout.hand(notice.chair()).offset(-.12, .12, .675);
-        Component label = announceWorldLabel();
-        int color = (alpha << 24) | 0xFFE174;
-        drawLabel(point, label, color, 0.013f, pose, buffers, light);
-    }
-
     void drawLabel(Vec3 point, Component label, int color, float scale, PoseStack pose,
                            MultiBufferSource buffers, int light) {
         pose.pushPose();
@@ -127,10 +107,6 @@ final class NoticeRenderer {
         } finally {
             pose.popPose();
         }
-    }
-
-    static Component announceWorldLabel() {
-        return Component.translatable("gui.pekora_game_plat.color_cards.announce_one_world");
     }
 
     static Component bonusLabel() {

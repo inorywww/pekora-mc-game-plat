@@ -36,21 +36,26 @@ public class LightningHoldPassTest {
     private static final UUID ROUND_ID = new UUID(52, 260);
 
     @Test
-    public void powerLadderStaysOverOneChairAndBranchesFromFive() {
+    public void powerLadderGrowsUpwardsAndOutwardsAndBranchesFromFive() {
         double width = 0, height = 0;
         for (int power = 2; power <= 8; power++) {
             var style = LightningStyle.of(power);
             assertTrue(style.width() > width);
             assertTrue(style.height() > height);
-            assertTrue(style.width() <= 2.2 && style.height() < 1);
+            assertTrue(style.width() <= 3.6 && style.height() <= 1.6);
             assertEquals(power >= 5, style.branches() > 0);
             assertEquals(power == 8, style.capped());
             width = style.width();
             height = style.height();
         }
-        assertEquals(1.4, LightningStyle.of(2).width(), .0001);
-        assertEquals(1.8, LightningStyle.of(6).width(), .0001);
-        assertEquals(2.2, LightningStyle.of(8).width(), .0001);
+        assertEquals(1.9, LightningStyle.of(2).width(), .0001);
+        assertEquals(.8, LightningStyle.of(2).height(), .0001);
+        assertEquals(2.3, LightningStyle.of(4).width(), .0001);
+        assertEquals(1.05, LightningStyle.of(4).height(), .0001);
+        assertEquals(2.9, LightningStyle.of(6).width(), .0001);
+        assertEquals(1.3, LightningStyle.of(6).height(), .0001);
+        assertEquals(3.6, LightningStyle.of(8).width(), .0001);
+        assertEquals(1.6, LightningStyle.of(8).height(), .0001);
     }
 
     @Test

@@ -23,6 +23,7 @@ public final class PokerTabletop {
     private final int pendingPass;
     private final Optional<PokerMotion> motion;
     private final int previousCandidate;
+    private final Map<Integer, Long> lastPlays = new HashMap<>();
 
     public PokerTabletop(@Nullable PokerTabletop before, DoudizhuBoard board, long now) {
         this(before, board, false, Spring.NONE, now);
@@ -35,6 +36,7 @@ public final class PokerTabletop {
         center = centerPlay(board);
         motion = PokerMotion.next(same ? before : null, board, center, newDeal, spring, now);
         boolean continuing = same && !board.paused() && !before.board.paused();
+        if (continuing) trackLastCards(before);
         previousCandidate = !continuing ? -1 : motion.isPresent() && motion.get() == before.motion.orElse(null)
                 ? before.previousCandidate : before.board.candidate();
         for (var seat : board.seats()) {
@@ -48,6 +50,28 @@ public final class PokerTabletop {
             }
         }
         pendingPass = continuing ? trackPass(before, now) : -1;
+    }
+
+    // 出牌动画通常先于通知结束。按席保留原出牌时刻，跟牌或另一人报单不截断前一席。
+    private void trackLastCards(PokerTabletop before) {
+        var play = motion.orElse(null);
+        for (var seat : board.seats()) {
+            if (seat.count() != 1) continue;
+            var old = before.board.seats().stream().filter(s -> s.id() == seat.id()).findFirst().orElse(null);
+            if (old == null || old.chair() != seat.chair() || !old.name().equals(seat.name())
+                    || !old.presence().equals(seat.presence()) || old.maid() != seat.maid()
+                    || !old.managedPlayer().equals(seat.managedPlayer())) continue;
+            if (old.count() > 1 && play != null && play.kind() == PokerMotion.Kind.PLAY
+                    && play.seat() == seat.id() && "PLAY_PAUSE".equals(board.phase())) {
+                lastPlays.put(seat.id(), play.started());
+            } else if (old.count() == 1 && before.lastPlays.containsKey(seat.id())) {
+                lastPlays.put(seat.id(), before.lastPlays.get(seat.id()));
+            }
+        }
+    }
+
+    long lastPlay(int seat) {
+        return lastPlays.getOrDefault(seat, -1L);
     }
 
     private int trackPass(PokerTabletop before, long now) {

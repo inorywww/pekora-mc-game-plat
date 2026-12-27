@@ -23,7 +23,7 @@
 ## 第四组基础桌面与界面
 
 - [DoudizhuRenderer](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java)按桌面正面和四向椅位布置三个出牌区。每张牌约 0.124 × 0.192 格，超过十张时暂分两排，桌心保留三张底牌。只读公开桌面，暗底用三个蓝色矩形代替，公开后才查询真实牌面。缺图时用游戏字体和原版 `minecraft:textures/block/white_concrete.png` 着色，不分发原版纹理。
-- [MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)显示本人手牌、跟牌目标、身份和时限。[MatchLayout](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)统一绘制位置和点选边界。手牌 32×46、目标牌 18×27、底牌 21×31，均为 GUI 单位。整牌图按区域缩放，建议使用约 2:3 的纵向图，并让点数与花色靠近左上角。320×240 窗口展示 20 张手牌时，每张至少露出左侧 14 单位。选中上移 8 单位并加金边。本人决策时限按服务端剩余秒数绘制手牌下方的进度条。
+- [MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)显示本人手牌、跟牌目标、身份和时限。[MatchLayout](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)统一绘制位置和点选边界。手牌 32×46、目标牌 18×27、底牌 21×31，均为 GUI 单位。整牌图按区域缩放，建议使用约 2:3 的纵向图，并让点数与花色靠近左上角。320×240 窗口展示 20 张手牌时，每张至少露出左侧 14 单位。选中上移 8 单位并加金边。本人决策按服务端剩余时间与包内毫秒偏移逐帧更新，绘制[共用读条](../../common/assets.md#两款游戏的个人读条)。
 - [DoudizhuScreen](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuScreen.java)的按钮、确认框和结算复用[田园界面素材](../color_cards/assets/ui.md#界面贴图与回退)，缺图时使用内置底色和边框。翻译键为 `gui.pekora_game_plat.doudizhu.*`。选中描边、计时条与暗底色块均由项目代码绘制，未引入外部素材。手牌、目标和世界牌面共用第一组的独立 PNG 覆盖路径与重载方式。
 - 本组只支持逐张点选。正式牌背、扇形手牌、圆环、拖选和长组合重叠留在第五组，音效与动画留在第六组。小窗口、长组合辨识、不同资源包与实际操作感受仍需试玩确认。
 
@@ -56,8 +56,8 @@ python3 -B -m doudizhu.generate --check --preview
 ### 第五组显示规格
 
 - [世界桌面](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java)单张约 0.17×0.255 格，底牌放大 1.18 倍，出牌组合单排最多 20 张，牌背扇形最多显示 10 张。当时按席位分别显示出牌，现由[桌心牌组](#8-r-桌心与手牌)替代。当时的桌上标牌在 [8-R 第三组](#8-r-三席圆环与公开提示)移除。旁人从持牌侧只能看到米色隐藏面。
-- [手牌布局](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)按 GUI 尺寸将牌面从 32×48 调整到 48×72。20 张在 320×240 时各露出至少 14 单位。等待时按 2∶3 缩到 24×36～32×48，保留完整牌高。创造模式给快捷栏留 24 单位，生存模式按 Forge 本帧左右状态栏较高的一侧留空，最多占屏高的三分之一。预选牌抬起 3 单位。展开时悬停抬起 3 单位，选中抬起 8 单位，拖动时覆盖半透明青色。两种状态的选中金条都画在牌下，避开右下角标。8-R 已移除原有的 18×27 跟牌目标和 22×33 底牌。[手牌和进度条](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)复用同一套牌面和文字回退。
-- [三席圆环](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java)用原版在线皮肤、18 单位头像、席位角标、行动和余牌色环，缺少皮肤时显示座位号。[结算单](../../../src/main/java/dev/gameplat/common/client/doudizhu/ScoreSheet.java)为 292×194，胜方用金底和红绶带。描边、绶带、提示和倒计时由本项目代码绘制，面板与按钮沿用共用田园界面和回退。[操作说明](interaction.md)
+- [手牌布局](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)按 GUI 尺寸将牌面从 32×48 调整到 48×72。20 张在 320×240 时各露出至少 14 单位。等待时按 2∶3 缩到 24×36～32×48，保留完整牌高。创造模式给快捷栏留 24 单位，生存模式按 Forge 本帧左右状态栏较高的一侧留空，最多占屏高的三分之一。再预留 8 单位容纳[共用底条](../../common/assets.md#两款游戏的个人读条)。自动「不要」使用手牌上方的金色条和主按钮。预选牌抬起 3 单位。展开时悬停抬起 3 单位，选中抬起 8 单位，拖动时覆盖半透明青色。两种状态的选中金条都画在牌下，避开右下角标。8-R 已移除原有的 18×27 跟牌目标和 22×33 底牌。[手牌和进度条](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)复用同一套牌面和文字回退。
+- [三席圆环](../../../src/main/java/dev/gameplat/common/client/doudizhu/SeatRing.java)用原版在线皮肤、按圆环尺寸缩放的头像、席位角标、行动和余牌色环，缺少玩家皮肤时显示座位号。圆环与结算复用[女仆头像和文字回退](../../common/assets.md#女仆身份标识)。仅余一张时使用[报单通知与桌牌](../../common/assets.md#报单通知与桌牌)。[结算单](../../../src/main/java/dev/gameplat/common/client/doudizhu/ScoreSheet.java)为 292×194，胜方用金底和红绶带。入场沿用共用 UiMotion 的 160 毫秒淡入，整板从 95% 放大到 100%，按钮与文字、头像同步，悬停和点击使用同一帧的逆变换。描边、绶带、提示和倒计时由本项目代码绘制，面板与按钮沿用共用田园界面和回退。[操作说明](interaction.md)
 
 ## 8-F.1 桌椅与配色
 
@@ -72,7 +72,7 @@ python3 -B -m doudizhu.generate --check --preview
 
 ## 8-F.3 界面与身份
 
-沿用[四色牌界面](../color_cards/assets/ui.md)的浅色亚麻面板、半透明深棕托板、木质头像框、蜂蜜黄主按钮、深棕次按钮、苹果红危险操作和浅色成绩单。计时条位于手牌下方，最后 5 秒转橙红。
+沿用[四色牌界面](../color_cards/assets/ui.md)的浅色亚麻面板、半透明深棕托板、木质头像框、蜂蜜黄主按钮、深棕次按钮、苹果红危险操作和浅色成绩单。普通计时条位于可用底边，最后 5 秒转橙红。自动「不要」在手牌上方显示金色计时条。
 
 | 场景 | 表现 |
 | --- | --- |
@@ -89,14 +89,14 @@ python3 -B -m doudizhu.generate --check --preview
 
 ### 8-R 桌心与手牌
 
-- [顶部公开牌](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)沿用项目自制的 64×96 扑克贴图和缺图角标，换肤与手牌共用资源。按 [MatchLayout](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java) 绘成 32×48～40×60 GUI 单位，在圆环和齿轮之间尽量居中，等待时保持大小。长牌组间距不足 14 单位时分两排，每张 26×39，第二排向下错开 24 单位，最窄窗口仍留至少 12 单位横向间距。顶部不参与点击，隐藏在管理菜单下。
+- [顶部公开牌](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java)沿用项目自制的 64×96 扑克贴图和缺图角标，换肤与手牌共用资源。按 [MatchLayout](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java) 绘成 38×57～48×72 GUI 单位，顶边距 5 单位，在圆环和齿轮之间尽量居中，等待时保持大小。长牌组压缩到角标安全间距后仍放不下时分两排，每张 32×48，空间不足时回退到 26×39，第二排向下错开 24 单位，最窄窗口仍留至少 12 单位横向间距。顶部不参与点击，隐藏在管理菜单下。
 - [桌心牌组](../../../src/main/java/dev/gameplat/common/client/doudizhu/DoudizhuRenderer.java)只显示最后有效一手，每张约 0.247×0.370 格。按实际椅位朝向本人，局外人按相机所在的桌边阅读。对手牌背及隐藏面沿用第五组。继续用项目原有的 64×96 整牌贴图，缺图时退回点数和花色。替换贴图时把角标限制在左侧 20 列内。
 - [牌组动画](../../../src/main/java/dev/gameplat/common/client/doudizhu/animation/TableAnimation.java)从实际出牌椅位向桌心滑动 200 毫秒，沿一排展开，20 张仍露出约 22 列。两家过牌或王炸后，重新领出时收拢旧牌 280 毫秒，不锁输入。麦穗、星点、纸飞机和爆炸跟随桌心区域，春天的桌缘装饰保持原方位。
 - [个人界面](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchLayout.java)保留手牌尺寸，按钮上方不放目标小牌和牌型文字。结算仍单列王炸，保留 `gui.pekora_game_plat.doudizhu.kind.rocket` 的中英文译文。按钮底边与手牌选中并悬停后的最高点相隔 4 个 GUI 单位，拆炸提醒放在按钮上方。均为项目原有代码和素材，无新增外部资源。
 
 ### 8-R 临时收起与管理入口
 
-[MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) 复用[公共齿轮](../../../src/main/resources/assets/pekora_game_plat/textures/gui/common/gear.png)与田园面板，图标绘制为 12×12，右上按钮 20×20 GUI 单位，缺图时回退为 68×20 的管理文字按钮，绘制与点击共用边界。沿用[原美术与替换约定](../color_cards/assets/ui.md)。临时收起后，倒计时条移到缩小手牌上方，保留原版快捷栏。恢复提示由原版字体绘制，两款游戏共用语言键 `gui.pekora_game_plat.card.restore`。均为项目现有资源或自绘内容，无新增外部素材。
+[MatchHud](../../../src/main/java/dev/gameplat/common/client/doudizhu/MatchHud.java) 复用[公共齿轮](../../../src/main/resources/assets/pekora_game_plat/textures/gui/common/gear.png)与田园面板，图标绘制为 12×12，右上按钮 20×20 GUI 单位，缺图时回退为 68×20 的管理文字按钮，绘制与点击共用边界。沿用[原美术与替换约定](../color_cards/assets/ui.md)。临时收起后，只有自动操作条跟随缩小手牌，普通条仍贴可用底边。原版快捷栏恢复显示。恢复提示由原版字体绘制，两款游戏共用语言键 `gui.pekora_game_plat.card.restore`。均为项目现有资源或自绘内容，无新增外部素材。
 
 ## 8-F.4 动画与特效
 

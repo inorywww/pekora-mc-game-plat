@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /** 公开桌面与私人视图各走独立的消息，公开编码入口无法取得任何手牌。 */
 public final class PokerCodec {
@@ -112,6 +113,14 @@ public final class PokerCodec {
         out.writeBlockPos(v.board().center());
         board(out, v.board());
         out.writeVarInt(v.self());
+        // 与公开席位顺序对齐，不向附近桌面或管理面板发送女仆实体 UUID。
+        if (v.self() >= 0) {
+            for (var seat : v.board().seats()) {
+                if (seat.maid()) {
+                    out.writeOptional(Optional.ofNullable(v.maidIds().get(seat.id())), FriendlyByteBuf::writeUUID);
+                }
+            }
+        }
         cards(out, v.hand());
         out.writeVarInt(v.actions().size());
         for (var action : v.actions()) out.writeEnum(action);
@@ -124,16 +133,17 @@ public final class PokerCodec {
         out.writeVarInt(v.replacements().size());
         for (int seat : v.replacements()) out.writeVarInt(seat);
         out.writeBoolean(v.result().isPresent());
-        if (v.result().isEmpty()) return;
-        var result = v.result().get();
-        out.writeVarInt(result.bid());
-        out.writeBoolean(result.rocket());
-        out.writeEnum(result.spring());
-        out.writeVarInt(v.points().size());
-        v.points().forEach((seat, delta) -> {
-            out.writeVarInt(seat);
-            out.writeVarInt(delta);
+        v.result().ifPresent(result -> {
+            out.writeVarInt(result.bid());
+            out.writeBoolean(result.rocket());
+            out.writeEnum(result.spring());
+            out.writeVarInt(v.points().size());
+            v.points().forEach((seat, delta) -> {
+                out.writeVarInt(seat);
+                out.writeVarInt(delta);
+            });
         });
+        if (v.timedDecision()) out.writeVarInt(update.elapsedInSecond());
     }
 
     public static DoudizhuUpdate readView(FriendlyByteBuf in) {
@@ -141,6 +151,12 @@ public final class PokerCodec {
         if (!in.readBoolean()) return new DoudizhuUpdate(Optional.empty(), open);
         var board = board(in, in.readResourceLocation(), in.readBlockPos());
         int self = in.readVarInt();
+        var maidIds = new HashMap<Integer, UUID>();
+        if (self >= 0) {
+            for (var seat : board.seats()) {
+                if (seat.maid()) in.readOptional(FriendlyByteBuf::readUUID).ifPresent(id -> maidIds.put(seat.id(), id));
+            }
+        }
         var hand = cards(in);
         var actions = new ArrayList<Action>();
         for (int n = size(in, Action.values().length); n > 0; n--) actions.add(in.readEnum(Action.class));
@@ -161,7 +177,8 @@ public final class PokerCodec {
             }
             result = Optional.of(new DoudizhuView.Result(points, bid, rocket, spring));
         }
-        return new DoudizhuUpdate(Optional.of(new DoudizhuView(board, self, hand, Set.copyOf(actions),
-                window, revision, resume, yieldSeat, clear, List.copyOf(replacements), result, replaceMaid)), open);
+        var view = new DoudizhuView(board, self, hand, Set.copyOf(actions),
+                window, revision, resume, yieldSeat, clear, List.copyOf(replacements), result, replaceMaid, maidIds);
+        return new DoudizhuUpdate(Optional.of(view), open, view.timedDecision() ? in.readVarInt() : 0);
     }
 }

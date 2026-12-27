@@ -25,6 +25,41 @@ final class SkipStamp {
 
     private SkipStamp() {}
 
+    private static boolean besideStock(TabletopLayout layout, TabletopLayout.Anchor hand) {
+        return hand.diagonal() && hand.base().distanceToSqr(layout.stock().anchor().base()) < 1;
+    }
+
+    // 摸牌堆所在角位只有约 0.22 格空隙。木章和印泥一起向该席牌背靠拢。
+    private static Vec3 landing(TabletopLayout.Anchor hand, boolean byStock, double lift) {
+        return hand.offset(0, byStock ? .23 : .34, lift);
+    }
+
+    /** 与弹起的标记共用章面。印泥贴桌随椅位转向，转动视角不会让斜杠跟着旋转。 */
+    static void imprint(TabletopLayout layout, int chair, float alpha, PoseStack pose, VertexConsumer out, int overlay) {
+        if (alpha <= 0) return;
+        var hand = layout.hand(chair);
+        boolean byStock = besideStock(layout, hand);
+        var at = landing(hand, byStock, .004);
+        float scale = byStock ? .009f : hand.diagonal() ? .014f : .017f;
+        pose.pushPose();
+        try {
+            pose.translate(at.x, at.y, at.z);
+            pose.mulPose(Axis.YP.rotationDegrees(-hand.yaw()));
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            pose.scale(scale, scale, 1);
+            var frame = pose.last();
+            for (var dot : SEAL) {
+                // 桌布留红金印纹，不保留飞散时的橙色光晕。
+                if ((dot.color >>> 24) < 128) continue;
+                int ink = Math.round((dot.color >>> 24) * alpha) << 24 | (dot.color & 0xFFFFFF);
+                OrchardDecor.litSprite(frame, out, overlay, dot.x - dot.halfWidth, dot.y - .5f,
+                        dot.x + dot.halfWidth, dot.y + .5f, ink);
+            }
+        } finally {
+            pose.popPose();
+        }
+    }
+
     static void draw(TabletopLayout layout, SkipEffect skip, boolean decorate, PoseStack pose, VertexConsumer out,
                      int light, int overlay) {
         draw(layout, skip, decorate, pose, out, light, overlay,
@@ -36,9 +71,8 @@ final class SkipStamp {
         float t = clamp01(skip.progress());
         if (skip.bypass() || t <= 0 || t >= 1) return;
         var hand = layout.hand(skip.targetChair());
-        // 摸牌堆所在的角位留给木章的空隙只有约 0.22 格，缩小章体，保持禁止标记大小。
-        boolean byStock = hand.diagonal() && hand.base().distanceToSqr(layout.stock().anchor().base()) < 1;
-        var at = hand.offset(0, byStock ? .23 : .34, .014);
+        boolean byStock = besideStock(layout, hand);
+        var at = landing(hand, byStock, .014);
         float hit = clamp01((t - STAMP) / (1 - STAMP));
         float squash = clamp01(1 - Math.abs(t - STAMP) / .115f);
         // 手柄在回弹的同时收小，留出章面下缘，目标席也能看到完整印纹。

@@ -45,7 +45,9 @@ public record ColorCardsView(UUID roundId, List<Seat> seats, Optional<Table> tab
         ACCEPT_LIGHTNING,
         ACCEPT_PENALTY,
         // 无牌可出且无法补牌时仅可过牌。
-        PASS_EMPTY
+        PASS_EMPTY,
+        // 被跳过时不出牌、不补牌，只提前结束这次公开等待。
+        CONFIRM_SKIP
     }
 
     public record Token(UUID roundId, long number, int seat) {}
@@ -63,7 +65,7 @@ public record ColorCardsView(UUID roundId, List<Seat> seats, Optional<Table> tab
         public boolean automatic() {
             if (!playable.isEmpty() || actions.size() != 1) return false;
             return switch (actions.iterator().next()) {
-                case DRAW, PASS_EMPTY, PASS_BONUS, ACCEPT_PENALTY, ACCEPT_LIGHTNING -> true;
+                case DRAW, PASS_EMPTY, CONFIRM_SKIP, PASS_BONUS, ACCEPT_PENALTY, ACCEPT_LIGHTNING -> true;
                 case PLAY, CHOOSE_COLOR, KEEP -> false;
             };
         }

@@ -176,6 +176,9 @@ final class RoundPersistence {
                     && state.random.seats().stream().allMatch(seat -> state.zones.handSize(seat) == RoundOpening.HAND_SIZE);
             case KEEP, NORMAL -> state.pending() == null && !state.turns.bonus() && !state.turns.current().skipped()
                     && expectedResponse == PenaltyResponse.NONE;
+            case AUTO_SKIP -> state.pending() == null && state.turns.current().skipped()
+                    && !state.turns.bonus() && expectedResponse == PenaltyResponse.NONE
+                    && state.top().kind() == CardKind.SKIP;
             case AUTO_NORMAL -> state.pending() == null && !state.turns.bonus() && !state.turns.current().skipped()
                     && expectedResponse == PenaltyResponse.NONE && !state.hasPlay(state.turns.current().seat())
                     && (state.decisions.blocked() == 0 || !state.zones.canDraw());

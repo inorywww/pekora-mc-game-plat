@@ -32,6 +32,24 @@
 | 9 内置 AI 与车万女仆 | [9.1～9.4 父项](docs/games/roadmap.md#阶段-9--内置-ai-与车万女仆) · [六组 26 项](docs/common/ai_plan.md) · [最新验收记录](docs/common/verification.md#阶段-9-最终验收) |
 | 10～14 后续玩法 | [德州扑克讨论](docs/games/texas_holdem/README.md) · [后续游戏路线](docs/games/roadmap.md#第四部分--扩展游戏类型) |
 
+## 两款游戏报单与四色牌雷暴
+
+[三组计划与验证](docs/games/color_cards/plans/last-card-storm.md)，独立于已验收的 CF。
+
+- [x] CR1 两款游戏中下方报单和桌面数字立牌，[开发自验通过](docs/games/color_cards/plans/last-card-storm.md#cr1-自验记录)。
+- [x] CR2 四色牌雷暴、跳过确认和两款游戏圆环与顶牌布局，[开发自验通过](docs/games/color_cards/plans/last-card-storm.md#cr2-自验记录)。
+- [ ] CR3 [综合回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)通过，待玩家反馈。[两款游戏入座视角](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角)调整已单独完成回归。
+
+## 四色牌实服反馈与两款牌局读条
+
+2026-12-28 · [CF 五组计划](docs/games/color_cards/plans/live-feedback.md)完成 20/20 项。CF1 已复查两款游戏重开，CF2 已修复四色牌光影雷暴，CF3 已完成两款报单、女仆头像和四色牌留印，CF4 已统一读条与结算交互，CF5 已完成本地回归、审查和玩家验收。与已归档的实服反馈 F、GF 和计时专项分别计数。
+
+- [x] CF1 普通开局与补位。准备面板点击位置修复、退席与重开[自验通过](docs/games/color_cards/plans/live-feedback.md#cf1-自验记录)。
+- [x] CF2 光影下的雷暴。无光影、定制 Photon 低预设、切换和故障回退[自验通过](docs/games/color_cards/plans/live-feedback.md#cf2-自验记录)。Windows 玩家实测见 [CF5.2 Windows 光影复测](docs/games/color_cards/plans/live-feedback.md#cf52-windows-光影复测)。
+- [x] CF3 报单与跳过提示。两款头顶金色「1」、斗地主女仆头像与结算名、四色牌席前禁止图标[自验通过](docs/games/color_cards/plans/live-feedback.md#cf3-自验记录)。
+- [x] CF4 两款游戏的个人读条。[开发自验通过](docs/games/color_cards/plans/live-feedback.md#cf4-自验记录)。统一平滑进度、自动操作手牌灰化及金色按钮，自动条在手牌上方，常规条在屏幕底边。斗地主结算整体淡入缩放。
+- [x] CF5 [本地综合回归、联调和审查](docs/games/color_cards/plans/live-feedback.md#cf5-自验记录)已通过。[CF5.4 玩家验收](docs/games/color_cards/plans/live-feedback.md#cf54-玩家最终验收)和 [CF5.2 Windows 光影复测](docs/games/color_cards/plans/live-feedback.md#cf52-windows-光影复测)均已通过。
+
 ## 四色牌游玩反馈优化
 
 [设计 39/39 已确认](docs/games/color_cards/decisions.md#游玩反馈优化) · [八阶段详细任务](docs/games/color_cards/plans/game-feel.md) · [当前交接](TASKS.md#当前计划--四色牌游玩反馈)。本专项每阶段一个开发组，验收 48/48 项。F-G 音效随对应动作开发，保留原路线图阶段号。

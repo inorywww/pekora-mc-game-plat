@@ -14,6 +14,7 @@ import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.client.ui.UiTexture;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -36,18 +37,21 @@ final class SeatRing {
 
     private SeatRing() {}
 
-    static void draw(GuiGraphics g, Font font, SeatDisplay display, int mouseX, int mouseY, float pulse) {
+    static void draw(GuiGraphics g, Font font, DoudizhuView view, SeatDisplay display,
+                     int mouseX, int mouseY, float pulse) {
         var board = display.board();
         int self = display.seats().get(0).id();
         var layout = display.layout();
-        var step = FLOW.sample(board.roundId(), false, board.paused(), Util.getMillis());
-        RingTrack.draw(g, layout, step.arrows(), false);
-        for (int i = 0; i < display.seats().size(); i++) {
-            drawSeat(g, font, display, display.seats().get(i), layout.slots().get(i));
-        }
-        if (board.paused()) RingTrack.pause(g, font, layout.center(), display.attendance());
-        else display.centerAmount().ifPresent(value -> score(g, font, layout, value, pulse,
-                SeatDisplay.atCap(board, self)));
+        layout.draw(g, () -> {
+            var step = FLOW.sample(board.roundId(), false, board.paused(), Util.getMillis());
+            RingTrack.draw(g, layout, step.arrows(), false);
+            for (int i = 0; i < display.seats().size(); i++) {
+                drawSeat(g, font, view, display, display.seats().get(i), layout.slots().get(i));
+            }
+            if (board.paused()) RingTrack.pause(g, font, layout.center(), display.attendance());
+            else display.centerAmount().ifPresent(value -> score(g, font, layout, value, pulse,
+                    SeatDisplay.atCap(board, self)));
+        });
         int hovered = display.hovered(mouseX, mouseY);
         if (hovered >= 0) {
             var seat = display.seats().get(hovered);
@@ -66,11 +70,12 @@ final class SeatRing {
         }
     }
 
-    private static void drawSeat(GuiGraphics g, Font font, SeatDisplay display, Seat seat, RingLayout.Slot slot) {
+    private static void drawSeat(GuiGraphics g, Font font, DoudizhuView view, SeatDisplay display,
+                                 Seat seat, RingLayout.Slot slot) {
         int size = display.layout().faceSize(), x = slot.x() - size / 2, y = slot.y() - size / 2;
         if (display.active(seat)) RingTrack.highlight(g, slot.x(), slot.y(), size);
         RingFace.frame(g, slot, size);
-        portrait(g, font, seat, x, y, size);
+        portrait(g, font, view, seat, x, y, size);
         if (seat.managedPlayer().isPresent()) RingFace.managed(g, font, display.layout(), slot);
         else if (!"SEATED".equals(seat.presence())) RingFace.status(g, font, slot, size, text(seat.presence()));
         float timer = display.outerTimer(seat);
@@ -119,9 +124,11 @@ final class SeatRing {
         return Optional.ofNullable(lookup.apply(seat.name()));
     }
 
-    static void portrait(GuiGraphics g, Font font, Seat seat, int x, int y, int size) {
+    static void portrait(GuiGraphics g, Font font, DoudizhuView view, Seat seat, int x, int y, int size) {
         if (seat.maid()) {
-            MaidPortrait.draw(g, font, x, y, size);
+            var maid = view.maidId(seat);
+            if (maid.isPresent()) MaidPortrait.draw(g, font, view.board().center(), maid.get(), x, y, size);
+            else MaidPortrait.draw(g, font, x, y, size);
             return;
         }
         if (seat.managedPlayer().isEmpty() && ComputerPortrait.draw(g, seat.name(), x, y, size)) return;

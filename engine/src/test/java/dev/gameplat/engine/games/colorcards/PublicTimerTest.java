@@ -16,7 +16,8 @@ public class PublicTimerTest {
     public void rejectMismatchedWindowAndDuration() {
         assertThrows(IllegalArgumentException.class, () -> new PublicTimer(-1, 30000));
         assertThrows(IllegalArgumentException.class, () -> new PublicTimer(0, 10000));
-        assertThrows(IllegalArgumentException.class, () -> new PublicTimer(1, 2000));
+        assertTrue(new PublicTimer(1, 2000).hasDecision());
+        assertThrows(IllegalArgumentException.class, () -> new PublicTimer(1, 1999));
         assertThrows(IllegalArgumentException.class, () -> new PublicTimer(1, 0));
     }
 

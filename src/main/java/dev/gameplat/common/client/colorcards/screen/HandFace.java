@@ -5,6 +5,7 @@ import dev.gameplat.common.client.colorcards.hand.CardHandLayout.Slot;
 import dev.gameplat.common.client.colorcards.hand.HandArrival.Visual;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
+import dev.gameplat.common.client.ring.DecisionBar;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,7 +16,7 @@ import java.util.List;
 record HandFace(int x, int y, int width, int height, boolean bright, int badge) {
     // 和本人立即执行按钮共用判定。等别人、选色、清空牌自动附带的数字牌都不属于自动倒计时。
     static int waitShade(ColorCardsSnapshot snapshot) {
-        return CardInputMode.automatic(snapshot) ? 0x40808080 : 0;
+        return CardInputMode.automatic(snapshot) ? DecisionBar.HAND_SHADE : 0;
     }
 
     static HandFace of(Slot slot, boolean choosing, boolean multiple, float emphasis) {

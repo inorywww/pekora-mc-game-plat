@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.client.ui.UiFrame;
@@ -23,10 +24,10 @@ record MatchPanel(Font font, int width, boolean looking, ButtonMotion motion) {
         var choice = ColorWheel.decision(snapshot);
         if (choice.isPresent()) {
             defense.filter(d -> d.before().active())
-                    .ifPresent(d -> DecisionOverlay.penalty(g, font, d, CurrentCard.hintY(g)));
+                    .ifPresent(d -> DecisionOverlay.penalty(g, font, d, CurrentCard.choiceHintY(handLayout.pages().area())));
             return;
         }
-        var buttons = ColorCardsUiLayout.actionButtons(width, handLayout.baseY(), snapshot, preview);
+        var buttons = ColorCardsUiLayout.actionButtons(width, sample.actionBaseY(), snapshot, preview);
         if (!buttons.isEmpty()) {
             // 矮窗口的提示若压住回正视线，移至顶部空白处。
             int statusY = buttons.get(0).y() - 14;
@@ -69,7 +70,7 @@ record MatchPanel(Font font, int width, boolean looking, ButtonMotion motion) {
                     label = label.copy().append("  -" + preview.outcome().clearCount());
                 }
                 motion.draw(g, font, button, label, icon, !looking && button.contains(mouseX, mouseY),
-                        winning, urgent, sample.now());
+                        winning, urgent, CardInputMode.automatic(snapshot), sample.now());
             }
         } else if (table.paused()) {
             var resumeBtnOpt = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);

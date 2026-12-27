@@ -8,6 +8,7 @@ public record PublicTimer(long windowId, long durationMillis) {
     public PublicTimer {
         boolean idle = windowId == 0 && (durationMillis == 0 || durationMillis == DecisionTimeout.PREPARING.millis);
         boolean active = windowId > 0 && (durationMillis == DecisionTimeout.NORMAL.millis
+                || durationMillis == DecisionTimeout.AUTO_SKIP.millis
                 || durationMillis == DecisionTimeout.ORDINARY.millis || durationMillis == DecisionTimeout.COLOR.millis);
         if (!idle && !active) throw new IllegalArgumentException("Invalid public timer");
     }

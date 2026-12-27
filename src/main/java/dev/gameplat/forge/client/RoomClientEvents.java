@@ -142,14 +142,15 @@ public final class RoomClientEvents {
         if (mc.screen != null || mc.getOverlay() != null || mc.options.hideGui
                 || mc.player == null || mc.level == null || !mc.player.isAlive()) return;
         if (cardSurface(mc) == Surface.HUD) {
-            ClientColorCards.display().drawWaiting(event.getGuiGraphics(), mc.font, ClientColorCards.current().orElseThrow());
+            ClientColorCards.display().drawWaiting(event.getGuiGraphics(), mc.font,
+                    ClientColorCards.current().orElseThrow(), CardHud.height(mc));
             return;
         }
         if (ClientRoom.expanded()) return;
         // Esc 立即释放鼠标。收起动效只借用当前房间快照，不在其他界面上方继续绘制。
         float opacity = ClientRoom.closingOpacity(Util.getMillis());
         if (opacity > 0 && ClientColorCards.current().isEmpty()) {
-            ClientRoom.current().ifPresent(room -> RoomPanel.draw(event.getGuiGraphics(), room, -1, -1, opacity));
+            ClientRoom.current().ifPresent(room -> RoomPanel.drawClosing(event.getGuiGraphics(), room, opacity));
         }
         ClientRoom.current()
                 .filter(room -> room.dimension().equals(mc.level.dimension().location()))

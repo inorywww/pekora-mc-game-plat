@@ -5,10 +5,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
+import dev.gameplat.common.client.colorcards.tabletop.lightning.CloudView;
 import dev.gameplat.common.client.colorcards.tabletop.lightning.LightningModel;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
+import dev.gameplat.common.client.colorcards.tabletop.weather.StormPass;
 import dev.gameplat.common.client.colorcards.tabletop.weather.StormSky;
 import dev.gameplat.common.client.colorcards.tabletop.weather.StormTextures;
+import dev.gameplat.common.client.effect.ShaderPack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -35,14 +38,22 @@ public final class LightningEffects {
                      boolean decorate, long nowMillis, PoseStack pose, MultiBufferSource buffers,
                      int overlay) {
         if (scene.lightning().isEmpty() && scene.lightningStrike().isEmpty()) return;
-        var cloud = !StormSky.onTable(table) ? LightningModel.Cloud.HIDDEN
-                : StormTextures.current().billow().isPresent() ? LightningModel.Cloud.SOFT : LightningModel.Cloud.GEOMETRY;
+        if (StormPass.INSTANCE.late()) {
+            if (!ShaderPack.shadowPass() && (scene.lightningStrike().isPresent() || StormSky.onTable(table))) {
+                StormPass.INSTANCE.submit(table, layout, scene, trayLift(table, layout, scene), paused, decorate, nowMillis);
+            }
+            return;
+        }
+        var cloud = LightningModel.Cloud.select(StormSky.onTable(table), StormTextures.current().billow().isPresent());
         if (cloud == LightningModel.Cloud.HIDDEN && scene.lightningStrike().isEmpty()) return;
-        var camera = Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation();
+        var mc = Minecraft.getInstance();
+        var camera = mc.getEntityRenderDispatcher().cameraOrientation();
+        var view = CloudView.at(mc.gameRenderer.getMainCamera().getPosition(), table,
+                RenderSystem.getProjectionMatrix().m11());
         var out = buffers.getBuffer(layer);
         LightningModel.draw(layout, scene.lightning().orElse(null), scene.lightningCheck().orElse(null),
                 scene.lightningStrike().orElse(null), trayLift(table, layout, scene), paused, decorate, nowMillis, cloud,
-                pose.last(), out, () -> buffers.getBuffer(haloLayer), camera, overlay);
+                pose.last(), out, () -> buffers.getBuffer(haloLayer), camera, overlay, view);
     }
 
     // 只有受击者自己的第一人称需要避让手牌。未遮挡、环顾、第三人称与其他席仍看到真实桌沿。

@@ -32,10 +32,16 @@ public final class DoudizhuScreen extends Screen {
     @FunctionalInterface
     public interface Manage { void send(DoudizhuView view, Management kind, int seat); }
 
-    private record Button(Box bounds, Runnable click) {}
+    @FunctionalInterface
+    private interface HitTarget { boolean contains(double x, double y); }
+
+    private record Button(HitTarget bounds, Runnable click) {
+        Button(Box box, Runnable click) { this(box::contains, click); }
+    }
 
     private final TableInput input = new TableInput();
     private final PokerFocus focus = new PokerFocus();
+    private final ScoreSheet scores = new ScoreSheet();
     private final MatchInput match = DoudizhuClient.INPUT;
     private final SendAction action;
     private final Manage manage;
@@ -227,8 +233,11 @@ public final class DoudizhuScreen extends Screen {
     }
 
     private void settlement(GuiGraphics g, DoudizhuView view) {
-        var back = ScoreSheet.draw(g, font, view, width, height);
-        button(g, back, text("return"), UiButton.PRIMARY, true, () -> back(view));
+        scores.frame(view.board(), width, height, Util.getMillis()).ifPresent(frame -> {
+            frame.draw(g, font, view, mouseX, mouseY);
+            // 点击只认刚才绘制的那一帧，不能按鼠标事件到达时的动画进度重新计算。
+            buttons.add(new Button(frame::onReturn, () -> back(view)));
+        });
     }
 
     private void back(DoudizhuView view) {
@@ -272,8 +281,10 @@ public final class DoudizhuScreen extends Screen {
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) match.cancelDrag();
         if (input.consume(minecraft, x, y, button)) return true;
         // 新决策到达但尚未绘制时，不能把上一个按钮的点击送到新决策或新的确认框。
-        if (shown == null || !match.pointer(shown) || DoudizhuClient.visible(minecraft).filter(shown::equals).isEmpty()) return true;
         var view = shown;
+        if (view == null || DoudizhuClient.visible(minecraft).filter(live -> match.acceptsClick(view, live)).isEmpty()) {
+            return true;
+        }
         shown = null;
         long now = Util.getMillis();
         boolean repeated = now < lastClick + 250 && Math.abs(x - lastX) <= 4 && Math.abs(y - lastY) <= 4;

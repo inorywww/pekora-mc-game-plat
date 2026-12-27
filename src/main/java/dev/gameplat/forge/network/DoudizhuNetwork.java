@@ -32,8 +32,8 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class DoudizhuNetwork {
     static final class Protocol {
-        // v5 在公开席位增加女仆身份，个人视图增加提前恢复时的替补确认。
-        static final String VERSION = "5";
+        // v7 在 v6 的女仆身份映射之外，仅给当前决策者追加计时的毫秒偏移。
+        static final String VERSION = "7";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);
@@ -102,18 +102,17 @@ public final class DoudizhuNetwork {
         if (event.phase != TickEvent.Phase.END) return;
         PokerTableSync.tick(event.getServer(), DoudizhuNetwork::sendTo);
         for (var player : event.getServer().getPlayerList().getPlayers()) {
-            var next = DoudizhuSync.current(player);
-            boolean open = false;
-            if (next.isEmpty()) {
+            var update = DoudizhuSync.current(player);
+            if (update.view().isEmpty()) {
                 PokerPanels.forget(player);
                 if (LAST.remove(player.connection) == null) continue;
             } else {
-                var view = next.get();
-                open = PokerPanels.consumeOpen(player, view.board().roundId());
-                if (!open && view.equals(LAST.get(player.connection))) continue;
+                // 仍按原视图变化发包，精确计时不能让完整手牌每刻重发。
+                var view = update.view().get();
+                if (!update.open() && view.equals(LAST.get(player.connection))) continue;
                 LAST.put(player.connection, view);
             }
-            sendTo(player, new DoudizhuUpdate(next, open));
+            sendTo(player, update);
         }
     }
 

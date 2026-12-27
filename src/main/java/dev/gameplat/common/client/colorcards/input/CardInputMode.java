@@ -78,6 +78,12 @@ public enum CardInputMode {
         return decision != null && decision.automatic();
     }
 
+    /** 读条也要求同一份有效私有令牌，截止回执撤销令牌时不显示公开时限。 */
+    public static boolean hasDecision(ColorCardsSnapshot snapshot) {
+        var decision = liveDecision(snapshot);
+        return decision != null && hasChoice(decision);
+    }
+
     /** 本人能操作的限时决策，暂停恢复和结算没有倒计时。 */
     public static boolean hasTimedDecision(ColorCardsSnapshot snapshot, UUID viewer) {
         return snapshot.settlement().isEmpty()
@@ -91,8 +97,7 @@ public enum CardInputMode {
         var table = snapshot.table().orElseThrow();
         if (table.paused()) return snapshot.manage().canResume();
 
-        var decision = liveDecision(snapshot);
-        return decision != null && hasChoice(decision);
+        return hasDecision(snapshot);
     }
 
     @Nullable

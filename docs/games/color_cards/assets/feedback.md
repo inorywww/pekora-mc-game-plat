@@ -76,9 +76,12 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 | 触桌与高光 | [CardMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/CardMotion.java) 在 80% 时前缘触桌，88% 时压平，随后回弹 0.017 格。[PileRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/PileRenderer.java) 调整接触阴影和预告牌背。个人高光由 HandArrival 和 [HandFace](../../../../src/main/java/dev/gameplat/common/client/colorcards/screen/HandFace.java) 在 600 毫秒内沿边扫过 |
 | 轨迹与气浪 | [FlightEffects](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/FlightEffects.java) 沿实际曲线画短像素线。白色气浪最多保留 165 毫秒，组合末张带 4 片叶子。沿用本页的项目自绘几何和白色底材，省略装饰时保留牌面、飞行和落点 |
 | 反转与跳过 | [桌面特效目录](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects) 中的 TurnArrows 绘制 金边双箭、交汇星光和定向风带，SkipStamp 绘制黄铜包边木章、印纹、气浪和越席光点。两段各 800 毫秒，换向在 400 毫秒，落章在 320 毫秒。头像 RingBadge 在落章时覆盖 `textures/gui/common/skip.png`，缺图用像素方框和斜杠 |
+| 跳过留印 | [SkipStamp](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/SkipStamp.java) 复用项目原创 21×21 像素章面和落点，贴桌抬高 0.004 格，正座、角座、牌堆旁每像素分别为 0.017、0.014、0.009 格。仅保留红金印泥，最后 400 毫秒淡出。替换章面需修改 `seal()` 并编译，无外部贴图依赖。无生效事件时不绘制 |
+| 席前报单 | 复用[报单通知与桌牌](../../../common/assets.md#报单通知与桌牌)，立牌锚点在牌背旁，与雷云高度无关 |
 | 变色与清空 | ColorEffects 和 ColorBloom 负责 800 毫秒扩色、桌布映色和桌沿光带。[四色动作](#四色变色素材)分别绘制爆燃、麦浪、水冠与开花，ColorMotif 在素材不可用时绘制像素图案。ColorVortex 按附带数绘制 0～3 道向内风带，清空牌触桌后按本次颜色展开 165 毫秒气浪。关闭装饰仍保留牌背轨迹与扩色。ThinCardModel 按原 UV 揭开指定色，缺图时仍有程序色块及符号。CloverMotion 只控制个人选色盘 |
 | 闪电 | [LightningEffects](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/effects/LightningEffects.java) 投影[头顶云与雷道](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/lightning)。SeatCloud 将五片透明积云按纵深错开，沿实际椅位上浮、缓动和传递。云宽约 1.4～2.2 格。缺失时由 CloudShell、CloudModel 回退至两档体素表面，CloudCharge 共用云腹亮度。只有本桌在座者可见雷云和云影。StrikePulse 同步先导、主雷、复闪和席前映光。StrikeBolt 用 RibbonSection 连接亮芯与柔边。目标第一人称避开牌托。原版 `minecraft:textures/misc/white.png` 用作底材，调整几何后重新构建 |
 | 天空 | [StormSky 与 StormDome](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/weather) 用独立相位绘制灰蓝积雨云和飘动碎云。原版云开启且高于视点 8 格时，将全景投影到云底，使用深度测试保留前景。原版雨雪先绘制时，按降水强度提高云层透射。低威力在远云表面叠加蓝灰天光。独立透明缓冲或贴近原版云层时沿用天空阶段绘制。仅本桌在座玩家看到，昼夜、原有雨天按环境调色。各层分别支持[材质降级](#雷暴素材) |
+| 光影下的雷暴 | [StormPass](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/weather/StormPass.java) 在世界合成后复用下方三张原创云图、云间电弧和公开雷道，沿用原规格、替换路径和授权，无需分发光影包。使用原版纯色与贴图程序，保留云层移动和明暗变化，关闭局部材质扰动。缺席上云图或天空不可绘制时使用立体几何云，主雷、分叉与头像提示独立保留。 |
 | 普通惩罚 | [PenaltyModel 与绘制组件](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/penalty) 在席前左侧画约 0.22×0.32 格的格纹牌摞、色边、弹力带和金属扣。R5 将常态牌心由桌面上方 0.397 格抬到 0.477 格，给反制按钮留空。俯视传递和反弹时按牌数与金属扣中较高的顶边限制高度。BundlePose 采样错页和收紧动作，BundleStrap 绘制扫光及断带卷曲，PenaltyImpact 负责随高度变淡的投影、+8 起橙红火星及 +12 金色火花。DefenseTrail 沿牌摞轨迹绘制接触圈、回弹扇形气浪和越席双弧。近处残影与本体重叠时淡至不绘制，避免残影写入深度遮挡数字。PenaltyDigits 用朝镜头的 5×7 像素字形，数字与 MAX 独立。DefenseCard 用 15×21 单元弯曲反转和跳过牌面。均为代码原创，沿用项目授权。省略装饰时保留牌面、张数、搭扣及断带动作。移除白底材质覆盖后按 F3 + T 恢复 |
 | 反制标记与旧局护盾 | [RingPenalty](../../../../src/main/java/dev/gameplat/common/client/colorcards/ring/RingPenalty.java) 用 MC 字体画「+N」，按头像大小和字宽避开计时框。ShieldEffects 保留银白清色环与蓝白盾弧，挡闪电不移除普通惩罚 |
 | 报单与终局 | [金色折角和四色纸皇冠](#报单和落冠)随公开事件绘制。平局只收束银白环。[ClientTabletops](../../../../src/main/java/dev/gameplat/common/client/ClientTabletops.java) 只给镜头 6 格内最近的两张有动态效果的桌子保留完整装饰。开局发牌、常驻雷云和落牌余光都参与排序，其余桌仍显示牌面和云体。无世界实体或光源 |
@@ -102,7 +105,7 @@ GF8-R7.1 采用项目原创几何、模型、贴图和拟音，沿用项目授�
 
 ### 雷暴素材
 
-[CloudFlicker](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/weather/CloudFlicker.java) 按公开威力在云层之间安排短闪。[SheetLightning](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/weather/SheetLightning.java) 共用同一批顶点绘制远云亮斑、主弧及较短的副弧。+4～5 仅局部透光，+6～7 分两处错时亮起，+8 分三处。首次主弧偏离桌心方向约 13～18°，高度约 15～19°，留出顶部牌面的位置。副弧不增加雷声或地面映光。均由项目代码生成，无新增素材，修改节奏或几何需重新编译。
+[CloudFlicker](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/weather/CloudFlicker.java) 按公开威力在云层之间安排短闪。[SheetLightning](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/weather/SheetLightning.java) 共用同一批顶点绘制远云亮斑、主弧及较短的副弧。+2～3 仅局部透光，+4～5 每组 1～2 道，+6 为 3 道，+7 为 3～4 道，+8 为 4～6 道，沿两侧云带错时展开。首次主弧偏离桌心方向约 13～18°，高度约 15～19°，留出顶部牌面的位置。副弧不增加雷声或地面映光。均由项目代码生成，无新增素材，修改节奏或几何需重新编译。
 
 GF8-R7.2 使用项目原创程序纹理、几何、着色器和合成风声，沿用项目授权。下列路径相对 `assets/pekora_game_plat/`。资源包按同路径覆盖，移除覆盖或修改后按 F3 + T 重载。贴图可等比放大，保留透明通道。预览参考图不参与运行。
 
@@ -125,9 +128,9 @@ Mac 制作入口为 `scripts/assets/storm_sky.py`（Python 与 NumPy，调用同
 
 ### 桌心转盘
 
-[WheelRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelRenderer.java) 从弃牌堆上方浮出盘面，各端用本机镜头朝向绘制，指针固定在十二点方向。第一人称在本桌入座时，[WheelPlacement](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelPlacement.java) 按世界投影的竖轴换算半径和悬浮高度，目标直径为画高的 36%，圆心距顶约 27%，正常观看时指针距顶至少 5%。不需要按分辨率或 GUI 缩放分别制作素材。
+[WheelRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelRenderer.java) 从弃牌堆上方浮出盘面，各端用本机镜头朝向绘制，指针固定在十二点方向。第一人称在本桌入座时，[WheelPlacement](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelPlacement.java) 按世界投影的竖轴换算半径和悬浮高度，目标直径为画高的 36%，圆心距顶约 27%，正常观看时指针距顶至少 5%。起转时按 5°～18.5° 内的实际俯角定位，超出范围则按配套椅的默认俯角 5° 定位。大视野及角座优先保证渲染边界。不需要按分辨率或 GUI 缩放分别制作素材。
 
-同一局的同一次转盘只在浮出时取一次座位视线，盘心始终位于桌心正上方。环顾时不会追随准星。极窄视野或非标准眼高优先避开满牌堆。路过和第三人称采用固定的 0.48 格半径，圆心距桌心方块底部 1.70 格。四色牌桌渲染范围以桌心为中心向四周各延伸 4 格，高 5 格，覆盖宽视野下的指针以及各席上空的云团，碰撞和交互边界不变。
+同一局的同一次转盘只在浮出时取一次座位视线，盘心始终位于桌心正上方。环顾时不会追随准星。极窄视野或非标准眼高优先避开满牌堆。路过和第三人称采用固定的 0.48 格半径，圆心距桌心方块底部 1.70 格。四色牌桌渲染范围以桌心为中心向四周各延伸 6 格，高 8 格，覆盖宽视野下的指针以及各席上空的云团，碰撞和交互边界不变。
 
 [WheelMotion](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/wheel/WheelMotion.java) 只读取公开阶段和经过时间。前 300 毫秒留给出牌，随后木框弹起。指针随铆钉轻弹，前两秒落牌和快转，第三秒沿当前速度连续减速，所有扇区的颜色与数字保持可见。`WheelTrim` 负责木纹、黄铜高光、铆钉与指针投影。停针后命中格抬起，双侧辐条约 110 毫秒内向盘心亮起。`WheelPrize` 画 +0 翡翠四叶草和星光、+2 蓝白光弧和纸屑、+4 金色光波与麦穗、+8 红金星芒。+8 还会压下盘框，`WheelWave` 在桌面先后展开两道各 48 段的气浪，飞出 24 颗火星。结果显示 1.5 秒，含最后 150 毫秒收回。第一批飞牌在停针后 850 毫秒内完成。传云和判定时盘面已收起。
 

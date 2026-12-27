@@ -24,8 +24,8 @@ import javax.annotation.Nullable;
 
 /** 仅提供物理乘坐位置，房间身份与对局数据不随实体保存。 */
 public final class SeatEntity extends Entity implements TableMount {
-    // 入座时让牌堆落在底部操作提示上方。独立椅仍平视，后续不锁定镜头。
-    private static final float TABLE_PITCH = 15.0f;
+    // MC 俯角向下为正。配套椅只在入座、换座时应用，桌面演出也用它作为初始视角。
+    public static final float TABLE_PITCH = 5.0f;
     private static final double CHAIR_HEIGHT = 10.0 / 16;
     // 真人骑乘模型原点在椅面下方，女仆的乘坐姿势已把双腿前移，原点应贴近椅面。
     private static final double PLAYER_OFFSET = 0.65;

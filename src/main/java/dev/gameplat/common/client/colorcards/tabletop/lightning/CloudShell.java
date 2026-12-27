@@ -108,7 +108,7 @@ final class CloudShell {
     }
 
     private static void add(List<Face> out, Column c, Vec3 a, Vec3 b, Vec3 d, Vec3 e, double light, boolean upper) {
-        double tint = Math.max(0, Math.min(1, light));
+        double tint = Math.max(0, Math.min(1, upper ? light : light * .75));
         int overcast = mix(0x354357, 0xE6EDF2, tint);
         int charged = mix(0x0C1322, 0xCED4E1, tint * tint * .72 + .27 * tint);
         out.add(new Face(a, b, d, e, overcast, charged, Math.cos(c.phase), Math.sin(c.phase), c.scatter, upper));

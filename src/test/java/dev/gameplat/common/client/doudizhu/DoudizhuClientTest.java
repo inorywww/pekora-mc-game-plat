@@ -51,6 +51,31 @@ public class DoudizhuClientTest {
                 false, true, true, List.of(), Optional.empty());
     }
 
+    @Test
+    public void countdownRefreshKeepsTheDrawnButtonButCannotAuthorizeANewDecision() {
+        var input = new MatchInput();
+        var auto = follow(40, 5, "SEATED", PASS);
+        var refreshed = follow(39, 5, "SEATED", PASS);
+        assertNotEquals(auto, refreshed);
+        assertTrue(input.acceptsClick(auto, refreshed));
+        assertTrue(input.acceptsClick(follow(40, 5, "SEATED", PLAY, PASS), follow(39, 5, "SEATED", PLAY, PASS)));
+        assertFalse(input.acceptsClick(auto, follow(39, 6, "SEATED", PASS)));
+        assertFalse(input.acceptsClick(auto, follow(39, 5, "SEATED", PLAY, PASS)));
+        assertFalse(input.acceptsClick(auto, follow(39, 5, "AWAY", PASS)));
+        assertFalse(input.acceptsClick(auto, follow(0, 5, "SEATED", PASS)));
+        assertFalse(input.acceptsClick(auto, view("LEAD", 0, 5, 2, PLAY)));
+        var changedPermissions = new DoudizhuView(refreshed.board(), 0, HAND, Set.of(PASS), 5, 3,
+                false, true, true, List.of(), Optional.empty());
+        assertFalse(input.acceptsClick(auto, changedPermissions));
+        input.openMenu();
+        assertFalse(input.acceptsClick(auto, refreshed));
+        assertTrue(input.acceptsClick(auto, auto));
+        input.closeMenu();
+        input.sync(null, auto, false);
+        input.back(auto);
+        assertFalse(input.acceptsClick(auto, refreshed));
+    }
+
     @After
     public void reset() {
         DoudizhuClient.disconnect();
@@ -186,6 +211,44 @@ public class DoudizhuClientTest {
     }
 
     @Test
+    public void reconnectDoesNotRoundTheLastFractionOfASecondBackUp() {
+        var pass = follow(38, 30, "SEATED", PASS);
+        long before = net.minecraft.Util.getMillis();
+        DoudizhuClient.accept(DoudizhuUpdate.sample(pass, true, 37_163));
+        long after = net.minecraft.Util.getMillis();
+        long now = DoudizhuClient.secondStartedAt() + 837;
+        assertTrue(now >= before && now <= after);
+        var timer = MatchHud.personalBar(pass, DoudizhuClient.secondStartedAt(), now).orElseThrow();
+        assertEquals(163, timer.remainingMillis());
+        assertEquals(0, MatchHud.personalBar(pass, DoudizhuClient.secondStartedAt(), now + 163)
+                .orElseThrow().remainingMillis());
+    }
+
+    @Test
+    public void smoothPersonalTimerKeepsItsTypeAcrossFoldAndLastSeconds() {
+        var auto = follow(39, 3, "SEATED", PASS);
+        var bar = MatchHud.personalBar(auto, 600, 1012).orElseThrow();
+        assertTrue(bar.automatic());
+        assertEquals(1588, bar.remainingMillis());
+        assertEquals(1588 / 3000f, bar.fraction(), .0001f);
+        assertEquals(0, MatchHud.personalBar(auto, 600, 2601).orElseThrow().remainingMillis());
+        for (var layout : List.of(new MatchLayout(320, 240), MatchLayout.waiting(320, 240, 59))) {
+            int y = bar.top(layout.usableBottom(), layout.handTop());
+            assertTrue(y + 4 < layout.hand(20, 0, true).y());
+            if (!layout.waiting()) assertTrue(layout.action(1, 0).y() + 20 < y);
+            for (var normal : List.of(follow(3, 3, "SEATED", PASS, PLAY),
+                    view("DOUBLE", 0, 4, 1, DOUBLE, DECLINE_DOUBLE), view("LEAD", 0, 5, 1, PLAY))) {
+                var regular = MatchHud.personalBar(normal, 1000, 1100).orElseThrow();
+                assertFalse(regular.automatic());
+                assertEquals(layout.usableBottom() - 6, regular.top(layout.usableBottom(), layout.handTop()));
+            }
+        }
+        for (String phase : List.of("PLAY_PAUSE", "SETTLED", "PAUSED", "DOUBLE")) {
+            assertTrue(MatchHud.personalBar(view(phase, 0, 11, 1), 1000, 1001).isEmpty());
+        }
+    }
+
+    @Test
     public void onlyPassButtonUsesTheCenteredStandardActionBox() {
         var auto = follow(40, 3, "SEATED", PASS);
         var choices = MatchInput.choices(auto);
@@ -269,9 +332,10 @@ public class DoudizhuClientTest {
                 for (int hudHeight : List.of(0, 49, 59, 69)) {
                     var compact = MatchLayout.waiting(width, height, hudHeight);
                     assertTrue(compact.waiting());
-                    assertTrue(compact.timerY() + 4 <= compact.hand(20, 0, true).y());
-                    assertEquals(height - 7, expanded.timerY());
-                    int bottom = height - Math.max(24, hudHeight);
+                    assertEquals(compact.hand(20, 0, true).y(), compact.handTop());
+                    assertEquals(height, expanded.usableBottom());
+                    int bottom = height - Math.max(24, hudHeight) - 8;
+                    assertEquals(bottom + 8, compact.usableBottom());
                     for (int count : List.of(1, 2, 17, 20)) {
                         for (int i = 0; i < count; i++) {
                             var card = compact.hand(count, i, false);

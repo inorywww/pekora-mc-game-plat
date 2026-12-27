@@ -20,7 +20,9 @@ final class StormRecovery {
         if (scene.lightningStrike().isPresent()) {
             key = current;
             seat = viewer;
-            started = now - strikeAge;
+            // 复闪可能跨过发牌或洗牌，不能以新片段的首帧重新计时。
+            long age = scene.lightningStrike().get().ageMillis();
+            started = now - (age < 0 ? strikeAge : age);
             power = sky.power();
         } else if (scene.lightning().isPresent()) {
             // 新闪电第一帧即使可见度为零，也应立即取代上一团云。

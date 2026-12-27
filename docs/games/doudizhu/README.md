@@ -2,6 +2,10 @@
 
 [返回目录](../README.md)
 
+- [x] 2026-12-28 · [CR1 共用报单](../color_cards/plans/last-card-storm.md#cr1-两款游戏报单)用中下方通知和席前立牌替代 CF3 的头顶报单。
+
+- [x] 2026-12-28 · [CF 跨游戏调整](../color_cards/plans/live-feedback.md)设计已确认。[重开与女仆离场已自验](../color_cards/plans/live-feedback.md#cf1-自验记录)。[CF3](../color_cards/plans/live-feedback.md#cf3-自验记录) 已接入头顶报单、圆环与结算女仆头像，结算使用原名。[CF4](../color_cards/plans/live-feedback.md#cf4-自验记录) 已让结算按钮随面板同步淡入缩放，统一两款游戏的自动操作手牌变灰、金色按钮和读条。斗地主协议 v7 需两端同时更新。保留两张头像警示、阵营座次与「不要」提示。
+
 **阶段 8 已于 2026-12-26 通过[玩家最终验收](stage8.md#玩家最终验收)。** 8-A～8-F 共 35 项设计已确认，[六组计划](plan.md#开发与验收) 25/25 项完成。三人对局按累计净积分排名。
 
 [玩法规则](rules.md) · [操作与交互](interaction.md) · [计分算例](scoring.md#算例) · [美术与表现](assets.md) · [开发计划](plan.md) · [共用座位与存档](../../common/gameplay.md) · [当前任务](../../../TASKS.md)

@@ -8,7 +8,7 @@ Windows 试玩副本根目录有 `.pekora-version`，使用下方文档接手，
 2. 查 [公共讨论清单](DISCUSSIONS.md) 和 [对应游戏](docs/games/README.md) 的决定，区分已确认的产品决定、待定细节和参考项目行为。每次确认一项就更新勾选。不要把路线图勾选当成功能已经交付。
 3. 交互、权限或规则任务读 [玩法设计](docs/common/gameplay.md)，工程和数据任务读 [工程架构](docs/common/architecture.md)。跨层改动两份都读。材料冲突时以用户最新决定为准，并修正过时条目。
 
-[实服反馈专项](docs/games/color_cards/plans/feedback.md#实服反馈专项)已完成，独立于阶段 7 验收计数。四色牌转入维护，沿用[实现边界](docs/games/color_cards/implementation.md#实服反馈专项的实现边界)与[试玩操作](docs/games/color_cards/play.md#试玩桌椅)。[转盘版](docs/games/color_cards/implementation.md#转盘版规则与存档)新局 124 张。全真人开局使用存档 v3，带普通电脑时为 v4，有女仆时为 v5。v1（122 张）和 v2（124 张）旧局按版本保留护盾。两端使用房间协议 v9、四色牌 v23、斗地主 v5。四色牌原桌 2～8 人，四个正座沿用原椅号，角座插在相邻正座之间。斗地主仍是四向选三席。过渡不侵占决策时限，等待与路过不占用世界输入。阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)验收通过，保留原有逐项实测记录。[斗地主六组开发](docs/games/doudizhu/plan.md#开发与验收)已通过[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)。
+[实服反馈专项](docs/games/color_cards/plans/feedback.md#实服反馈专项)已完成，独立于阶段 7 验收计数。四色牌转入维护，沿用[实现边界](docs/games/color_cards/implementation.md#实服反馈专项的实现边界)与[试玩操作](docs/games/color_cards/play.md#试玩桌椅)。[转盘版](docs/games/color_cards/implementation.md#转盘版规则与存档)新局 124 张。全真人开局使用存档 v3，带普通电脑时为 v4，有女仆时为 v5。v1（122 张）和 v2（124 张）旧局按版本保留护盾。两端使用房间协议 v9、四色牌 v24、斗地主 v7。四色牌原桌 2～8 人，四个正座沿用原椅号，角座插在相邻正座之间。斗地主仍是四向选三席。过渡不侵占决策时限，等待与路过不占用世界输入。阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)验收通过，保留原有逐项实测记录。[斗地主六组开发](docs/games/doudizhu/plan.md#开发与验收)已通过[玩家最终验收](docs/games/doudizhu/stage8.md#玩家最终验收)。
 
 [四色牌游玩反馈优化](docs/games/color_cards/plans/game-feel.md)按 GF1～GF8 一次一组。GF1 起取消局中主动旁观。局外人步行、双手空着、潜行右键桌面，按[独立管理入口](docs/common/gameplay.md#旁观与右键操作)保留接替和清空的权限与二次确认。查房只在开局前有效，附近公开桌面与本人归位分别验证。
 
@@ -32,6 +32,7 @@ Pekora Game Plat 是面向朋友联机的 Minecraft 多人桌游模组。原创�
 - 《剑与王国》两端均为 Forge 47.4.20，Windows 使用 Java 17，面板服配置 GraalVM Java 21。整合包 1.22.1 仅由服务端面板确认。客户端按实际 RAR 和实例日志识别，不套用服务端发行号或发布页最新版。环境变更后重新核对。调查时仅获面板只读授权，安装、停启、备份与恢复按用户后续授权执行。
 - 用户第一次开发 MC 模组，有前端经验。用中文说明步骤、可见结果和未验证部分。使用 Cursor，不安装 IDEA。Mac 磁盘空间有限，初期无需完整整合包、虚拟机或全局 Gradle。
 - 本项目开发、试玩及双端测试客户端默认使用简体中文。新建或重置运行目录时，启动前检查对应的 `options.txt`，设为 `lang:zh_cn`，保留其他设置。发布模组跟随玩家的游戏语言。
+- 本项目两款游戏及后续游戏的截图验证默认采用 [1K 全屏视野](docs/common/development.md#游戏截图验证)。测试前主动设置 1920×1080、16:9 的游戏窗口，核实实际画面与截图尺寸，不用默认小窗口代替。
 - 本机为 Apple Silicon Mac。保留系统默认 JDK 21，项目的 Gradle JVM 和编译工具链使用 JDK 17。不要修改全局 JAVA_HOME、Shell 启动文件或其他项目配置。不要提交本机绝对路径。
 ## 日常构建与运行
 

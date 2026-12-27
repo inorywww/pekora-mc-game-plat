@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.lightning;
 
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
+import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningCheck;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningPhase;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningState;
@@ -12,6 +13,25 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class StormFrameTest {
+    @Test
+    public void everyPowerGrowsFromTheSameTableRelativeBaseAndJoinsTheStrike() {
+        var table = TabletopLayout.forFacing(Direction.NORTH);
+        for (int chair = 0; chair < ChairOrder.CAPACITY; chair++) {
+            for (int power = 2; power <= 8; power++) {
+                var state = new LightningState(LightningPhase.HELD, chair, -1, true, power, false, 0, false);
+                var idle = StormFrame.sample(table, state, null, null, false, 0);
+                assertEquals(3.01, idle.cloud().y - table.discard().anchor().base().y, 1e-6);
+                var check = new LightningCheck(chair, power, true, 1);
+                var charged = StormFrame.sample(table, state, check, null, false, 1800);
+                var hit = new TabletopScene.LightningStrike(chair, TabletopScene.StrikeOutcome.HAND_STRIKE,
+                        power, power, 0, true);
+                var strike = StormFrame.sample(table, null, null, hit, false, 1800);
+                assertEquals(charged.cloud(), strike.cloud());
+                assertEquals(charged.foot(), strike.foot());
+            }
+        }
+    }
+
     @Test
     public void releasedCloudGrowsWithoutDroppingBackAtTheCap() {
         var layout = TabletopLayout.forFacing(Direction.NORTH);

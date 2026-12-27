@@ -3,6 +3,7 @@ package dev.gameplat.common.game.doudizhu.sync;
 import dev.gameplat.common.compat.TeamAccess;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuRequest;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
 import dev.gameplat.common.game.doudizhu.network.Management;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.world.room.PokerPanels;
@@ -24,8 +25,12 @@ public final class DoudizhuSync {
                 && TeamAccess.areTeammates(server, player.getUUID(), holder);
     }
 
-    public static Optional<DoudizhuView> current(ServerPlayer player) {
-        return PokerPanels.current(player).flatMap(table -> project(player, table));
+    public static DoudizhuUpdate current(ServerPlayer player) {
+        return PokerPanels.current(player).flatMap(table -> project(player, table).map(view -> {
+            boolean open = PokerPanels.consumeOpen(player, view.board().roundId());
+            long remaining = table.latestDoudizhu().orElseThrow().round().publicRemainingMillis();
+            return DoudizhuUpdate.sample(view, open, remaining);
+        })).orElseGet(() -> new DoudizhuUpdate(Optional.empty(), false));
     }
 
     private static Optional<DoudizhuView> project(ServerPlayer player, TableBlockEntity table) {

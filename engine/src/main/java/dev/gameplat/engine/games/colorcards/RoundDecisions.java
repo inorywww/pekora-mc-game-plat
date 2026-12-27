@@ -93,7 +93,8 @@ final class RoundDecisions {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Decision duration does not match timeout kind");
         }
         // 准备期和旧无解窗口均短于离线宽限，暂停只改变已耗时间，不会缩短上限。
-        if ((timeoutKind == DecisionTimeout.PREPARING || timeoutKind.legacyPenalty())
+        if ((timeoutKind == DecisionTimeout.PREPARING || timeoutKind == DecisionTimeout.AUTO_SKIP
+                || timeoutKind.legacyPenalty())
                 && open.limitMillis() != open.durationMillis()) {
             throw new SnapshotException(SnapshotException.Reason.CORRUPTED, "Invalid time limit for " + timeoutKind.key);
         }
@@ -167,7 +168,9 @@ final class RoundDecisions {
 
     int transitionMillis() {
         // 只同步固定总时长，不逐刻发送剩余时间，也不暴露内部续接点。
-        return transitioning() ? (int) clock.durationMillis() : 0;
+        // 跳过允许本人提前结束，但桌面仍按原时长安排盖章、闪电和补牌。
+        return current != null && (timeout.transition() || timeout == DecisionTimeout.AUTO_SKIP)
+                ? (int) clock.durationMillis() : 0;
     }
 
     boolean transitioning() {

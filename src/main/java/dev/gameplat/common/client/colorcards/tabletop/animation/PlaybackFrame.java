@@ -10,10 +10,20 @@ import dev.gameplat.engine.games.colorcards.view.PublicTurn;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 
 import java.util.List;
+import java.util.Optional;
 
 /** 当前动画的只读采样数据，投影只依赖该帧，不访问播放队列。 */
 public record PlaybackFrame(Batch batch, int actionIndex, int eventIndex, int eventCount,
-                    int elapsedMillis, int durationMillis, long endsAtMillis, long wallElapsedMillis) {
+                    int elapsedMillis, int durationMillis, long endsAtMillis, long wallElapsedMillis,
+                    Optional<Strike> strike) {
+    public record Strike(int event, float progress, long ageMillis) {}
+
+    public PlaybackFrame(Batch batch, int actionIndex, int eventIndex, int eventCount,
+                         int elapsedMillis, int durationMillis, long endsAtMillis, long wallElapsedMillis) {
+        this(batch, actionIndex, eventIndex, eventCount, elapsedMillis, durationMillis,
+                endsAtMillis, wallElapsedMillis, Optional.empty());
+    }
+
     // elapsedMillis 沿原始动画时间轴推进，wallElapsedMillis 是该段实际播放的时长。
     public PlaybackFrame(Batch batch, int actionIndex, int eventIndex, int eventCount,
                          int elapsedMillis, int durationMillis, long endsAtMillis) {
@@ -41,8 +51,11 @@ public record PlaybackFrame(Batch batch, int actionIndex, int eventIndex, int ev
 
     /** 威力和第一批的落点均已公开。转盘 +8 用过强化后，紧跟的满威力落雷减弱映光并收短雷声。 */
     public boolean lightningHighlight() {
-        if (!(events().get(0) instanceof LightningEffect.Accepted hit)
-                || hit.power() != LightningPower.MAX) return false;
+        return events().get(0) instanceof LightningEffect.Accepted hit && lightningHighlight(hit);
+    }
+
+    public boolean lightningHighlight(LightningEffect.Accepted hit) {
+        if (hit.power() != LightningPower.MAX) return false;
         return batch.after().turn().flatMap(PublicTurn::wheel)
                 .filter(w -> w.stage() == PublicWheel.Stage.SODA && w.target() == hit.seat()
                         && Wheel.amount(w.sector()) == 8).isEmpty();

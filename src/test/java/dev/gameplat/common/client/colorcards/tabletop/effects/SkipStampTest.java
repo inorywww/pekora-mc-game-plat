@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.SkipEffect;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.junit.Test;
 
@@ -66,6 +67,33 @@ public class SkipStampTest {
     }
 
     @Test
+    public void tabletopInkIsFlatFacesItsSeatAndClearsBothPilesAndTheFanAtAllEightChairs() {
+        for (var facing : Direction.Plane.HORIZONTAL) {
+            var table = TabletopLayout.forFacing(facing);
+            for (int chair = 0; chair < 8; chair++) {
+                var pose = new PoseStack();
+                var probe = new Probe();
+                var hand = table.hand(chair);
+                probe.stock = table.stock().anchor().base();
+                SkipStamp.imprint(table, chair, .5f, pose, probe, 0);
+                assertTrue(pose.clear());
+                assertTrue(probe.ink > 0);
+                assertEquals(128, probe.maxAlpha);
+                // 圆环最内沿在方向箭头之外，最外沿与牌背根部相距至少 0.1 格。
+                assertTrue(probe.inner > .385);
+                assertTrue(probe.outer < hand.radius() - .1);
+                double inset = hand.diagonal() && hand.base().distanceToSqr(probe.stock) < 1 ? .23 : .34;
+                var center = hand.offset(0, inset, .004);
+                assertEquals(center.x, (probe.minX + probe.maxX) / 2, .00001);
+                assertEquals(center.z, (probe.minZ + probe.maxZ) / 2, .00001);
+                var gone = new Probe();
+                SkipStamp.imprint(table, chair, 0, pose, gone, 0);
+                assertEquals(0, gone.vertices);
+            }
+        }
+    }
+
+    @Test
     public void lightCrossesTheFrontThroughItsTwoCornerSeats() {
         for (boolean clockwise : new boolean[]{true, false}) {
             int from = clockwise ? 7 : 4;
@@ -104,13 +132,23 @@ public class SkipStampTest {
     }
 
     private static final class Probe implements VertexConsumer {
-        int vertices, ink, brass;
+        int vertices, ink, brass, maxAlpha;
+        Vec3 stock;
+        double minX = 2, minZ = 2, maxX = -1, maxZ = -1;
         double lastX, lastY, top, width;
         double inner = Double.MAX_VALUE, outer;
 
         @Override public VertexConsumer vertex(double x, double y, double z) {
             if (!(x >= -1 && x <= 2 && z >= -1 && z <= 2 && y >= .939 && y <= 1.75)) {
                 fail("跳过特效越界 " + x + ", " + y + ", " + z);
+            }
+            if (stock != null) {
+                assertEquals(stock.y + .004, y, .00001);
+                assertTrue(Math.hypot(x - stock.x, z - stock.z) > .22);
+                minX = Math.min(minX, x);
+                minZ = Math.min(minZ, z);
+                maxX = Math.max(maxX, x);
+                maxZ = Math.max(maxZ, z);
             }
             vertices++;
             if (y < 1.14) {
@@ -124,6 +162,7 @@ public class SkipStampTest {
         }
 
         @Override public VertexConsumer color(int r, int g, int b, int a) {
+            maxAlpha = Math.max(maxAlpha, a);
             int rgb = r << 16 | g << 8 | b;
             if (rgb == 0xFF2414 && a > 0) ink++;
             if (rgb == 0xFFD148 && a > 0) brass++;

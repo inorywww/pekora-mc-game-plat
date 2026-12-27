@@ -6,10 +6,10 @@ import static org.junit.Assert.*;
 
 public class ColorCardsProtocolTest {
     @Test
-    public void bothEndsRequireTheWheelBrakingStage() {
-        assertTrue(ColorCardsNetwork.Protocol.accepts("23"));
-        assertFalse(ColorCardsNetwork.Protocol.accepts("24"));
-        for (int version = 1; version <= 22; version++) {
+    public void bothEndsRequireSkipConfirmation() {
+        assertTrue(ColorCardsNetwork.Protocol.accepts("24"));
+        assertFalse(ColorCardsNetwork.Protocol.accepts("25"));
+        for (int version = 1; version <= 23; version++) {
             assertFalse(ColorCardsNetwork.Protocol.accepts(Integer.toString(version)));
         }
         assertFalse(ColorCardsNetwork.Protocol.accepts("ABSENT"));

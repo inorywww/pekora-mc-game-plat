@@ -3,10 +3,13 @@ package dev.gameplat.common.client.doudizhu;
 import dev.gameplat.common.client.computer.ComputerPortrait;
 import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.doudizhu.MatchLayout.Box;
 import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
 import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
 import dev.gameplat.common.client.input.CardShortcut;
+import dev.gameplat.common.client.ring.DecisionBar;
+import dev.gameplat.common.client.ui.LastCardNotice;
 import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiIcon;
@@ -23,6 +26,7 @@ import net.minecraft.network.chat.MutableComponent;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /** 等待与决策共用同一份渲染。公开区域只读取桌面，手牌单独来自本人视图。 */
 final class MatchHud {
@@ -55,14 +59,19 @@ final class MatchHud {
         var motion = scene
                 .filter(s -> PokerTabletop.sameRound(board, s.board()) && s.board().phase().equals(board.phase())
                         && !board.paused()).flatMap(PokerTabletop::motion);
-        var frame = TableAnimation.sample(motion, Util.getMillis());
+        long now = Util.getMillis();
+        var frame = TableAnimation.sample(motion, now);
         float pulse = pulse(frame);
         var display = SeatDisplay.arrange(board, view.self(), layout.width(), layout.height());
+        int topRight = 0, topBottom = 0;
         if (!input.menu()) {
             var cards = PokerTabletop.hudCards(board, scene);
             boolean gearIcon = UiIcon.GEAR.available();
             for (int i = 0; i < cards.size(); i++) {
-                card(g, font, cards.get(i), layout.topCard(cards.size(), i, display.layout(), gearIcon));
+                var box = layout.topCard(cards.size(), i, display.layout(), gearIcon);
+                card(g, font, cards.get(i), box);
+                topRight = Math.max(topRight, box.x() + box.w());
+                topBottom = box.y() + box.h();
             }
             var phase = board.paused() ? text("paused") : switch (board.phase()) {
                 case "CALL", "ROB", "SHOW_BID", "DOUBLE" -> text("phase." + board.phase())
@@ -71,30 +80,44 @@ final class MatchHud {
                 default -> null;
             };
             if (phase != null) {
-                int y = layout.waiting() ? layout.timerY() - 13 : layout.action(1, 0).y() - 13;
+                int y = layout.phaseY();
                 g.drawCenteredString(font, phase, layout.width() / 2, y, UiText.HONEY);
             }
         }
-        SeatRing.draw(g, font, display, mouseX, mouseY, pulse);
+        SeatRing.draw(g, font, view, display, mouseX, mouseY, pulse);
         if (layout.waiting()) {
             var hint = input.folded() ? Component.translatable("gui.pekora_game_plat.card.restore")
                     : input.canInspect(view) ? text(input.canPreselect(view) ? "preselect" : "inspect",
                             CardShortcut.inspectLabel()) : Component.empty();
-            g.drawCenteredString(font, UiText.fit(font, hint.getString(), 165), layout.width() - 86, 69, UiText.CREAM);
+            // 极矮窗口若有额外状态栏，把预选提示放在齿轮下方，不写到手牌上。
+            int y = Math.max(69, topBottom + 4);
+            boolean tight = y + font.lineHeight + DecisionBar.CLEARANCE >= layout.handTop();
+            int room = tight ? layout.width() / 2 - 72 : 165;
+            g.drawCenteredString(font, UiText.fit(font, hint.getString(), room),
+                    layout.width() - 4 - room / 2, tight ? 32 : y, UiText.CREAM);
         }
         hand(g, font, view, input, layout, frame, mouseX, mouseY);
-        if (!view.actions().isEmpty() && !board.paused()) {
-            int seconds = remainingSeconds(view);
-            int left = layout.width() / 2 - 114, top = layout.timerY();
-            int length = Math.min(228, seconds * 228 / limitSeconds(view));
-            g.fill(left, top, left + 228, top + 4, 0xDA3F2F22);
-            g.fill(left, top, left + length, top + 4, seconds <= 5 ? 0xFFF9724A : UiText.HONEY);
+        if (!input.menu() && scene.isPresent()) {
+            int safe = layout.waiting() ? layout.handTop() - DecisionBar.CLEARANCE : layout.action(1, 0).y() - 18;
+            PokerLastCards.notices(g, font, view, scene.get(), safe,
+                    new LastCardNotice.TopCards(topRight, topBottom), EffectFrame.time(now));
         }
+        personalBar(view, DoudizhuClient.secondStartedAt(), now)
+                .ifPresent(bar -> bar.draw(g, layout.usableBottom(), layout.handTop()));
+    }
+
+    static Optional<DecisionBar> personalBar(DoudizhuView view, long secondStartedAt, long now) {
+        if (!view.timedDecision()) return Optional.empty();
+        long elapsed = Math.max(0, now - secondStartedAt);
+        long left = Math.max(0, remainingSeconds(view) * 1000L - elapsed);
+        float fraction = Math.min(1f, left / (limitSeconds(view) * 1000f));
+        return Optional.of(new DecisionBar(view.automaticPass(), left, fraction));
     }
 
     private static void hand(GuiGraphics g, Font font, DoudizhuView view, MatchInput input, MatchLayout layout,
                              TableAnimation frame, int mouseX, int mouseY) {
         var cards = visibleCards(view, frame);
+        boolean shade = view.automaticPass();
         var hovered = !layout.waiting() && input.selectable(view)
                 ? layout.hit(cards, input, mouseX, mouseY).orElse(null) : null;
         for (int i = 0; i < cards.size(); i++) {
@@ -106,6 +129,7 @@ final class MatchHud {
                 g.renderOutline(b.x(), b.y(), b.w(), b.h(), UiText.HONEY);
                 g.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), 0x44FFDC61);
             }
+            if (shade) g.fill(b.x(), b.y(), b.x() + b.w(), b.y() + b.h(), DecisionBar.HAND_SHADE);
             if (selected) {
                 g.renderOutline(b.x(), b.y(), b.w(), b.h(), UiText.HONEY);
                 var bar = layout.selectionBar(b);

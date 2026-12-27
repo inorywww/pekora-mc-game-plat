@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
+import dev.gameplat.common.client.colorcards.tabletop.lightning.CloudView;
 import dev.gameplat.common.client.colorcards.tabletop.lightning.SeatCloud;
 import dev.gameplat.common.client.effect.FlowMaterial;
 import net.minecraft.client.CloudStatus;
@@ -54,46 +55,14 @@ public final class StormDome {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         try {
-            var tess = Tesselator.getInstance();
-            var data = tess.getBuilder();
             if (!weather) {
-                RenderSystem.setShader(GameRenderer::getPositionColorShader);
-                data.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-                backdrop(data, matrix, view, textures.banks().isEmpty());
-                tess.end();
+                background(matrix, view, textures);
                 if (ceiling) return;
             }
+            var eye = eye(camera, local);
+            if (weather == ceiling) layers(matrix, view, textures, enhanced, local, eye, projection);
             // 即使原版关闭云，头顶的透明云也必须留到地形和玩家绘制之后。
-            var eye = camera.subtract(local.center().getX(), local.center().getY(), local.center().getZ());
-            if (weather == ceiling) {
-                if (textures.banks().isPresent()) {
-                    material(data, textures.banks().get(), view, enhanced, .0016f, .07f);
-                    SkyLayers.banks(data, matrix, view, false, projection);
-                    tess.end();
-                }
-                var pulses = discharge(local, eye);
-                boolean skylight = textures.banks().isPresent() && SkyLayers.coverage(view.strength(), false) < 1;
-                if (!pulses.isEmpty() || skylight) {
-                    RenderSystem.setShader(GameRenderer::getPositionColorShader);
-                    data.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-                    if (skylight) SkyLayers.skylight(data, matrix, view, projection);
-                    for (var pulse : pulses) new SheetLightning(data, matrix, projection, pulse).draw();
-                    tess.end();
-                }
-                if (textures.scud().isPresent()) {
-                    material(data, textures.scud().get(), view, enhanced, .0032f, .13f);
-                    SkyLayers.banks(data, matrix, view, true, projection);
-                    tess.end();
-                }
-            }
-            if (weather && textures.billow().isPresent()
-                    && (local.scene().lightning().isPresent() || local.scene().lightningStrike().isPresent())) {
-                var world = new Matrix4f(matrix).translate((float) -eye.x, (float) -eye.y, (float) -eye.z);
-                material(data, textures.billow().get(), view, enhanced, .0022f, .05f);
-                SeatCloud.draw(data, world, eye, TabletopLayout.forFacing(local.facing()),
-                        local.scene(), view.light(), local.time());
-                tess.end();
-            }
+            if (weather) seat(matrix, view, textures, enhanced, local, eye);
         } finally {
             RenderSystem.setShaderTexture(0, texture);
             RenderSystem.disableBlend();
@@ -101,6 +70,65 @@ public final class StormDome {
             RenderSystem.depthMask(!weather || Minecraft.useShaderTransparency());
             RenderSystem.setShader(() -> previous);
         }
+    }
+
+    static Vec3 eye(Vec3 camera, StormSky.Local local) {
+        return camera.subtract(local.center().getX(), local.center().getY(), local.center().getZ());
+    }
+
+    static void background(Matrix4f matrix, StormView view, StormTextures textures) {
+        var tess = Tesselator.getInstance();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        tess.getBuilder().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        backdrop(tess.getBuilder(), matrix, view, textures.banks().isEmpty());
+        tess.end();
+    }
+
+    static void layers(Matrix4f matrix, StormView view, StormTextures textures, boolean enhanced,
+                       StormSky.Local local, Vec3 eye, SkyLayers.Projection projection) {
+        var tess = Tesselator.getInstance();
+        var data = tess.getBuilder();
+        if (textures.banks().isPresent()) {
+            material(data, textures.banks().get(), view, enhanced, .0016f, .07f);
+            SkyLayers.banks(data, matrix, view, false, projection);
+            tess.end();
+        }
+        var pulses = discharge(local, eye);
+        boolean skylight = textures.banks().isPresent() && SkyLayers.coverage(view.strength(), false) < 1;
+        var check = local.scene().lightningCheck().orElse(null);
+        var state = local.scene().lightning().orElse(null);
+        boolean gathering = check != null && state != null && check.powerBefore() >= 5;
+        if (!pulses.isEmpty() || skylight || gathering) {
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            data.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            if (skylight) SkyLayers.skylight(data, matrix, view, projection);
+            if (gathering) {
+                var center = SeatCloud.chargeCenter(TabletopLayout.forFacing(local.facing()), state, check, local.time());
+                SheetLightning.gather(data, matrix, projection, check, center.subtract(eye));
+            }
+            for (var pulse : pulses) new SheetLightning(data, matrix, projection, pulse).draw();
+            tess.end();
+        }
+        if (textures.scud().isPresent()) {
+            material(data, textures.scud().get(), view, enhanced, .0032f, .13f);
+            SkyLayers.banks(data, matrix, view, true, projection);
+            tess.end();
+        }
+    }
+
+    static boolean seat(Matrix4f matrix, StormView view, StormTextures textures, boolean enhanced,
+                        StormSky.Local local, Vec3 eye) {
+        if (textures.billow().isEmpty() || (local.scene().lightning().isEmpty()
+                && local.scene().lightningStrike().isEmpty())) return false;
+        var tess = Tesselator.getInstance();
+        var data = tess.getBuilder();
+        var world = new Matrix4f(matrix).translate((float) -eye.x, (float) -eye.y, (float) -eye.z);
+        material(data, textures.billow().get(), view, enhanced, .0022f, .05f);
+        var cloudView = new CloudView(eye, RenderSystem.getProjectionMatrix().m11());
+        SeatCloud.draw(data, world, cloudView, TabletopLayout.forFacing(local.facing()),
+                local.scene(), view.light(), local.time());
+        tess.end();
+        return true;
     }
 
     // 1.20.1 的 LevelRenderer 在绘制原版云前已将视角压入 ModelView。天气阶段重复旋转会把席位云投到身后。

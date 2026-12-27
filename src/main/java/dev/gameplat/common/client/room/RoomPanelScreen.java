@@ -22,6 +22,7 @@ public final class RoomPanelScreen extends Screen {
     private final BiConsumer<RoomView, Boolean> sendAction;
     private final Runnable stopWatching;
     private java.util.UUID rankingTable;
+    private Optional<RoomPanelFrame> presented = Optional.empty();
     private long openedAt = Util.getMillis();
     private final TableInput input = new TableInput();
     private final Consumer<RoomView> requestLeaderboard;
@@ -41,6 +42,7 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     protected void init() {
+        presented = Optional.empty();
         input.init(minecraft);
     }
 
@@ -53,7 +55,7 @@ public final class RoomPanelScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         float progress = UiMotion.progress(openedAt, Util.getMillis());
         if (rankingTable != null) UiMotion.fade(graphics, progress, 0, () -> LeaderboardPanel.draw(graphics, mouseX, mouseY));
-        else ClientRoom.current().ifPresent(view -> RoomPanel.draw(graphics, view,
+        else presented = ClientRoom.current().flatMap(view -> RoomPanel.draw(graphics, view,
                 input.looking() ? -1 : mouseX, input.looking() ? -1 : mouseY, progress));
     }
 
@@ -89,21 +91,23 @@ public final class RoomPanelScreen extends Screen {
             }
             return true;
         }
-        if (!input.consume(minecraft, x, y, button)) {
-            // 本地不提前收起面板；以服务端确认后的 RoomUpdate 为准。
-            ClientRoom.current().ifPresent(room -> {
-                var box = RoomPanelLayout.fit(width, height, room);
-                if (RoomPanel.hasLeaderboard(room) && box.onLeaderboard(x, y)) {
+        if (input.consume(minecraft, x, y, button) || !ClientRoom.expanded()) return true;
+        // 收到新快照但尚未重绘时，宁可丢弃旧点击，也不能把「开始游戏」变成「补齐并开局」。
+        var frame = presented.orElse(null);
+        if (frame == null) return true;
+        ClientRoom.current().ifPresent(room -> {
+            switch (frame.target(room, x, y)) {
+                case LEADERBOARD -> {
+                    presented = Optional.empty();
                     rankingTable = room.tableId();
                     openedAt = Util.getMillis();
                     requestLeaderboard.accept(room);
-                } else if (box.onFill(x, y)) {
-                    sendAction.accept(room, true);
-                } else if (box.onButton(x, y) && RoomPanel.actionable(room.action())) {
-                    sendAction.accept(room, false);
                 }
-            });
-        }
+                case ACTION -> sendAction.accept(room, false);
+                case FILL -> sendAction.accept(room, true);
+                case NONE -> { }
+            }
+        });
         return true;
     }
 
@@ -130,6 +134,7 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public void removed() {
+        presented = Optional.empty();
         if (rankingTable != null) ClientLeaderboard.clear();
         input.releaseCursor(minecraft);
     }

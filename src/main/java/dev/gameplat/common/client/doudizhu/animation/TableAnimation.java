@@ -21,6 +21,7 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
     private static final TableAnimation STILL = new TableAnimation(null, -1, 1, 1, null, List.of(), Spring.NONE);
     public static final float CARD_SCALE = 1.45f;
     public static final int BATCHES = 4;
+    public static final int PLAY_ARRIVAL_MS = 200;
     private static final int BATCH_FLIGHT_MS = RoundTiming.DEAL_MS * 15 / 100;
     private static final int REVEAL_FLIGHT_MS = 2_100;
     private static final int REVEAL_ARRIVAL_MS = 2_700;
@@ -32,7 +33,7 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
         if (m == null || !m.active(now)) return STILL;
         var pattern = m.kind() == Kind.PLAY ? PlayRules.classify(m.cards()).orElse(null) : null;
         var gathered = m.kind() == Kind.CLEAR ? m.cards().stream().sorted(PokerCard.HAND_ORDER).toList() : List.<PokerCard>of();
-        return new TableAnimation(m.kind(), m.seat(), m.progress(now), ease((now - m.started()) / 200f),
+        return new TableAnimation(m.kind(), m.seat(), m.progress(now), ease((now - m.started()) / (float) PLAY_ARRIVAL_MS),
                 pattern, gathered, m.spring());
     }
 

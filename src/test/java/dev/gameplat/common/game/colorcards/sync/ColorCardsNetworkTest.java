@@ -9,6 +9,7 @@ import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.engine.games.colorcards.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.Card;
@@ -58,6 +59,9 @@ public class ColorCardsNetworkTest {
         var single = announced(base, 1, 1);
         ClientColorCards.replace(Optional.of(single), Panel.KEEP, 100);
         ClientColorCards.replace(Optional.of(single), Panel.KEEP, 900);
+        var hand = new ColorCardsTabletop.Hand(0, 0, Optional.of(HOST), 1);
+        assertTrue(ClientColorCards.sawAnnouncement(hand));
+        assertFalse(ClientColorCards.sawAnnouncement(new ColorCardsTabletop.Hand(0, 0, Optional.of(GUEST), 1)));
         assertEquals(800L, ClientColorCards.announcementAge(900));
         assertEquals(Optional.of(HOST), ClientColorCards.announcement(1599));
         assertTrue(ClientColorCards.announcement(1600).isEmpty());
@@ -69,6 +73,7 @@ public class ColorCardsNetworkTest {
         ClientColorCards.replace(Optional.empty(), Panel.CLOSE, 2000);
         ClientColorCards.replace(Optional.of(single), Panel.OPEN, 2100);
         assertTrue(ClientColorCards.announcement(2100).isEmpty());
+        assertFalse(ClientColorCards.sawAnnouncement(hand));
     }
 
     private static ColorCardsSnapshot announced(ColorCardsSnapshot base, long seq, int count) {
@@ -400,6 +405,7 @@ public class ColorCardsNetworkTest {
         assertEquals(5, Action.ACCEPT_LIGHTNING.ordinal());
         assertEquals(6, Action.ACCEPT_PENALTY.ordinal());
         assertEquals(7, Action.PASS_EMPTY.ordinal());
+        assertEquals(8, Action.CONFIRM_SKIP.ordinal());
 
         // 构造 GUEST 无红牌/无 7 的局面：HOST 主动摸牌后，GUEST 自动摸一张并回到 HOST（新令牌号）。
         var room = new GameRoom(ColorCards.GAME, 4);

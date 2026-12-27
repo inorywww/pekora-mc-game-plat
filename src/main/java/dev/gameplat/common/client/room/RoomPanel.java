@@ -2,6 +2,7 @@ package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.client.computer.MaidPortrait;
+import dev.gameplat.common.client.room.RoomPanelFrame.Target;
 import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiIcon;
@@ -16,6 +17,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+
+import java.util.Optional;
 
 import static dev.gameplat.common.client.room.RoomPanelLayout.BUTTON_HEIGHT;
 import static dev.gameplat.common.client.room.RoomPanelLayout.PADDING;
@@ -50,30 +53,37 @@ public final class RoomPanel {
         g.drawString(font, text, PADDING + 6, PADDING + 5, UiText.CREAM, false);
     }
 
-    public static void draw(GuiGraphics g, RoomView room, int mouseX, int mouseY, float opacity) {
-        UiMotion.fade(g, opacity, Math.round(12 * (1 - opacity)), () -> drawPanel(g, room, mouseX, mouseY));
+    public static void drawClosing(GuiGraphics g, RoomView room, float opacity) {
+        draw(g, room, -1, -1, opacity);
     }
 
-    private static void drawPanel(GuiGraphics g, RoomView room, int mouseX, int mouseY) {
+    static Optional<RoomPanelFrame> draw(GuiGraphics g, RoomView room, int mouseX, int mouseY, float opacity) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !room.dimension().equals(mc.player.level().dimension().location())) return;
-        var box = RoomPanelLayout.fit(g.guiWidth(), g.guiHeight(), room);
+        if (mc.player == null || !room.dimension().equals(mc.player.level().dimension().location())) {
+            return Optional.empty();
+        }
+        var frame = RoomPanelFrame.create(g.guiWidth(), g.guiHeight(), room, opacity);
+        frame.ifPresent(panel -> UiMotion.fade(g, opacity, panel.slide(),
+                () -> drawPanel(mc, g, room, panel.box(), panel.target(room, mouseX, mouseY))));
+        return frame;
+    }
+
+    private static void drawPanel(Minecraft mc, GuiGraphics g, RoomView room, RoomPanelLayout box, Target hover) {
         g.pose().pushPose();
         g.pose().scale(box.scale(), box.scale(), 1);
-        drawContents(mc, g, room, box, mouseX, mouseY);
+        drawContents(mc, g, room, box, hover);
         // 收起提示不占座位行，也不覆盖原版快捷栏。
         if (box.bottom() + 16 <= g.guiHeight() / box.scale() - 22) {
             var hint = label("collapse");
             g.drawString(mc.font, hint, box.right() - mc.font.width(hint) - 2, box.bottom() + 4, UiText.CREAM);
         }
         if (hasLeaderboard(room)) {
-            LeaderboardPanel.drawOpen(g, mc.font, box, box.onLeaderboard(mouseX, mouseY), isPoker(room));
+            LeaderboardPanel.drawOpen(g, mc.font, box, hover == Target.LEADERBOARD, isPoker(room));
         }
         g.pose().popPose();
     }
 
-    private static void drawContents(Minecraft mc, GuiGraphics g, RoomView room, RoomPanelLayout box,
-                                     int mouseX, int mouseY) {
+    private static void drawContents(Minecraft mc, GuiGraphics g, RoomView room, RoomPanelLayout box, Target hover) {
         int x = box.left(), y = box.top(), right = box.right();
         UiFrame.LINEN.draw(g, x, y, box.width(), box.bottom() - y);
         UiFrame.stitches(g, x, y + 6, box.width());
@@ -104,7 +114,7 @@ public final class RoomPanel {
             }
         }
         g.fill(x + PADDING, box.rowsBottom(), right - PADDING, box.rowsBottom() + 1, LINE);
-        drawAction(mc.font, g, box, room, host, mouseX, mouseY);
+        drawAction(mc.font, g, box, room, host, hover);
     }
 
     private static void drawMember(Minecraft mc, GuiGraphics g, RoomPanelLayout box, int index, int middle,
@@ -158,18 +168,18 @@ public final class RoomPanel {
     }
 
     private static void drawAction(Font font, GuiGraphics g, RoomPanelLayout box, RoomView room, boolean host,
-                                   int mouseX, int mouseY) {
+                                   Target hover) {
         var action = room.action();
         String key = actionKey(room, host);
         int top = box.buttonTop();
         int left = box.left() + PADDING;
         var style = action == RoomView.Action.CANCEL_READY ? UiButton.SECONDARY : UiButton.PRIMARY;
         style.draw(g, font, label(key), left, top, box.buttonRight() - left, BUTTON_HEIGHT,
-                actionable(action), box.onButton(mouseX, mouseY));
+                actionable(action), hover == Target.ACTION);
         if (box.split()) {
             var fill = action == RoomView.Action.FILL_ONLY ? UiButton.PRIMARY : UiButton.SECONDARY;
             fill.draw(g, font, label("fill_start"), box.fillLeft(), top,
-                    box.right() - PADDING - box.fillLeft(), BUTTON_HEIGHT, true, box.onFill(mouseX, mouseY));
+                    box.right() - PADDING - box.fillLeft(), BUTTON_HEIGHT, true, hover == Target.FILL);
         }
     }
 

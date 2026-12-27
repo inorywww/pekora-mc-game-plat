@@ -10,6 +10,7 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableSeats;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -23,13 +24,25 @@ public final class DoudizhuClient {
     static final MatchInput INPUT = new MatchInput();
     private static Optional<DoudizhuView> current = Optional.empty();
 
+    private static long seatedSince;
+    private static long secondStartedAt;
+
+    static long secondStartedAt() { return secondStartedAt; }
+
     private DoudizhuClient() {}
+
+    static long seatedSince() { return seatedSince; }
 
     public static Optional<DoudizhuView> current() { return current; }
 
     public static void accept(DoudizhuUpdate update) {
         PokerAudio.personal(current.orElse(null), update.view().orElse(null));
         INPUT.sync(current.orElse(null), update.view().orElse(null), update.open());
+        var next = update.view().orElse(null);
+        long now = Util.getMillis();
+        secondStartedAt = now - update.elapsedInSecond();
+        if (next == null || current.isEmpty() || current.get().self() != next.self()
+                || !PokerTabletop.sameRound(current.get().board(), next.board())) seatedSince = now;
         current = update.view();
         if (current.isEmpty()) {
             AIM.cancel();

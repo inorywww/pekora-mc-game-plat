@@ -55,7 +55,7 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
 
     /** 传递和判定前半段一律退让。等结果真正揭晓才区分命中与未命中。 */
     public float penaltyOpacity() {
-        if (lightningStrike.isPresent()) {
+        if (lightningStrike.isPresent() && !lightningStrike.get().afterglow()) {
             var strike = lightningStrike.get();
             return strike.actualDraw() > 0 ? .38f : .38f + .62f * Math.max(0, strike.progress() * 4 - 3);
         }
@@ -190,7 +190,12 @@ public record TabletopScene(PublicPiles piles, List<Hand> hands, List<CardFlight
     }
 
     public record LightningStrike(int chair, StrikeOutcome outcome, int power, int actualDraw,
-                                  float progress, boolean showpiece) {}
+                                  float progress, boolean showpiece, long ageMillis, boolean afterglow) {
+        public LightningStrike(int chair, StrikeOutcome outcome, int power, int actualDraw,
+                               float progress, boolean showpiece) {
+            this(chair, outcome, power, actualDraw, progress, showpiece, -1, false);
+        }
+    }
 
     public record AnnounceNotice(int chair, float alpha, long ageMillis) {}
 

@@ -1,15 +1,20 @@
 package dev.gameplat.common.client.doudizhu;
 
+import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.ring.RingFlow;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
+import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.Assert.*;
@@ -29,7 +34,7 @@ public class SeatRingTest {
     }
 
     @Test
-    public void scoreSheetKeepsMaidAndVacantLabelsWhenSimplifyingComputerNames() {
+    public void scoreSheetUsesOriginalMaidNameEvenWhenItLooksLikeAComputer() {
         var computer = new Seat(13, 3, "CPU CAT", 1, false, true, 1, "", List.of(), false, "SEATED");
         var maid = new Seat(13, 3, "CPU CAT", 1, false, true, 1, "", List.of(), false, "SEATED",
                 Optional.empty(), true);
@@ -37,8 +42,43 @@ public class SeatRingTest {
         var species = Component.translatable("entity.minecraft.cat").getString();
         assertEquals(species, ScoreSheet.settlementName(computer));
         assertEquals("CPU " + species, MatchHud.name(computer));
-        assertEquals(MatchHud.name(maid), ScoreSheet.settlementName(maid));
+        assertEquals("CPU CAT", ScoreSheet.settlementName(maid));
         assertEquals(MatchHud.name(empty), ScoreSheet.settlementName(empty));
+    }
+
+    @Test
+    public void sameNameMaidPortraitsFollowLogicalSeatsInRingAndSettlementOrder() {
+        var a = new Seat(8, 2, "小红", 1, false, true, 1, "", List.of(), false, "SEATED", Optional.empty(), true);
+        var b = new Seat(26, 0, "小红", 2, false, true, 1, "", List.of(), false, "SEATED", Optional.empty(), true);
+        var first = UUID.randomUUID();
+        var second = UUID.randomUUID();
+        var drawn = new ArrayList<UUID>();
+        var center = new BlockPos(10, 65, 20);
+        MaidPortrait.install((g, pos, maid, x, y, size) -> {
+            assertEquals(center, pos);
+            drawn.add(maid);
+            return true;
+        });
+        try {
+            for (var phase : List.of("LEAD", "SETTLED")) {
+                var board = new DoudizhuBoard(ResourceLocation.tryParse("minecraft:overworld"), center,
+                        new UUID(1, 4), ROUND, phase, false, 0, 8, -1, 1, 0, List.of(), List.of(),
+                        List.of(b, seat(13, 3, 5, true, 1, "SEATED"), a));
+                var view = new DoudizhuView(board, 13, List.of(), Set.of(), 0, 1, false, false, false,
+                        List.of(), Optional.empty(), false, Map.of(8, first, 26, second));
+                var order = SeatDisplay.relative(board, view.self());
+                assertEquals(List.of(a, b), order.subList(1, 3));
+                assertEquals("crown", SeatRing.roleIcon(board, a));
+                assertEquals("wheat", SeatRing.roleIcon(board, b));
+                for (var seat : order.subList(1, 3)) {
+                    SeatRing.portrait(null, null, view, seat, 0, 0, 20);
+                    assertEquals("小红", ScoreSheet.settlementName(seat));
+                }
+            }
+            assertEquals(List.of(first, second, first, second), drawn);
+        } finally {
+            MaidPortrait.install(null);
+        }
     }
 
     @Test
@@ -54,7 +94,7 @@ public class SeatRingTest {
                     var display = SeatDisplay.arrange(board, IDS.get(i), size[0], size[1]);
                     var ring = display.layout();
                     int mid = ring.center();
-                    assertTrue(ring.bottom() < MatchLayout.waiting(size[0], size[1], size[1]).timerY() - 13);
+                    assertTrue(ring.bottom() < MatchLayout.waiting(size[0], size[1], size[1]).phaseY());
                     assertEquals(-1, display.hovered(mid, mid));
                     assertEquals(-1, display.hovered(-1, -1));
                     for (int j = 0; j < 3; j++) {
@@ -63,7 +103,8 @@ public class SeatRingTest {
                         assertEquals(j == 0, slot.local());
                         assertEquals(j == 0 ? 0 : j == 1 ? 1 : -1, Integer.signum(slot.x() - mid));
                         assertEquals(j == 0, slot.y() > mid);
-                        int hit = display.hovered(slot.x(), slot.y());
+                        int hit = display.hovered(Math.round(slot.x() * ring.scale()),
+                                Math.round(slot.y() * ring.scale()));
                         assertEquals(j, hit);
                         assertEquals("P" + slot.seat(), MatchHud.name(display.seats().get(hit)));
                         assertTrue(slot.x() - ring.faceSize() / 2 - 7 >= 0);

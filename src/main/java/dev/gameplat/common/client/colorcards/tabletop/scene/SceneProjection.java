@@ -64,6 +64,9 @@ final class SceneProjection {
                     penaltyTotal = DrawAnimation.penaltyCount(events, j, stock + discard - 1);
                     penaltyRemaining = penaltyTotal;
                     lightningPenalty = event instanceof LightningEffect.Accepted;
+                    if (i == frame.actionIndex() && event instanceof LightningEffect.Accepted accepted
+                            && frame.strike().isPresent() && frame.strike().get().event() == j
+                            && !effects.strike(accepted, frame, penaltyTotal)) return false;
                 }
                 if (!complete(events, j)) return false;
             }

@@ -43,11 +43,7 @@ final class MatchInput {
             drag = null;
         }
         // 确认弹窗指向具体授权版本。倒计时变化不应取消，接替对象或权限变化则必须重新确认。
-        if (!same || before.revision() != next.revision() || before.canYield() != next.canYield()
-                || before.canClear() != next.canClear() || !before.replacements().equals(next.replacements())
-                || before.canResume() != next.canResume() || before.needsMaidReplacement() != next.needsMaidReplacement()) {
-            cancel();
-        }
+        if (!same || !samePermissions(before, next)) cancel();
         if (!same || next.board().paused() != before.board().paused() || !next.points().isEmpty()) {
             closeMenu();
         }
@@ -63,6 +59,25 @@ final class MatchInput {
         if (!same || !canInspect(next)) inspecting = false;
         // 未入座者只有通过服务端授权才会收到管理视图。在座者右键只恢复已收起的操作。
         if (next != null && next.self() < 0 && next.points().isEmpty()) openMenu();
+    }
+
+    private static boolean samePermissions(DoudizhuView a, DoudizhuView b) {
+        return a.revision() == b.revision() && a.canYield() == b.canYield() && a.canClear() == b.canClear()
+                && a.replacements().equals(b.replacements()) && a.canResume() == b.canResume()
+                && a.needsMaidReplacement() == b.needsMaidReplacement();
+    }
+
+    // 整秒同步可能落在绘制与点击之间。普通决策沿用同一窗口的按钮，弹窗与管理仍要求快照完全一致。
+    boolean acceptsClick(DoudizhuView shown, DoudizhuView current) {
+        if (!pointer(shown) || !pointer(current)) return false;
+        if (shown.equals(current)) return true;
+        if (menu || !shown.timedDecision() || !current.timedDecision()) return false;
+        var a = shown.board();
+        var b = current.board();
+        return b.seconds() < a.seconds() && PokerTabletop.sameRound(a, b) && shown.self() == current.self()
+                && shown.window() == current.window() && samePermissions(shown, current)
+                && shown.actions().equals(current.actions()) && shown.hand().equals(current.hand())
+                && a.phase().equals(b.phase()) && a.target().equals(b.target()) && a.seats().equals(b.seats());
     }
 
     private static boolean needsAction(DoudizhuView view) {

@@ -48,9 +48,20 @@ public class CloudModelTest {
         var far = charging(8, true, .32f, false);
         assertTrue(far.vertices > 0 && far.vertices < near.vertices / 2);
         assertEquals(near.width(), far.width(), .025);
-        assertEquals(2.2, near.width(), .025);
+        assertEquals(3.6, near.width(), .025);
         assertTrue(near.vertices < 11500);
         assertTrue(far.vertices < 2700);
+    }
+
+    @Test
+    public void geometryFallbackScalesAboutTheSameBaseAsTheSoftCloud() {
+        var held = new LightningState(LightningPhase.HELD, 0, -1, true, 8, false, 0, false);
+        var frame = StormFrame.sample(LAYOUT, held, null, null, false, 0);
+        for (double scale : new double[]{.82, 1, 1.14}) {
+            var cloud = render(frame, true, scale);
+            assertEquals(3.6 * scale, cloud.width(), .001);
+            assertEquals(frame.cloud().y, cloud.bottom, .001);
+        }
     }
 
     @Test
@@ -62,7 +73,7 @@ public class CloudModelTest {
         assertTrue(early.vertices > 0 && early.width() < mid.width());
         assertTrue(mid.width() < late.width());
         assertTrue(early.bottom > mid.bottom && mid.bottom > late.bottom);
-        assertTrue(late.bottom > 2);
+        assertTrue(late.bottom > 3.8);
     }
 
     @Test
@@ -75,7 +86,7 @@ public class CloudModelTest {
                     for (boolean detailed : new boolean[]{false, true}) {
                         var cloud = render(frame, detailed);
                         assertFalse(cloud.trail);
-                        assertTrue(cloud.bottom > 2);
+                        assertTrue(cloud.bottom > 3.8);
                     }
                 }
             }
@@ -100,9 +111,13 @@ public class CloudModelTest {
     }
 
     private static Probe render(StormFrame frame, boolean decorate) {
+        return render(frame, decorate, 1);
+    }
+
+    private static Probe render(StormFrame frame, boolean decorate, double scale) {
         var out = new Probe();
         var mesh = new StormMesh(new PoseStack().last(), out, new Quaternionf().rotateX(.32f), 0);
-        CloudModel.draw(mesh, frame, decorate);
+        CloudModel.draw(mesh, frame, decorate, scale);
         assertEquals(0, out.vertices % 4);
         return out;
     }
@@ -119,7 +134,7 @@ public class CloudModelTest {
         double width() { return right - left; }
 
         @Override public VertexConsumer vertex(double x, double y, double z) {
-            assertTrue(Math.abs(x - .5) < 4 && Math.abs(z - .5) < 4 && y > .937 && y < 5);
+            assertTrue(Math.abs(x - .5) < 6 && Math.abs(z - .5) < 6 && y > 3.8 && y < 8);
             lastY = y;
             bottom = Math.min(y, bottom);
             position = 31 * Double.doubleToLongBits(x) + Double.doubleToLongBits(z);
@@ -135,7 +150,7 @@ public class CloudModelTest {
             hash = 31 * hash + ((a << 24) | rgb);
             spiral |= rgb == 0xCAF9FF;
             // 比较云腹的整体亮度，忽略云内细弧的白色峰值。
-            if (lastY < 2.68 && rgb != 0xFFFFFF && rgb != 0xDDE8FC && rgb != 0xDEE7FA) {
+            if (lastY < 4.25 && rgb != 0xFFFFFF && rgb != 0xDDE8FC && rgb != 0xDEE7FA) {
                 bellyLight += (long) a * (r + g + b);
             }
             trail |= rgb == 0xA1ECFF;

@@ -15,6 +15,7 @@ import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.hand.HandTransform;
 import dev.gameplat.common.client.colorcards.hand.LocalThrow;
 import dev.gameplat.common.client.colorcards.hand.DefensePreview;
+import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Personal;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
@@ -40,16 +41,34 @@ final class HandPanel {
     record Sample(ColorCardsSnapshot snapshot, HandArrival.Frame frame, HandReorder.Context context, String hoveredCardId, long now,
                   HandTransform transform, boolean choosing, int waitShade,
                   HandSelection.Preview preview, Optional<DefensePreview> defense) {
+        int actionBaseY() {
+            return HandPanel.actionBaseY(frame.layout(), transform, CardInputMode.automatic(snapshot));
+        }
         boolean multiple() { return preview.selected().size() > 1; }
     }
 
     // 只用上一次真正绘制的牌位命中，低帧率下点击也不会被下一帧缩放或重排带偏。
-    record Presented(HandArrival.Frame frame, HandTransform transform) {}
+    record Presented(HandArrival.Frame frame, HandTransform transform) {
+        int actionBaseY(boolean automatic) {
+            return HandPanel.actionBaseY(frame.layout(), transform, automatic);
+        }
+    }
+
+    // 自动操作取实际首排，防止末页只有一排时留下整排空隙。普通操作翻页时位置稳定。
+    static int actionBaseY(CardHandLayout layout, HandTransform transform, boolean automatic) {
+        int base = automatic ? HandTray.firstRow(layout) : layout.baseY();
+        return Math.round(base * transform.scale() + transform.offsetY());
+    }
+
+    static int automaticTop(CardHandLayout layout, HandTransform transform) {
+        // 给托板边框和牌面悬停抬升各留 6 个单位。
+        return actionBaseY(layout, transform, true) - 12;
+    }
 
     Presented presented() { return presented; }
 
     Sample sample(ColorCardsSnapshot snapshot, HandSelection.Preview preview, int width, int height,
-                  double mouseX, double mouseY, boolean blocked, boolean compact) {
+                  double mouseX, double mouseY, boolean blocked, boolean compact, int handBottom) {
         var table = snapshot.table().orElseThrow();
         var personal = snapshot.personal().orElseThrow();
         long now = Util.getMillis();
@@ -75,7 +94,7 @@ final class HandPanel {
         boolean extraRow = compact && mc.gameMode != null && mc.gameMode.canHurtPlayer() && mc.player != null
                 && (mc.player.getArmorValue() > 0 || mc.player.getMaxHealth() + mc.player.getAbsorptionAmount() > 20
                 || mc.player.getAirSupply() < mc.player.getMaxAirSupply());
-        var transform = zoom.sample(width, height, compact, extraRow, now);
+        var transform = zoom.sample(width, height, compact, extraRow, handBottom, now);
         double pointer = transform.localX(mouseX);
         var next = blocked ? null : handFrame.hoverTarget(pointer, transform.localY(mouseY), hovered).orElse(null);
         if (next != null && !next.equals(hovered) && !ClientColorCards.alreadySubmitted(snapshot)) {
@@ -250,8 +269,8 @@ final class HandPanel {
                                                  CardHandLayout target, HandReorder.Context context,
                                                  @javax.annotation.Nullable String hoveredCardId, long now) {
         var reordered = handReorder.sample(context, target, hoveredCardId, now);
-        // 正常操作不等动画：已有本人决策或牌局暂停时直接全不透明展示，不受发牌淡入遮挡。
-        Optional<float[]> dealAlphas = (personal.decision().isPresent() || table.paused())
+        // 需要用牌的操作或牌局暂停时，直接显示全部手牌。
+        Optional<float[]> dealAlphas = (HandArrival.needsHandNow(personal) || table.paused())
                 ? Optional.empty()
                 : ClientTabletops.openingDealAlphas(snapshot.dimension(), snapshot.center(),
                 snapshot.tableId(), snapshot.roundId(), personal.seat());

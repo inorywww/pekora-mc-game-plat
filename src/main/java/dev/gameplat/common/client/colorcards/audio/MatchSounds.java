@@ -102,6 +102,8 @@ final class MatchSounds {
         if (actions.contains(Action.ACCEPT_LIGHTNING) || actions.contains(Action.ACCEPT_PENALTY)) {
             return CardCue.RESPOND;
         }
+        // 跳过已经有公开盖章音，不播放可以出牌的提示。
+        if (actions.contains(Action.CONFIRM_SKIP)) return null;
         // 选色与双人反转的追加出牌仍属于本人的连续操作。
         if (actions.contains(Action.CHOOSE_COLOR) || actions.contains(Action.PASS_BONUS)) return null;
         return CardCue.TURN;

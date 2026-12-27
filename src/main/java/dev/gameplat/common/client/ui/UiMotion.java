@@ -2,7 +2,7 @@ package dev.gameplat.common.client.ui;
 
 import net.minecraft.client.gui.GuiGraphics;
 
-/** 只影响当前绘制的短过渡，输入和命中始终使用原布局。 */
+/** 短过渡的滑动量使用 GUI 坐标，交互面板需在命中时扣除同一帧的位移。 */
 public final class UiMotion {
     private UiMotion() {}
 
@@ -11,8 +11,12 @@ public final class UiMotion {
         return t * t * (3 - 2 * t);
     }
 
+    public static boolean visible(float alpha) {
+        return alpha > .01f;
+    }
+
     public static void fade(GuiGraphics g, float alpha, int slide, Runnable draw) {
-        if (alpha <= .01f) return;
+        if (!visible(alpha)) return;
         if (alpha >= 1 && slide == 0) {
             draw.run();
             return;

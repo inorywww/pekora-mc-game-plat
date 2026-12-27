@@ -161,7 +161,7 @@ final class ColorCardsRound {
             case WHEEL_DEAL -> flow.afterWheelDraw();
             case WHEEL_PASS -> flow.resolveWheelSoda();
             case WHEEL_SODA -> flow.finishWheel();
-            case ADVANCE -> flow.advance(false);
+            case ADVANCE, AUTO_SKIP -> flow.advance(false);
             case RESUME_TURN, AFTER_EFFECT -> flow.resumeTurn(state.decisions.blocked());
             case BLOCKED -> flow.afterBlocked(state.decisions.blocked());
             case PREPARING -> {
@@ -193,7 +193,7 @@ final class ColorCardsRound {
     }
 
     boolean canDraw() {
-        return current().isPresent() && state.pending() == null && response() == PenaltyResponse.NONE
+        return current().isPresent() && !confirmingSkip() && state.pending() == null && response() == PenaltyResponse.NONE
                 && !state.turns.bonus() && state.zones.canDraw();
     }
 
@@ -216,7 +216,7 @@ final class ColorCardsRound {
     }
 
     Result play(UUID actor, Window request, List<String> ids) {
-        if (state.isSettled() || state.pending() != null) return Result.REJECTED;
+        if (state.isSettled() || state.pending() != null || confirmingSkip()) return Result.REJECTED;
         Optional<List<Card>> accepted = state.decisions.tryAccept(actor, request, ids,
                 cards -> legalPlay(request.seat(), cards));
         if (accepted.isEmpty()) return Result.REJECTED;
@@ -271,6 +271,19 @@ final class ColorCardsRound {
             return Result.REJECTED;
         }
         flow.passBonus(request.seat());
+        return Result.PASSED;
+    }
+
+    boolean confirmingSkip() {
+        return state.decisions.currentTimeout().orElse(null) == DecisionTimeout.AUTO_SKIP;
+    }
+
+    Result confirmSkip(UUID actor, Window request) {
+        if (!confirmingSkip() || state.decisions.tryAccept(actor, request, List.of(), List::isEmpty).isEmpty()) {
+            return Result.REJECTED;
+        }
+        // 跳过已在窗口开头生效。只推进席位，不重复盖章或计入无牌僵局。
+        flow.advance(false);
         return Result.PASSED;
     }
 

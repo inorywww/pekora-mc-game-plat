@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.UUID;
 
-/** 准备房间和四色牌按桌心与实体 UUID 查找当前模型。未安装或实体不可见时使用文字标识。 */
+/** 准备房间和两款牌局按桌心与实体 UUID 查找当前模型。未安装或实体不可见时使用文字标识。 */
 public final class MaidPortrait {
     @FunctionalInterface
     public interface ModelRenderer {

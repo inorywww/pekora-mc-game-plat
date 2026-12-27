@@ -12,19 +12,35 @@ import static dev.gameplat.common.client.colorcards.tabletop.lightning.StormFram
 public final class SeatCloud {
     private SeatCloud() {}
 
+    /** 天空蓄电的汇聚位置跟随判定席云底，不依赖玩家实体或皮肤。 */
+    public static Vec3 chargeCenter(TabletopLayout layout, TabletopScene.LightningState state,
+                                    TabletopScene.LightningCheck check, long time) {
+        return sample(layout, state, check, null, false, time).cloud();
+    }
+
     public static void draw(VertexConsumer out, Matrix4f matrix, Vec3 eye, TabletopLayout layout,
+                            TabletopScene scene, float daylight, long time) {
+        draw(out, matrix, new CloudView(eye, 0), layout, scene, daylight, time);
+    }
+
+    public static void draw(VertexConsumer out, Matrix4f matrix, CloudView view, TabletopLayout layout,
                             TabletopScene scene, float daylight, long time) {
         if (scene.lightning().isEmpty() && scene.lightningStrike().isEmpty()) return;
         var f = sample(layout, scene.lightning().orElse(null), scene.lightningCheck().orElse(null),
                 scene.lightningStrike().orElse(null), false, time);
-        draw(out, matrix, eye, f, daylight);
+        draw(out, matrix, view, f, daylight);
     }
 
     static void draw(VertexConsumer out, Matrix4f matrix, Vec3 eye, StormFrame frame, float daylight) {
+        draw(out, matrix, new CloudView(eye, 0), frame, daylight);
+    }
+
+    static void draw(VertexConsumer out, Matrix4f matrix, CloudView view, StormFrame frame, float daylight) {
+        var eye = view.eye();
         double form = smooth(.04, .94, frame.summon());
         double alpha = form * (1 - frame.disperse());
         if (alpha < .005) return;
-        double scale = (.46 + .54 * form) * (1 - .44 * frame.disperse());
+        double scale = view.scale(frame.cloud()) * (.46 + .54 * form) * (1 - .44 * frame.disperse());
         double w = frame.style().width() * scale;
         double h = frame.style().height() * scale;
         double level = frame.style().level();
@@ -36,7 +52,7 @@ public final class SeatCloud {
         var tail = ray(frame.angle() - Math.PI / 2).scale(.24 * Math.tanh(frame.trail()));
         var base = new Layer(out, matrix, right, up, w, h, alpha, .51 + .49 * daylight);
         double drift = Math.sin(wave), eddy = Math.cos(wave * 2);
-        double shadow = .98 - .49 * level;
+        double shadow = .98 - .51 * level;
         double spark = CloudCharge.light(frame);
         // 背风侧云顶、主体、近侧云腹有不同生长速度。放电时从下方向云内透光。
         base.puff(1, center.subtract(toEye.scale(.09 * w)).add(tail), -.012 + .048 * drift, .135 + .135 * level,
@@ -69,7 +85,7 @@ public final class SeatCloud {
             Vec3 top = up.scale(.5 * height * h);
             float u = (cell & 1) * .5f, v = (cell >> 1) * .5f;
             int upper = color(light, opacity, .14 * spark);
-            int lower = color(light * .86, opacity, spark);
+            int lower = color(light * .73, opacity, spark);
             uv(center.subtract(side).add(top), u, v, upper);
             uv(center.subtract(side).subtract(top), u, v + .5f, lower);
             uv(center.add(side).subtract(top), u + .5f, v + .5f, lower);

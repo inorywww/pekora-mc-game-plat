@@ -71,7 +71,8 @@ public class LightningEffectTest {
                 new CardEffect.Skipped(B.seatId(), C.seatId())), events);
         var next = round.current().orElseThrow();
         assertEquals(A.seatId(), next.seat());
-        assertEquals(previous.number() + 2, next.number());
+        // 旧局先有命中响应，再签发跳过确认，两个窗口都不得复用旧凭证。
+        assertEquals(previous.number() + 3, next.number());
         assertEquals(REJECTED, round.acceptLightning(C.playerId(), previous));
         time.finish(round);
         assertFalse(round.tick());

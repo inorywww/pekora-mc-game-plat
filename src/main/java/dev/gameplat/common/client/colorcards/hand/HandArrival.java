@@ -4,6 +4,8 @@ import dev.gameplat.common.client.colorcards.hand.CardHandLayout.Slot;
 import dev.gameplat.common.client.colorcards.tabletop.playback.PenaltyLandings;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.card.Card;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
+import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Personal;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -87,6 +89,11 @@ public final class HandArrival {
     }
 
     /** 没有对应桌面时间线时，直接采用当前手牌。 */
+    // 跳过按钮只结束等待。闪电与跳过同批时，不能因可点击就提前亮出罚摸牌。
+    public static boolean needsHandNow(Personal personal) {
+        return personal.decision().filter(d -> !d.actions().contains(Action.CONFIRM_SKIP)).isPresent();
+    }
+
     public void sync(@Nullable ColorCardsSnapshot snapshot, long nowMillis) {
         sync(snapshot, nowMillis, null, false);
     }
@@ -106,7 +113,7 @@ public final class HandArrival {
         }
 
         boolean paused = snapshot.table().orElseThrow().paused();
-        boolean immediate = personal.decision().isPresent() || paused;
+        boolean immediate = needsHandNow(personal) || paused;
         if (!next.equals(context)) {
             reset();
             context = next;

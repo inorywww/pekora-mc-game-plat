@@ -94,7 +94,7 @@ public final class ColorCardsSync {
             case CHOOSE_COLOR -> request.color()
                     .map(color -> session.chooseColor(actor, token, color).accepted())
                     .orElse(false);
-            case DRAW, PASS_EMPTY, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY ->
+            case DRAW, PASS_EMPTY, CONFIRM_SKIP, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY ->
                     request.cardIds().isEmpty() && request.color().isEmpty()
                             && session.act(actor, token, request.action()).accepted();
             case KEEP -> false;

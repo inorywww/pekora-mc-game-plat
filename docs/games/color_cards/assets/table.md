@@ -32,7 +32,7 @@
 
 组合出牌在 [TabletopPlayback](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/playback/TabletopPlayback.java) 按每张 80 毫秒错峰起落（五张 620 毫秒完成），并由 `NoticeRenderer.drawComboNotice` 在中央弃牌堆上方 0.52 格处绘制朝向观察者的金色组合提示（缩放 0.020 格/像素，持续 1500 毫秒、尾段 300 毫秒淡出，下一独立动作开始立即打断），文本走 `gui.pekora_game_plat.color_cards.combo_{same_number,straight}`，无新增外部素材。调整位置或时长需重新编译，运行 `ComboAnimationTest` 并在 5.2.21 实机复查遮挡。
 
-[ClearAnimation](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/ClearAnimation.java) 与 `CardMotion.clearBack` 让附带数字牌全程以格纹和水印收拢，清空牌最后翻面盖顶。组合减牌数、双人反转奖励和世界报单仍由 [NoticeRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java) 使用本地化文字绘制。特效与替换入口见[田园动画与特效](feedback.md#田园动画与特效)。
+[ClearAnimation](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/animation/ClearAnimation.java) 与 `CardMotion.clearBack` 让附带数字牌全程以格纹和水印收拢，清空牌最后翻面盖顶。报单使用[中下方通知与席前立牌](../../../common/assets.md#报单通知与桌牌)。组合减牌数和双人反转奖励由 [NoticeRenderer](../../../../src/main/java/dev/gameplat/common/client/colorcards/tabletop/render/NoticeRenderer.java) 使用本地化文字绘制。特效与替换入口见[田园动画与特效](feedback.md#田园动画与特效)。
 
 ## 席位扇形牌背
 

@@ -16,7 +16,7 @@ public class HandFaceTest {
     @Test
     public void onlyAutomaticWindowsGetQuarterStrengthNeutralShade() {
         var hand = List.of(card("blue/1/1"));
-        for (var action : List.of(Action.DRAW, Action.PASS_EMPTY, Action.PASS_BONUS,
+        for (var action : List.of(Action.DRAW, Action.CONFIRM_SKIP, Action.PASS_EMPTY, Action.PASS_BONUS,
                 Action.ACCEPT_PENALTY, Action.ACCEPT_LIGHTNING)) {
             var auto = view(action, 2, 0, true, 1, hand, List.of());
             assertEquals(action.name(), 0x40808080, HandFace.waitShade(auto));

@@ -92,7 +92,12 @@ public class WheelSodaTest {
                 new LightningEffect.Checked(seat, RED, RED, 3), new LightningEffect.Accepted(seat, 3),
                 new PublicAction.Drew(seat, 3), new CardEffect.Skipped(B.seatId(), seat)), events.subList(1, events.size()));
         assertEquals(10, round.handSize(seat));
-        finishSoda(round);
+        assertTrue(round.confirmingSkip());
+        assertEquals(2_000, round.transitionMillis());
+        var window = round.current().orElseThrow();
+        assertEquals(REJECTED, round.acceptLightning(C.playerId(), window));
+        assertEquals(PASSED, round.confirmSkip(C.playerId(), window));
+        assertEquals(10, round.handSize(seat));
         assertEquals(A.seatId(), round.current().orElseThrow().seat());
         assertEquals(30_000, round.remainingMillis());
     }

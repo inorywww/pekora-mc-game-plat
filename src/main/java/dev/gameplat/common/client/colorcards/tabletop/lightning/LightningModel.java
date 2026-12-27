@@ -19,7 +19,14 @@ public final class LightningModel {
     private LightningModel() {}
 
     // 有柔边素材时在天空画完后绘制半透明云体，牌桌阶段只留云影和公开雷道。
-    public enum Cloud { HIDDEN, SOFT, GEOMETRY }
+    public enum Cloud {
+        HIDDEN, SOFT, GEOMETRY;
+
+        public static Cloud select(boolean ownTable, boolean soft) {
+            if (!ownTable) return HIDDEN;
+            return soft ? SOFT : GEOMETRY;
+        }
+    }
 
     public static Vec3 strikeTarget(TabletopLayout layout, TabletopScene.LightningStrike strike) {
         var anchor = layout.hand(strike.chair());
@@ -32,13 +39,22 @@ public final class LightningModel {
                             double lift, boolean paused, boolean decorate, long nowMillis, Cloud cloud,
                             PoseStack.Pose pose, VertexConsumer out, Supplier<VertexConsumer> haloLayer,
                             Quaternionf camera, int overlay) {
+        draw(layout, state, check, strike, lift, paused, decorate, nowMillis, cloud, pose, out, haloLayer,
+                camera, overlay, CloudView.UNSCALED);
+    }
+
+    public static void draw(TabletopLayout layout, @Nullable TabletopScene.LightningState state,
+                            @Nullable TabletopScene.LightningCheck check, @Nullable TabletopScene.LightningStrike strike,
+                            double lift, boolean paused, boolean decorate, long nowMillis, Cloud cloud,
+                            PoseStack.Pose pose, VertexConsumer out, Supplier<VertexConsumer> haloLayer,
+                            Quaternionf camera, int overlay, CloudView view) {
         int chair = strike != null ? strike.chair() : state == null ? -1 : state.chair();
         if (chair < 0 || chair >= ChairOrder.CAPACITY) return;
         var mesh = new StormMesh(pose, out, camera, overlay);
         var frame = StormFrame.sample(layout, state, check, strike, paused, nowMillis);
         double visible = smooth(.26, .84, frame.summon()) * (1 - frame.disperse());
         if (cloud != Cloud.HIDDEN) shadow(mesh, frame, visible);
-        if (cloud == Cloud.GEOMETRY) CloudModel.draw(mesh, frame, decorate);
+        if (cloud == Cloud.GEOMETRY) CloudModel.draw(mesh, frame, decorate, view.scale(frame.cloud()));
         // 请求光晕层会提交前一层缓冲，因此最后再处理落雷。
         if (strike != null) {
             StrikeModel.draw(mesh, frame, strike, strikeTarget(layout, strike).add(0, lift, 0), decorate,

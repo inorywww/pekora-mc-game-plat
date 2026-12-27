@@ -16,6 +16,9 @@ import javax.annotation.Nullable;
 record StormFrame(LightningStyle style, Vec3 cloud, Vec3 foot, double angle,
                   double summon, double charge, double release, double disperse, double wave, double flash,
                   double trail) {
+    // 桌布平面起算。升档只增大云团，不移动传云与雷芯共用的基准点。
+    private static final double CLOUD_BASE = 3.01;
+
     static StormFrame sample(TabletopLayout layout, @Nullable LightningState state,
                              @Nullable LightningCheck check, @Nullable LightningStrike strike,
                              boolean paused, long millis) {
@@ -66,7 +69,7 @@ record StormFrame(LightningStyle style, Vec3 cloud, Vec3 foot, double angle,
         double rise = (1 - smooth(.16, .94, summon)) * 1.55 + .24 * disperse;
         double hover = .028 * Math.sin(wave) - .045 * charge + .04 * release;
         // 以桌面为基准，保证云底与坐姿头顶之间留有空气，主雷结束前保持云底稳定。
-        Vec3 cloud = center.add(radial.scale(head)).add(0, 1.51 + rise + hover, 0);
+        Vec3 cloud = center.add(radial.scale(head)).add(0, CLOUD_BASE + rise + hover, 0);
         Vec3 foot = center.add(radial.scale(hand - .16)).add(0, .009, 0);
         double flash = strike != null && strike.outcome() == StrikeOutcome.HAND_STRIKE
                 ? StrikePulse.sample(strike.power(), strike.progress()).light() : 0;

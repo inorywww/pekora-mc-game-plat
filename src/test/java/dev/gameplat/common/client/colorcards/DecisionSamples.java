@@ -46,12 +46,14 @@ public final class DecisionSamples {
         var d = new Decision(new Token(round, window, 3), actions, playable, false,
                 action == CHOOSE_COLOR ? List.of(RED, YELLOW, GREEN, BLUE) : List.of());
         long time = switch (action) {
+            case CONFIRM_SKIP -> 2_000;
             case DRAW, PASS_EMPTY -> 30_000;
             case ACCEPT_PENALTY -> 15_000;
             default -> 10_000;
         };
         var top = switch (action) {
             case CHOOSE_COLOR -> card("none/wild_draw_four/1");
+            case CONFIRM_SKIP -> card("red/skip/1");
             case PASS_BONUS -> card("red/reverse/1");
             default -> card("red/draw_two/1");
         };

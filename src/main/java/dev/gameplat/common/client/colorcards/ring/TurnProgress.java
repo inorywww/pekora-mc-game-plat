@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.ring;
 
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
+import dev.gameplat.common.client.ring.DecisionBar;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.CardTiming;
 import dev.gameplat.engine.games.colorcards.PublicTimer;
@@ -23,6 +24,12 @@ public record TurnProgress(int seat, long remainingMillis, float fraction) {
         return Optional.of(new TurnProgress(table.actingSeat(), remaining, Math.min(1f, fraction)));
     }
 
+    public Optional<DecisionBar> personalBar(ColorCardsSnapshot view) {
+        if (!CardInputMode.hasDecision(view) || view.personal().orElseThrow().seat() != seat) return Optional.empty();
+        var timer = forViewer(view);
+        return Optional.of(new DecisionBar(CardInputMode.automatic(view), timer.remainingMillis(), timer.fraction()));
+    }
+
     /** 仅凭本席的私人窗口将普通时限换算成自动倒计时，重连时也沿用已用时间。 */
     public TurnProgress forViewer(ColorCardsSnapshot view) {
         var personal = view.personal().orElse(null);
@@ -33,7 +40,9 @@ public record TurnProgress(int seat, long remainingMillis, float fraction) {
         if (personal.decision().isEmpty()) return new TurnProgress(seat, 0, 0f);
         if (!CardInputMode.automatic(view)) return this;
         long elapsed = Math.max(0, table.timer().durationMillis() - remainingMillis);
-        long remaining = Math.max(0, CardTiming.AUTO_ACTION_MS - elapsed);
-        return new TurnProgress(seat, remaining, (float) remaining / CardTiming.AUTO_ACTION_MS);
+        // 被跳过只占公开的两秒，涉及私牌的自动动作仍按三秒计算。
+        long duration = Math.min(CardTiming.AUTO_ACTION_MS, table.timer().durationMillis());
+        long remaining = Math.max(0, duration - elapsed);
+        return new TurnProgress(seat, remaining, (float) remaining / duration);
     }
 }

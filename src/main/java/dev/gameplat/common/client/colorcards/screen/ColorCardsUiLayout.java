@@ -19,7 +19,7 @@ import java.util.Set;
  */
 public final class ColorCardsUiLayout {
     public enum ButtonKind {
-        CONFIRM_PLAY, DRAW, PASS_EMPTY, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
+        CONFIRM_PLAY, DRAW, PASS_EMPTY, CONFIRM_SKIP, PASS_BONUS, ACCEPT_LIGHTNING, ACCEPT_PENALTY,
         CLEAR_SELECTION, CLOSE_SETTLEMENT, RESUME_MATCH,
         YIELD_SEAT, CLEAR_MATCH, TAKE_OVER_SEAT, CONFIRM_MANAGE, CANCEL_MANAGE
     }
@@ -65,6 +65,7 @@ public final class ColorCardsUiLayout {
         if (actions.contains(Action.ACCEPT_LIGHTNING)) left = ButtonKind.ACCEPT_LIGHTNING;
         else if (actions.contains(Action.ACCEPT_PENALTY)) left = ButtonKind.ACCEPT_PENALTY;
         else if (actions.contains(Action.PASS_BONUS)) left = ButtonKind.PASS_BONUS;
+        else if (actions.contains(Action.CONFIRM_SKIP)) left = ButtonKind.CONFIRM_SKIP;
         else if (actions.contains(Action.PASS_EMPTY)) left = ButtonKind.PASS_EMPTY;
         else left = ButtonKind.DRAW;
         int width = left == ButtonKind.ACCEPT_LIGHTNING || left == ButtonKind.ACCEPT_PENALTY ? RESPONSE_WIDTH : 78;

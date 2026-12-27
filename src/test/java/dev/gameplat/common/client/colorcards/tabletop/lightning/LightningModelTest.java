@@ -124,7 +124,7 @@ public class LightningModelTest {
         var held = StormFrame.sample(NORTH, held(3, 8), null, null, false, 1300);
         assertEquals(0, held.cloud().distanceTo(end.cloud()), .00001);
         assertEquals(0, held.foot().distanceTo(end.foot()), .00001);
-        assertTrue(held.cloud().y > 2.4 && held.cloud().y < 2.55);
+        assertEquals(3.01, held.cloud().y - NORTH.discard().anchor().base().y, .028);
     }
 
     @Test
@@ -159,10 +159,11 @@ public class LightningModelTest {
         private double left = 10, right = -10;
 
         @Override public VertexConsumer vertex(double x, double y, double z) {
-            if (Math.abs(x - .5) >= 4 || Math.abs(z - .5) >= 4 || y <= .937 || y >= 5) {
+            if (Math.abs(x - .5) >= 6 || Math.abs(z - .5) >= 6 || y <= .937 || y >= 8) {
                 fail("模型超出云团包围盒或穿入桌面 " + x + ", " + y + ", " + z);
             }
-            cloud |= y > 2.65;
+            // 主雷从云底发出，云顶才是仅本桌可见的部分。
+            cloud |= y > 4.25;
             if (y > 1.95) {
                 left = Math.min(left, x);
                 right = Math.max(right, x);
