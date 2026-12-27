@@ -1,6 +1,6 @@
 # Pekora Game Plat 开发进度
 
-更新于 2026-12-27 · 核心设计 7/7 已确认。阶段 1～8 已通过验收，阶段 7 按朋友自用范围归档。两款游戏计时专项和四色牌转盘专项均已通过玩家验收。阶段 9 已完成第六组自动验证，普通电脑试玩通过，女仆联动已试玩，反馈调整后的两处界面待实机确认。[四色牌游玩反馈](docs/games/color_cards/plans/game-feel.md)已完成全部 8 个阶段，[GF8.6 玩家最终验收](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)通过。德州扑克讨论暂缓。
+更新于 2026-12-27 · 核心设计 7/7 已确认。阶段 1～9 已通过验收，阶段 7 按朋友自用范围归档。两款游戏计时专项和四色牌转盘专项均已通过玩家验收。[阶段 9 最终验收](docs/common/verification.md#阶段-9-最终验收)通过。[四色牌游玩反馈](docs/games/color_cards/plans/game-feel.md)已完成全部 8 个阶段，[GF8.6 玩家最终验收](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)通过。德州扑克恢复讨论，当前为 11-C。
 
 要按步骤推进某一阶段，请查看 [详细开发计划](DEVELOPMENT_PLAN.md)。两份文档共用阶段编号。
 
@@ -19,8 +19,10 @@
 | 两款游戏计时专项 | 4 组已通过，8/8 项 | [动作按钮与 3 秒进度条](docs/common/gameplay.md#自动操作与公开展示)已通过[推送前 974 项测试和此前独立服联调](docs/common/verification.md#两款游戏计时专项)。[T4.2](DEVELOPMENT_PLAN.md#两款游戏计时专项)玩家确认通过 |
 | 四色牌转盘专项 | 设计 9/9，验收 22/22 项 | [专项计划](docs/games/color_cards/plans/wheel.md)的 [综合回归、独立服联调和审查](docs/games/color_cards/history/wheel.md#第三组--自动回归与独立服)通过。[转盘自适应八组实测](docs/games/color_cards/history/wheel.md#转盘自适应实测)及[1.5 秒停针结果复验](docs/games/color_cards/history/wheel.md#停针结果展示延长)通过。[W-22 玩家确认通过](docs/games/color_cards/history/wheel.md#玩家最终验收) |
 | 四色牌游玩反馈优化 | 8/8 阶段，验收 48/48 项 | [GF1 移除主动旁观](docs/games/color_cards/history/game-feel.md#gf1-移除主动旁观)、[GF2 手牌操作与声音基础](docs/games/color_cards/history/game-feel.md#gf2-手牌操作与声音基础)、[GF3 卡牌运动与发牌](docs/games/color_cards/history/game-feel.md#gf3-卡牌运动与发牌)、[GF4 普通功能牌](docs/games/color_cards/history/game-feel.md#gf4-普通功能牌)、[GF5 惩罚与反制](docs/games/color_cards/history/game-feel.md#gf5-惩罚与反制)、[GF6 转盘与闪电](docs/games/color_cards/history/game-feel.md#gf6-转盘与闪电)、[GF7 报单与胜利](docs/games/color_cards/history/game-feel.md#gf7-报单与胜利) 通过自动回归与联调。三段样音已获玩家确认。四色牌 v21 需双端同步更新。[GF8.1～5 自验和审查](docs/games/color_cards/history/game-feel.md#gf8-综合回归与验收)完成，GF8.6 已首轮试玩，[六项调整和逐牌特效设计均已确认](docs/games/color_cards/decisions.md#gf8-试玩调整)，[六组调整计划](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划)已完成 [R1 界面与女仆头像自验](docs/games/color_cards/history/game-feel.md#gf8-r1-界面与女仆头像)、[R2 动画节奏与普通功能牌自验](docs/games/color_cards/history/game-feel.md#gf8-r2-动画节奏与普通功能牌)、[R3 惩罚与反制自验](docs/games/color_cards/history/game-feel.md#gf8-r3-惩罚与反制)、[R4 转盘与闪电自验](docs/games/color_cards/history/game-feel.md#gf8-r4-转盘与闪电)、[R5 综合自验与审查](docs/games/color_cards/history/game-feel.md#gf8-r5-综合自验与审查)，调整进度 24/24，[R6 已试玩并退出](docs/games/color_cards/history/game-feel.md#gf8-r6-最终人工验收)，三项反馈转入 [GF8-R7](docs/games/color_cards/plans/game-feel.md#gf8-r7-三组计划)。[R7.1 结算与变色](docs/games/color_cards/history/game-feel.md#gf8-r71-结算与变色)和 [R7.2 本桌雷云与云内细闪](docs/games/color_cards/history/game-feel.md#gf8-r72-分档雷暴与云内闪电)自验通过。[原桌八席](docs/games/color_cards/history/game-feel.md#原桌八席)已纳入 [R7.3 综合回归与审查](docs/games/color_cards/history/game-feel.md#gf8-r73-综合回归)，R7 开发与自验 18/18 项通过。[八席界面与转盘复验](docs/games/color_cards/history/game-feel.md#八席界面与转盘复验)自验通过。[顶部当前牌与结算复验](docs/games/color_cards/history/game-feel.md#顶部当前牌与结算复验)及[GF8.6 玩家最终验收](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)通过 |
-| 阶段 9 · 内置 AI 与车万女仆 | 设计 5/5 组，开发至第 6/6 组 | [公共控制](docs/common/verification.md#阶段-9-第一组)、[两款策略](docs/common/verification.md#阶段-9-第二组)、[普通电脑开局](docs/common/verification.md#阶段-9-第三组)、[掉线托管与战绩归属](docs/common/verification.md#阶段-9-第四组)、[可选女仆联动](docs/common/verification.md#阶段-9-第五组)及[综合验收](docs/common/verification.md#阶段-9-第六组)通过自动验证。[六组计划](docs/common/ai_plan.md)已验收 25/26 项，[普通电脑试玩](docs/common/verification.md#阶段-9-玩家试玩)通过，9.4.4 待确认新版房间头像与结算名 |
-| 阶段 11 · 德州扑克 | 暂停讨论，未开发 | [11-A 人数与场制、11-B 下注流程](docs/games/texas_holdem/rules.md)已确认，恢复时从 [11-C 比牌与结算](docs/games/texas_holdem/README.md#后续讨论)继续 |
+| 阶段 9 · 内置 AI 与车万女仆 | 已通过，6/6 组 | [公共控制](docs/common/verification.md#阶段-9-第一组)、[两款策略](docs/common/verification.md#阶段-9-第二组)、[普通电脑开局](docs/common/verification.md#阶段-9-第三组)、[掉线托管与战绩归属](docs/common/verification.md#阶段-9-第四组)、[可选女仆联动](docs/common/verification.md#阶段-9-第五组)及[综合验收](docs/common/verification.md#阶段-9-第六组)通过自动验证。[六组计划](docs/common/ai_plan.md)已验收 26/26 项，[普通电脑试玩](docs/common/verification.md#阶段-9-玩家试玩)与[9.4.4 玩家最终验收](docs/common/verification.md#阶段-9-最终验收)通过 |
+| 阶段 11 · 德州扑克 | 讨论中，未开发 | [11-A 人数与场制、11-B 下注流程](docs/games/texas_holdem/rules.md)已确认，正在讨论 [11-C 比牌与结算](docs/games/texas_holdem/README.md#后续讨论) |
+
+**2026-12-27**　`feature/game-feel` 的三个提交已快进合入本地 `main`，合入点为 `483d9b5`。本次未更新远端主线。
 
 **2026-12-26**　[斗地主牌桌生存合成](docs/games/doudizhu/stage8.md#斗地主牌桌生存合成)随最终试玩确认。上次共享候选 `f4212d0cbaa0` 通过 933 项测试。本地 `feature/ai` 房间协议 v8、四色牌 v20、斗地主 v5，联机需两端同时更新。未替换共享候选或面板服。
 
@@ -57,7 +59,7 @@
 | 完成 | 阶段 | 可验证的结果 |
 | --- | --- | --- |
 | [x] | 8 · [斗地主](docs/games/doudizhu/stage8.md#玩家最终验收) | 三人完成叫地主、拖选、跟牌和结算。原四色牌仍能完整游玩 |
-| [ ] | 9 · AI 与车万女仆 | 两款游戏均可与普通电脑玩家完成对局。安装女仆后可入座并完成对局，重载不重复占座。确认 AI 看不到其他人的手牌 |
+| [x] | 9 · AI 与车万女仆 | 两款游戏均可与普通电脑玩家完成对局。安装女仆后可入座并完成对局，重载不重复占座。确认 AI 看不到其他人的手牌 |
 | [ ] | 11 · [德州扑克](docs/games/texas_holdem/README.md) | 多轮行动、弃牌、边池与结算通过固定牌序测试，筹码收支可核对 |
 | [ ] | 12 · 川麻 | 多人独立选择和碰杠胡响应均按规则判定。交换消息到达顺序不改变响应优先级 |
 | [ ] | 13 · 日麻 | 麻将桌能选择对应规则，役种、点数和轮庄通过样例测试，续局不改变门风 |

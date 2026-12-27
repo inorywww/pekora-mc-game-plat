@@ -5,7 +5,7 @@
 ## 各游戏讨论
 
 - [x] [四色牌八人扩容](docs/games/color_cards/decisions.md#八人扩容) 已确认支持 2～8 人，除人数外沿用现有规则。沿用 3×3 方桌，四角椅斜向桌心。
-- [x] [四色牌 GF8-R7](docs/games/color_cards/decisions.md#gf8-r7-结算名变色与雷暴) 结算女仆原名、四种独立变色动作与声音、本桌专属分档雷暴、云内细闪、头顶云与头像威力、细白分叉落雷已确认。采用贴图、模型、局部着色器与离线素材混合制作，保留标准渲染回退。[三组计划](docs/games/color_cards/plans/game-feel.md#gf8-r7-三组计划)中前两组已完成自验，见[雷暴验证](docs/games/color_cards/history/game-feel.md#gf8-r72-分档雷暴与云内闪电)。第三组综合复验待做。
+- [x] [四色牌 GF8-R7](docs/games/color_cards/decisions.md#gf8-r7-结算名变色与雷暴) 结算女仆原名、四种独立变色动作与声音、本桌专属分档雷暴、云内细闪、头顶云与头像威力、细白分叉落雷已确认。采用贴图、模型、局部着色器与离线素材混合制作，保留标准渲染回退。[三组计划](docs/games/color_cards/plans/game-feel.md#gf8-r7-三组计划)三组已完成自验，见[雷暴验证](docs/games/color_cards/history/game-feel.md#gf8-r72-分档雷暴与云内闪电)和[综合回归](docs/games/color_cards/history/game-feel.md#gf8-r73-综合回归)。[GF8.6 玩家最终验收](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)通过。
 - [x] [四色牌 GF8 试玩调整](docs/games/color_cards/decisions.md#gf8-试玩调整)六项及[其他功能牌特效](docs/games/color_cards/decisions.md#其他功能牌特效)四组设计均已确认。以 B 的精致程度为基准，少数关键事件使用 C 档。[六组计划](docs/games/color_cards/plans/game-feel.md#gf8-试玩调整六组计划)中 R1～R5 已通过自验与审查，R6 已试玩，三项反馈转入 R7。
 - [x] 游玩反馈优化方向。以 B（街机卡通风）为主，少数关键事件达到 C（更夸张的演出）。先优化四色牌，斗地主的具体表现留待后续。
 - [x] [四色牌 F-A 基础操作手感](docs/games/color_cards/decisions.md#f-a-基础操作手感) · 悬停、选中与取消、非法选择、蓄力甩牌、操作按钮共 5/5 项设计已确认。[GF2](docs/games/color_cards/plans/game-feel.md#gf2-手牌操作与声音基础)接入操作反馈与服务端确认，GF3 已接入飞行落桌。

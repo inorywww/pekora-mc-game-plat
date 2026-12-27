@@ -2,25 +2,25 @@
 
 ## 当前步骤与交接
 
-**本次续接**　2026-12-27 · `feature/game-feel` 推送前基线为 `e9fdeef`。玩家确认 GF8.6 通过，试玩客户端和本地测试服均已存盘退出。
+**本次续接**　2026-12-27 · 玩家确认 9.4.4 通过。[阶段 9](docs/common/verification.md#阶段-9-最终验收)已验收 26/26 项。本地 `main` 已从 `91ee17e` 快进至 `feature/game-feel` 的 `483d9b5`。
 
-**当前进度**　阶段 7 已按[朋友自用范围](docs/compatibility/stage7.md#朋友自用验收结论)通过。阶段 9 仍有 9.4.4 的两处界面待独立确认。本轮交付不更新 `main`、共享候选与面板服。
+**本轮范围**　主 Agent 归档验收、合并本地主线并从归档后的 `main` 新建 `feature/texas-holdem`。不推送，不操作面板服。
+
+**德州扑克**　[11-A 人数与场制和 11-B 下注流程](docs/games/texas_holdem/rules.md)已确认。当前讨论 [11-C 比牌与结算](docs/games/texas_holdem/README.md#后续讨论)，从三人不同筹码的牌例核对分池、摊牌与平分。尚未开发。
 
 ## 当前计划 · 四色牌游玩反馈
 
-**本轮授权**　登记 GF8.6、审查本次改动、通过后推送当前分支并交付客户端与服务端共用 JAR。主 Agent 负责审查、构建、校验和交付。未授权合并 main 或操作面板服。
+**已归档**　`feature/game-feel` 已推送至 `483d9b5`，交付包由玩家自行更新。
 
 **已确认**　[F-A～F-G 首版 39 项](docs/games/color_cards/decisions.md#游玩反馈优化)与[移除局中主动旁观](docs/games/color_cards/decisions.md#移除局中主动旁观)。保留附近公开桌面。局外人步行、双手空着，潜行右键桌面只打开获授权的接替或清空管理项。开局前查房、本人归位和原权限不变。F-F.3 角色反应、室内雷云适配和新增平局演出暂缓。
 
-**当前步骤**　[GF8.6 玩家最终验收](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)通过。GF1～GF8 全部完成，8/8 阶段、48/48 项，R1～R5 的 24 项和 R7 的 18 项自验归档。
+**验收结果**　[GF8.6 玩家最终验收](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)通过。GF1～GF8 全部完成，8/8 阶段、48/48 项，R1～R5 的 24 项和 R7 的 18 项自验归档。
 
-**当前停点**　[顶部当前牌与结算复验](docs/games/color_cards/history/game-feel.md#顶部当前牌与结算复验)及[玩家最终验收和交付校验](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)已通过。1,469 项测试、8 项打包校验及干净 Forge 47.4.20 成品 JAR 启动通过。交付件指纹前缀为 `4510b2906d04`。用户自行替换服务端与客户端。后续按用户安排。
-
-德州扑克讨论暂缓，未开始开发。[11-A 八席长圆桌与场制](docs/games/texas_holdem/rules.md)和 [11-B 下注流程](docs/games/texas_holdem/rules.md#下注流程)均已确认。恢复时从 [11-C 比牌与结算](docs/games/texas_holdem/README.md#后续讨论)继续。后续游戏顺序不变。
+**交付记录**　[顶部当前牌与结算复验](docs/games/color_cards/history/game-feel.md#顶部当前牌与结算复验)及[玩家最终验收和交付校验](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收)已通过。1,469 项测试、8 项打包校验及干净 Forge 47.4.20 成品 JAR 启动通过。交付件指纹前缀为 `4510b2906d04`。试玩客户端和本地测试服均已存盘退出。
 
 ## 阶段 9 内置 AI 与车万女仆
 
-**推送记录**　2026-12-27 阶段 9 六组开发及两项试玩反馈已随 `f3e7125` 推送至 `feature/ai`。按玩家要求随斗地主、计时与转盘专项一起合入 `main`，9.4.4 的实机复看仍单独保留。
+**推送记录**　2026-12-27 阶段 9 六组开发及两项试玩反馈已随 `f3e7125` 推送至 `feature/ai`。按玩家要求随斗地主、计时与转盘专项一起合入 `main`，9.4.4 在合并后另行验收。
 
 **第一组已完成**　[9.1.1～9.1.4 自动验证](docs/common/verification.md#阶段-9-第一组)通过。主 Agent 完成公共控制、时钟接线、重载与拆桌检查，两款游戏分工完成本席输入、意图适配及测试。针对性 46 项、全量 1,076 项和 JAR 检查通过。没有启动实际客户端或独立服。
 
@@ -34,7 +34,7 @@
 
 **第六组自动验证与审查通过**　[9.4.1～9.4.3 实测及 9.4.4 构建记录](docs/common/verification.md#阶段-9-第六组)已归档。主 Agent 负责独立服与客户端、补齐整局、女仆跟随和坐姿修复、构建与审查，并行准备女仆联调、恢复副本及接替回归。针对性 198 项、干净构建 1,215 项通过。所有测试实例已退出。
 
-**试玩反馈已调整，待实机复看**　[阶段 9 计划](docs/common/ai_plan.md)25/26。`Playground` 已于 00:01 保存全部维度并正常退出。女仆联动其余体验正常。[两项界面调整](docs/common/verification.md#阶段-9-玩家试玩)通过带女仆的 29 项离线检查、默认环境 1,218 项回归和 JAR 核查。9.4.4 待实机确认房间头像和两款结算名。改后未重启游戏。下次启动原世界保留 `-PwithMaid`，不要直接移除女仆模组。启用前备份仍为 `.local/ai6/backups/pre-maid-rh8VhnAc/Playground`。
+**9.4.4 已通过**　玩家确认[女仆房间头像和两款游戏结算物种名](docs/common/verification.md#阶段-9-最终验收)没有问题。[六组计划](docs/common/ai_plan.md)完成 26/26 项。下次启动原世界保留 `-PwithMaid`，不要直接移除女仆模组。启用前备份仍为 `.local/ai6/backups/pre-maid-rh8VhnAc/Playground`。
 
 **上阶段归档**　[斗地主六组计划](docs/games/doudizhu/plan.md#开发与验收) 25/25 项通过。历次试玩、存档位置和验证范围见[阶段 8 记录](docs/games/doudizhu/stage8.md#玩家最终验收)。
 
