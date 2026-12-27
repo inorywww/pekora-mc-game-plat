@@ -2,6 +2,8 @@
 
 [返回目录](README.md)
 
+> **仅源仓库**　椅子源工程在 `artwork/`，素材制作脚本在 `scripts/assets/`。Windows 试玩副本已含游戏使用的成品。
+
 [四色牌三种操作状态](../games/color_cards/interaction.md#操作与界面)用于确认布局，SVG 源图与 PNG 预览只存放在文档目录，不作为游戏贴图。
 
 [GF8-R7 初版雷暴参考图](../games/color_cards/decisions.md#gf8-r7-结算名变色与雷暴)位于 `docs/assets/color_cards/gf8-r7/`。四张 PNG 由图像生成工具基于本项目 R5 试玩截图制作，仅作历史对照，视觉目标已改为自然雷暴。实际验收另采游戏画面，不把参考图打进 JAR。

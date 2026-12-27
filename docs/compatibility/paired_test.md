@@ -2,6 +2,8 @@
 
 Mac 的 TableA 运行集成服，Windows 的 TableB 手动直连 Windows 本机入口。仅使用《剑与王国》的独立测试副本，保留原实例、玩家存档和面板服。两端用 Minecraft 1.20.1、Forge 47.4.20、Java 17、简体中文、两个独立离线身份和正常 Forge 握手。先只排除 SeedGen，保留 DH。完整组合退出问题单独跟踪。
 
+> **仅源仓库**　`scripts/playtest/` 下的配对工具由 Mac 端单独准备，不随 Windows 开发副本或模组 JAR 分发。两端按下方步骤核对并使用指定工具。
+
 ## 当前结果
 
 | 项目 | 已验证 | 待验证 |

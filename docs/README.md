@@ -25,7 +25,7 @@
 
 ### 查公共内容
 
-[平台目录](common/README.md) · [公共玩法](common/gameplay.md) · [架构](common/architecture.md) · [本地开发](common/development.md) · [资源制作](common/assets.md) · [文档分工](common/documentation_plan.md#每类信息在哪里维护)
+[平台目录](common/README.md) · [公共玩法](common/gameplay.md) · [架构](common/architecture.md) · [本地开发](common/development.md) · [资源制作](common/assets.md) · [文档分工](common/documentation_plan.md#每类信息在哪里维护) · [检查链接与历史入口](common/development.md#本地文档检查)
 
 ## 我要排查问题
 

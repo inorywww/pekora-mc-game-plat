@@ -4,6 +4,28 @@
 
 ## 本地开发
 
+### 本地文档检查
+
+在 Mac 源仓库根目录使用 Git 和 Python 3.9 以上版本。检查读取工作区当前文件，包含未被忽略的新文件。Windows 试玩副本无需运行。
+
+| 何时使用 | 命令 |
+| --- | --- |
+| 改了文档、资源名或源码路径 | `python3 -B scripts/docs/check.py` |
+| 改了标题或移动文档 | `python3 -B scripts/docs/check.py --compare HEAD`。未提交时与当前提交对照，已提交时改用整理前的提交号 |
+| 核对 Windows 副本没带哪些资料 | `python3 -B scripts/docs/check.py --details` |
+| 修改检查工具后跑正反例 | `python3 -B scripts/docs/test_check.py` |
+
+检查从根目录 README 出发，按 Git 中的路径大小写检查文件、目录、内嵌图片和 Markdown 标题。项目采用 `#` 式标题与单行内联链接，示例中的代码块和行内代码不算链接。标题中的中文标点会去掉，空格各自换成连字符，重名标题依次追加 `-1`、`-2`。不请求远程网址，不检查 HTML 或引用式链接。
+
+结果按 `文件:行号` 定位。对照模式还会报告已消失的旧路径与标题，包括已没有入链的标题。优先恢复旧入口或在原位置保留指路链接。退出码 0 表示通过，1 表示发现问题，2 表示参数、仓库或同步输入读取失败。工具不改写文档、不发布副本。
+
+**跨设备链接**　检查复用 `scripts/lan/publish` 的输入清单。每份文档和内嵌图片都应在同步范围中。只有明确标注的两类资料可以单列。
+
+- Mac 专用的素材工程、制作或配对工具，在页首以引用段落写 **仅源仓库**，紧接着用行内代码列出涉及的目录 `artwork/`、`scripts/assets/` 或 `scripts/playtest/`，说明用途。可参考[美术资源指南](assets.md)。仍校验本仓库中的目标和大小写。
+- [MChjong 索引](mchjong.md)页首标注 **可选本机参考** 及目录 `../../references/mchjong/`。只允许该页的参考 Java 源码链接指向这个外部目录，检查工具不读取外部文件。
+
+Windows 同步流程本身有变动时，用 JDK 17 运行 `python3 -B scripts/lan/test_sync.py` 复验临时副本。实际安装和联机另行记录。
+
 ### 四色牌五组策略回归
 
 在含历史提交 `6c447d8` 的完整仓库运行 [`./scripts/colorcards/compare`](../../scripts/colorcards/compare)。需要 Bash、Git、tar 和 JDK 17，Mac 自动选择 17。脚本隔离编译旧引擎和当前工作区引擎，不切换分支，不依赖 `.local`、Gradle 构建产物或游戏客户端。独立于日常单元测试，模拟代码不进模组 JAR。
