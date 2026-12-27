@@ -46,7 +46,7 @@
 
 - [x] CR1 两款游戏的报单通知与桌面数字立牌。
 - [x] CR2 雷暴与跳过确认、两款游戏的圆环和顶牌。
-- [ ] CR3 [综合回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)通过，[CR3.4 玩家反馈](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)待确认。
+- [x] CR3 [综合回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)与[CR3.4 玩家试玩](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)均已通过。
 
 ## 四色牌实服反馈与两款牌局读条
 

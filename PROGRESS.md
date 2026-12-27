@@ -9,8 +9,6 @@
 | 当前事项 | 状态 | 核对入口 |
 | --- | --- | --- |
 | [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 0/7 组 | [P6 文档整理](docs/common/documentation_plan.md#d3-核对记录)完成 3/3 组。下一项是 P1 游戏注册与公共逻辑解耦。P6 的构建与临时文件管理待做 |
-| 两款游戏报单与四色牌雷暴 CR | 2/3 组 | [CR3.1～3.3 回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)通过，[CR3.4 玩家反馈](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)待确认 |
-| 两款游戏入座视角 | 已单独复验 | [入座与换座、双端转盘接闪电、交付包](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角) |
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
@@ -22,6 +20,8 @@
 | 四色牌转盘 W | 设计 9/9，验收 22/22 项 | [八组自适应实测](docs/games/color_cards/history/wheel.md#转盘自适应实测)与 [W-22 玩家验收](docs/games/color_cards/history/wheel.md#玩家最终验收) |
 | 四色牌游玩反馈 GF | 8/8 阶段，48/48 项 | [各组及试玩调整](DEVELOPMENT_PLAN.md#四色牌游玩反馈优化)，[GF8.6 玩家最终验收通过](docs/games/color_cards/history/game-feel.md#gf86-玩家最终验收) |
 | 四色牌实服反馈与两款读条 CF | 5/5 组，20/20 项 | [CF5.4 玩家验收](docs/games/color_cards/plans/live-feedback.md#cf54-玩家最终验收)与 [CF5.2 Windows 光影复测](docs/games/color_cards/plans/live-feedback.md#cf52-windows-光影复测)通过 |
+| 两款游戏报单与四色牌雷暴 CR | 3/3 组，14/14 项 | [CR3.1～3.3 回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)与[CR3.4 玩家试玩](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)均已通过 |
+| 两款游戏入座视角 | 已单独复验 | [入座与换座、双端转盘接闪电、交付包](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角) |
 
 ## 整体路线 · 框架优先
 
