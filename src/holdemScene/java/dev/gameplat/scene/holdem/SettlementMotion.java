@@ -19,18 +19,22 @@ record SettlementMotion(SettlementScene scene, int ms) {
     int afterBet() { return ms - scene.endBetAt(); }
     int opening() { return ms - (scene.readAt() - EXPAND); }
     float widen() { return ease(afterBet(), 700); }
-    float sides() { return ease(afterBet() - 555, 330) * (1 - ease(opening(), 210)); }
+    float sides() { return ease(afterBet() - 555, 330) * (1 - ease(opening(), 150)); }
     float result() { return ease(afterBet() - 2560, 410); }
     float pay() { return ramp(ms - scene.payAt(), PAY); }
     float separation() { return ease(ms - scene.payAt() + 640, 640); }
-    float height() { return scene == FOLD ? ease(opening(), 760) : ease(opening() - 140, 660); }
-    float boardMove() { return ease(opening() - 180, 425); }
-    float boardCaption() { return ease(opening() - 605, 205); }
+    float height() { return scene == FOLD ? ease(opening(), 760) : ease(opening() - 120, 680); }
+    // 先让金额和未使用的牌退场，再沿已展开的绒面移动。
+    float assemble() { return ease(opening() - 130, 585); }
+    float handCaption() { return ease(opening() - 715, 195); }
     float handNumber() { return ease(opening() - (scene == FOLD ? 295 : 175), 235); }
-    float title() { return ease(opening() - (scene == FOLD ? 315 : 440), 260); }
-    float summary() { return ease(opening() - 485, 255); }
-    float rows() { return ease(opening() - 580, 275); }
-    float buttons() { return ease(opening() - 765, EXPAND - 765); }
+    float title() { return ease(opening() - (scene == FOLD ? 315 : 530), 260); }
+    float summary() { return ease(opening() - (scene == FOLD ? 485 : 635), 195); }
+    float rows() { return ease(opening() - (scene == FOLD ? 580 : 675), 235); }
+    float buttons() {
+        int start = scene == FOLD ? 765 : 830;
+        return ease(opening() - start, EXPAND - start);
+    }
 
     float flip(int seat, int card) {
         // 梭哈时桌上的牌已经亮过，顶部直接接住原有正面。

@@ -7,6 +7,7 @@ import dev.gameplat.engine.games.texasholdem.settlement.PotDivision;
 import org.junit.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -49,20 +50,67 @@ public class SettlementPreviewTest {
     }
 
     @Test
-    public void boardArrivesBeforeCaptionAndButtonsFinishLast() {
+    public void fiveArriveBeforeCaptionAndButtonsFinishLast() {
         for (var scene : values()) {
             var prev = new SettlementMotion(scene, scene.readAt() - SettlementMotion.EXPAND);
             for (int ms = prev.ms() + 1; ms <= scene.readAt(); ms++) {
                 var now = new SettlementMotion(scene, ms);
                 assertTrue(now.height() >= prev.height() && now.height() - prev.height() < .004f);
-                assertTrue(now.boardMove() >= prev.boardMove() && now.boardMove() - prev.boardMove() < .004f);
-                assertTrue(now.boardCaption() == 0 || now.boardMove() == 1);
+                assertTrue(now.assemble() >= prev.assemble() && now.assemble() - prev.assemble() < .004f);
+                assertTrue(now.handCaption() == 0 || now.assemble() == 1);
                 assertTrue(now.buttons() == 0 || now.summary() == 1 && now.title() == 1);
                 assertEquals(ms == scene.readAt(), now.buttons() == 1);
+                for (var flight : scene.best.flights()) {
+                    float p = now.assemble();
+                    float half = (30 - 6 * p) * .75f;
+                    assertTrue(flight.y(p) - half >= 20);
+                    assertTrue(flight.y(p) + half + 2 <= 138 + 173 * now.height());
+                }
                 prev = now;
             }
             assertEquals(1, prev.height(), 0);
             assertEquals(1, prev.rows(), 0);
+        }
+    }
+
+    @Test
+    public void oneRealHandRepresentsATieAndFoldsStayHidden() {
+        assertEquals(List.of("clubs_a", "diamonds_k", "spades_q", "hearts_j", "hearts_10"),
+                SPLIT.best.flights().stream().map(WinningFive.Flight::id).toList());
+        assertTrue(SPLIT.winningCards.contains("spades_10"));
+        assertFalse(SPLIT.best.uses("spades_10"));
+        assertFalse(SPLIT.winningCards.contains("clubs_2"));
+        assertEquals(List.of("hearts_a", "spades_a", "spades_j", "clubs_9", "spades_7"),
+                FINAL.best.flights().stream().map(WinningFive.Flight::id).toList());
+        assertTrue(FOLD.best.flights().isEmpty());
+        assertTrue(FOLD.winningCards.isEmpty());
+        var royal = List.of("clubs_a", "clubs_k", "clubs_q", "clubs_j", "clubs_10");
+        assertEquals(royal, WinningFive.ordered(royal, List.of("hearts_10", "spades_9")));
+    }
+
+    @Test
+    public void allFiveKeepTheirIdentityAndHaveRoomToReorder() {
+        for (var scene : List.of(SPLIT, FINAL)) {
+            var cards = scene.best.flights();
+            for (int i = 0; i < cards.size(); i++) {
+                var f = cards.get(i);
+                int board = scene.board.indexOf(f.id());
+                int hole = scene.rows.get(scene.viewer).cards().indexOf(f.id());
+                assertEquals(hole >= 0, f.hole());
+                assertEquals(hole >= 0 ? 154 + 32 * hole : 256 + 32 * board, f.x(0), 0);
+                assertEquals(90, f.y(0), 0);
+                assertEquals(398 + 26 * i, f.x(1), 0);
+                assertEquals(46, f.y(1), 0);
+                for (int t = 0; t <= 1000; t++) {
+                    float p = t / 1000f;
+                    float width = 30 - 6 * p;
+                    for (var other : cards.subList(0, i)) {
+                        assertTrue(f.id() + " / " + other.id() + " @ " + t,
+                                Math.abs(f.x(p) - other.x(p)) >= width
+                                || Math.abs(f.y(p) - other.y(p)) >= width * 1.5f);
+                    }
+                }
+            }
         }
     }
 

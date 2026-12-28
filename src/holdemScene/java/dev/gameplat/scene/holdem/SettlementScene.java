@@ -34,6 +34,8 @@ enum SettlementScene {
     final List<String> board;
     final List<Row> rows;
     final Map<Integer, Integer> winners;
+    final WinningFive best;
+    final List<String> winningCards;
 
     SettlementScene(int dealer, int viewer, int humans, int seconds, List<String> board, Row... seats) {
         this.dealer = dealer;
@@ -45,6 +47,10 @@ enum SettlementScene {
         var amounts = new java.util.HashMap<Integer, Integer>();
         for (int i = 0; i < seats.length; i++) if (seats[i].won > 0) amounts.put(i, seats[i].won);
         winners = Map.copyOf(amounts);
+        // 两个摊牌样本中本人都获胜。平分时也标出另一位赢家实际用到的底牌。
+        best = WinningFive.from(board, rows.get(viewer).cards());
+        winningCards = winners.keySet().stream()
+                .flatMap(i -> WinningFive.ordered(board, rows.get(i).cards()).stream()).distinct().toList();
         pot = winners.values().stream().mapToInt(Integer::intValue).sum();
     }
 

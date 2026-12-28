@@ -53,7 +53,8 @@ final class SettlementHud {
             new ShowdownHud(g, motion).draw();
             layer(g, motion.handNumber(), 3 * (1 - motion.handNumber()), this::handNumber);
             layer(g, motion.title(), 5 * (1 - motion.title()), this::heading);
-            if (!fold) layer(g, motion.boardCaption(), 0, () -> text("公共牌", 450, 75, 1.12f, DIM));
+            if (!fold) layer(g, motion.handCaption(), 0, () ->
+                    text(last ? "一对 A" : "双方都是 A 高顺子", 450, 75, 1.12f, GOLD));
             layer(g, motion.summary(), 6 * (1 - motion.summary()), this::summary);
             layer(g, motion.rows(), 7 * (1 - motion.rows()), this::rows);
             layer(g, motion.buttons(), 4 * (1 - motion.buttons()), () -> {

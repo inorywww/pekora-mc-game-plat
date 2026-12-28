@@ -6,7 +6,7 @@ import static dev.gameplat.scene.holdem.Hud.*;
 import static dev.gameplat.scene.holdem.SettlementMotion.*;
 import static dev.gameplat.scene.holdem.SettlementScene.*;
 
-/** 在同一块绒面内从公共牌展开到双方亮牌，最后把公共牌送入结算标题右侧。 */
+/** 在同一块绒面内从公共牌展开到双方亮牌，将赢家实际使用的五张牌送入结算右上角。 */
 final class ShowdownHud {
     private final GuiGraphics g;
     private final SettlementMotion motion;
@@ -106,7 +106,7 @@ final class ShowdownHud {
     private void compared() {
         int t = motion.afterBet();
         float intro = ease(t - 185, 390);
-        float clear = 1 - ease(motion.opening(), 190);
+        float clear = 1 - ease(motion.opening(), 150);
         boolean last = scene == FINAL;
         layer(g, intro * clear, -4 * (1 - intro), () -> {
             int length = Math.round(59 * ease(t - 475, 255));
@@ -142,13 +142,17 @@ final class ShowdownHud {
         float alpha = motion.sides();
         boolean me = seat == scene.viewer;
         g.pose().pushPose();
-        g.pose().translate(-sign * 13 * (1 - alpha), 0, 0);
+        if (motion.opening() < 0) g.pose().translate(-sign * 13 * (1 - alpha), 0, 0);
         layer(g, alpha, 0, () -> {
             g.fill(x - 47, 51, x + 47, 129, me ? JADE : 0xFF0C322C);
             if (me) g.fill(x - 47, 51, x - 45, 129, MINT);
             label(row.name(), x, 59, 1.12f, me ? MINT : CREAM);
             for (int i = 0; i < 2; i++) {
-                playingCard(row.cards().get(i), x - 16 + i * 32, 90, 30, motion.flip(seat, i));
+                String id = row.cards().get(i);
+                if (motion.opening() >= 0 && scene.best.uses(id)) continue;
+                // 平分时左右两席都标明参与顺子的 10，落位只取一组。
+                boolean used = scene.winningCards.contains(id);
+                playingCard(id, WinningFive.holeX(x, i), 90, 30, motion.flip(seat, i), used);
             }
         });
         float seen = ease(motion.afterBet() - (scene == FINAL ? 805 : 1390), 260);
@@ -161,23 +165,39 @@ final class ShowdownHud {
     }
 
     private void board() {
-        float show = motion.widen(), move = motion.boardMove();
-        float w = 34 - 4 * show - 6 * move;
-        float x = 320 + 130 * move;
-        float y = 53 + 37 * show - 44 * move;
-        for (int i = 0; i < 5; i++) {
-            float turn = scene == FINAL && i == 4 ? ramp(motion.ms() - 500, 460) : 1;
-            playingCard(scene.board.get(i), x + (i - 2) * (w + 2), y, w, turn);
+        float show = motion.widen();
+        float w = 34 - 4 * show;
+        boolean moving = motion.opening() >= 0;
+        layer(g, 1 - ease(motion.opening(), 150), 0, () -> {
+            for (int i = 0; i < scene.board.size(); i++) {
+                String id = scene.board.get(i);
+                if (moving && scene.best.uses(id)) continue;
+                float turn = scene == FINAL && i == 4 ? ramp(motion.ms() - 500, 460) : 1;
+                playingCard(id, WinningFive.boardX(i, w), 53 + 37 * show, w, turn, false);
+            }
+        });
+        if (!moving) return;
+        float p = motion.assemble();
+        for (var card : scene.best.flights()) {
+            playingCard(card.id(), card.x(p), card.y(p), 30 - 6 * p, 1, card.hole());
         }
     }
 
-    private void playingCard(String id, float x, float y, float w, float turn) {
+    private void playingCard(String id, float x, float y, float w, float turn, boolean usedHole) {
         float width = Math.abs((float) Math.cos(Math.PI * turn));
         if (width < .02f) return;
         g.pose().pushPose();
         g.pose().translate(x, y - 2 * Math.sin(Math.PI * turn), 0);
         g.pose().scale(w / 32 * width, w / 32, 1);
         card(g, turn < .5f ? "back" : id, -16, -24, 32);
+        float focus = motion.result();
+        if (focus > 0 && usedHole) {
+            int gold = (Math.round(255 * focus) << 24) | (GOLD & 0xffffff);
+            g.renderOutline(-17, -25, 34, 50, gold);
+            g.renderOutline(-16, -24, 32, 48, gold);
+        } else if (focus > 0 && !scene.winningCards.contains(id)) {
+            g.fill(-16, -24, 16, 24, (Math.round(130 * focus) << 24) | 0x082B25);
+        }
         g.pose().popPose();
     }
 }
