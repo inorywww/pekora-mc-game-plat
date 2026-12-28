@@ -4,6 +4,7 @@ import dev.gameplat.common.game.colorcards.persistence.ColorCardsNbt;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.MatchPermissions;
 import dev.gameplat.common.world.table.TableMatchStorage;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.stats.MatchLedger;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.Test;
@@ -21,12 +22,12 @@ import static org.junit.Assert.*;
 public class ColorCardsHandoffTest {
     private static final UUID NEXT = new UUID(20, 4);
     private static final List<String> WINNING_HAND = List.of("green/1/1", "green/2/1", "green/3/1");
-    private final TableMatchStorage table = new TableMatchStorage();
+    private final TableMatchStorage table = new TableMatchStorage(ColorCards.GAME.id());
     private long now;
 
     private ColorCardsSession restore(CompoundTag tag) {
         table.load(TABLE, tag, () -> now, () -> {}, () -> {});
-        var game = table.activeSession().orElseThrow();
+        var game = table.activeSession(ColorCardsSession.class).orElseThrow();
         assertTrue(game.paused());
         assertEquals(ROUND, game.roundId());
         return game;

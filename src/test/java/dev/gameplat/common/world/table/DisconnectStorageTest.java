@@ -8,6 +8,7 @@ import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.SnapshotException.Reason;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
@@ -46,10 +47,10 @@ public class DisconnectStorageTest {
         SeatSession session;
         if (poker) {
             table = new TableMatchStorage(Doudizhu.GAME.id());
-            table.startDoudizhu(TABLE, MEMBERS, Map.of(), 12, NONE, NONE);
+            table.start(TABLE, MEMBERS, Map.of(), 12, NONE, NONE);
             session = restore(save());
         } else {
-            table = new TableMatchStorage();
+            table = new TableMatchStorage(ColorCards.GAME.id());
             var tag = new CompoundTag();
             tag.put(KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(start(3, 0, 1, () -> now, 2, 40)));
             session = restore(tag);
@@ -137,7 +138,7 @@ public class DisconnectStorageTest {
             if (crossing[0]) now += 3;
             return sampled;
         }, NONE, NONE);
-        var game = table.activeSession().orElseThrow();
+        var game = table.activeSession(ColorCardsSession.class).orElseThrow();
         for (var player : List.of(A, B, C)) assertTrue(game.updatePresence(player, SEATED));
         assertTrue(game.updatePresence(A, OFFLINE));
         now += 4_997;
@@ -192,13 +193,8 @@ public class DisconnectStorageTest {
     public void mixedGameRejectsCorruptWaitOrManagedComputerAndPreservesOriginalTag() {
         for (boolean poker : List.of(false, true)) {
             var bots = new ComputerRoster(Map.of(60, CAT));
-            if (poker) {
-                table = new TableMatchStorage(Doudizhu.GAME.id());
-                table.startDoudizhu(TABLE, MEMBERS, Map.of(), bots, 12, NONE, NONE);
-            } else {
-                table = new TableMatchStorage();
-                table.startNew(TABLE, MEMBERS, Map.of(), bots, 12, NONE, NONE);
-            }
+            table = new TableMatchStorage((poker ? Doudizhu.GAME : ColorCards.GAME).id());
+            table.start(TABLE, MEMBERS, Map.of(), bots, 12, NONE, NONE);
             var session = restore(save());
             resume(session);
             now += 3_000;

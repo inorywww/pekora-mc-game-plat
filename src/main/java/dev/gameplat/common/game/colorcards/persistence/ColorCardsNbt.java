@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 import javax.annotation.Nullable;
 
 /**
@@ -184,6 +185,13 @@ public final class ColorCardsNbt {
         tag.putLong(KEY_ANNOUNCE_SEQ, session.announceSeq());
         session.announcedPlayer().ifPresent(id -> tag.putUUID(KEY_ANNOUNCED_PLAYER, id));
         return tag;
+    }
+
+    public static ColorCardsSession restore(UUID tableId, CompoundTag tag, LongSupplier clock,
+                                            Runnable onSettled, Runnable onDirty) throws SnapshotException {
+        var decoded = read(tag);
+        return ColorCardsSession.restore(tableId, decoded.save(), decoded.seatChairs(), decoded.playerNames(),
+                decoded.announceSeq(), decoded.announcedPlayer(), decoded.computers(), clock, onSettled, onDirty);
     }
 
     public static Decoded read(CompoundTag tag) throws SnapshotException {

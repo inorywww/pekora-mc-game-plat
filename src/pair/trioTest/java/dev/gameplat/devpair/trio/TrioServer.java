@@ -132,7 +132,7 @@ public final class TrioServer {
             finished = ColorPairServer.tick(event.getServer().overworld(), table);
             return;
         }
-        var session = table.latestDoudizhu().orElse(null);
+        var session = table.latestSession(DoudizhuSession.class).orElse(null);
         if (restoring) {
             if (!has("restored")) {
                 if (session == null || !session.paused() || !read("checkpoint").equals(checkpoint(session))) {
@@ -196,7 +196,7 @@ public final class TrioServer {
         running = false;
         if (!restartReady) return;
         var table = (TableBlockEntity) event.getServer().overworld().getBlockEntity(CENTER);
-        var current = table.latestDoudizhu().orElseThrow();
+        var current = table.latestSession(DoudizhuSession.class).orElseThrow();
         mark("checkpoint", checkpoint(current));
         LOG.info("[TRIO] CHECKPOINT {}", checkpoint(current));
     }

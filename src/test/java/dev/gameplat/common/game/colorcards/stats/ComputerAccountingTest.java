@@ -8,6 +8,7 @@ import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.Presence;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom.Member;
 import dev.gameplat.engine.stats.MatchLedger;
 import net.minecraft.SharedConstants;
@@ -37,15 +38,15 @@ public class ComputerAccountingTest {
         for (boolean replace : List.of(false, true)) {
             var dir = temp.newFolder();
             var fixture = AccountingFixture.open(dir);
-            var table = new TableMatchStorage();
+            var table = new TableMatchStorage(ColorCards.GAME.id());
             var source = start(3, 0, 1, () -> now, 3, 40);
             var roster = new ComputerRoster(Map.of(), Map.of(13, B));
             var first = ColorCardsSession.restore(TABLE, source.exportSave(), source.seatChairs(),
                     source.playerNames(), 0, null, roster, () -> now, () -> {}, () -> {});
             var tag = new CompoundTag();
             tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(first));
-            table.load(TABLE, tag, () -> now, () -> fixture.accounting().settle(table.latestSession().orElseThrow()), () -> {});
-            var game = table.activeSession().orElseThrow();
+            table.load(TABLE, tag, () -> now, () -> fixture.accounting().settle(table.latestSession(ColorCardsSession.class).orElseThrow()), () -> {});
+            var game = table.activeSession(ColorCardsSession.class).orElseThrow();
             assertTrue(game.updatePresence(A, Presence.SEATED));
             assertTrue(game.updatePresence(C, Presence.SEATED));
             if (replace) assertTrue(game.resumeWithMaidReplacement(A));
@@ -69,8 +70,8 @@ public class ComputerAccountingTest {
         for (var lineup : Lineup.values()) {
             var directory = temp.newFolder();
             var fixture = AccountingFixture.open(directory);
-            var table = new TableMatchStorage();
-            Runnable finished = () -> fixture.accounting().settle(table.latestSession().orElseThrow());
+            var table = new TableMatchStorage(ColorCards.GAME.id());
+            Runnable finished = () -> fixture.accounting().settle(table.latestSession(ColorCardsSession.class).orElseThrow());
             var roster = lineup == Lineup.MIXED ? new ComputerRoster(Map.of(60, ComputerAppearance.CAT))
                     : ComputerRoster.EMPTY;
             // A 出红 1 后，B 可连出绿 1、2、3 收尾。C 分别保留真人、让座或作为开局电脑。
@@ -80,7 +81,7 @@ public class ComputerAccountingTest {
             var tag = new CompoundTag();
             tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(initial));
             table.load(TABLE, tag, () -> now, finished, () -> {});
-            var session = table.activeSession().orElseThrow();
+            var session = table.activeSession(ColorCardsSession.class).orElseThrow();
             assertTrue(session.updatePresence(A, Presence.SEATED));
             if (roster.ranked()) assertTrue(session.updatePresence(C, Presence.SEATED));
             assertTrue(session.updatePresence(B, Presence.SEATED));
@@ -134,20 +135,20 @@ public class ComputerAccountingTest {
         var accounting = fixture.accounting();
         var data = fixture.data();
         var tableId = UUID.randomUUID();
-        var table = new TableMatchStorage();
+        var table = new TableMatchStorage(ColorCards.GAME.id());
         var host = UUID.randomUUID();
         var guest = UUID.randomUUID();
         var mixed = new ComputerRoster(Map.of(4, ComputerAppearance.CAT));
-        Runnable finished = () -> accounting.settle(table.latestSession().orElseThrow());
+        Runnable finished = () -> accounting.settle(table.latestSession(ColorCardsSession.class).orElseThrow());
         for (var roster : List.of(mixed, ComputerRoster.EMPTY, mixed)) {
             var other = roster.ranked() ? guest : UUID.randomUUID();
             var members = List.of(new Member(host, 3, 1), new Member(other, 0, 4));
-            var session = table.startNew(tableId, members, Map.of(host, "Alice", other, "Bob"),
+            var session = table.start(tableId, members, Map.of(host, "Alice", other, "Bob"),
                     roster, 93L, finished, () -> {});
             var saved = new CompoundTag();
             table.save(saved);
             table.load(tableId, saved, () -> now, finished, () -> {});
-            var restored = table.activeSession().orElseThrow();
+            var restored = table.activeSession(ColorCardsSession.class).orElseThrow();
             assertEquals(session.roundId(), restored.roundId());
             assertEquals(roster, restored.computers());
             assertTrue(restored.updatePresence(host, Presence.SEATED));

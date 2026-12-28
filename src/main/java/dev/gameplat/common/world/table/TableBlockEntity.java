@@ -2,11 +2,6 @@ package dev.gameplat.common.world.table;
 
 import com.mojang.logging.LogUtils;
 import dev.gameplat.common.game.SeatSession;
-import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
-import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
-import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
-import dev.gameplat.common.game.doudizhu.stats.DoudizhuAccounting;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
@@ -108,17 +103,12 @@ public final class TableBlockEntity extends BlockEntity {
         return storage.activeSeats();
     }
 
-    public Optional<DoudizhuSession> latestDoudizhu() {
-        return storage.latestDoudizhu();
+    public <S extends SeatSession> Optional<S> activeSession(Class<S> expected) {
+        return storage.activeSession(expected);
     }
 
-    /** 保留固定牌序联调使用的纯真人入口，仍走正式开局与结算。 */
-    public ColorCardsSession startColorCards(Map<UUID, String> names, long seed) {
-        if (!ColorCards.GAME.equals(game)) throw new IllegalStateException("Expected color cards table");
-        int occupiedMask = 0;
-        for (var member : room().members()) occupiedMask |= 1 << member.chairIndex();
-        startMatch(names, seed, occupiedMask, false);
-        return activeSession().orElseThrow();
+    public <S extends SeatSession> Optional<S> latestSession(Class<S> expected) {
+        return storage.latestSession(expected);
     }
 
     /** 已校验房主、准备、实椅和版本后，在同一服务端线程一次提交整桌阵容。 */
@@ -126,41 +116,12 @@ public final class TableBlockEntity extends BlockEntity {
         var currentRoom = room();
         var lineup = MatchLineup.create(game, currentRoom.members(), participantNames, availableChairMask, fill,
                 ThreadLocalRandom.current(), currentRoom.maids());
-        if (ColorCards.GAME.equals(game)) {
-            storage.startNew(tableId(), lineup.members(), lineup.names(), lineup.computers(), seed,
-                    this::onMatchSettled, this::setChanged);
-        } else {
-            storage.startDoudizhu(tableId(), lineup.members(), lineup.names(), lineup.computers(), seed,
-                    this::onMatchSettled, this::setChanged);
-            trackDoudizhuResult();
-        }
+        storage.start(tableId(), lineup.members(), lineup.names(), lineup.computers(), seed,
+                this::onMatchSettled, this::setChanged);
+        if (level instanceof ServerLevel serverLevel) storage.trackResult(serverLevel.getServer());
         matchHostId = currentRoom.host().orElse(null);
         ActiveMatches.register(this);
         refreshComputers(storage.activeSeats().orElseThrow());
-    }
-
-    private void trackDoudizhuResult() {
-        if (level instanceof ServerLevel serverLevel) {
-            storage.latestDoudizhu().ifPresent(session -> session.whenResultReady(result -> {
-                try {
-                    DoudizhuAccounting.forServer(serverLevel.getServer()).settle(result);
-                } catch (RuntimeException ex) {
-                    LOGGER.error("Failed to process doudizhu settlement {}", result.roundId(), ex);
-                }
-            }));
-        }
-    }
-
-    public Optional<ColorCardsSession> activeSession() {
-        return storage.activeSession();
-    }
-
-    public Optional<ColorCardsSession> latestSession() {
-        return storage.latestSession();
-    }
-
-    public Optional<ColorCardsTabletop> tabletop() {
-        return storage.tabletop();
     }
 
     public boolean hasBlockedCorruptSnapshot() {
@@ -199,16 +160,6 @@ public final class TableBlockEntity extends BlockEntity {
     }
 
     private void onMatchSettled() {
-        // 斗地主在末手时已记账。两种游戏都在终局展示后按实际乘坐重建房间。
-        if (level instanceof ServerLevel serverLevel) {
-            storage.latestSession().ifPresent(session -> {
-                try {
-                    ColorCardsAccounting.forServer(serverLevel.getServer()).settle(session);
-                } catch (RuntimeException ex) {
-                    LOGGER.error("Failed to process settlement {}", session.roundId(), ex);
-                }
-            });
-        }
         // 保留在已加载桌子索引中，附近玩家仍能收到终局顶牌。
         if (computers.clear()) syncComputers();
         rebuildRoomFromPhysicalSeats(matchHostId);
@@ -405,7 +356,7 @@ public final class TableBlockEntity extends BlockEntity {
                 tableId = UUID.randomUUID();
                 setChanged();
             }
-            trackDoudizhuResult();
+            storage.trackResult(level.getServer());
             storage.activeSeats().ifPresent(session -> {
                 ActiveMatches.register(this);
                 refreshComputers(session);
@@ -433,6 +384,8 @@ public final class TableBlockEntity extends BlockEntity {
         if (tag.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT)) {
             if (tableId == null) tableId = UUID.randomUUID();
             storage.load(tableId, tag, this::onMatchSettled, this::setChanged);
+            // 已挂入世界的桌子也可能原地重读，不一定再收到 onLoad。
+            if (level instanceof ServerLevel serverLevel) storage.trackResult(serverLevel.getServer());
             if (storage.hasBlockedCorruptSnapshot()) {
                 LOGGER.warn("Preserved unreadable match snapshot at {} (reason={}, detail={})",
                         worldPosition, storage.corruptReason().orElse(null), storage.corruptDetail().orElse(""));

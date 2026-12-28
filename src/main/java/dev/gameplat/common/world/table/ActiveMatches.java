@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.engine.Presence;
 
 import java.util.Collections;
@@ -38,7 +39,7 @@ public final class ActiveMatches {
 
     private static void updateConnection(UUID playerId, boolean online) {
         for (TableBlockEntity table : loadedTables()) {
-            if (table.isRemoved() || (table.latestSession().isEmpty() && table.latestDoudizhu().isEmpty())) {
+            if (table.isRemoved() || table.latestSession(SeatSession.class).isEmpty()) {
                 TABLES.remove(table);
                 continue;
             }

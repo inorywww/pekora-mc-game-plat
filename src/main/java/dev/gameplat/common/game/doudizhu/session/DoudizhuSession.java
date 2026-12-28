@@ -59,6 +59,11 @@ public final class DoudizhuSession implements SeatSession {
         return start(tableId, members, names, seed, MILLIS, onSettled, onDirty);
     }
 
+    public static DoudizhuSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
+                                         ComputerRoster computers, long seed, Runnable onSettled, Runnable onDirty) {
+        return start(tableId, members, names, computers, seed, MILLIS, onSettled, onDirty);
+    }
+
     static DoudizhuSession start(UUID tableId, List<Member> members, Map<UUID, String> names, long seed,
                                   LongSupplier clock, Runnable onSettled, Runnable onDirty) {
         return start(tableId, members, names, ComputerRoster.EMPTY, seed, clock, onSettled, onDirty);

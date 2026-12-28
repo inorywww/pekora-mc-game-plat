@@ -61,9 +61,9 @@ public class ColorCardsPersistenceTest {
         assertTrue(session.updatePresence(first ? P2 : P1, Presence.AWAY));
         var tag = new CompoundTag();
         tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(session));
-        var storage = new TableMatchStorage();
+        var storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE_ID, tag, () -> now[0], () -> {}, () -> {});
-        var restored = storage.activeSession().orElseThrow();
+        var restored = storage.activeSession(ColorCardsSession.class).orElseThrow();
         assertEquals(0L, restored.view(null).table().orElseThrow().remainingMillis());
         assertFalse(restored.tick());
         restored.updatePresence(P1, Presence.SEATED);
@@ -76,11 +76,11 @@ public class ColorCardsPersistenceTest {
     public void wrongSnapshotTagIsPreservedAndBlocksStartUntilCleared() {
         var tag = new CompoundTag();
         tag.putString(TableMatchStorage.KEY_MATCH_SNAPSHOT, "opaque");
-        var storage = new TableMatchStorage();
+        var storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE_ID, tag, () -> {}, () -> {});
         assertEquals(Optional.of(Reason.CORRUPTED), storage.corruptReason());
         assertThrows(IllegalStateException.class, () ->
-                storage.startNew(TABLE_ID, List.of(), Map.of(), 1L, () -> {}, () -> {}));
+                storage.start(TABLE_ID, List.of(), Map.of(), 1L, () -> {}, () -> {}));
         var saved = new CompoundTag();
         storage.save(saved);
         assertEquals(tag, saved);
@@ -128,12 +128,12 @@ public class ColorCardsPersistenceTest {
         savedTableTag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(session));
 
         long[] restoredClock = { 900_000L };
-        TableMatchStorage storage = new TableMatchStorage();
+        TableMatchStorage storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE_ID, savedTableTag, () -> restoredClock[0], room::resetReadiness, dirtyCount::incrementAndGet);
 
         assertTrue(storage.hasActiveMatch());
         assertFalse(storage.hasBlockedCorruptSnapshot());
-        ColorCardsSession restored = storage.activeSession().orElseThrow();
+        ColorCardsSession restored = storage.activeSession(ColorCardsSession.class).orElseThrow();
         assertEquals(session.roundId(), restored.roundId());
         assertEquals(Map.of(seats.get(0), 1, seats.get(1), 3), restored.seatChairs());
         assertEquals("Alice", restored.playerName(P1));
@@ -175,13 +175,13 @@ public class ColorCardsPersistenceTest {
         CompoundTag tableTag1 = new CompoundTag();
         tableTag1.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, futureMatch);
 
-        TableMatchStorage storage1 = new TableMatchStorage();
+        TableMatchStorage storage1 = new TableMatchStorage(ColorCards.GAME.id());
         storage1.load(TABLE_ID, tableTag1, () -> {}, () -> {});
         assertFalse(storage1.hasActiveMatch());
         assertTrue(storage1.hasBlockedCorruptSnapshot());
         assertEquals(Optional.of(Reason.UNSUPPORTED_VERSION), storage1.corruptReason());
         assertThrows(IllegalStateException.class, () ->
-                storage1.startNew(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"), 1L, () -> {}, () -> {}));
+                storage1.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"), 1L, () -> {}, () -> {}));
 
         CompoundTag resaved1 = new CompoundTag();
         storage1.save(resaved1);
@@ -195,7 +195,7 @@ public class ColorCardsPersistenceTest {
         CompoundTag tableTag2 = new CompoundTag();
         tableTag2.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, brokenMatch);
 
-        TableMatchStorage storage2 = new TableMatchStorage();
+        TableMatchStorage storage2 = new TableMatchStorage(ColorCards.GAME.id());
         storage2.load(TABLE_ID, tableTag2, () -> {}, () -> {});
         assertFalse(storage2.hasActiveMatch());
         assertTrue(storage2.hasBlockedCorruptSnapshot());
@@ -211,7 +211,7 @@ public class ColorCardsPersistenceTest {
         CompoundTag afterClear = new CompoundTag();
         storage2.save(afterClear);
         assertFalse(afterClear.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT));
-        assertTrue(storage2.startNew(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
+        assertTrue(storage2.start(TABLE_ID, room.members(), Map.of(P1, "Alice", P2, "Bob"),
                 55L, () -> {}, () -> {}).isActive());
     }
 
@@ -228,7 +228,7 @@ public class ColorCardsPersistenceTest {
         CompoundTag tag = new CompoundTag();
         tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, dupChair);
 
-        TableMatchStorage storage = new TableMatchStorage();
+        TableMatchStorage storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE_ID, tag, () -> {}, () -> {});
         assertEquals(Optional.of(Reason.CORRUPTED), storage.corruptReason());
         assertTrue(storage.hasBlockedCorruptSnapshot());
@@ -300,12 +300,12 @@ public class ColorCardsPersistenceTest {
 
         CompoundTag tableTag = new CompoundTag();
         tableTag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, legacyNbt);
-        TableMatchStorage storage = new TableMatchStorage();
+        TableMatchStorage storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE_ID, tableTag, () -> 500_000L, () -> {}, () -> {});
 
         assertFalse(storage.hasBlockedCorruptSnapshot());
         assertTrue(storage.hasActiveMatch());
-        ColorCardsSession migrated = storage.activeSession().orElseThrow();
+        ColorCardsSession migrated = storage.activeSession(ColorCardsSession.class).orElseThrow();
         var migratedTable = migrated.view(null).table().orElseThrow();
         assertTrue(migratedTable.paused());
         assertEquals(seats.get(1).intValue(), migratedTable.actingSeat());
@@ -320,9 +320,9 @@ public class ColorCardsPersistenceTest {
         assertFalse(savedSnap.contains("DrawnChoice"));
         assertEquals("normal", savedSnap.getCompound("OpenDecision").getString("Timeout"));
 
-        TableMatchStorage reloadedStorage = new TableMatchStorage();
+        TableMatchStorage reloadedStorage = new TableMatchStorage(ColorCards.GAME.id());
         reloadedStorage.load(TABLE_ID, savedOnce, () -> 600_000L, () -> {}, () -> {});
-        ColorCardsSession reloaded = reloadedStorage.activeSession().orElseThrow();
+        ColorCardsSession reloaded = reloadedStorage.activeSession(ColorCardsSession.class).orElseThrow();
         assertEquals(migrated.exportSave(), reloaded.exportSave());
 
         // 2. 损坏的旧档（DrawnChoice 与 Timeout="normal" 冲突）：必须判 CORRUPTED 且原样保留不覆盖。
@@ -330,7 +330,7 @@ public class ColorCardsPersistenceTest {
         corruptLegacy.getCompound("OpenDecision").putString("Timeout", "normal");
         CompoundTag corruptTableTag = new CompoundTag();
         corruptTableTag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, corruptLegacy);
-        TableMatchStorage corruptStorage = new TableMatchStorage();
+        TableMatchStorage corruptStorage = new TableMatchStorage(ColorCards.GAME.id());
         corruptStorage.load(TABLE_ID, corruptTableTag, () -> 500_000L, () -> {}, () -> {});
         assertFalse(corruptStorage.hasActiveMatch());
         assertTrue(corruptStorage.hasBlockedCorruptSnapshot());

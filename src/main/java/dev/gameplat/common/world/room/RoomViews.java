@@ -9,8 +9,6 @@ import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.GameDefinition;
-import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
@@ -61,23 +59,10 @@ public final class RoomViews {
                     player.getMainHandItem().isEmpty(), player.getOffhandItem().isEmpty());
             switch (action) {
                 case RETURN -> CHAIRS.tryReturnToMatchSeat(player, table);
-                case RESTORE -> {
-                    if (ColorCards.GAME.equals(table.game())) {
-                        // 从独立椅或准备房间返回原局时，仍由椅子逻辑检查缺椅和跨局换座。
-                        if (subscribedTable(player).orElse(null) == table) MatchPanels.inspect(player, table);
-                        else CHAIRS.tryReturnToMatchSeat(player, table);
-                    } else if (Doudizhu.GAME.equals(table.game())) {
-                        PokerPanels.inspect(player, table);
-                    }
-                }
+                case RESTORE -> GamePanels.forGame(table.game().id()).restore(player, table, CHAIRS);
                 case REQUEST_ACCESS -> {
                     stopWatching(player);
-                    if (ColorCards.GAME.equals(table.game())) {
-                        PokerPanels.forget(player);
-                        MatchPanels.requestOutside(player, table);
-                    } else if (Doudizhu.GAME.equals(table.game())) {
-                        PokerPanels.inspect(player, table);
-                    }
+                    GamePanels.forGame(table.game().id()).outside().accept(player, table);
                 }
                 case IGNORE -> { }
             }
@@ -101,9 +86,8 @@ public final class RoomViews {
         MatchPanels.forgetOutside(player);
         PokerPanels.forget(player);
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
-        if (ColorCards.GAME.equals(table.game())) MatchPanels.inspect(player, table);
         // 同一刻内起身再归位可能没有中间的退订包，也要显式恢复收起的操作。
-        if (Doudizhu.GAME.equals(table.game())) PokerPanels.inspect(player, table);
+        GamePanels.forGame(table.game().id()).inspect().accept(player, table);
     }
 
     public static boolean seatReplacement(ServerPlayer player, TableBlockEntity table, int chairIndex) {
@@ -167,7 +151,7 @@ public final class RoomViews {
         for (var participant : seatedPlayers) {
             PENDING.put(participant, new PanelRequest(table.tableId(), Panel.CLOSE));
         }
-        if (ColorCards.GAME.equals(table.game())) MatchPanels.onMatchStarted(table, seatedPlayers);
+        GamePanels.forGame(table.game().id()).started().accept(table, seatedPlayers);
     }
 
     /** 供准备面板和对局同步共用的桌子订阅入口，保持同一套距离与有效性校验。 */

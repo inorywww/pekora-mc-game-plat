@@ -60,7 +60,7 @@ final class WheelRecovery {
                 verify();
                 require(level.players().isEmpty(), "Recovery world must be empty");
                 if (has("checkpoint")) {
-                    var game = table.activeSession().orElseThrow();
+                    var game = table.activeSession(ColorCardsSession.class).orElseThrow();
                     checkpoint = game.exportSave();
                     require(ActiveMatches.loadedTables().contains(table)
                             && signature(game).equals(read("checkpoint"))
@@ -80,7 +80,7 @@ final class WheelRecovery {
                 }
             }
             case FIRST_BATCH -> {
-                var game = table.activeSession().orElseThrow();
+                var game = table.activeSession(ColorCardsSession.class).orElseThrow();
                 var wheel = game.view(null).table().orElseThrow().wheel().orElseThrow();
                 // 在新增的半秒内暂停并重启，确认首批不重发，汽水仍等到收盘。
                 if (wheel.stage().spinning()
@@ -96,9 +96,9 @@ final class WheelRecovery {
                 step = Step.FROZEN;
                 LOG.info("[W-20] RESTART_READY round={} elapsedMs={} cards=13", game.roundId(), open.elapsedMillis());
             }
-            case FROZEN -> require(checkpoint.equals(table.activeSession().orElseThrow().exportSave()), "Paused clock advanced");
+            case FROZEN -> require(checkpoint.equals(table.activeSession(ColorCardsSession.class).orElseThrow().exportSave()), "Paused clock advanced");
             case PASS, SODA, DECISION -> {
-                var game = table.activeSession().orElseThrow();
+                var game = table.activeSession(ColorCardsSession.class).orElseThrow();
                 var save = game.exportSave();
                 require(save.wheelSeed() == checkpoint.wheelSeed(), "Rerolled wheel");
                 switch (save.openDecision().orElseThrow().timeoutKind()) {
@@ -159,7 +159,7 @@ final class WheelRecovery {
         root.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, snapshot);
         table.load(root);
         table.setChanged();
-        var game = table.activeSession().orElseThrow();
+        var game = table.activeSession(ColorCardsSession.class).orElseThrow();
         resume(game);
         return game;
     }
@@ -193,7 +193,7 @@ final class WheelRecovery {
         var room = table.room();
         require(room.join(A, 0) == GameRoom.JoinResult.JOINED && room.join(B, 2) == GameRoom.JoinResult.JOINED
                 && room.setReady(B, true) && room.requestStart(A, room.startRevision()), "Rematch request");
-        var next = table.startColorCards(NAMES, 136910);
+        var next = ColorPairServer.startColors(table, NAMES, 136910);
         var opened = next.exportSave();
         var cards = new ArrayList<>(opened.stock());
         opened.seats().forEach(s -> cards.addAll(s.hand()));
@@ -255,8 +255,8 @@ final class WheelRecovery {
     }
 
     private static void breakTable(ServerLevel level, TableBlockEntity table) {
-        require(table.activeSession().orElseThrow().exportSave().pendingWheel().isPresent()
-                && level.destroyBlock(CENTER, false) && !table.hasActiveMatch() && table.latestSession().isEmpty()
+        require(table.activeSession(ColorCardsSession.class).orElseThrow().exportSave().pendingWheel().isPresent()
+                && level.destroyBlock(CENTER, false) && !table.hasActiveMatch() && table.latestSession(ColorCardsSession.class).isEmpty()
                 && !table.saveWithoutMetadata().contains(TableMatchStorage.KEY_MATCH_SNAPSHOT)
                 && !ActiveMatches.loadedTables().contains(table) && level.getBlockEntity(CENTER) == null, "Break cleanup");
         TrioServer.placeTable(level, CENTER, "color_cards_table");

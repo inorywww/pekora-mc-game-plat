@@ -31,6 +31,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import javax.annotation.Nullable;
 
@@ -66,6 +67,7 @@ public final class ColorCardsSession implements SeatSession {
     private final Map<Integer, Integer> seatChairs;
     private final Map<UUID, String> playerNames;
     private final Runnable onSettled;
+    @Nullable private Consumer<ColorCardsSession> onResult;
     private final Runnable onDirty;
     private final PendingTabletopActions pending = new PendingTabletopActions();
     private boolean openingPending;
@@ -407,10 +409,18 @@ public final class ColorCardsSession implements SeatSession {
         return true;
     }
 
+    /** 四色牌在终局时确定结果，先记账再重建准备房间。 */
+    public void whenResultReady(Consumer<ColorCardsSession> handler) {
+        onResult = Objects.requireNonNull(handler);
+    }
+
     private void checkSettled() {
         if (!settled && game.view(null).settlement().isPresent()) {
             settled = true;
             controls.close();
+            var handler = onResult;
+            onResult = null;
+            if (handler != null) handler.accept(this);
             onSettled.run();
         }
     }

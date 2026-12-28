@@ -28,14 +28,14 @@ public final class DoudizhuSync {
     public static DoudizhuUpdate current(ServerPlayer player) {
         return PokerPanels.current(player).flatMap(table -> project(player, table).map(view -> {
             boolean open = PokerPanels.consumeOpen(player, view.board().roundId());
-            long remaining = table.latestDoudizhu().orElseThrow().round().publicRemainingMillis();
+            long remaining = table.latestSession(DoudizhuSession.class).orElseThrow().round().publicRemainingMillis();
             return DoudizhuUpdate.sample(view, open, remaining);
         })).orElseGet(() -> new DoudizhuUpdate(Optional.empty(), false));
     }
 
     private static Optional<DoudizhuView> project(ServerPlayer player, TableBlockEntity table) {
         if (player.isSpectator() || !player.isAlive()) return Optional.empty();
-        var session = table.latestDoudizhu().orElseThrow();
+        var session = table.latestSession(DoudizhuSession.class).orElseThrow();
         if (PokerPanels.dismissed(player, session.roundId())) return Optional.empty();
         if (player.isPassenger()) {
             if (!(player.getVehicle() instanceof SeatEntity mount) || mount.rider() != player
@@ -82,7 +82,7 @@ public final class DoudizhuSync {
         var current = project(player, table);
         if (current.isEmpty() || !matches(current.get(), request)) return;
         var view = current.get();
-        var session = table.latestDoudizhu().orElseThrow();
+        var session = table.latestSession(DoudizhuSession.class).orElseThrow();
         var actor = player.getUUID();
         if (request.action() != null) {
             session.act(actor, request.token(), request.action(), request.cards());
@@ -115,7 +115,7 @@ public final class DoudizhuSync {
         long revision = session.manageRevision();
         if (!RoomViews.seatReplacement(player, table, session.chairOfSeat(seat).orElseThrow())) return;
         // Forge 挂载事件可取消或改变世界状态，交接前重新核对目标与实际关系。
-        if (RoomViews.subscribedTable(player).orElse(null) == table && table.latestDoudizhu().orElse(null) == session
+        if (RoomViews.subscribedTable(player).orElse(null) == table && table.latestSession(DoudizhuSession.class).orElse(null) == session
                 && revision == session.manageRevision() && holder.equals(session.operator(seat))
                 && session.takeOverSeat(seat, player.getUUID(), player.getGameProfile().getName(),
                         holder.filter(id -> offlineTeam(player, id)).isPresent())) {

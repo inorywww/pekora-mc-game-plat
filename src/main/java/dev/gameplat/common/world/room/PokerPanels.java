@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.room;
 
+import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -20,7 +21,7 @@ public final class PokerPanels {
 
     static void inspect(ServerPlayer player, TableBlockEntity table) {
         if (player.isSpectator() || !player.isAlive()) return;
-        var session = table.latestDoudizhu().orElseThrow();
+        var session = table.latestSession(DoudizhuSession.class).orElseThrow();
         if (player.isPassenger()) {
             if (RoomViews.subscribedTable(player).orElse(null) != table) return;
         } else {
@@ -32,13 +33,13 @@ public final class PokerPanels {
     public static Optional<TableBlockEntity> current(ServerPlayer player) {
         if (player.isPassenger()) {
             REQUESTED.remove(player);
-            return RoomViews.subscribedTable(player).filter(t -> t.latestDoudizhu().isPresent());
+            return RoomViews.subscribedTable(player).filter(t -> t.latestSession(DoudizhuSession.class).isPresent());
         }
         var target = REQUESTED.get(player);
         if (target == null) return Optional.empty();
         var table = target.table().get();
         if (player.isSpectator() || !WatchTarget.reachable(player, table)
-                || table.latestDoudizhu().filter(s -> s.isActive() && s.roundId().equals(target.round())).isEmpty()) {
+                || table.latestSession(DoudizhuSession.class).filter(s -> s.isActive() && s.roundId().equals(target.round())).isEmpty()) {
             forget(player);
             return Optional.empty();
         }

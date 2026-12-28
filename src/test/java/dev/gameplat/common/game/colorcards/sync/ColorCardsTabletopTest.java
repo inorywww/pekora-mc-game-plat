@@ -9,6 +9,7 @@ import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.Test;
@@ -30,10 +31,10 @@ public class ColorCardsTabletopTest {
 
     @Test
     public void mapsSparseChairsAndPreservesBacksAcrossPauseReloadAndClear() {
-        var storage = new TableMatchStorage();
-        assertTrue(storage.tabletop().isEmpty());
-        var session = storage.startNew(TABLE, MEMBERS, Map.of(A, "Alice", B, "Bob"), 42L, () -> {}, () -> {});
-        var opening = storage.tabletop().orElseThrow();
+        var storage = new TableMatchStorage(ColorCards.GAME.id());
+        assertTrue(storage.latestSession(ColorCardsSession.class).map(ColorCardsSession::tabletop).isEmpty());
+        var session = storage.start(TABLE, MEMBERS, Map.of(A, "Alice", B, "Bob"), 42L, () -> {}, () -> {});
+        var opening = storage.latestSession(ColorCardsSession.class).orElseThrow().tabletop();
         assertEquals(TABLE, opening.tableId());
         assertEquals(session.roundId(), opening.roundId());
         assertEquals(PLAYING, opening.phase());
@@ -43,16 +44,16 @@ public class ColorCardsTabletopTest {
 
         assertTrue(session.updatePresence(A, Presence.OFFLINE));
         assertTrue(session.updatePresence(B, Presence.OFFLINE));
-        var paused = storage.tabletop().orElseThrow();
+        var paused = storage.latestSession(ColorCardsSession.class).orElseThrow().tabletop();
         assertEquals(PAUSED, paused.phase());
         assertEquals(opening.hands(), paused.hands());
         assertEquals(opening.piles(), paused.piles());
         var tag = new CompoundTag();
         storage.save(tag);
         storage.load(TABLE, tag, () -> {}, () -> {});
-        assertEquals(paused, storage.tabletop().orElseThrow());
+        assertEquals(paused, storage.latestSession(ColorCardsSession.class).orElseThrow().tabletop());
         storage.clear();
-        assertTrue(storage.tabletop().isEmpty());
+        assertTrue(storage.latestSession(ColorCardsSession.class).map(ColorCardsSession::tabletop).isEmpty());
     }
 
     @Test

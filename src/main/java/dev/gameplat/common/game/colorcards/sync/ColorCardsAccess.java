@@ -58,7 +58,7 @@ public final class ColorCardsAccess {
         var server = player.getServer();
         if (server == null) return Optional.empty();
         var table = target.table();
-        return table.activeSession().flatMap(session -> project(player.level().dimension().location(),
+        return table.activeSession(ColorCardsSession.class).flatMap(session -> project(player.level().dimension().location(),
                 table.getBlockPos(), session, player.getUUID(), target.accessId(), player.hasPermissions(2),
                 (a, b) -> TeamAccess.areTeammates(server, a, b),
                 holder -> server.getPlayerList().getPlayer(holder) == null));

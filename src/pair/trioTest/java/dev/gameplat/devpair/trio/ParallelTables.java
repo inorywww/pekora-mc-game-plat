@@ -38,7 +38,7 @@ final class ParallelTables {
                 throw new IllegalStateException("Could not start independent color room");
             }
             // 此种子允许两人只用合法普通单牌完成对局。时间和落盘由真实方块实体驱动。
-            colors = table.startColorCards(Map.of(D, "ColorD", E, "ColorE"), 683);
+            colors = ColorPairServer.startColors(table, Map.of(D, "ColorD", E, "ColorE"), 683);
             if (colors.roundId().equals(poker.roundId())) throw new IllegalStateException("Shared round");
             LogUtils.getLogger().info("[TRIO] PARALLEL poker={} colors={}", poker.roundId(), colors.roundId());
         }

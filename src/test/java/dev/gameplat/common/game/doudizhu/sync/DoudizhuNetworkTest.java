@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.doudizhu.sync;
 
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuRequest;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
@@ -10,6 +11,7 @@ import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.Presence;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.round.Action;
@@ -367,26 +369,26 @@ public class DoudizhuNetworkTest {
     @Test
     public void wrongGameAndBrokenVersionsAreNotSilentlyOverwritten() {
         var storage = new TableMatchStorage(Doudizhu.GAME.id());
-        storage.startDoudizhu(session.tableId(), MEMBERS, NAMES, 15, () -> {}, () -> {});
+        storage.start(session.tableId(), MEMBERS, NAMES, 15, () -> {}, () -> {});
         var original = new CompoundTag();
         storage.save(original);
-        var colors = new TableMatchStorage();
+        var colors = new TableMatchStorage(ColorCards.GAME.id());
         colors.load(session.tableId(), original, () -> {}, () -> {});
         assertTrue(colors.hasBlockedCorruptSnapshot());
         storage.load(session.tableId(), original, () -> {}, () -> {});
-        assertTrue(storage.latestDoudizhu().orElseThrow().paused());
-        assertTrue(storage.activeSession().isEmpty());
+        assertTrue(storage.latestSession(DoudizhuSession.class).orElseThrow().paused());
+        assertTrue(storage.activeSession(ColorCardsSession.class).isEmpty());
         var broken = original.copy();
         broken.getCompound(TableMatchStorage.KEY_MATCH_SNAPSHOT).putInt("FormatVersion", 100);
         storage.load(session.tableId(), broken, () -> {}, () -> {});
         assertTrue(storage.hasBlockedCorruptSnapshot());
-        assertThrows(IllegalStateException.class, () -> storage.startDoudizhu(session.tableId(), MEMBERS,
+        assertThrows(IllegalStateException.class, () -> storage.start(session.tableId(), MEMBERS,
                 NAMES, 3, () -> {}, () -> {}));
         var preserved = new CompoundTag();
         storage.save(preserved);
         assertEquals(broken, preserved);
         storage.clear();
         assertFalse(storage.hasBlockedCorruptSnapshot());
-        assertTrue(storage.latestDoudizhu().isEmpty());
+        assertTrue(storage.latestSession(DoudizhuSession.class).isEmpty());
     }
 }

@@ -2,6 +2,7 @@ package dev.gameplat.common.world.room;
 
 import dev.gameplat.common.game.colorcards.network.update.ColorCardsUpdate.Panel;
 import dev.gameplat.common.game.colorcards.network.update.OutsideManagement;
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import net.minecraft.server.level.ServerPlayer;
@@ -48,7 +49,7 @@ public final class MatchPanels {
     }
 
     static void requestOutside(ServerPlayer player, TableBlockEntity table) {
-        var session = table.activeSession().orElseThrow();
+        var session = table.activeSession(ColorCardsSession.class).orElseThrow();
         // 长按同桌不轮换授权号，避免使刚打开的二次确认失效。
         if (outside(player).filter(open -> open.table() == table).isPresent()) return;
         OUTSIDE.put(player, new Target(new WeakReference<>(table), session.roundId(), session.manageRevision(),
@@ -60,7 +61,7 @@ public final class MatchPanels {
         if (target == null) return Optional.empty();
         var table = target.table().get();
         if (player.isPassenger() || player.isSpectator() || player.isSleeping() || !WatchTarget.reachable(player, table)
-                || table.activeSession().filter(s -> s.roundId().equals(target.round())
+                || table.activeSession(ColorCardsSession.class).filter(s -> s.roundId().equals(target.round())
                         && s.manageRevision() == target.revision()).isEmpty()) {
             forgetOutside(player);
             return Optional.empty();

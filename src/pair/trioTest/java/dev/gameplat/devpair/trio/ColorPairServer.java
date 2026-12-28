@@ -6,6 +6,7 @@ import dev.gameplat.common.game.colorcards.stats.ColorCardsStatsData;
 import dev.gameplat.common.world.room.RoomViews;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.server.level.ServerLevel;
@@ -14,6 +15,7 @@ import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -32,8 +34,17 @@ final class ColorPairServer {
 
     private ColorPairServer() {}
 
+    /** 固定牌序的真人联调也走正式开局路径。 */
+    static ColorCardsSession startColors(TableBlockEntity table, Map<UUID, String> names, long seed) {
+        if (!ColorCards.GAME.equals(table.game())) throw new IllegalStateException("Expected color cards table");
+        int mask = 0;
+        for (var member : table.room().members()) mask |= 1 << member.chairIndex();
+        table.startMatch(names, seed, mask, false);
+        return table.activeSession(ColorCardsSession.class).orElseThrow();
+    }
+
     static boolean tick(ServerLevel level, TableBlockEntity table) {
-        var session = table.latestSession().orElse(null);
+        var session = table.latestSession(ColorCardsSession.class).orElse(null);
         if (session == null) {
             start(level, table);
             return false;
@@ -83,7 +94,7 @@ final class ColorPairServer {
         }
         if (!"TableA".equals(names.get(host)) || !names.containsValue("TableB") || has("first")
                 || !room.requestStart(host, room.startRevision())) throw new IllegalStateException("Unexpected room");
-        var session = table.startColorCards(names, SEED);
+        var session = startColors(table, names, SEED);
         for (var player : players) RoomViews.returnedToMatch(player, table);
         mark("first", session.roundId());
         LOG.info("[TRIO-COLOR] FIRST_ROUND {} seed={}", session.roundId(), SEED);

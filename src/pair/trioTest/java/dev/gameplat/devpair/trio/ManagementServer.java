@@ -1,6 +1,7 @@
 package dev.gameplat.devpair.trio;
 
 import com.mojang.logging.LogUtils;
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsAccess;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.world.room.RoomViews;
@@ -38,18 +39,18 @@ final class ManagementServer {
     static boolean tick(TableBlockEntity table, ServerPlayer b, ServerPlayer c) {
         if (++ticks > 600) throw new IllegalStateException("GF1 timeout at " + step);
         if (step == ManagementStep.CHECK) {
-            if (table.latestSession().isPresent() || table.room().members().size() != 2
+            if (table.latestSession(ColorCardsSession.class).isPresent() || table.room().members().size() != 2
                     || ColorCardsAccess.current(c).isPresent()) throw new IllegalStateException("Bad reset");
             if (!has("clean-a") || !has("clean-b") || !has("clean-c")) return false;
             LOG.info("[GF1] PASS rematch={} denied, cancelled, left range, took seat, returned, cleared", round);
             return true;
         }
-        if (step == ManagementStep.CLEAR && table.latestSession().isEmpty()) {
+        if (step == ManagementStep.CLEAR && table.latestSession(ColorCardsSession.class).isEmpty()) {
             next(ManagementStep.CHECK);
             return false;
         }
         if (step == ManagementStep.RESTART && !table.hasActiveMatch()) return false;
-        var session = table.activeSession().orElseThrow();
+        var session = table.activeSession(ColorCardsSession.class).orElseThrow();
         if (round != null && !round.equals(session.roundId())) throw new IllegalStateException("Unexpected replacement");
         if (!c.isPassenger() && ColorCardsSync.current(c).isPresent()) throw new IllegalStateException("Unseated view");
         switch (step) {

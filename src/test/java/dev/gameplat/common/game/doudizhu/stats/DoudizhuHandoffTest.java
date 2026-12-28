@@ -35,7 +35,7 @@ public class DoudizhuHandoffTest {
         table.save(tag);
         now += 60_000;
         table.load(TABLE, tag, () -> now, () -> {}, () -> {});
-        var game = table.latestDoudizhu().orElseThrow();
+        var game = table.latestSession(DoudizhuSession.class).orElseThrow();
         assertTrue(game.paused());
         return game;
     }
@@ -56,7 +56,7 @@ public class DoudizhuHandoffTest {
 
     @Test
     public void hiddenDoubleFollowsSeatThroughPauseReplacementAndSecondDisconnect() {
-        table.startDoudizhu(TABLE, MEMBERS, Map.of(A, "甲", B, "乙", C, "丙"), 12, () -> {}, () -> {});
+        table.start(TABLE, MEMBERS, Map.of(A, "甲", B, "乙", C, "丙"), 12, () -> {}, () -> {});
         var first = restart();
         for (var id : List.of(A, B, C)) assertTrue(first.updatePresence(id, SEATED));
         until(first, Phase.CALL);

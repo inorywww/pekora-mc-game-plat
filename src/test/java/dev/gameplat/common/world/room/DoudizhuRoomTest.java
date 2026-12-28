@@ -1,5 +1,7 @@
 package dev.gameplat.common.world.room;
 
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
+import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.GameDefinition;
@@ -83,6 +85,9 @@ public class DoudizhuRoomTest {
 
     @Test
     public void bothGamesOfferStartAndReadOnlyRoomInspection() {
+        assertTrue(GamePanels.forGame(ColorCards.GAME.id()).returnFromOtherChair());
+        assertFalse(GamePanels.forGame(Doudizhu.GAME.id()).returnFromOtherChair());
+        assertThrows(IllegalArgumentException.class, () -> GamePanels.forGame(new GameId("unknown")));
         var poker = readyRoom(Doudizhu.GAME);
         assertEquals(START, RoomViews.hostAction(Doudizhu.GAME, poker, host, 0b1111));
         assertEquals(NONE, RoomViews.hostAction(Doudizhu.GAME, poker, b, 0b1111));
@@ -140,10 +145,12 @@ public class DoudizhuRoomTest {
     public void doudizhuCannotStartOrRestoreColorCardsEvenWithAValidThreePlayerSave() {
         var poker = new TableMatchStorage(Doudizhu.GAME.id());
         var names = Map.of(host, "Host", b, "B", c, "C");
-        assertThrows(IllegalStateException.class, () -> poker.startNew(table, readyRoom(Doudizhu.GAME).members(),
-                names, 42L, () -> {}, () -> {}));
+        var started = poker.start(table, readyRoom(Doudizhu.GAME).members(), names, 42L, () -> {}, () -> {});
+        assertTrue(started instanceof DoudizhuSession);
+        assertTrue(poker.activeSession(ColorCardsSession.class).isEmpty());
+        poker.clear();
         var colors = new TableMatchStorage(ColorCards.GAME.id());
-        colors.startNew(table, readyRoom(ColorCards.GAME).members(), names, 42L, () -> {}, () -> {});
+        colors.start(table, readyRoom(ColorCards.GAME).members(), names, 42L, () -> {}, () -> {});
         var tag = new CompoundTag();
         colors.save(tag);
         colors.load(table, tag, () -> {}, () -> {});
@@ -151,8 +158,8 @@ public class DoudizhuRoomTest {
 
         poker.load(table, tag, () -> {}, () -> {});
         assertFalse(poker.hasActiveMatch());
-        assertTrue(poker.latestSession().isEmpty());
-        assertTrue(poker.tabletop().isEmpty());
+        assertTrue(poker.latestSession(ColorCardsSession.class).isEmpty());
+        assertTrue(poker.latestSession(ColorCardsSession.class).map(ColorCardsSession::tabletop).isEmpty());
         assertTrue(poker.hasBlockedCorruptSnapshot());
         var preserved = new CompoundTag();
         poker.save(preserved);

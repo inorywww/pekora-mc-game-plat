@@ -4,6 +4,7 @@ import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.OpenDecision;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.PendingWheel;
@@ -69,7 +70,7 @@ public class WheelPersistenceTest {
     private TableMatchStorage load(CompoundTag match) {
         var root = new CompoundTag();
         root.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, match);
-        var storage = new TableMatchStorage();
+        var storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE, root, () -> now, () -> settlements++, () -> {});
         return storage;
     }
@@ -86,7 +87,7 @@ public class WheelPersistenceTest {
         var tag = ColorCardsNbt.write(session);
         assertEquals(3, tag.getInt("FormatVersion"));
         assertEquals(save, ColorCardsNbt.read(tag).save());
-        var restored = load(tag).activeSession().orElseThrow();
+        var restored = load(tag).activeSession(ColorCardsSession.class).orElseThrow();
         now += 60_000;
         assertFalse(restored.tick());
         assertEquals(save, restored.exportSave());
@@ -128,7 +129,7 @@ public class WheelPersistenceTest {
         assertTrue(done.pendingWheel().isEmpty());
         var tag = ColorCardsNbt.write(session);
         assertFalse(tag.contains("PendingWheel"));
-        assertEquals(done, load(tag).activeSession().orElseThrow().exportSave());
+        assertEquals(done, load(tag).activeSession(ColorCardsSession.class).orElseThrow().exportSave());
         assertEquals(0, settlements);
     }
 
@@ -150,14 +151,14 @@ public class WheelPersistenceTest {
         window.putLong("ElapsedMs", 840);
         assertBlocked(tag, t -> t.getCompound("OpenDecision").putLong("ElapsedMs", 1001));
 
-        var restored = load(tag).activeSession().orElseThrow();
+        var restored = load(tag).activeSession(ColorCardsSession.class).orElseThrow();
         var turn = restored.tabletop().turn().orElseThrow();
         assertEquals(1500, turn.transitionMillis());
         assertEquals(1340, turn.wheel().orElseThrow().elapsedMillis());
         assertTrue(restored.drainFrame().actions().isEmpty());
         var migrated = ColorCardsNbt.write(restored);
         assertEquals(1500, migrated.getCompound("OpenDecision").getLong("DurationMs"));
-        var reloaded = load(migrated).activeSession().orElseThrow();
+        var reloaded = load(migrated).activeSession(ColorCardsSession.class).orElseThrow();
         resume(reloaded);
         now += 159;
         assertFalse(reloaded.tick());
@@ -188,7 +189,7 @@ public class WheelPersistenceTest {
             assertEquals(stock, session.exportSave().stock());
             assertEquals("normal", session.exportSave().openDecision().orElseThrow().timeoutKind());
             var done = ColorCardsNbt.write(session);
-            assertEquals(session.exportSave(), load(done).activeSession().orElseThrow().exportSave());
+            assertEquals(session.exportSave(), load(done).activeSession(ColorCardsSession.class).orElseThrow().exportSave());
             assertBlocked(done, tag -> tag.putString("CurrentColor", "red"));
         }
     }
@@ -196,13 +197,13 @@ public class WheelPersistenceTest {
     @Test
     public void breakingTheTableDuringTheSpinDropsItsSessionAndSnapshot() throws Exception {
         var storage = load(ColorCardsNbt.write(spin(8, 3, 0)));
-        resume(storage.activeSession().orElseThrow());
+        resume(storage.activeSession(ColorCardsSession.class).orElseThrow());
         assertTrue(storage.hasActiveMatch());
         storage.clear(); // TableBlockEntity.clearMatchOnBreak 清除持久化会话的实际入口。
         now += 60_000;
         assertFalse(storage.activeSeats().map(s -> s.tick()).orElse(false));
-        assertTrue(storage.latestSession().isEmpty());
-        assertTrue(storage.tabletop().isEmpty());
+        assertTrue(storage.latestSession(ColorCardsSession.class).isEmpty());
+        assertTrue(storage.latestSession(ColorCardsSession.class).map(ColorCardsSession::tabletop).isEmpty());
         var root = new CompoundTag();
         storage.save(root);
         assertFalse(root.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT));
@@ -219,7 +220,7 @@ public class WheelPersistenceTest {
         assertTrue(storage.hasBlockedCorruptSnapshot());
         assertEquals(SnapshotException.Reason.CORRUPTED, storage.corruptReason().orElseThrow());
         assertFalse(storage.hasActiveMatch());
-        assertThrows(IllegalStateException.class, () -> storage.startNew(TABLE,
+        assertThrows(IllegalStateException.class, () -> storage.start(TABLE,
                 List.of(new Member(A, 0, 8), new Member(B, 2, 3)), Map.of(), 91, () -> {}, () -> {}));
         var saved = new CompoundTag();
         storage.save(saved);

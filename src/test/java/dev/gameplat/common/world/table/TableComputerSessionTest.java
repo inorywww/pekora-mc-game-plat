@@ -4,9 +4,11 @@ import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.common.game.colorcards.persistence.ColorCardsNbt;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
+import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.SnapshotException.Reason;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.DoudizhuSeats;
 import dev.gameplat.engine.games.doudizhu.round.DoudizhuRound;
@@ -35,13 +37,8 @@ public class TableComputerSessionTest {
     private long now;
 
     private TableMatchStorage mixed(boolean poker, ComputerRoster computers) {
-        if (poker) {
-            var table = new TableMatchStorage(Doudizhu.GAME.id());
-            table.startDoudizhu(TABLE, MEMBERS, NAMES, computers, 12L, NONE, NONE);
-            return table;
-        }
-        var table = new TableMatchStorage();
-        table.startNew(TABLE, MEMBERS, NAMES, computers, 12L, NONE, NONE);
+        var table = new TableMatchStorage((poker ? Doudizhu.GAME : ColorCards.GAME).id());
+        table.start(TABLE, MEMBERS, NAMES, computers, 12L, NONE, NONE);
         return table;
     }
 
@@ -82,8 +79,7 @@ public class TableComputerSessionTest {
             assertEquals(saved, save(table));
             table.clear();
             assertTrue(table.activeSeats().isEmpty());
-            if (poker) table.startDoudizhu(TABLE, MEMBERS, NAMES, 12, NONE, NONE);
-            else table.startNew(TABLE, MEMBERS, NAMES, 12, NONE, NONE);
+            table.start(TABLE, MEMBERS, NAMES, 12, NONE, NONE);
             var human = save(table);
             var snapshot = human.getCompound(KEY_MATCH_SNAPSHOT);
             assertEquals(poker ? 1 : 3, snapshot.getInt("FormatVersion"));
@@ -110,7 +106,7 @@ public class TableComputerSessionTest {
         assertFalse(source.serverTick());
         var saved = new CompoundTag();
         saved.put(KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(source));
-        var table = new TableMatchStorage();
+        var table = new TableMatchStorage(ColorCards.GAME.id());
         var game = (ColorCardsSession) reload(table, saved);
         assertEquals(source.exportSave(), game.exportSave());
         now += 60_000;
@@ -131,7 +127,7 @@ public class TableComputerSessionTest {
         var human = MEMBERS.stream().filter(m -> m.seatId() != first).findFirst().orElseThrow().playerId();
         var table = mixed(true, new ComputerRoster(Map.of(first, WOLF)));
         reload(table, save(table));
-        var session = table.latestDoudizhu().orElseThrow();
+        var session = table.latestSession(DoudizhuSession.class).orElseThrow();
         for (var member : MEMBERS) {
             if (member.seatId() != first) assertTrue(session.updatePresence(member.playerId(), SEATED));
         }
@@ -152,7 +148,7 @@ public class TableComputerSessionTest {
         now += 60_000;
         assertFalse(session.serverTick());
         reload(table, save(table));
-        session = table.latestDoudizhu().orElseThrow();
+        session = table.latestSession(DoudizhuSession.class).orElseThrow();
         assertEquals(state, session.round().snapshot());
         assertTrue(session.updatePresence(human, SEATED));
         assertTrue(session.paused());
@@ -174,7 +170,7 @@ public class TableComputerSessionTest {
             assertTrue(game.updateComputerPresence(42, false));
             assertTrue(game.updatePresence(B, SEATED));
             if (poker) {
-                var session = table.latestDoudizhu().orElseThrow();
+                var session = table.latestSession(DoudizhuSession.class).orElseThrow();
                 assertTrue(session.paused());
                 assertEquals(AWAY, session.presence(42).orElseThrow());
                 assertFalse(session.canTakeOver(42, UUID.randomUUID(), true));
@@ -183,7 +179,7 @@ public class TableComputerSessionTest {
                 assertTrue(session.yieldSeat(B));
                 assertTrue(session.paused());
             } else {
-                var session = table.activeSession().orElseThrow();
+                var session = table.activeSession(ColorCardsSession.class).orElseThrow();
                 assertEquals(ColorCardsTabletop.Phase.PAUSED, session.tabletop().phase());
                 assertEquals(AWAY, session.presence(42).orElseThrow());
                 assertFalse(session.canTakeOver(42, UUID.randomUUID(), true));
@@ -208,12 +204,12 @@ public class TableComputerSessionTest {
                 assertTrue(game.updatePresence(B, SEATED));
                 assertTrue(chairs.updateChairs(game, 3 ^ mask));
                 assertTrue(chairs.missing());
-                if (poker) assertTrue(table.latestDoudizhu().orElseThrow().paused());
-                else assertEquals(ColorCardsTabletop.Phase.PAUSED, table.tabletop().orElseThrow().phase());
+                if (poker) assertTrue(table.latestSession(DoudizhuSession.class).orElseThrow().paused());
+                else assertEquals(ColorCardsTabletop.Phase.PAUSED, table.latestSession(ColorCardsSession.class).orElseThrow().tabletop().phase());
                 assertTrue(chairs.updateChairs(game, 3));
                 assertFalse(chairs.missing());
-                if (poker) assertFalse(table.latestDoudizhu().orElseThrow().paused());
-                else assertEquals(ColorCardsTabletop.Phase.PLAYING, table.tabletop().orElseThrow().phase());
+                if (poker) assertFalse(table.latestSession(DoudizhuSession.class).orElseThrow().paused());
+                else assertEquals(ColorCardsTabletop.Phase.PLAYING, table.latestSession(ColorCardsSession.class).orElseThrow().tabletop().phase());
             }
         }
     }
@@ -235,7 +231,7 @@ public class TableComputerSessionTest {
         int first = DoudizhuRound.seeded(new DoudizhuSeats(MEMBERS), 12L).snapshot().openingSeat();
         var table = mixed(true, new ComputerRoster(Map.of(first, WOLF)));
         reload(table, save(table));
-        var poker = table.latestDoudizhu().orElseThrow();
+        var poker = table.latestSession(DoudizhuSession.class).orElseThrow();
         assertTrue(poker.updateComputerPresence(first, false));
         var humans = MEMBERS.stream().filter(m -> m.seatId() != first).map(Member::playerId).toList();
         for (var human : humans) assertTrue(poker.updatePresence(human, SEATED));

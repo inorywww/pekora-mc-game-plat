@@ -1,7 +1,9 @@
 package dev.gameplat.common.game.colorcards.persistence;
 
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.stats.AccountingFixture;
 import dev.gameplat.common.world.table.TableMatchStorage;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.SnapshotException.Reason;
 import dev.gameplat.engine.games.colorcards.view.Settlement;
@@ -44,7 +46,7 @@ public class LegacyDeckTest {
     private TableMatchStorage load(CompoundTag match) {
         var root = new CompoundTag();
         root.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, match);
-        var storage = new TableMatchStorage();
+        var storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE, root, () -> now, () -> settlements++, () -> {});
         return storage;
     }
@@ -79,7 +81,7 @@ public class LegacyDeckTest {
                 assertEquals(List.of("none/wild/1"), save.seats().get(0).hand());
             }
             for (int i = 0; i < 2; i++) {
-                var session = load(match).activeSession().orElseThrow();
+                var session = load(match).activeSession(ColorCardsSession.class).orElseThrow();
                 now += 60_000;
                 assertFalse(session.tick());
                 match = ColorCardsNbt.write(session);
@@ -99,7 +101,7 @@ public class LegacyDeckTest {
         stock.add(StringTag.valueOf("none/lightning/3"));
         assertPreserved(tag, Reason.CORRUPTED);
         stock.add(StringTag.valueOf("none/lightning/4"));
-        var session = load(tag).activeSession().orElseThrow();
+        var session = load(tag).activeSession(ColorCardsSession.class).orElseThrow();
         checkDeck(session.exportSave(), 124, 4);
         var rewritten = ColorCardsNbt.write(session);
         assertFalse(rewritten.contains("WheelSeed"));
@@ -146,7 +148,7 @@ public class LegacyDeckTest {
     }
 
     private ColorCardsSave resolveHit(CompoundTag match) throws Exception {
-        var session = load(match).activeSession().orElseThrow();
+        var session = load(match).activeSession(ColorCardsSession.class).orElseThrow();
         session.updatePresence(A, SEATED);
         session.updatePresence(B, SEATED);
         var decision = session.view(A).personal().orElseThrow().decision().orElseThrow();
@@ -158,7 +160,7 @@ public class LegacyDeckTest {
         assertTrue(saved.lightningCard().isEmpty());
         assertEquals(2, saved.penaltyAmount());
         assertEquals("after_effect", saved.openDecision().orElseThrow().timeoutKind());
-        var restored = load(ColorCardsNbt.write(session)).activeSession().orElseThrow();
+        var restored = load(ColorCardsNbt.write(session)).activeSession(ColorCardsSession.class).orElseThrow();
         assertEquals(saved, restored.exportSave());
         restored.updatePresence(A, SEATED);
         restored.updatePresence(B, SEATED);
@@ -194,7 +196,7 @@ public class LegacyDeckTest {
         }
         var scores = AccountingFixture.open(temp.newFolder());
         var table = load(savedMatch);
-        var session = table.activeSession().orElseThrow();
+        var session = table.activeSession(ColorCardsSession.class).orElseThrow();
         session.updatePresence(A, SEATED);
         session.updatePresence(B, SEATED);
         var token = session.view(A).personal().orElseThrow().decision().orElseThrow().token();
@@ -214,8 +216,9 @@ public class LegacyDeckTest {
         table.save(saved);
         assertFalse(saved.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT));
 
-        var next = table.startNew(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
+        table.start(TABLE, List.of(new Member(A, 0, 8), new Member(B, 2, 3)),
                 Map.of(), 7L, () -> settlements++, () -> {});
+        var next = table.activeSession(ColorCardsSession.class).orElseThrow();
         assertNotEquals(session.roundId(), next.roundId());
         assertFalse(next.play(A, token, last).accepted());
         var opened = next.exportSave();

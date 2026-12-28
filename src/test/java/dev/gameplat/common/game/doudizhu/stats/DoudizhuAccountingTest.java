@@ -102,8 +102,8 @@ public class DoudizhuAccountingTest {
         var table = UUID.randomUUID();
         var mixed = new ComputerRoster(Map.of(130, ComputerAppearance.PIGLIN, 9, ComputerAppearance.WOLF));
         for (var roster : List.of(mixed, ComputerRoster.EMPTY)) {
-            storage.startDoudizhu(table, MEMBERS, NAMES, roster, 20, () -> {}, () -> {});
-            var session = storage.latestDoudizhu().orElseThrow();
+            storage.start(table, MEMBERS, NAMES, roster, 20, () -> {}, () -> {});
+            var session = storage.latestSession(DoudizhuSession.class).orElseThrow();
             var round = session.round();
             for (int i = 0; i < 500 && round.phase() != Phase.FINISH; i++) round.advance(round.remainingMillis());
             assertEquals(3, round.settlement().orElseThrow().points().size());
@@ -113,7 +113,7 @@ public class DoudizhuAccountingTest {
             var saved = new CompoundTag();
             storage.save(saved);
             storage.load(table, saved, () -> {}, () -> {});
-            var restored = storage.latestDoudizhu().orElseThrow();
+            var restored = storage.latestSession(DoudizhuSession.class).orElseThrow();
             assertEquals(roster, restored.computers());
             var expected = round.settlement().orElseThrow();
             var actual = restored.round().settlement().orElseThrow();
@@ -133,13 +133,13 @@ public class DoudizhuAccountingTest {
         var directory = temp.newFolder().toPath();
         var accounting = open(directory);
         var storage = new TableMatchStorage(Doudizhu.GAME.id());
-        storage.startDoudizhu(UUID.randomUUID(), MEMBERS, NAMES, 20, () -> {}, () -> {});
-        var session = storage.latestDoudizhu().orElseThrow();
+        storage.start(UUID.randomUUID(), MEMBERS, NAMES, 20, () -> {}, () -> {});
+        var session = storage.latestSession(DoudizhuSession.class).orElseThrow();
         session.whenResultReady(accounting::settle);
         assertTrue(DoudizhuAccounting.freeze(session).isEmpty());
         accounting.settle(session);
         storage.clear();
-        assertTrue(storage.latestDoudizhu().isEmpty());
+        assertTrue(storage.latestSession(DoudizhuSession.class).isEmpty());
         assertTrue(accounting.leaderboard().isEmpty());
         assertFalse(Files.exists(directory.resolve(DoudizhuStatsData.FILE + ".dat")));
     }
@@ -152,11 +152,11 @@ public class DoudizhuAccountingTest {
             var now = new AtomicLong();
             var table = UUID.randomUUID();
             var storage = new TableMatchStorage(Doudizhu.GAME.id());
-            storage.startDoudizhu(table, MEMBERS, NAMES, roster, 20, () -> {}, () -> {});
+            storage.start(table, MEMBERS, NAMES, roster, 20, () -> {}, () -> {});
             var start = new CompoundTag();
             storage.save(start);
             storage.load(table, start, now::get, () -> {}, () -> {});
-            var session = storage.latestDoudizhu().orElseThrow();
+            var session = storage.latestSession(DoudizhuSession.class).orElseThrow();
             for (var member : MEMBERS) {
                 if (!roster.isComputer(member.seatId())) assertTrue(session.updatePresence(member.playerId(), Presence.SEATED));
             }
@@ -195,7 +195,7 @@ public class DoudizhuAccountingTest {
             var end = new CompoundTag();
             storage.save(end);
             storage.load(table, end, now::get, () -> {}, () -> {});
-            var restored = storage.latestDoudizhu().orElseThrow();
+            var restored = storage.latestSession(DoudizhuSession.class).orElseThrow();
             assertEquals(roster, restored.computers());
             assertEquals(session.roundId(), restored.roundId());
             restored.whenResultReady(open(dir)::settle);
@@ -226,7 +226,7 @@ public class DoudizhuAccountingTest {
         var tag = new CompoundTag();
         tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, saved);
         table.load(session.tableId(), tag, () -> {}, () -> {});
-        var restored = table.latestDoudizhu().orElseThrow();
+        var restored = table.latestSession(DoudizhuSession.class).orElseThrow();
         assertTrue(restored.paused());
         restored.whenResultReady(open(dir)::settle);
         table.clear();

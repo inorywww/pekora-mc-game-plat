@@ -18,6 +18,7 @@ import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.room.GameRoom.Member;
 import io.netty.buffer.Unpooled;
@@ -207,7 +208,7 @@ public class RecipientPrivacyTest {
         var old = ColorCardsActionRequest.simple(table, decision.token(), Action.DRAW);
         var tag = new CompoundTag();
         tag.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(game));
-        var storage = new TableMatchStorage();
+        var storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(table, tag, () -> clock[0], () -> fail("Unfinished game scored"), () -> {});
         assertTrue(storage.hasActiveMatch());
         storage.clear();

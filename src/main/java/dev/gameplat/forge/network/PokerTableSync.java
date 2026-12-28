@@ -3,6 +3,7 @@ package dev.gameplat.forge.network;
 import dev.gameplat.common.game.colorcards.sync.TabletopTracker;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
+import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.game.doudizhu.sync.DoudizhuViews;
 import dev.gameplat.common.world.table.ActiveMatches;
 import dev.gameplat.engine.games.doudizhu.round.Settlement;
@@ -32,9 +33,10 @@ final class PokerTableSync {
         var updates = new HashMap<Key, DoudizhuTableUpdate>();
         for (var table : ActiveMatches.loadedTables()) {
             if (table.isRemoved() || !(table.getLevel() instanceof ServerLevel level)
-                    || level.getServer() != server || table.latestDoudizhu().isEmpty()) continue;
+                    || level.getServer() != server) continue;
+            var session = table.latestSession(DoudizhuSession.class).orElse(null);
+            if (session == null) continue;
             var key = new Key(level.dimension().location(), table.getBlockPos());
-            var session = table.latestDoudizhu().orElseThrow();
             boolean newDeal = session.takeNewDeal();
             DoudizhuBoard board = null;
             for (var player : level.getChunkSource().chunkMap.getPlayers(new ChunkPos(key.center()), false)) {

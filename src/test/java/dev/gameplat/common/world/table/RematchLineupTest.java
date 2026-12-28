@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.world.table.TableBlockEntity.SeatedOccupant;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
@@ -34,8 +35,10 @@ public class RematchLineupTest {
             assertTrue(room.requestStart(B, room.startRevision(), fill ? 8 : 3));
             var lineup = MatchLineup.create(ColorCards.GAME, room.members(), Map.of(B, "B", C, "C", D, "D"),
                     255, fill, new Random(1), room.maids());
-            var game = new TableMatchStorage().startNew(new UUID(1, 2), lineup.members(), lineup.names(),
+            var table = new TableMatchStorage(ColorCards.GAME.id());
+            table.start(new UUID(1, 2), lineup.members(), lineup.names(),
                     lineup.computers(), 77L, NOOP, NOOP);
+            var game = table.activeSession(ColorCardsSession.class).orElseThrow();
             var hands = game.tabletop().hands();
             assertEquals(fill ? 8 : 3, hands.size());
             assertTrue(hands.stream().allMatch(hand -> hand.count() == 7));

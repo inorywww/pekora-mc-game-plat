@@ -7,6 +7,7 @@ import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.SnapshotException;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -54,7 +55,7 @@ public class PreparationPersistenceTest {
     }
 
     private TableMatchStorage load(CompoundTag tag) {
-        var storage = new TableMatchStorage();
+        var storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE, tag, () -> now, () -> {}, () -> {});
         return storage;
     }
@@ -92,7 +93,7 @@ public class PreparationPersistenceTest {
         var before = session.exportSave();
         var tag = save(session);
         now = 500_000;
-        var restored = load(tag).activeSession().orElseThrow();
+        var restored = load(tag).activeSession(ColorCardsSession.class).orElseThrow();
         assertEquals(before, restored.exportSave());
         restored.markOnline(B);
         restored.updatePresence(A, Presence.SEATED);
@@ -115,7 +116,7 @@ public class PreparationPersistenceTest {
         assertEquals(before.stock(), restored.exportSave().stock());
 
         now += 3100;
-        var second = load(save(restored)).activeSession().orElseThrow();
+        var second = load(save(restored)).activeSession(ColorCardsSession.class).orElseThrow();
         second.updatePresence(A, Presence.SEATED);
         second.updatePresence(B, Presence.SEATED);
         assertFalse(second.tick());
@@ -128,7 +129,7 @@ public class PreparationPersistenceTest {
     public void expiredPreparationWaitsForResumeBeforeApplyingSkipOnce() {
         var session = start("red/skip/1");
         now = 2000;
-        var restored = load(save(session)).activeSession().orElseThrow();
+        var restored = load(save(session)).activeSession(ColorCardsSession.class).orElseThrow();
         assertFalse(restored.tick());
         assertEquals(3, restored.view(null).table().orElseThrow().actingSeat());
         restored.updatePresence(B, Presence.SEATED);
@@ -155,7 +156,7 @@ public class PreparationPersistenceTest {
         var match = tag.getCompound(KEY_MATCH_SNAPSHOT);
         match.putLong("DecisionSequence", 1);
         match.getCompound("OpenDecision").putLong("Number", 1);
-        var restored = load(tag).activeSession().orElseThrow();
+        var restored = load(tag).activeSession(ColorCardsSession.class).orElseThrow();
         restored.updatePresence(A, Presence.SEATED);
         restored.updatePresence(B, Presence.SEATED);
         assertEquals(19500, restored.view(null).table().orElseThrow().remainingMillis());
@@ -177,7 +178,7 @@ public class PreparationPersistenceTest {
         now += 90000;
         var tag = new CompoundTag();
         storage.save(tag);
-        var restored = load(tag).activeSession().orElseThrow();
+        var restored = load(tag).activeSession(ColorCardsSession.class).orElseThrow();
         assertEquals(500, restored.view(null).table().orElseThrow().remainingMillis());
         restored.updatePresence(B, Presence.SEATED);
         restored.updatePresence(A, Presence.SEATED);
@@ -219,7 +220,7 @@ public class PreparationPersistenceTest {
         now += 60000;
         assertFalse(session.tick());
         assertEquals(500, session.exportSave().openDecision().orElseThrow().elapsedMillis());
-        var restored = load(save(session)).activeSession().orElseThrow();
+        var restored = load(save(session)).activeSession(ColorCardsSession.class).orElseThrow();
         assertEquals(session.exportSave(), restored.exportSave());
         assertTrue(restored.drainFrame().actions().isEmpty());
         restored.updatePresence(A, Presence.SEATED);
@@ -251,7 +252,7 @@ public class PreparationPersistenceTest {
             assertEquals("auto_normal", before.openDecision().orElseThrow().timeoutKind());
             assertTrue(old.automatic());
             now += spent;
-            var restored = load(save(game)).activeSession().orElseThrow();
+            var restored = load(save(game)).activeSession(ColorCardsSession.class).orElseThrow();
             now += 60_000;
             assertFalse(restored.tick());
             assertEquals(spent, restored.exportSave().openDecision().orElseThrow().elapsedMillis());
@@ -276,7 +277,7 @@ public class PreparationPersistenceTest {
             assertEquals(before.stock().subList(1, before.stock().size()), after.stock());
             assertEquals(8, after.seats().get(1).hand().size());
             assertEquals(8, after.actingSeat());
-            assertEquals(after, load(save(restored)).activeSession().orElseThrow().exportSave());
+            assertEquals(after, load(save(restored)).activeSession(ColorCardsSession.class).orElseThrow().exportSave());
         }
     }
 
@@ -299,7 +300,7 @@ public class PreparationPersistenceTest {
             window.putLong("DurationMs", duration);
             window.putLong("LimitMs", duration);
             window.putLong("ElapsedMs", 500);
-            var restored = load(root).activeSession().orElseThrow();
+            var restored = load(root).activeSession(ColorCardsSession.class).orElseThrow();
             var paid = restored.exportSave();
             assertEquals(single ? 8 : 9, paid.seats().get(1).hand().size());
             restored.updatePresence(A, Presence.SEATED);
@@ -325,7 +326,7 @@ public class PreparationPersistenceTest {
         assertTrue(session.tick());
         var token = session.view(B).personal().orElseThrow().decision().orElseThrow().token();
         now += 820;
-        var restored = load(save(session)).activeSession().orElseThrow();
+        var restored = load(save(session)).activeSession(ColorCardsSession.class).orElseThrow();
         assertTrue(restored.view(B).table().orElseThrow().paused());
         now += 60_000;
         restored.updatePresence(A, Presence.SEATED);
@@ -351,7 +352,7 @@ public class PreparationPersistenceTest {
         window.putString("Timeout", "after_turn");
         window.putLong("DurationMs", 1000);
         window.putLong("LimitMs", 1000);
-        var restored = load(tag).activeSession().orElseThrow();
+        var restored = load(tag).activeSession(ColorCardsSession.class).orElseThrow();
         restored.updatePresence(A, Presence.SEATED);
         restored.updatePresence(B, Presence.SEATED);
         now += 599;

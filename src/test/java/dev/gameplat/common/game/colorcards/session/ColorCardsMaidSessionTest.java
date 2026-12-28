@@ -5,6 +5,7 @@ import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.games.colorcards.ai.ColorCardsIntent;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.Test;
@@ -73,10 +74,10 @@ public class ColorCardsMaidSessionTest {
         }
         var saved = new CompoundTag();
         saved.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, snapshot);
-        var table = new TableMatchStorage();
+        var table = new TableMatchStorage(ColorCards.GAME.id());
         table.load(TABLE, saved.copy(), () -> now, () -> fail("Unexpected settlement"), () -> changes++);
         assertTrue(table.hasBlockedCorruptSnapshot());
-        assertTrue(table.activeSession().isEmpty());
+        assertTrue(table.activeSession(ColorCardsSession.class).isEmpty());
         var preserved = new CompoundTag();
         table.save(preserved);
         assertEquals(saved, preserved);
@@ -89,9 +90,9 @@ public class ColorCardsMaidSessionTest {
             now += 1_200;
             var saved = new CompoundTag();
             saved.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, ColorCardsNbt.write(game));
-            var table = new TableMatchStorage();
+            var table = new TableMatchStorage(ColorCards.GAME.id());
             table.load(TABLE, saved, () -> now, () -> fail("Unexpected settlement"), () -> changes++);
-            var restored = table.activeSession().orElseThrow();
+            var restored = table.activeSession(ColorCardsSession.class).orElseThrow();
             assertTrue(restored.updatePresence(A, SEATED));
             assertTrue(restored.updatePresence(C, SEATED));
             assertEquals(AWAY, restored.presence(13).orElseThrow());

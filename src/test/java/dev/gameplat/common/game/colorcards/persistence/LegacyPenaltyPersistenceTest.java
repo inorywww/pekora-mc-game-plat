@@ -8,6 +8,7 @@ import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.SnapshotException;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
@@ -101,7 +102,7 @@ public class LegacyPenaltyPersistenceTest {
     }
 
     private TableMatchStorage load(CompoundTag tag) {
-        var storage = new TableMatchStorage();
+        var storage = new TableMatchStorage(ColorCards.GAME.id());
         storage.load(TABLE, tag, () -> now, () -> {}, () -> {});
         return storage;
     }
@@ -115,7 +116,7 @@ public class LegacyPenaltyPersistenceTest {
     @Test
     public void ordinaryWaitsForAllSeatsThenDrawsExactlyOnce() {
         var storage = load(legacy(false, false));
-        var session = storage.activeSession().orElseThrow();
+        var session = storage.activeSession(ColorCardsSession.class).orElseThrow();
         var before = session.exportSave();
         assertTrue(session.view(null).table().orElseThrow().paused());
         now += 60_000;
@@ -123,7 +124,7 @@ public class LegacyPenaltyPersistenceTest {
         assertEquals(before, session.exportSave());
         // 暂停中再次卸载，不能提前罚摸或丢失旧窗口。
         storage = load(save(storage));
-        session = storage.activeSession().orElseThrow();
+        session = storage.activeSession(ColorCardsSession.class).orElseThrow();
         assertTrue(session.updatePresence(A, SEATED));
         assertEquals(7, session.view(A).personal().orElseThrow().hand().size());
         assertTrue(session.view(A).personal().orElseThrow().decision().isEmpty());
@@ -142,7 +143,7 @@ public class LegacyPenaltyPersistenceTest {
         now += 2000;
         assertFalse(session.tick());
         var migrated = session.exportSave();
-        var again = load(save(storage)).activeSession().orElseThrow();
+        var again = load(save(storage)).activeSession(ColorCardsSession.class).orElseThrow();
         assertEquals(migrated, again.exportSave());
         again.updatePresence(A, SEATED);
         again.updatePresence(B, SEATED);
@@ -154,7 +155,7 @@ public class LegacyPenaltyPersistenceTest {
     @Test
     public void earlyResumeKeepsRollAndAppliesGraceToNewDecision() {
         var storage = load(legacy(true, true));
-        var session = storage.activeSession().orElseThrow();
+        var session = storage.activeSession(ColorCardsSession.class).orElseThrow();
         var before = session.exportSave();
         assertTrue(before.lightningHit());
         assertTrue(session.updatePresence(B, SEATED));
@@ -187,7 +188,7 @@ public class LegacyPenaltyPersistenceTest {
 
     @Test
     public void offlineGraceExpiresOnlyForTheRemainingOrdinaryPenalty() {
-        var session = load(legacy(true, true)).activeSession().orElseThrow();
+        var session = load(legacy(true, true)).activeSession(ColorCardsSession.class).orElseThrow();
         session.updatePresence(B, SEATED);
         assertTrue(session.resume(B));
         finishOldLightning(session);
@@ -208,7 +209,7 @@ public class LegacyPenaltyPersistenceTest {
     public void expiredLightningRunsOnceAfterTakeoverAndOrdinaryGetsItsOwnWait() {
         var tag = legacy(true, false);
         tag.getCompound(KEY_MATCH_SNAPSHOT).getCompound("OpenDecision").putLong("ElapsedMs", 2000);
-        var session = load(tag).activeSession().orElseThrow();
+        var session = load(tag).activeSession(ColorCardsSession.class).orElseThrow();
         var replacement = new UUID(1, 3);
         session.updatePresence(B, SEATED);
         assertTrue(session.takeOverSeat(8, replacement, "替补", true));

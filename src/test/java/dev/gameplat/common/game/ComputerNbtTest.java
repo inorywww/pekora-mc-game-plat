@@ -1,9 +1,12 @@
 package dev.gameplat.common.game;
 
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
+import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.SnapshotException.Reason;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.round.Action;
 import dev.gameplat.engine.room.GameRoom.Member;
@@ -32,13 +35,8 @@ public class ComputerNbtTest {
     private static final Runnable NONE = () -> {};
 
     private TableMatchStorage start(boolean poker, ComputerRoster roster) {
-        if (poker) {
-            var storage = new TableMatchStorage(Doudizhu.GAME.id());
-            storage.startDoudizhu(TABLE, MEMBERS, NAMES, roster, 20L, NONE, NONE);
-            return storage;
-        }
-        var storage = new TableMatchStorage();
-        storage.startNew(TABLE, MEMBERS, NAMES, roster, 20L, NONE, NONE);
+        var storage = new TableMatchStorage((poker ? Doudizhu.GAME : ColorCards.GAME).id());
+        storage.start(TABLE, MEMBERS, NAMES, roster, 20L, NONE, NONE);
         return storage;
     }
 
@@ -132,16 +130,16 @@ public class ComputerNbtTest {
             assertFalse(game.needsMaidReplacement());
             assertTrue(game.resume(HUMAN));
             // 种子 20 使两款游戏均由 9 号席先行动，先走完发牌再验证整段时限。
-            long dealMillis = poker ? storage.latestDoudizhu().orElseThrow().round().remainingMillis() : 2_000;
+            long dealMillis = poker ? storage.latestSession(DoudizhuSession.class).orElseThrow().round().remainingMillis() : 2_000;
             now.addAndGet(dealMillis);
             assertTrue(game.serverTick());
             long remaining;
             if (poker) {
-                var round = storage.latestDoudizhu().orElseThrow().round();
+                var round = storage.latestSession(DoudizhuSession.class).orElseThrow().round();
                 assertEquals(9, round.snapshot().openingSeat());
                 remaining = round.remainingMillis();
             } else {
-                var current = storage.activeSession().orElseThrow().exportSave().openDecision().orElseThrow();
+                var current = storage.activeSession(ColorCardsSession.class).orElseThrow().exportSave().openDecision().orElseThrow();
                 assertEquals(9, current.seat());
                 remaining = current.durationMillis();
             }
@@ -151,11 +149,11 @@ public class ComputerNbtTest {
             now.incrementAndGet();
             assertTrue(game.serverTick());
             if (poker) {
-                var bid = storage.latestDoudizhu().orElseThrow().round().bids().get(0);
+                var bid = storage.latestSession(DoudizhuSession.class).orElseThrow().round().bids().get(0);
                 assertEquals(9, bid.seat());
                 assertEquals(Action.DECLINE_CALL, bid.action());
             } else {
-                assertNotEquals(9, storage.activeSession().orElseThrow().exportSave().actingSeat());
+                assertNotEquals(9, storage.activeSession(ColorCardsSession.class).orElseThrow().exportSave().actingSeat());
             }
             game.disconnects().updateChairs(0b1101);
             assertTrue(game.updateComputerPresence(9, true));

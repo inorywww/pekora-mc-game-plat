@@ -155,14 +155,14 @@ public class DoudizhuAutoPassSyncTest {
         snapshot.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, DoudizhuNbt.write(game));
         var storage = new TableMatchStorage(Doudizhu.GAME.id());
         storage.load(game.tableId(), snapshot, () -> fail("Unfinished game scored"), () -> {});
-        long old = storage.latestDoudizhu().orElseThrow().round().window();
+        long old = storage.latestSession(DoudizhuSession.class).orElseThrow().round().window();
         storage.clear();
         assertTrue(storage.activeSeats().isEmpty());
         var saved = new CompoundTag();
         storage.save(saved);
         assertFalse(saved.contains(TableMatchStorage.KEY_MATCH_SNAPSHOT));
-        storage.startDoudizhu(UUID.randomUUID(), MEMBERS, Map.of(), 11, () -> fail(), () -> {});
-        var next = storage.latestDoudizhu().orElseThrow();
+        storage.start(UUID.randomUUID(), MEMBERS, Map.of(), 11, () -> fail(), () -> {});
+        var next = storage.latestSession(DoudizhuSession.class).orElseThrow();
         assertNotEquals(game.roundId(), next.roundId());
         assertFalse(next.act(B, old, PASS, List.of()));
     }

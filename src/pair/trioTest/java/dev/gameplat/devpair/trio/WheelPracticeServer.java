@@ -42,7 +42,7 @@ final class WheelPracticeServer {
 
         var seeds = guest.chairIndex() < host.chairIndex() ? A_BEFORE_B : B_BEFORE_A;
         long seed = seeds[round++ % seeds.length];
-        var session = table.startColorCards(Map.of(a.getUUID(), "TableA", b.getUUID(), "TableB"), seed);
+        var session = ColorPairServer.startColors(table, Map.of(a.getUUID(), "TableA", b.getUUID(), "TableB"), seed);
         var view = session.view(a.getUUID());
         var hand = view.personal().orElseThrow();
         if (view.table().orElseThrow().actingSeat() != hand.seat()

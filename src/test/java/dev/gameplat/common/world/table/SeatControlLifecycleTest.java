@@ -5,6 +5,7 @@ import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.MatchPermissions;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.games.colorcards.ai.ColorCardsIntent.Play;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.Test;
@@ -17,13 +18,13 @@ import static dev.gameplat.engine.Presence.SEATED;
 import static org.junit.Assert.*;
 
 public class SeatControlLifecycleTest {
-    private final TableMatchStorage storage = new TableMatchStorage();
+    private final TableMatchStorage storage = new TableMatchStorage(ColorCards.GAME.id());
     private final CompoundTag saved = new CompoundTag();
     private long now;
 
     private ColorCardsSession load() {
         storage.load(TABLE, saved, () -> now, () -> fail("Unexpected settlement"), () -> {});
-        return storage.activeSession().orElseThrow();
+        return storage.activeSession(ColorCardsSession.class).orElseThrow();
     }
 
     private ColorCardsSession deal() throws Exception {
@@ -44,7 +45,7 @@ public class SeatControlLifecycleTest {
         now = 3000;
         assertFalse(old.serverTick());
         assertTrue(old.drainFrame().actions().isEmpty());
-        var restored = storage.activeSession().orElseThrow();
+        var restored = storage.activeSession(ColorCardsSession.class).orElseThrow();
         assertNotSame(old, restored);
         assertEquals(old.roundId(), restored.roundId());
         assertTrue(restored.controls().allowsPlayer(42, A));
@@ -71,14 +72,14 @@ public class SeatControlLifecycleTest {
         assertTrue(old.controls().assign(42, SeatControl.computer(A), input -> {
             storage.clear();
             assertTrue(storage.activeSeats().isEmpty());
-            storage.startNew(TABLE, List.of(new Member(A, 0, 42), new Member(B, 2, 13)),
+            storage.start(TABLE, List.of(new Member(A, 0, 42), new Member(B, 2, 13)),
                     Map.of(A, "A", B, "B"), 12, () -> {}, () -> {});
             return new Play(List.of(WHEEL));
         }));
         now = 3000;
         assertFalse(old.serverTick());
         assertTrue(old.drainFrame().actions().isEmpty());
-        var next = storage.activeSession().orElseThrow();
+        var next = storage.activeSession(ColorCardsSession.class).orElseThrow();
         assertNotEquals(old.roundId(), next.roundId());
         assertTrue(next.controls().allowsPlayer(42, A));
         assertTrue(next.drainFrame().actions().isEmpty());

@@ -1,6 +1,7 @@
 package dev.gameplat.forge.network;
 
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.sync.TabletopDispatch;
 import dev.gameplat.common.game.colorcards.sync.TabletopTracker;
 import dev.gameplat.common.world.table.ActiveMatches;
@@ -26,7 +27,7 @@ final class TabletopSync {
                     || level.getServer() != server) continue;
             var center = table.getBlockPos();
             var dimension = level.dimension().location();
-            var session = table.latestSession();
+            var session = table.latestSession(ColorCardsSession.class);
             if (session.isEmpty()) continue;
             var dispatch = new TabletopDispatch(dimension, center, session.get());
             // 只查已跟踪此区块的玩家，不加载区块，也不依赖桌面交互或入座。

@@ -104,11 +104,11 @@ final class WheelServer {
                 || ColorCardsAccess.current(c).isPresent() || c.isPassenger()) {
             throw new IllegalStateException("TableC retained a subscription after start");
         }
-        var session = table.latestSession().orElseThrow();
+        var session = table.latestSession(ColorCardsSession.class).orElseThrow();
         if (!session.roundId().equals(round)) throw new IllegalStateException("Unexpected rematch");
         if (flight != null || effect != null || defense != null || crown != null) {
             if (all("ready") && !has("play-" + round)) mark("play-" + round, true);
-            if (defense != null) clock.tick(table.tabletop().orElseThrow());
+            if (defense != null) clock.tick(table.latestSession(ColorCardsSession.class).orElseThrow().tabletop());
             if (!all("seen")) return false;
         }
         if (crown != null) {
@@ -163,7 +163,7 @@ final class WheelServer {
         if (STORM) weather.checkWeather(level);
         if (!verified && !CASES.get(index).wheel()) {
             if (all("ready") && !has("play-" + round)) mark("play-" + round, true);
-            verified = weather.check(CASES.get(index), table.tabletop().orElseThrow(), target);
+            verified = weather.check(CASES.get(index), table.latestSession(ColorCardsSession.class).orElseThrow().tabletop(), target);
         } else if (!verified) check(session, b.getUUID());
         if (!verified || !all("seen")) return false;
         if (++index < CASES.size()) {
@@ -178,7 +178,7 @@ final class WheelServer {
     }
 
     private static ColorCardsSession start(TableBlockEntity table, ServerPlayer a, ServerPlayer b) {
-        var session = table.startColorCards(Map.of(a.getUUID(), "TableA", b.getUUID(), "TableB"), 136910);
+        var session = ColorPairServer.startColors(table, Map.of(a.getUUID(), "TableA", b.getUUID(), "TableB"), 136910);
         source = session.seatOf(a.getUUID()).orElseThrow();
         target = session.seatOf(b.getUUID()).orElseThrow();
         return session;
@@ -306,7 +306,7 @@ final class WheelServer {
     }
 
     private static void install(TableBlockEntity table, ServerPlayer a, ServerPlayer b) {
-        var current = table.latestSession().orElseThrow();
+        var current = table.latestSession(ColorCardsSession.class).orElseThrow();
         round = UUID.randomUUID();
         if (EFFECTS) mark("effect-" + round, effect);
         if (flight != null) mark("flight-" + round, flight);
@@ -331,7 +331,7 @@ final class WheelServer {
         } catch (SnapshotException e) {
             throw new IllegalStateException(e);
         }
-        var session = table.activeSession().orElseThrow();
+        var session = table.activeSession(ColorCardsSession.class).orElseThrow();
         for (var player : List.of(a, b)) {
             session.updatePresence(player.getUUID(), Presence.SEATED);
             RoomViews.returnedToMatch(player, table);

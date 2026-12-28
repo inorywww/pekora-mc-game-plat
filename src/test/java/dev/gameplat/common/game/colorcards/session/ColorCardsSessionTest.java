@@ -151,9 +151,10 @@ public class ColorCardsSessionTest {
         room.join(HOST, 0);
         room.join(GUEST, 2);
         var names = Map.of(HOST, "Alice", GUEST, "Bob");
-        var table = new TableMatchStorage();
-        Runnable finish = () -> accounting.settle(table.latestSession().orElseThrow());
-        var paused = table.startNew(TABLE_ID, room.members(), names, 17L, finish, () -> {});
+        var table = new TableMatchStorage(ColorCards.GAME.id());
+        Runnable finish = () -> accounting.settle(table.latestSession(ColorCardsSession.class).orElseThrow());
+        table.start(TABLE_ID, room.members(), names, 17L, finish, () -> {});
+        var paused = table.activeSession(ColorCardsSession.class).orElseThrow();
         paused.updatePresence(HOST, Presence.AWAY);
         paused.updatePresence(GUEST, Presence.AWAY);
         accounting.settle(paused);
@@ -161,13 +162,19 @@ public class ColorCardsSessionTest {
         assertTrue(data.totals().isEmpty());
 
         var current = new java.util.concurrent.atomic.AtomicReference<ColorCardsSession>();
-        var session = startScripted(room, names, () -> accounting.settle(current.get()));
+        var order = new java.util.ArrayList<String>();
+        var session = startScripted(room, names, () -> order.add("room"));
+        session.whenResultReady(result -> {
+            order.add("result");
+            accounting.settle(result);
+        });
         current.set(session);
         session.play(HOST, token(session, HOST), List.of("red/0/1", "red/1/1", "red/2/1", "red/3/1", "red/4/1"));
         session.play(GUEST, token(session, GUEST), List.of("red/8/1"));
         session.play(HOST, token(session, HOST), List.of("red/5/1"));
         session.play(GUEST, token(session, GUEST), List.of("red/9/1"));
         session.play(HOST, token(session, HOST), List.of("red/6/1"));
+        assertEquals(List.of("result", "room"), order);
         assertEquals(1, data.totals().get(HOST).wins());
         accounting.settle(session);
         assertEquals(1, data.totals().get(HOST).games());

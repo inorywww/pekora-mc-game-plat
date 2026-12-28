@@ -32,7 +32,7 @@ public final class ColorCardsSync {
         var table = seatedTable(player);
         if (table == null) return Optional.empty();
         var server = player.getServer();
-        return table.latestSession().map(session -> project(player.level().dimension().location(), table.getBlockPos(),
+        return table.latestSession(ColorCardsSession.class).map(session -> project(player.level().dimension().location(), table.getBlockPos(),
                 session, player.getUUID(), true, player.hasPermissions(2),
                 (a, b) -> TeamAccess.areTeammates(server, a, b)));
     }
@@ -82,7 +82,7 @@ public final class ColorCardsSync {
     public static boolean handleAction(ServerPlayer player, ColorCardsActionRequest request) {
         var table = seatedTable(player);
         if (table == null) return false;
-        return table.activeSession().map(session -> dispatchAction(session, player.getUUID(), request)).orElse(false);
+        return table.activeSession(ColorCardsSession.class).map(session -> dispatchAction(session, player.getUUID(), request)).orElse(false);
     }
 
     /** 在已核对桌子与乘坐身份后分发动作；拒绝跨局、过期令牌及已废弃的 KEEP 请求。 */
@@ -129,7 +129,7 @@ public final class ColorCardsSync {
 
         var table = seatedTable(player);
         if (table == null) return;
-        var session = table.activeSession().filter(s -> currentManagement(s, request)).orElse(null);
+        var session = table.activeSession(ColorCardsSession.class).filter(s -> currentManagement(s, request)).orElse(null);
         if (session == null) return;
         switch (request.kind()) {
             case RESUME, RESUME_WITH_REPLACEMENT -> {
@@ -151,7 +151,7 @@ public final class ColorCardsSync {
 
     private static void takeOver(ServerPlayer player, TableBlockEntity table, ColorCardsManageRequest request) {
         var server = player.getServer();
-        var session = table.activeSession().filter(s -> currentManagement(s, request)).orElse(null);
+        var session = table.activeSession(ColorCardsSession.class).filter(s -> currentManagement(s, request)).orElse(null);
         if (session == null || server == null) return;
         var chair = session.chairOfSeat(request.targetSeat());
         if (chair.isEmpty()) return;
@@ -166,7 +166,7 @@ public final class ColorCardsSync {
                     if (!RoomViews.seatReplacement(player, table, chair.getAsInt())) return false;
                     // Forge 挂载回调期间可能撤席、拆桌或变更局面。交接私牌前核实最终乘坐和版本。
                     if (RoomViews.subscribedTable(player).orElse(null) == table
-                            && table.activeSession().orElse(null) == session && currentManagement(session, request)
+                            && table.activeSession(ColorCardsSession.class).orElse(null) == session && currentManagement(session, request)
                             && onChair(player, table, chair.getAsInt())) return true;
                     rollback.run();
                     return false;
@@ -178,7 +178,7 @@ public final class ColorCardsSync {
         if (!player.isPassenger() || player.isSpectator() || !player.isAlive()) return null;
         var table = RoomViews.subscribedTable(player).orElse(null);
         if (table == null) return null;
-        var session = table.latestSession().orElse(null);
+        var session = table.latestSession(ColorCardsSession.class).orElse(null);
         if (session == null || !session.tableId().equals(table.tableId())) return null;
         int chair = recipientChair(session, player.getUUID());
         return chair >= 0 && onChair(player, table, chair) ? table : null;
