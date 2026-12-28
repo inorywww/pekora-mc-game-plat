@@ -1,6 +1,6 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 
 /** 回合编号只在进入下一席时推进，同席选色和反转奖励不另开回合。 */
 final class TurnOrder {

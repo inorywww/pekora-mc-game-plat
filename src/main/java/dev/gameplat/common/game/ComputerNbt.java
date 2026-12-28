@@ -2,8 +2,8 @@ package dev.gameplat.common.game;
 
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
+import dev.gameplat.engine.SnapshotException;
+import dev.gameplat.engine.SnapshotException.Reason;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;

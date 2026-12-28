@@ -13,7 +13,7 @@ import dev.gameplat.common.game.colorcards.session.WheelSessionFixture;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.view.Settlement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;

@@ -8,7 +8,7 @@ import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.control.SeatControl.ComputerRole;
 import dev.gameplat.engine.control.SeatControl.Driver;
 import dev.gameplat.engine.control.SeatControls;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.doudizhu.DoudizhuSeats;
 import dev.gameplat.engine.games.doudizhu.ai.DoudizhuInput;
 import dev.gameplat.engine.games.doudizhu.ai.DoudizhuIntent;

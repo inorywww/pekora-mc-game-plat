@@ -1,7 +1,7 @@
 package dev.gameplat.engine.games.colorcards.api;
 
 import dev.gameplat.engine.games.colorcards.ColorCardsGame;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -9,7 +9,7 @@ import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.view.Settlement;
 import dev.gameplat.engine.room.GameRoom.Member;

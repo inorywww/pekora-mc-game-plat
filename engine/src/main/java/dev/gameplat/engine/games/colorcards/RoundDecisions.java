@@ -1,9 +1,10 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.CardTiming;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 
 import java.util.ArrayList;
 import java.util.HashMap;

@@ -3,7 +3,7 @@ package dev.gameplat.engine.games.colorcards;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.rules.LightningPower;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 
 /** 闪电跟随当前回合的席位，实体牌归 CardZones 管理。 */
 final class Lightning {

@@ -1,6 +1,6 @@
 package dev.gameplat.common.game.colorcards.session;
 
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 
 import java.util.ArrayList;
 import java.util.List;

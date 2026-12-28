@@ -5,7 +5,7 @@ import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.control.SeatControl.ComputerRole;
 import dev.gameplat.engine.control.SeatControls;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 
 import java.util.Optional;
 import java.util.OptionalInt;

@@ -4,7 +4,7 @@ import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.SessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;

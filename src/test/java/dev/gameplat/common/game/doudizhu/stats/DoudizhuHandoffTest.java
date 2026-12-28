@@ -19,7 +19,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 
-import static dev.gameplat.engine.games.colorcards.Presence.*;
+import static dev.gameplat.engine.Presence.*;
 import static dev.gameplat.engine.games.doudizhu.round.Action.*;
 import static org.junit.Assert.*;
 

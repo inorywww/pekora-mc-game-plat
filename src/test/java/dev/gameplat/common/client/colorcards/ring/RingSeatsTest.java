@@ -4,7 +4,7 @@ import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;

@@ -14,7 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static dev.gameplat.common.game.colorcards.session.WheelSessionFixture.*;
-import static dev.gameplat.engine.games.colorcards.Presence.*;
+import static dev.gameplat.engine.Presence.*;
 import static dev.gameplat.engine.games.colorcards.view.Settlement.Outcome.*;
 import static org.junit.Assert.*;
 

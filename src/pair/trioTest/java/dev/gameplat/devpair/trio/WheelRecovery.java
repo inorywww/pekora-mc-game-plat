@@ -14,7 +14,7 @@ import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.OpenDecision;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.SeatState;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.games.colorcards.stats.ColorCardsStats;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 import dev.gameplat.engine.room.GameRoom;
@@ -36,8 +36,8 @@ import java.util.OptionalInt;
 import java.util.UUID;
 
 import static dev.gameplat.devpair.trio.TrioRun.*;
-import static dev.gameplat.engine.games.colorcards.Presence.AWAY;
-import static dev.gameplat.engine.games.colorcards.Presence.SEATED;
+import static dev.gameplat.engine.Presence.AWAY;
+import static dev.gameplat.engine.Presence.SEATED;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.RED;
 
 /** 仅供已验证的隔离独立服。逻辑席操作实体桌，所有过渡都由方块实体的实际时钟推进。 */

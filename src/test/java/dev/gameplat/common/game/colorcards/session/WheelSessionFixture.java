@@ -13,7 +13,7 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
-import static dev.gameplat.engine.games.colorcards.Presence.SEATED;
+import static dev.gameplat.engine.Presence.SEATED;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.RED;
 import static org.junit.Assert.*;
 

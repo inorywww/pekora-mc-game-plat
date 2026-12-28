@@ -9,7 +9,7 @@ import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.colorcards.session.WheelSessionFixture;
 import dev.gameplat.common.game.colorcards.sync.ColorCardsSync;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.rules.Wheel;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel.Stage;

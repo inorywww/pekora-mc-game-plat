@@ -1,6 +1,6 @@
 package dev.gameplat.common.world.table;
 
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 
 import java.util.Collections;
 import java.util.Set;

@@ -1,6 +1,7 @@
 package dev.gameplat.engine.games.colorcards;
 
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.Presence;
+import dev.gameplat.engine.SnapshotException;
 
 import java.util.HashMap;
 import java.util.Map;

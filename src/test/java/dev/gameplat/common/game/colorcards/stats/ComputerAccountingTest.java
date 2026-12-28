@@ -7,7 +7,7 @@ import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.room.GameRoom.Member;
 import dev.gameplat.engine.stats.MatchLedger;
 import net.minecraft.SharedConstants;

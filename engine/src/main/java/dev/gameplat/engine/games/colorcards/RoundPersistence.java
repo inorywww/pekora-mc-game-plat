@@ -9,7 +9,7 @@ import dev.gameplat.engine.games.colorcards.rules.DrawPenalty;
 import dev.gameplat.engine.games.colorcards.rules.SinglePlay;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 
 import java.util.ArrayList;
 import java.util.HashMap;

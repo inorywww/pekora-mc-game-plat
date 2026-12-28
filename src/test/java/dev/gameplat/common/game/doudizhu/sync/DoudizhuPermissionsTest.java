@@ -4,7 +4,7 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;

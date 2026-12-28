@@ -2,7 +2,7 @@ package dev.gameplat.common.game;
 
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.control.SeatControl.ComputerRole;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 
 import java.util.HashMap;
 import java.util.Map;

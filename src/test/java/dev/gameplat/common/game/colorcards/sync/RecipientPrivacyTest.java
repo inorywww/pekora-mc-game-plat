@@ -15,7 +15,7 @@ import dev.gameplat.common.game.colorcards.network.update.OutsideManagement;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatStatus;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.world.table.TableMatchStorage;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;

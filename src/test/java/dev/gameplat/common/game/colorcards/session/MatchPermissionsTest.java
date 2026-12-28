@@ -3,7 +3,7 @@ package dev.gameplat.common.game.colorcards.session;
 import dev.gameplat.common.compat.TeamAccess;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom;
 import org.junit.After;

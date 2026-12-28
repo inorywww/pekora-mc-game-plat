@@ -24,7 +24,7 @@ import java.util.UUID;
 
 import static dev.gameplat.common.game.colorcards.session.WheelSessionFixture.*;
 import static dev.gameplat.engine.control.SeatControl.ComputerRole.*;
-import static dev.gameplat.engine.games.colorcards.Presence.SEATED;
+import static dev.gameplat.engine.Presence.SEATED;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
 import static org.junit.Assert.*;
 

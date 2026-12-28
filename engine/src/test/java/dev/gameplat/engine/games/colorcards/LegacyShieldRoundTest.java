@@ -1,11 +1,12 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.ShieldUse;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Decision;
 import dev.gameplat.engine.games.colorcards.view.Settlement;
 import org.junit.Test;

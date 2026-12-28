@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 import static dev.gameplat.common.game.colorcards.session.WheelSessionFixture.*;
-import static dev.gameplat.engine.games.colorcards.Presence.SEATED;
+import static dev.gameplat.engine.Presence.SEATED;
 import static org.junit.Assert.*;
 
 public class SeatControlLifecycleTest {

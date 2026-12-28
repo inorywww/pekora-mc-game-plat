@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.Presence.*;
+import static dev.gameplat.engine.Presence.*;
 import static dev.gameplat.engine.games.doudizhu.round.Action.*;
 import static org.junit.Assert.*;
 

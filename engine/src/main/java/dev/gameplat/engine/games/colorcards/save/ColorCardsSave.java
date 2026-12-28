@@ -1,5 +1,6 @@
 package dev.gameplat.engine.games.colorcards.save;
 
+import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 

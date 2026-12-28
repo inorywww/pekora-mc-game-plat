@@ -1,11 +1,12 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.control.ThinkTime;
 import dev.gameplat.engine.control.TurnWindow;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Token;

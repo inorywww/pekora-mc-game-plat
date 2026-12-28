@@ -6,9 +6,9 @@ import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.rules.LightningPower;
 import dev.gameplat.engine.games.colorcards.rules.Wheel;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 
-import static dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason.CORRUPTED;
+import static dev.gameplat.engine.SnapshotException.Reason.CORRUPTED;
 
 /** 转盘快照只核对已经发生的动作。恢复时不能推进随机流、改变牌区或补做任何一批摸牌。 */
 final class WheelSnapshotValidation {

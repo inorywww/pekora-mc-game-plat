@@ -1,7 +1,8 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.room.ChairOrder;
 import dev.gameplat.engine.room.GameRoom.Member;
 

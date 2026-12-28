@@ -13,7 +13,7 @@ import dev.gameplat.common.world.room.RoomViews;
 import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableSeats;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;

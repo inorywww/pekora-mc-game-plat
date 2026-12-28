@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static dev.gameplat.common.game.colorcards.session.WheelSessionFixture.*;
-import static dev.gameplat.engine.games.colorcards.Presence.*;
+import static dev.gameplat.engine.Presence.*;
 import static dev.gameplat.engine.games.colorcards.card.CardColor.*;
 import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.*;
 import static org.junit.Assert.*;

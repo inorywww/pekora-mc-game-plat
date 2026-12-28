@@ -2,7 +2,7 @@ package dev.gameplat.common.game.doudizhu.session;
 
 import dev.gameplat.common.game.doudizhu.sync.DoudizhuViews;
 import dev.gameplat.engine.control.SeatControl;
-import dev.gameplat.engine.games.colorcards.Presence;
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.doudizhu.ai.DoudizhuInput;
 import dev.gameplat.engine.games.doudizhu.ai.DoudizhuIntent;
 import dev.gameplat.engine.games.doudizhu.ai.DoudizhuStrategy;

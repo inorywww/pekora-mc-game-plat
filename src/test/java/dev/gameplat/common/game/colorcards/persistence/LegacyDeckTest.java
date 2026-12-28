@@ -3,7 +3,7 @@ package dev.gameplat.common.game.colorcards.persistence;
 import dev.gameplat.common.game.colorcards.stats.AccountingFixture;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
+import dev.gameplat.engine.SnapshotException.Reason;
 import dev.gameplat.engine.games.colorcards.view.Settlement;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static dev.gameplat.engine.games.colorcards.Presence.SEATED;
+import static dev.gameplat.engine.Presence.SEATED;
 import static dev.gameplat.engine.games.colorcards.view.ColorCardsView.Action.ACCEPT_LIGHTNING;
 import static org.junit.Assert.*;
 

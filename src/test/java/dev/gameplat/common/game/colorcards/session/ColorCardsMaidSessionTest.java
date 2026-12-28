@@ -15,7 +15,7 @@ import java.util.UUID;
 
 import static dev.gameplat.common.game.colorcards.session.WheelSessionFixture.*;
 import static dev.gameplat.engine.control.ComputerAppearance.CAT;
-import static dev.gameplat.engine.games.colorcards.Presence.*;
+import static dev.gameplat.engine.Presence.*;
 import static org.junit.Assert.*;
 
 public class ColorCardsMaidSessionTest {

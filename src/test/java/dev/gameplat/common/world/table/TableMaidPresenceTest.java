@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import static dev.gameplat.engine.control.ComputerAppearance.CAT;
-import static dev.gameplat.engine.games.colorcards.Presence.AWAY;
-import static dev.gameplat.engine.games.colorcards.Presence.SEATED;
+import static dev.gameplat.engine.Presence.AWAY;
+import static dev.gameplat.engine.Presence.SEATED;
 import static org.junit.Assert.*;
 
 public class TableMaidPresenceTest {

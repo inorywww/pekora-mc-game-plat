@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest.Kind.*;
-import static dev.gameplat.engine.games.colorcards.Presence.*;
+import static dev.gameplat.engine.Presence.*;
 import static org.junit.Assert.*;
 
 public class ColorCardsMaidResumeTest {

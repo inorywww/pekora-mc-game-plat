@@ -3,7 +3,7 @@ package dev.gameplat.common.game;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException.Reason;
+import dev.gameplat.engine.SnapshotException.Reason;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.round.Action;
 import dev.gameplat.engine.room.GameRoom.Member;
@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 
 import static dev.gameplat.common.world.table.TableMatchStorage.KEY_MATCH_SNAPSHOT;
 import static dev.gameplat.engine.control.ComputerAppearance.*;
-import static dev.gameplat.engine.games.colorcards.Presence.*;
+import static dev.gameplat.engine.Presence.*;
 import static org.junit.Assert.*;
 
 public class ComputerNbtTest {

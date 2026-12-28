@@ -1,5 +1,6 @@
 package dev.gameplat.engine.games.colorcards;
 
+import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.RoundDecisions.Window;
 import dev.gameplat.engine.games.colorcards.RoundState.PendingEffect;
 import dev.gameplat.engine.games.colorcards.card.Card;
@@ -9,7 +10,7 @@ import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.PlaySelection;
 import dev.gameplat.engine.games.colorcards.rules.TableColors;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave;
-import dev.gameplat.engine.games.colorcards.save.SnapshotException;
+import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel;
 import dev.gameplat.engine.games.colorcards.view.PublicWheel.Stage;
 

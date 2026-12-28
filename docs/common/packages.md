@@ -36,7 +36,7 @@
 
 - [ColorCardsGame](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsGame.java) 保留对外入口。游戏定义在 rules.ColorCards。LightningPower 统一汽水威力边界，供事件、桌面视图和恢复校验使用。密封事件及其直接实现放在同一 event 包。RoundViews 读取回合并组装公开桌面与个人视图，视图数据不引用内部回合类。
 - [ColorCardsRound](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/ColorCardsRound.java) 校验操作和分派超时。RoundState 持有本局唯一一套牌区、时钟与决策、随机流、进行中效果、胜负和事件收集器。RoundEffects 处理已通过校验的出牌与选色，TurnProgression 处理罚摸、传雷、跳过和自动摸牌。它们与决策窗口和牌区共用包级访问，保留在同一包。
-- [RoundPersistence](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/RoundPersistence.java) 负责稳定牌 ID 与运行状态的转换。先检查存档和窗口是否一致，再复用 TurnProgression 迁移旧决策。旧版无解普通惩罚和无盾闪电在暂停时保留原窗口。全员归位、提前恢复或替补补齐时由 ColorCardsRound 消费一次旧窗口，从当前席继续，不重复判雷。跨层传递的快照和异常放在 save 包。
+- [RoundPersistence](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/RoundPersistence.java) 负责稳定牌 ID 与运行状态的转换。先检查存档和窗口是否一致，再复用 TurnProgression 迁移旧决策。旧版无解普通惩罚和无盾闪电在暂停时保留原窗口。全员归位、提前恢复或替补补齐时由 ColorCardsRound 消费一次旧窗口，从当前席继续，不重复判雷。四色牌快照留在 save 包。两款游戏共用的席位状态 `Presence` 和存档异常 `SnapshotException` 放在引擎根包。
 - [策略对照脚本](../../scripts/colorcards/compare) 对当前和历史版本使用同一份策略。历史版本只调整临时驱动中的视图导入，历史引擎仍从固定提交读取。
 
 ### R1 依赖核对与迁移顺序

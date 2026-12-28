@@ -4,7 +4,7 @@ import java.util.List;
 import org.junit.Test;
 
 import static dev.gameplat.engine.games.colorcards.ColorCardsRound.Result.*;
-import static dev.gameplat.engine.games.colorcards.Presence.*;
+import static dev.gameplat.engine.Presence.*;
 import static dev.gameplat.engine.games.colorcards.RoundFixture.*;
 import static org.junit.Assert.*;
 
