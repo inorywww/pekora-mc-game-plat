@@ -6,6 +6,7 @@
 
 以下记录保留当时的分支和候选包。当前状态见[进度表](../../PROGRESS.md#现在到哪了)，源码合入不自动替换共享包或正式服。
 
+- 2026-12-28　[德州扑克设计](../games/texas_holdem/README.md) 11-A～11-F 已确认。`525d476..6e6cdb7` 共 10 个文档提交已推送至 `origin/feature/texas-holdem`，远端 `main` 仍为 `525d476`。后续[九组计划](../games/texas_holdem/plan.md)未包含在此次推送中。
 - 2026-12-28　平台优化已合入主线，本地及远端 `main` 均为 `525d476`。原 `feature/texas-holdem` 从 `55ef1b8` 快进至该版本，取回 [11-C 讨论稿](../games/texas_holdem/README.md#11-c-比牌与结算)，仅恢复设计讨论。
 - 2026-12-28　`feature/platform-optimization` 基于 `b540912` 完成[平台优化七组](../../DEVELOPMENT_PLAN.md#平台优化专项)。`786fcfe` 通过[两款游戏人工验收](../common/verification.md#p74-玩家最终体验)。专项在本地归档，未合入主线、推送或发布。
 - 2026-12-28　`fix/color-cards-feedback` 从 `55ef1b8` 开出，[CF](../games/color_cards/plans/live-feedback.md#cf5-自验记录)、[CR 与入座视角](../games/color_cards/plans/last-card-storm.md#两款游戏入座视角)随 `b540912` 快进合入并推送至 `main`。此前交接中的“未推送”仅适用于当时的工作区。原 CF5 为 94 份改动，CR3 为 171 份，入座视角调整后为 175 份。CR3.4 仍单独记录。
