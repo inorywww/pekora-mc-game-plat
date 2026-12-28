@@ -42,6 +42,7 @@ Pekora Game Plat 是朋友联机用的 Minecraft 多人桌游模组。按[进度
 - 车万女仆为运行时可选依赖。首次构建需缓存编译依赖，开发联动时两端使用 [`-PwithMaid`](docs/common/development.md#可选女仆联动)，默认运行继续验证未安装的路径。已启用女仆的[原试玩世界](docs/common/verification.md#阶段-9-最终验收)须保留该依赖。
 - 双设备采用只读 SMB 共享。先核对变更、测试及交付文件。[开发副本](docs/common/development.md#阶段-6-的-windows-试玩)沿用 Mac `./scripts/lan/publish`，Windows 关闭试玩进程后执行 `Sync.cmd`，从本地副本启动 `Play.cmd`。离线服仍限本机。
 - [阶段 7 候选 JAR](docs/common/development.md#阶段-7-的候选-jar-交付)使用 Mac 干净构建和 `python3 -B scripts/lan/candidate/publish.py`，Windows 运行 `Candidates\Receive.cmd`。报告并对照完整 SHA-256，工程快照编号单独记录。接收只放入隔离目录，不自动安装或重启。共享不包含提交或推送授权。
+- 仅在用户明确要求打包 JAR 时，完成检查后将最终交付的 JAR 放入相对本项目根目录的 `../../../mc_mod_publish/jars/`，保留原有验收证据，核对并报告文件名、版本、路径及完整 SHA-256。到此停止，不自动运行发布工具或上传 COS。普通编译、测试和生成验收候选包不触发投放。
 - 首次生成映射时，不要同时执行构建和启动。
 - 用户常驻试玩使用 `-Pplay runClient`，需要 Java 调试时再加 `-PdebugPlay`。不要用测试脚本操作、覆盖或关闭用户的试玩世界。修改资源后提示 F3 + T。需要重启时先提醒用户保存退出。
 - Agent 自动化客户端用 `-Pautomation runClient`。脚本要检查目标为 `run/automation/saves/Automation` 或专用测试副本，旧脚本硬编码的世界名和快速进入参数需先适配。临时验证类不能进入发布包。详见 [固定试玩与热更新](docs/common/development.md#固定试玩与热更新)。
