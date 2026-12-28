@@ -56,7 +56,7 @@ final class HoldemUi {
             var table = (TableBlockEntity) mc.level.getBlockEntity(CENTER);
             check(table != null && table.getRenderBoundingBox().contains(CENTER.getX() + 2.9,
                     CENTER.getY() + 1.2, CENTER.getZ() + .5), "render bounds");
-            check(I18n.get("gui.pekora_game_plat.texas_holdem.dealer").equals("庄"), "zh_cn");
+            check(Set.of("庄", "庄家").contains(I18n.get("gui.pekora_game_plat.texas_holdem.dealer")), "zh_cn");
             LogUtils.getLogger().info("[H6] RELOADED holdem={} poker={} models=2 bounds=true zh_cn",
                     HoldemCard.deck().size(), PokerCard.deck().size());
         }

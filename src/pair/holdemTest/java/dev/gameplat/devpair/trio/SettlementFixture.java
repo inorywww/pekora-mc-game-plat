@@ -28,10 +28,11 @@ import static dev.gameplat.devpair.trio.HoldemChecks.check;
 import static dev.gameplat.devpair.trio.TrioRun.*;
 import static dev.gameplat.engine.control.ComputerAppearance.*;
 
-/** 只在已校验的新世界读入最后一次决定前的牌桌。下注、收池、分配、续手与返回房间均由正式客户端驱动。 */
+/** 只在已校验的新世界读入指定决定前的牌桌。第二组从准备房入座，沿用首组的固定牌序与录制管线。 */
 final class SettlementFixture {
     static final boolean ENABLED = Boolean.getBoolean("pekora.holdem.settlement");
-    static final List<String> SCENES = List.of("split", "fold", "final");
+    static final boolean GUIDE = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g2formal");
+    static final List<String> SCENES = GUIDE ? List.of("room", "raise", "side", "short") : List.of("split", "fold", "final");
     private static final Map<Integer, ComputerAppearance> BOTS = Map.of(
             0, WOLF, 2, CAT, 4, ZOMBIE, 5, VILLAGER, 6, PIGLIN, 7, SKELETON);
     private static int ticks, scene;
@@ -45,17 +46,27 @@ final class SettlementFixture {
         check(++ticks < 3600, "settlement timeout " + scene);
         if (ticks == 220) {
             var seats = TableSeats.at(a.level(), CENTER);
-            RoomViews.sit(a, seats.get(1).chair());
+            if (!GUIDE) RoomViews.sit(a, seats.get(1).chair());
             RoomViews.sit(b, seats.get(3).chair());
+            if (GUIDE) RoomViews.sit(a, seats.get(1).chair());
             check(RoomViews.current(a).orElseThrow().members().size() == 2, "film seats");
         }
         // 等待原版入服、下坐骑提示自行消失。每段结束都等两个客户端观察到后继状态。
         if (ticks < 300) return;
+        if (GUIDE && scene == 0) {
+            mark(SCENES.get(scene++), true);
+            return;
+        }
         if (scene > 0) {
             String previous = SCENES.get(scene - 1);
             if (!has(previous + "-a") || !has(previous + "-b")) return;
         }
         if (scene == SCENES.size()) {
+            if (GUIDE) {
+                LogUtils.getLogger().info("[SETTLE] PASS room, raise, side, short");
+                mark("complete", true);
+                return;
+            }
             check(!table.hasActiveMatch() && table.room().members().size() == 2, "back to room");
             LogUtils.getLogger().info("[SETTLE] PASS split, fold, final");
             mark("complete", true);
@@ -63,6 +74,7 @@ final class SettlementFixture {
         }
         var names = Map.of(a.getUUID(), "TableA", b.getUUID(), "TableB");
         if (lineup == null) {
+            if (GUIDE) check(table.room().isReady(a.getUUID()), "ready while reading");
             table.startMatch(names, 42, 255, true);
             lineup = table.activeSession(HoldemSession.class).orElseThrow().members();
         }
@@ -102,6 +114,21 @@ final class SettlementFixture {
         var deck = new ArrayList<>(HoldemCard.deck());
         int hand = 1, firstDealer = 0, board = 0, after = 1, actor = 3, increment;
         switch (name) {
+            case "raise", "short", "side" -> {
+                boolean shortStack = name.equals("short");
+                boolean river = name.equals("side");
+                hand = shortStack ? 5 : 1;
+                after = 0;
+                actor = 1;
+                board = river ? 5 : 0;
+                increment = river ? 20 : 40;
+                stakes.put(seat[0], new Stake(shortStack ? 1955 : 1000, 60, river ? 0 : 60, river, !river));
+                stakes.put(seat[1], new Stake(shortStack ? 45 : 1000, river ? 160 : 10, river ? 0 : 10, false, false));
+                stakes.put(seat[2], new Stake(1000, 20, river ? 0 : 20, river, false));
+                stakes.put(seat[3], new Stake(1000, river ? 160 : 60, river ? 0 : 60, false, !river));
+                cards(deck, 2, "hearts_10", "diamonds_3", "spades_10", "diamonds_8",
+                        "clubs_a", "diamonds_k", "spades_q", "hearts_j", "clubs_2");
+            }
             case "split" -> {
                 // 翻牌前 B 加到 60，庄跟，A 加到 120，大盲弃，B 跟，庄弃。河牌 A 下 40。
                 board = 5;
@@ -138,7 +165,13 @@ final class SettlementFixture {
             default -> throw new IllegalArgumentException(name);
         }
         var round = new HoldemSnapshot.Round(board, seat[after], seat[actor], increment, stakes);
-        return new HoldemSnapshot(hand, seat[firstDealer], deck, round, board, HoldemSnapshot.Phase.DECISION, 20_000);
+        int remaining = switch (name) {
+            case "raise" -> 45_000;
+            case "side" -> 16_000;
+            case "short" -> 12_000;
+            default -> 20_000;
+        };
+        return new HoldemSnapshot(hand, seat[firstDealer], deck, round, board, HoldemSnapshot.Phase.DECISION, remaining);
     }
 
     private static void cards(List<HoldemCard> deck, int opponent, String... ids) {

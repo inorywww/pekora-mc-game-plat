@@ -39,6 +39,7 @@ public final class SettlementFilm {
     private long readAt, exitAt;
     private boolean bet, clicked, acknowledged, recording;
     private int frames;
+    private final GuideFilm guide = SettlementFixture.GUIDE ? new GuideFilm() : null;
 
     private SettlementFilm(String name, long now) {
         this.name = name;
@@ -52,9 +53,15 @@ public final class SettlementFilm {
         var state = HoldemClient.current().orElse(null);
         long now = System.nanoTime() / 1_000_000;
         if (current == null) {
-            if (state == null || !has(name) || !read(name).equals(state.roundId().toString())) return;
-            check(!state.paused() && state.center().equals(CENTER) && state.names().get(state.self())
-                    .equals(mc.player.getGameProfile().getName()), "private view");
+            if (!has(name)) return;
+            if (SettlementFixture.GUIDE && name.equals("room")) {
+                if (!(mc.screen instanceof RoomPanelScreen) || ClientRoom.current().filter(
+                        r -> r.center().equals(CENTER) && r.members().size() == 2).isEmpty()) return;
+            } else {
+                if (state == null || !read(name).equals(state.roundId().toString())) return;
+                check(!state.paused() && state.center().equals(CENTER) && state.names().get(state.self())
+                        .equals(mc.player.getGameProfile().getName()), "private view");
+            }
             current = new SettlementFilm(name, now);
         }
         if (current.advance(mc, state, now)) {
@@ -77,6 +84,12 @@ public final class SettlementFilm {
                         name, millis(lastFrame), lastFrame, lastBytes, frames);
             }
             return pending.get() == 0;
+        }
+        if (guide != null) {
+            boolean complete = PRIMARY ? guide.advance(name, mc, s, now - start)
+                    : guide.inspect(name, mc, s, now - start);
+            if (complete) exitAt = now;
+            return false;
         }
         if (last && clicked && s == null && mc.screen instanceof RoomPanelScreen
                 && ClientRoom.current().filter(room -> room.center().equals(CENTER)).isPresent()) {
