@@ -98,6 +98,18 @@ public class HoldemNbtTest {
     }
 
     @Test
+    public void expiredUncontestedResultDoesNotReplayADealAfterRestore() throws Exception {
+        playToFinalResult();
+        var tag = HoldemNbt.write(session);
+        tag.putLong("RemainingMs", 0);
+        var restored = load(tag);
+        seatBoth(restored);
+        assertTrue(restored.tick());
+        assertTrue(restored.match().finished());
+        assertFalse(restored.tick());
+    }
+
+    @Test
     public void lateRegistrationAfterReloadPublishesPendingFinalScoreOnce() throws Exception {
         playToFinalResult();
         assertFalse(session.resultNotified());

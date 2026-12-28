@@ -76,5 +76,10 @@ final class HandPresentation {
     HoldemMotion motion() { return motion; }
     int elapsed(long now) { return (int) Math.min(Integer.MAX_VALUE, Math.max(0, now - start)); }
     void shift(long duration) { start += duration; }
-    boolean ready(long now) { return elapsed(now) >= motion.displayMillis(previous.board().size()); }
+    boolean blocking(HoldemMatch match, long now) {
+        // 仅在尚有牌待补时等待，不能让刚读回的零秒结果再阻塞一次。
+        boolean runout = locked && previous.board().size() < 5
+                && match.bettingEnd().orElseThrow().soleWinner().isEmpty();
+        return (match.showingDeal() || runout) && elapsed(now) < motion.displayMillis(previous.board().size());
+    }
 }

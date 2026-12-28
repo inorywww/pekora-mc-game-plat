@@ -168,8 +168,7 @@ public final class HoldemSession implements SeatSession {
         lastTick = Math.max(lastTick, clock.getAsLong());
         boolean advanced;
         // 只在发牌或全下补牌时阻塞。普通推注与下一席并行，客户端不参与放行。
-        if ((match.showingDeal() || match.bettingEnd().isPresent() && before == 0 && motion().fromBoard() < 5)
-                && !presentation.ready(lastTick)) return false;
+        if (presentation.blocking(match, lastTick)) return false;
         if (match.showingDeal()) {
             var view = match.viewFor(null);
             advanced = match.finishDeal(view.handNumber(), view.board().size());
