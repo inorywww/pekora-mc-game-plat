@@ -4,7 +4,7 @@
 
 ## 现在到哪了
 
-2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。[德州扑克设计](docs/games/texas_holdem/README.md)已确认 6/6 组，[开发计划](docs/games/texas_holdem/plan.md)已完成前八组，T1、[T2](docs/games/texas_holdem/stage11.md#t2-玩家验收)、[T3](docs/games/texas_holdem/stage11.md#第七组-电脑与女仆) 均已验收。[第九组综合验收](docs/games/texas_holdem/stage11.md#第九组-综合验收)已通过 11.3.30～33，[第四组美术还原与正式三机位](docs/games/texas_holdem/stage11.md#第四组美术还原与正式三机位)已复拍，待玩家复核和 Windows T4 最终验收。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
+2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。[德州扑克设计](docs/games/texas_holdem/README.md)已确认 6/6 组，[开发计划](docs/games/texas_holdem/plan.md)已完成前八组，T1、[T2](docs/games/texas_holdem/stage11.md#t2-玩家验收)、[T3](docs/games/texas_holdem/stage11.md#第七组-电脑与女仆) 均已验收。[第九组综合验收](docs/games/texas_holdem/stage11.md#第九组-综合验收)已通过 11.3.30～33，[四处界面反馈复验](docs/games/texas_holdem/stage11.md#四处界面反馈复验)已完成，待玩家复核和 Windows T4 最终验收。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
