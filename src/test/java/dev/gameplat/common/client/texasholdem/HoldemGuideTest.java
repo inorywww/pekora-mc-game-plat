@@ -40,6 +40,16 @@ public class HoldemGuideTest {
     }
 
     @Test
+    public void guideHitAreaMatchesGearHeightAndLeavesGap() {
+        assertFalse(HoldemGuide.overButton(-1, 0, 10));
+        assertFalse(HoldemGuide.overButton(560, 580, 7.99));
+        assertTrue(HoldemGuide.overButton(560, 560, 8));
+        assertTrue(HoldemGuide.overButton(560, 609.99, 27.99));
+        assertFalse(HoldemGuide.overButton(560, 580, 28));
+        assertFalse(HoldemGuide.overButton(560, 610, 18));
+    }
+
+    @Test
     public void thresholdsAndExpandedBounds() {
         assertEquals(HoldemStyle.MINT, HoldemHud.tint(15001));
         assertEquals(0xFFFFC337, HoldemHud.tint(15000));

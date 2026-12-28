@@ -32,7 +32,9 @@ import static dev.gameplat.engine.control.ComputerAppearance.*;
 final class SettlementFixture {
     static final boolean ENABLED = Boolean.getBoolean("pekora.holdem.settlement");
     static final boolean GUIDE = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g2formal");
-    static final List<String> SCENES = GUIDE ? List.of("room", "raise", "side", "short") : List.of("split", "fold", "final");
+    static final boolean TOOLBAR = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g2toolbar");
+    static final List<String> SCENES = TOOLBAR ? List.of("side")
+            : GUIDE ? List.of("room", "raise", "side", "short") : List.of("split", "fold", "final");
     private static final Map<Integer, ComputerAppearance> BOTS = Map.of(
             0, WOLF, 2, CAT, 4, ZOMBIE, 5, VILLAGER, 6, PIGLIN, 7, SKELETON);
     private static int ticks, scene;
@@ -62,8 +64,8 @@ final class SettlementFixture {
             if (!has(previous + "-a") || !has(previous + "-b")) return;
         }
         if (scene == SCENES.size()) {
-            if (GUIDE) {
-                LogUtils.getLogger().info("[SETTLE] PASS room, raise, side, short");
+            if (GUIDE || TOOLBAR) {
+                LogUtils.getLogger().info("[SETTLE] PASS {}", String.join(", ", SCENES));
                 mark("complete", true);
                 return;
             }

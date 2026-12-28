@@ -44,7 +44,7 @@ public final class SettlementFilm {
     private SettlementFilm(String name, long now) {
         this.name = name;
         start = now;
-        recording = PRIMARY;
+        recording = PRIMARY && !SettlementFixture.TOOLBAR;
     }
 
     static void tick(Minecraft mc) {
@@ -84,6 +84,15 @@ public final class SettlementFilm {
                         name, millis(lastFrame), lastFrame, lastBytes, frames);
             }
             return pending.get() == 0;
+        }
+        if (SettlementFixture.TOOLBAR) {
+            if (now - start < 2400) return false;
+            if (PRIMARY) {
+                check(mc.screen instanceof HoldemScreen && s.canClear() && s.decision().isPresent(), "toolbar");
+                HoldemUi.image(mc, "toolbar");
+            }
+            exitAt = now;
+            return false;
         }
         if (guide != null) {
             boolean complete = PRIMARY ? guide.advance(name, mc, s, now - start)

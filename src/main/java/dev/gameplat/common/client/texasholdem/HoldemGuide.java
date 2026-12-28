@@ -26,8 +26,13 @@ final class HoldemGuide {
     void clearHit() { button = -1; }
     void close() { open = false; entered = -1; focus = -1; }
 
+    static boolean overButton(int left, double x, double y) {
+        return left >= 0 && x >= left && x < left + 50
+                && y >= HoldemLayout.TOOLBAR_Y && y < HoldemLayout.TOOLBAR_Y + 20;
+    }
+
     boolean click(double x, double y) {
-        if (button < 0 || x < button || x >= button + 50 || y < 6 || y >= 26) return false;
+        if (!overButton(button, x, y)) return false;
         if (open) close();
         else open = true;
         return true;
@@ -75,8 +80,8 @@ final class HoldemGuide {
     void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, int mx, int my, boolean editing) {
         if (s.self() < 0 || s.view().result().isPresent() || !s.view().showdown().isEmpty()) return;
         button = layout.width() - 80;
-        ButtonStyle.SECONDARY.draw(g, font, text(open ? "peek.close" : "peek.open"), button, 6, 50, true,
-                mx >= button && mx < button + 50 && my >= 6 && my < 26);
+        ButtonStyle.SECONDARY.draw(g, font, text(open ? "peek.close" : "peek.open"), button,
+                HoldemLayout.TOOLBAR_Y, 50, true, overButton(button, mx, my));
         if (!open) return;
         var own = s.view().ownCards();
         var best = evaluate(own, s.view().board(), HoldemFrame.of(s).visibleCards());

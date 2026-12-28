@@ -225,12 +225,12 @@ public final class HoldemScreen extends TableScreen {
             }
         };
         if (UiIcon.GEAR.available()) {
-            var gear = new Button(width - 28, 8, 20, toggle);
+            var gear = new Button(width - 28, HoldemLayout.TOOLBAR_Y, 20, toggle);
             panel(g, gear.x(), gear.y(), 20, 20);
             if (open || gear.contains(mouseX, mouseY)) g.renderOutline(gear.x() + 2, gear.y() + 2, 16, 16, GOLD);
             UiIcon.GEAR.draw(g, gear.x() + 4, gear.y() + 4, 12);
             buttons.add(gear);
-        } else button(g, width - 28, 8, 20, text("manage"), SECONDARY, toggle);
+        } else button(g, width - 28, HoldemLayout.TOOLBAR_Y, 20, text("manage"), SECONDARY, toggle);
         if (open) button(g, width - 100, 32, 92, text("clear"), DANGER, () -> {
             input.guardClick(Util.getMillis());
             send.accept(HoldemRequest.manage(s, CLEAR));
