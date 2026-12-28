@@ -36,11 +36,17 @@ public final class BestFive implements Comparable<BestFive> {
 
     /** 同点牌可互换时优先取输入靠前的牌，公共牌放在前面即可优先展示公共牌。 */
     public static BestFive evaluate(List<HoldemCard> seven) {
-        if (seven == null || seven.size() != 7 || seven.stream().anyMatch(Objects::isNull)
-                || new HashSet<>(seven).size() != 7) {
-            throw new IllegalArgumentException("Expected seven distinct cards");
+        if (seven == null || seven.size() != 7) throw new IllegalArgumentException("Expected seven cards");
+        return evaluateVisible(seven);
+    }
+
+    /** 翻牌、转牌和河牌共用选牌规则。摊牌结算仍由 evaluate 严格检查七张。 */
+    public static BestFive evaluateVisible(List<HoldemCard> cards) {
+        if (cards == null || cards.size() < 5 || cards.size() > 7 || cards.stream().anyMatch(Objects::isNull)
+                || new HashSet<>(cards).size() != cards.size()) {
+            throw new IllegalArgumentException("Expected five to seven distinct cards");
         }
-        var descending = new ArrayList<>(seven);
+        var descending = new ArrayList<>(cards);
         descending.sort(Comparator.comparing(HoldemCard::rank).reversed());
         var counts = new EnumMap<Rank, Integer>(Rank.class);
         var suits = new EnumMap<Suit, List<HoldemCard>>(Suit.class);

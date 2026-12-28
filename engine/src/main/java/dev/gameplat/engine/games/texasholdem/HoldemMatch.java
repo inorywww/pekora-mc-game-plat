@@ -144,6 +144,12 @@ public final class HoldemMatch {
         return betting.decision() == null ? 0 : clock.remaining(clockMillis.getAsLong());
     }
 
+    /** 接手只使用当前决定已经消耗的时间，不把发牌展示或暂停算入思考。 */
+    public long decisionElapsedMillis() {
+        long remaining = remainingMillis();
+        return paused() || remaining == 0 ? 0 : HandClock.DECISION_MS - remaining;
+    }
+
     public boolean paused() {
         return clock.paused();
     }

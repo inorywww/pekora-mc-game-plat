@@ -92,6 +92,26 @@ public class BestFiveTest {
     }
 
     @Test
+    public void visibleHandsUseOnlyFlopAndTurnCards() {
+        var deck = new ArrayList<>(HoldemCard.deck());
+        var random = new Random(11320);
+        for (int i = 0; i < 500; i++) {
+            Collections.shuffle(deck, random);
+            var six = deck.subList(0, 6);
+            int best = 0;
+            for (int omit = 0; omit < 6; omit++) {
+                var five = new ArrayList<>(six);
+                five.remove(omit);
+                int score = FiveCardOracle.score(five);
+                assertEquals(score / 1_000_000, BestFive.evaluateVisible(five).category().ordinal());
+                best = Math.max(best, score);
+            }
+            assertEquals(best, FiveCardOracle.score(BestFive.evaluateVisible(six).cards()));
+        }
+        assertThrows(IllegalArgumentException.class, () -> BestFive.evaluateVisible(deck.subList(0, 4)));
+    }
+
+    @Test
     public void independentFiveCardScoresAgreeAcrossAllTwentyOneSubsets() {
         var random = new Random(1121);
         var deck = new ArrayList<>(HoldemCard.deck());

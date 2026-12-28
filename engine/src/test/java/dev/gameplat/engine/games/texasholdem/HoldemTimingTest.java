@@ -12,6 +12,26 @@ import static org.junit.Assert.*;
 
 public class HoldemTimingTest {
     @Test
+    public void decisionAgeExcludesDealAndPauseAndResetsOnEachNewOffer() {
+        var clock = new Clock();
+        var match = headsUp(clock);
+        clock.millis = 7_000;
+        assertEquals(0, match.decisionElapsedMillis());
+        turn(match, 0);
+        clock.millis += 1_500;
+        assertEquals(1_500, match.decisionElapsedMillis());
+        match.pause();
+        clock.millis += 9_000;
+        assertEquals(0, match.decisionElapsedMillis());
+        match.resume();
+        assertEquals(1_500, match.decisionElapsedMillis());
+        play(match, 0, CALL);
+        assertEquals(0, match.decisionElapsedMillis());
+        clock.millis += 20_000;
+        assertEquals(0, match.decisionElapsedMillis());
+    }
+
+    @Test
     public void delayedOpeningAndFlopEachGetFullTimeOnlyAfterServerRelease() {
         var clock = new Clock();
         var match = headsUp(clock);

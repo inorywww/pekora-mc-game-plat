@@ -2,7 +2,7 @@ package dev.gameplat.engine.games.texasholdem;
 
 /** 发牌和翻牌展示由服务端显式放行。暂停期间冻结剩余时间，展示也不能提前开启决定。 */
 final class HandClock {
-    private static final long DECISION_MS = 20_000;
+    static final long DECISION_MS = 20_000;
 
     private boolean paused;
     private boolean showing;
