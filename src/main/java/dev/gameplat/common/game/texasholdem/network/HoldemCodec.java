@@ -1,0 +1,194 @@
+package dev.gameplat.common.game.texasholdem.network;
+
+import dev.gameplat.engine.games.texasholdem.BestFive;
+import dev.gameplat.engine.games.texasholdem.HandResult;
+import dev.gameplat.engine.games.texasholdem.HoldemCard;
+import dev.gameplat.engine.games.texasholdem.HoldemView;
+import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
+import dev.gameplat.engine.games.texasholdem.betting.BetOptions;
+import dev.gameplat.engine.games.texasholdem.settlement.MatchScore;
+import dev.gameplat.engine.games.texasholdem.settlement.Pot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+final class HoldemCodec {
+    private static final int MAX_SEATS = 8;
+    private HoldemCodec() {}
+
+    static void writeBoard(FriendlyByteBuf out, HoldemState state) {
+        out.writeUUID(state.tableId());
+        out.writeUUID(state.roundId());
+        out.writeVarInt(state.actor());
+        out.writeVarInt(state.seconds());
+        out.writeBoolean(state.paused());
+        var v = state.view();
+        out.writeVarInt(v.handNumber());
+        out.writeVarInt(v.handLimit());
+        out.writeVarInt(v.dealer());
+        out.writeVarInt(v.smallBlind());
+        out.writeVarInt(v.bigBlind());
+        out.writeVarInt(v.pot());
+        cards(out, v.board());
+        out.writeVarInt(v.seats().size());
+        for (var row : v.seats()) {
+            out.writeVarInt(row.seatId());
+            out.writeByte(row.chairIndex());
+            out.writeVarInt(row.balance());
+            out.writeVarInt(row.invested());
+            out.writeVarInt(row.paidThisRound());
+            out.writeBoolean(row.folded());
+            out.writeUtf(state.names().get(row.seatId()), 64);
+        }
+    }
+
+    static HoldemState readBoard(FriendlyByteBuf in, ResourceLocation dimension, BlockPos center) {
+        var table = in.readUUID();
+        var round = in.readUUID();
+        int actor = in.readVarInt(), seconds = in.readVarInt();
+        boolean paused = in.readBoolean();
+        int hand = in.readVarInt(), limit = in.readVarInt(), dealer = in.readVarInt();
+        int small = in.readVarInt(), big = in.readVarInt(), pot = in.readVarInt();
+        var board = cards(in, 5);
+        var names = new HashMap<Integer, String>();
+        var seats = new ArrayList<HoldemView.Seat>();
+        for (int n = count(in, MAX_SEATS); n > 0; n--) {
+            int seat = in.readVarInt();
+            seats.add(new HoldemView.Seat(seat, in.readByte(), in.readVarInt(), in.readVarInt(),
+                    in.readVarInt(), in.readBoolean()));
+            names.put(seat, in.readUtf(64));
+        }
+        var view = new HoldemView(hand, limit, dealer, small, big, pot, seats, board, List.of(), Map.of(),
+                Optional.empty(), Optional.empty());
+        return new HoldemState(dimension, center, table, round, view, names, -1, actor, seconds, paused,
+                false, false, 0, 0, Optional.empty(), false);
+    }
+
+    static void writePersonal(FriendlyByteBuf out, HoldemState s) {
+        out.writeResourceLocation(s.dimension());
+        out.writeBlockPos(s.center());
+        writeBoard(out, s);
+        out.writeVarInt(s.self());
+        out.writeBoolean(s.canResume());
+        out.writeBoolean(s.canClear());
+        out.writeLong(s.revision());
+        out.writeLong(s.token());
+        out.writeBoolean(s.confirming());
+        out.writeOptional(s.decision(), HoldemCodec::writeDecision);
+        var view = s.view();
+        cards(out, view.ownCards());
+        out.writeMap(view.showdown(), FriendlyByteBuf::writeVarInt, HoldemCodec::cards);
+        out.writeOptional(view.result(), HoldemCodec::writeResult);
+        out.writeOptional(view.score(), (buf, score) -> {
+            buf.writeVarInt(score.hands());
+            buf.writeEnum(score.reason());
+            buf.writeMap(score.balances(), FriendlyByteBuf::writeVarInt, FriendlyByteBuf::writeVarInt);
+            buf.writeMap(score.net(), FriendlyByteBuf::writeVarInt, FriendlyByteBuf::writeVarInt);
+        });
+    }
+
+    static HoldemState readPersonal(FriendlyByteBuf in) {
+        var s = readBoard(in, in.readResourceLocation(), in.readBlockPos());
+        var v = s.view();
+        int self = in.readVarInt();
+        boolean resume = in.readBoolean(), clear = in.readBoolean();
+        long revision = in.readLong(), token = in.readLong();
+        boolean confirming = in.readBoolean();
+        var decision = in.readOptional(buf -> readDecision(buf, self));
+        var own = cards(in, 2);
+        var shown = bySeat(in, () -> cards(in, 2));
+        var result = in.readOptional(buf -> readResult(buf, v.board(), shown));
+        var score = in.readOptional(buf -> new MatchScore(buf.readVarInt(), buf.readEnum(MatchScore.Reason.class),
+                bySeat(buf, buf::readVarInt), bySeat(buf, buf::readVarInt)));
+        var view = new HoldemView(v.handNumber(), v.handLimit(), v.dealer(), v.smallBlind(), v.bigBlind(),
+                v.pot(), v.seats(), v.board(), own, shown, result, score);
+        return new HoldemState(s.dimension(), s.center(), s.tableId(), s.roundId(), view, s.names(), self,
+                s.actor(), s.seconds(), s.paused(), resume, clear, revision, token, decision, confirming);
+    }
+
+    private static void writeDecision(FriendlyByteBuf out, BetDecision decision) {
+        out.writeLong(decision.id());
+        var a = decision.amounts();
+        out.writeVarInt(a.paid());
+        out.writeVarInt(a.balance());
+        out.writeVarInt(a.toMatch());
+        out.writeVarInt(a.increment());
+        out.writeVarInt(a.pot());
+        out.writeBoolean(a.raiseRight());
+    }
+
+    private static BetDecision readDecision(FriendlyByteBuf in, int seat) {
+        return new BetDecision(in.readLong(), seat, new BetOptions(in.readVarInt(), in.readVarInt(), in.readVarInt(),
+                in.readVarInt(), in.readVarInt(), in.readBoolean()));
+    }
+
+    private static void writeResult(FriendlyByteBuf out, HandResult result) {
+        out.writeVarInt(result.pools().size());
+        for (var pool : result.pools()) {
+            var pot = pool.pot();
+            out.writeVarInt(pot.amount());
+            out.writeCollection(pot.eligible(), FriendlyByteBuf::writeVarInt);
+            out.writeMap(pot.awards(), FriendlyByteBuf::writeVarInt, FriendlyByteBuf::writeVarInt);
+        }
+        out.writeMap(result.changes(), FriendlyByteBuf::writeVarInt, (buf, change) -> {
+            buf.writeVarInt(change.invested());
+            buf.writeVarInt(change.refund());
+            buf.writeVarInt(change.won());
+            buf.writeVarInt(change.net());
+            buf.writeVarInt(change.balance());
+        });
+    }
+
+    private static HandResult readResult(FriendlyByteBuf in, List<HoldemCard> board, Map<Integer, List<HoldemCard>> shown) {
+        var pools = new ArrayList<HandResult.Pool>();
+        for (int n = count(in, MAX_SEATS); n > 0; n--) {
+            int amount = in.readVarInt();
+            var eligible = new ArrayList<Integer>();
+            for (int m = count(in, MAX_SEATS); m > 0; m--) eligible.add(in.readVarInt());
+            var pot = new Pot(amount, eligible, bySeat(in, in::readVarInt));
+            // 获奖金额和资格以服务端为准。只从已经摊开的七张还原展示牌，不另传任何底牌或牌型。
+            var hands = new HashMap<Integer, BestFive>();
+            if (eligible.size() > 1) {
+                for (var winner : pot.awards().keySet()) {
+                    var seven = new ArrayList<>(board);
+                    seven.addAll(shown.getOrDefault(winner, List.of()));
+                    hands.put(winner, BestFive.evaluate(seven));
+                }
+            }
+            pools.add(new HandResult.Pool(pot, hands));
+        }
+        return new HandResult(pools, bySeat(in, () -> new HandResult.Change(in.readVarInt(), in.readVarInt(),
+                in.readVarInt(), in.readVarInt(), in.readVarInt())));
+    }
+
+    private static void cards(FriendlyByteBuf out, List<HoldemCard> cards) {
+        out.writeCollection(cards, (buf, card) -> buf.writeUtf(card.id(), 16));
+    }
+
+    private static List<HoldemCard> cards(FriendlyByteBuf in, int max) {
+        var cards = new ArrayList<HoldemCard>();
+        for (int n = count(in, max); n > 0; n--) cards.add(HoldemCard.fromId(in.readUtf(16)));
+        return List.copyOf(cards);
+    }
+
+    private static <T> Map<Integer, T> bySeat(FriendlyByteBuf in, Supplier<T> value) {
+        var result = new HashMap<Integer, T>();
+        for (int n = count(in, MAX_SEATS); n > 0; n--) {
+            if (result.put(in.readVarInt(), value.get()) != null) throw new IllegalArgumentException("Duplicate seat");
+        }
+        return result;
+    }
+
+    private static int count(FriendlyByteBuf in, int max) {
+        int count = in.readVarInt();
+        if (count < 0 || count > max) throw new IllegalArgumentException("Invalid list length");
+        return count;
+    }
+}

@@ -36,10 +36,10 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 | [桌面与椅位](../../src/main/java/dev/gameplat/common/world/table/layout/TableLayouts.java) | 按游戏注册占地和椅位。引擎用 [ChairOrder](../../engine/src/main/java/dev/gameplat/engine/room/ChairOrder.java) 在物理椅号和顺时针位置间换算，人数范围仍由 GameDefinition 指定。 |
 | [会话类型](../../src/main/java/dev/gameplat/common/world/table/SessionType.java) | 桌心决定会话工厂、快照读写和记账。读档器校验快照中的游戏 ID，不能借此切换桌型。未知或异常快照原样保留并阻止开局。原地重读和区块挂载都接回结果通知，每次会话只接一次。 |
 | [界面接线](../../src/main/java/dev/gameplat/forge/client/CardScreens.java) | 每款玩法提供界面工厂、当前展示状态、等待 HUD、世界快捷键和榜单请求。客户端统一判断前台归属，玩法保留自己的选择、决策、操作发送和结算流程。 |
-| [房间通知](../../src/main/java/dev/gameplat/common/world/room/GamePanels.java) | 四色牌开局显式展开，斗地主由首份视图展开。归位和局外管理分别走原通道。同步按会话类型取值，终局可继续展示，只有活跃会话接收操作。 |
+| [房间通知](../../src/main/java/dev/gameplat/common/world/room/GamePanels.java) | 四色牌开局显式展开，斗地主与德州由首份可操作视图展开。归位和局外管理分别走原通道。同步按会话类型取值，终局可继续展示，只有活跃会话接收操作。 |
 | [渲染范围](../../src/main/java/dev/gameplat/common/world/table/TableRenderBounds.java) 与 [客户端注册](../../src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) | 公共层只算空间范围，客户端在每次资源重载时创建渲染器。先画共用电脑，再画对应桌面，未知 ID 不绘制游戏内容。 |
 
-两款游戏仍按各自时机记账。四色牌终局时先记账再重建房间。斗地主末手定胜负即记账，读回终局展示中的快照时重新提交，账本按结算 ID 去重。存档版本与回退见[兼容性指南](../compatibility/README.md#四色牌存档与回退)。
+已有两款游戏按各自时机记账。四色牌终局时先记账再重建房间。斗地主末手定胜负即记账，读回终局展示中的快照时重新提交，账本按结算 ID 去重。存档版本与回退见[兼容性指南](../compatibility/README.md#四色牌存档与回退)。
 
 新增游戏时依次补齐以下内容。
 
@@ -66,7 +66,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 ### 桌型与座位布局
 
-[TableFootprint](../../src/main/java/dev/gameplat/common/world/table/layout/TableFootprint.java) 以桌心为原点，按正面朝向计算占地。净空检查、摆放、回滚和拆除共用同一范围。两款牌桌沿用 3×3 方桌模型和碰撞，边缘 `TableSpaceBlock` 保留轴向及 0～2 的 X、Z 编码，通过偏移找桌心，不另存标识。新尺寸接入时要配套占位方块、碰撞与渲染资源。
+[TableFootprint](../../src/main/java/dev/gameplat/common/world/table/layout/TableFootprint.java) 以桌心为原点，按正面朝向计算占地。净空检查、摆放、回滚和拆除共用同一范围。四色牌与斗地主沿用 3×3 方桌和原来的两轴偏移编码，桌心在 (1,1)。[占位格](../../src/main/java/dev/gameplat/common/world/table/TableCell.java)按 `long_table` 区分桌型，旧档缺省为 false。德州长桌朝南北占 5×3，朝东西占 3×5，中心分别为 (2,1) 和 (1,2)。各格从所属桌型的碰撞切片，长轴两端正中的占位块还绘制桌端。
 
 [TableLayout](../../src/main/java/dev/gameplat/common/world/table/layout/TableLayout.java) 从正面朝北时的椅位偏移、面向和斜向标记生成四个朝向。椅号与坐标分别定义。放椅时按位置和视线选桌，此后 [TableSeats](../../src/main/java/dev/gameplat/common/world/table/TableSeats.java) 按现有朝向反查归属。缺椅保留空号，拆桌后独立椅保持原朝向。
 
@@ -79,7 +79,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 物理椅子、逻辑席位、庄家等规则角色、操作者是四个概念。轮庄只改角色。四色牌和斗地主的真人替补只换操作者并更新授权。重连按当前绑定找席位。同步时重新核对实际乘坐关系，避免把存档里的旧在线状态当成当前授权。
 
-**新游戏的接入边界（设计）**　按[席位与旁观决定](gameplay.md#新游戏的席位与旁观)，从德州扑克起不接入局中让座、玩家接替和主动旁观。服务端拒绝相应请求，不因同队、管理权限或旧客户端请求而改绑或发送私人视图。清空与本人归位独立校验。保留附近公开桌面的同步范围。德州托管只改变操作来源，原真人绑定不变，女仆离场后的电脑续打沿用陪玩逻辑。现有两款游戏的协议、存档和授权行为保持原状。
+**新游戏的接入边界**　按[席位与旁观决定](gameplay.md#新游戏的席位与旁观)，从德州扑克起不接入局中让座、玩家接替和主动旁观。服务端拒绝相应请求，不因同队、管理权限或旧客户端请求而改绑或发送私人视图。清空与本人归位独立校验。保留附近公开桌面的同步范围。第五组德州只允许真人，托管与女仆按[第七组计划](../games/texas_holdem/plan.md#第七组-电脑与女仆)接入。现有两款游戏的协议、存档和授权行为保持原状。
 
 ## 4. 一次操作如何完成
 
@@ -155,11 +155,17 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 发给客户端的方块更新、菜单、调试信息和动画事件都应检查私密字段。严禁把完整存档复用为公开同步包。客户端重新进入时先取当前视图，无需重放操作历史。
 
+### 德州联机边界
+
+[HoldemSync](../../src/main/java/dev/gameplat/common/game/texasholdem/sync/HoldemSync.java) 从实际乘坐、原椅和本人绑定生成私人视图。每次决定换用独立凭据，换席状态、暂停、恢复与读档都会使旧凭据失效。只有行动席能提交本轮目标额。附近玩家只收公开字段，已弃牌者仍按参赛者接收摊牌。局外管理检查距离和当前授权，清空另需绑定本连接、场次和管理版本的一次性确认，200 游戏刻后过期。
+
+[HoldemNbt](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java) 只在服务端保存本手牌序、席位、筹码、上次行动、加注幅度、展示阶段与剩余时间。读回从退款前投入重建决定或分池，先暂停，逐人确认原椅后恢复。末手结果通知与展示结束回房分开。`ResultNotified` 只表示已发出通知，永久战绩、失败补记及整场去重待第八组。
+
 ### 斗地主联机边界
 
 [第四组接入](../games/doudizhu/stage8.md#第四组-三人联机可玩)复用准备房间和真实乘坐校验。`SeatSession` 统一在线状态、归位和时钟入口，`TableMatchStorage` 位于 `common.world.table`，按桌型读写一份快照。斗地主沿用逻辑席，存档恢复和接替更新操作窗口。加倍三席共享窗口，单席提交只锁定本人。
 
-三个通道分别做[协议匹配](../compatibility/README.md#当前版本与升级)。服务端按连接分发，管理与替补另验权限。独立服不加载界面或渲染类。
+各通道分别做[协议匹配](../compatibility/README.md#当前版本与升级)。服务端按连接分发，管理与替补另验权限。独立服不加载界面或渲染类。
 
 - **计时**　桌面剩余秒数向上取整。仅本席可操作时，[DoudizhuUpdate](../../src/main/java/dev/gameplat/common/game/doudizhu/network/DoudizhuUpdate.java) 附当前秒内已过的毫秒数（0～999）。重连、恢复和他人加倍后继续剩余进度，毫秒变化本身不触发发包。
 - **身份**　两款游戏公开女仆标识与提前恢复确认状态。仅参赛者个人包按席位附可选女仆实体 UUID，区分同名头像。公开桌面、局外管理和替补确认不带这份映射。公开席位仅托管时追加原玩家 UUID，实际在座状态独立。四色牌以 `MANAGED` 标记托管。

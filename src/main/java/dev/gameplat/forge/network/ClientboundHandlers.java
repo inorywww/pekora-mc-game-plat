@@ -6,6 +6,8 @@ import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
 import dev.gameplat.common.game.doudizhu.network.PokerLeaderboardUpdate;
+import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
+import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
 import dev.gameplat.common.network.RoomUpdate;
 import net.minecraft.network.Connection;
 
@@ -19,7 +21,9 @@ public record ClientboundHandlers(Consumer<RoomUpdate> room, BiConsumer<Connecti
                                   Consumer<PokerLeaderboardUpdate> pokerRanking,
                                   BiConsumer<Connection, TabletopUpdate> tabletop,
                                   BiConsumer<Connection, DoudizhuUpdate> poker,
-                                  BiConsumer<Connection, DoudizhuTableUpdate> pokerTable) {
+                                  BiConsumer<Connection, DoudizhuTableUpdate> pokerTable,
+                                  BiConsumer<Connection, HoldemUpdate> holdem,
+                                  BiConsumer<Connection, HoldemTableUpdate> holdemTable) {
     private static volatile ClientboundHandlers handlers;
 
     public static void install(ClientboundHandlers client) {

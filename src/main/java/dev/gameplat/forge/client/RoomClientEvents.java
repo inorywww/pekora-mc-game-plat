@@ -11,6 +11,7 @@ import dev.gameplat.common.client.doudizhu.audio.PokerAudio;
 import dev.gameplat.common.client.input.TablePresentation.Layer;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
+import dev.gameplat.common.client.texasholdem.HoldemClient;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.GameChairBlock;
@@ -64,6 +65,7 @@ public final class RoomClientEvents {
         ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
         ClientColorCards.disconnect();
         DoudizhuClient.disconnect();
+        HoldemClient.clear();
     }
 
     @SubscribeEvent

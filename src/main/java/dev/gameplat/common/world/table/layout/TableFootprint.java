@@ -6,13 +6,18 @@ import net.minecraft.core.Direction;
 /** 以中心格为原点的矩形占地。默认正面朝北，转向东西时交换两轴。 */
 public record TableFootprint(int halfWidth, int halfDepth) {
     public static final TableFootprint CARD = new TableFootprint(1, 1);
+    public static final TableFootprint LONG = new TableFootprint(2, 1);
 
     public TableFootprint {
         if (halfWidth < 0 || halfDepth < 0) throw new IllegalArgumentException("Negative table radius");
     }
 
     public TableFootprint oriented(Direction front) {
-        return switch (front.getAxis()) {
+        return oriented(front.getAxis());
+    }
+
+    public TableFootprint oriented(Direction.Axis axis) {
+        return switch (axis) {
             case X -> halfWidth == halfDepth ? this : new TableFootprint(halfDepth, halfWidth);
             case Z -> this;
             case Y -> throw new IllegalArgumentException("Vertical table front");

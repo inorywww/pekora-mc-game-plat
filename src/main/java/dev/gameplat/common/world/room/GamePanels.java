@@ -5,6 +5,7 @@ import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -23,7 +24,8 @@ record GamePanels(BiConsumer<TableBlockEntity, List<ServerPlayer>> started,
                 MatchPanels.requestOutside(player, table);
             }, true),
             // 斗地主新局由首份视图自动展开，显式展开仅用于归位或恢复。
-            Doudizhu.GAME, new GamePanels((table, players) -> {}, PokerPanels::inspect, PokerPanels::inspect, false)));
+            Doudizhu.GAME, new GamePanels((table, players) -> {}, PokerPanels::inspect, PokerPanels::inspect, false),
+            TexasHoldem.GAME, new GamePanels((table, players) -> {}, HoldemPanels::inspect, HoldemPanels::outside, true)));
 
     static GamePanels forGame(GameId id) {
         var panels = PANELS.get(id);

@@ -9,6 +9,7 @@ import dev.gameplat.common.world.seat.SeatEntity;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
@@ -52,6 +53,8 @@ public final class RoomViews {
     public static void inspect(ServerPlayer player, TableBlockEntity table) {
         if (player.isSpectator() || !player.isAlive() || player.isSleeping() || table.hasBlockedCorruptSnapshot()) return;
         MatchPanels.leaveOtherTables(player, table);
+        HoldemPanels.forget(player);
+        if (table.game().equals(TexasHoldem.GAME)) PokerPanels.forget(player);
         var session = table.activeSeats();
         if (session.isPresent()) {
             boolean bound = session.get().seatOf(player.getUUID()).isPresent();
@@ -85,6 +88,7 @@ public final class RoomViews {
         WATCHING.remove(player);
         MatchPanels.forgetOutside(player);
         PokerPanels.forget(player);
+        HoldemPanels.forget(player);
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.CLOSE));
         // 同一刻内起身再归位可能没有中间的退订包，也要显式恢复收起的操作。
         GamePanels.forGame(table.game().id()).inspect().accept(player, table);
@@ -98,6 +102,7 @@ public final class RoomViews {
         WATCHING.remove(player);
         MatchPanels.forgetOutside(player);
         PokerPanels.forget(player);
+        HoldemPanels.forget(player);
         PENDING.put(player, new PanelRequest(table.tableId(), Panel.OPEN));
     }
 
@@ -195,6 +200,9 @@ public final class RoomViews {
             case NOT_HOST, WAITING_FOR_PLAYERS -> RoomView.Action.NONE;
             case INVALID_PLAYER_COUNT -> RoomView.Action.NEED_CHAIRS;
             case ALLOWED -> {
+                if (game.equals(TexasHoldem.GAME) && !game.supportsPlayerCount(room.members().size())) {
+                    yield RoomView.Action.NONE;
+                }
                 if (room.startAccepted()) yield RoomView.Action.START_ACCEPTED;
                 yield room.checkStart(player) == GameRoom.StartCheck.ALLOWED
                         ? RoomView.Action.START : RoomView.Action.FILL_ONLY;

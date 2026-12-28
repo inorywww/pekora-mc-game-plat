@@ -21,7 +21,7 @@
 | 对象 | 项目文件 | 更换时注意 |
 | --- | --- | --- |
 | 四色牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/color_cards_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/color_cards_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/color_cards_table.json) | 小切角方桌。桌心绘制整张桌，木架和顶面分别换材质，正面绣绿叶。保留模型中的 `display`，复查手持和物品栏缩放 |
-| 斗地主牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/doudizhu_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/doudizhu_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/doudizhu_table.json) | 继承项目内四色牌桌几何，使用浅橡木、蓝灰亚麻、麦穗与专属物品图案。按独立模型路径换肤。两桌外围共用 `table_space`，名称为「牌桌」 |
+| 斗地主牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/doudizhu_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/doudizhu_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/doudizhu_table.json) | 继承项目内四色牌桌几何，使用浅橡木、蓝灰亚麻、麦穗与专属物品图案。按独立模型路径换肤。各桌外围共用 `table_space`，名称为「牌桌」 |
 | 桌游椅 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/game_chair.json) · [斜椅模型](../../src/main/resources/assets/pekora_game_plat/models/block/game_chair_diagonal.json) · [八向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/game_chair.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/game_chair.json) | [通用椅源工程](../../artwork/common/furniture/game_chair.bbmodel)。镂空靠背和椅腿共用桌架木纹，红白格坐垫用 `game_chair_cushion.png`（32×32）。独立椅和正座用原模型。四色牌角座由同一源模型导出，水平缩至 80%，绕中心偏转 45°，不改椅面高度、贴图或授权。替换源模型后同时导出正斜两版，缺失时恢复随包模型 |
 | 桌面外围八格 | [占位模型](../../src/main/resources/assets/pekora_game_plat/models/block/table_space.json) · [状态](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json) | 保持不可见，模型只指定粒子材质。换木材时检查边缘破坏粒子，避免重复绘制桌面 |
 | 名称与提示 | [简体中文](../../src/main/resources/assets/pekora_game_plat/lang/zh_cn.json) · [英语](../../src/main/resources/assets/pekora_game_plat/lang/en_us.json) | `assets/pekora_game_plat/lang/{zh_cn,en_us}.json` 的键名和占位参数须一致。按钮文字单独翻译，避免烘焙进贴图 |
@@ -170,6 +170,12 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 | 机位和环境 | [Pavilion](../../src/holdemScene/java/dev/gameplat/scene/holdem/Pavilion.java) 在隔离世界摆放项目内游戏椅、原版木板、灯笼和树叶。世界内只放椅子与环境，桌面为客户端几何，没有新增注册或发布材质 |
 
 换回常规启动参数即可停用。需要回看旧版时用对应提交和新的场景名复现，保留原图和旧副本。
+
+### 德州第五组基础资源
+
+- [中央模型](../../src/main/resources/assets/pekora_game_plat/models/block/texas_holdem_table.json)和[两侧端盖](../../src/main/resources/assets/pekora_game_plat/models/block/texas_holdem_table_end.json)合成 80×48 模型单位的阶梯弧边长桌。毡面高 16，扶手高 17。用[桌心方块状态](../../src/main/resources/assets/pekora_game_plat/blockstates/texas_holdem_table.json)与[外围状态](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json)旋转，另有缩小的[物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/texas_holdem_table.json)。几何由项目自制，材质按资源标识引用原版去皮诡异菌柄、云杉木、深色橡木与金块。替换时保持坐标和朝向，变更轮廓须同步[碰撞](../../src/main/java/dev/gameplat/common/world/table/LongTableShape.java)及逐格测试。
+- [世界渲染](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRenderer.java)只画牌背与公开牌。[基础界面](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemHud.java)和[操作面板](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemScreen.java)使用项目自制绘制逻辑、共用面板和按钮、原版字体与[斗地主牌面](../games/doudizhu/assets.md#8-f2-扑克牌)中的 52 张 64×96 牌和牌背。替换共用牌面须回测斗地主。文字在同命名空间的 `lang/zh_cn.json` 和 `lang/en_us.json`。
+- 沿用项目资源授权，未加入外部贴图或声音。资源包换肤按原路径覆盖，撤下覆盖包并按 F3 + T 恢复。程序绘制与碰撞回退需恢复对应版本并重建。筹码、庄位与完整表现留给第六组。
 
 ## 替换验收清单
 

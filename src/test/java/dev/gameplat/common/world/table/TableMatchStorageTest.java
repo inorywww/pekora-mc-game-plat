@@ -2,10 +2,12 @@ package dev.gameplat.common.world.table;
 
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
+import dev.gameplat.common.game.texasholdem.session.HoldemSession;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.SnapshotException.Reason;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
@@ -27,7 +29,8 @@ public class TableMatchStorageTest {
 
     @Test
     public void sameLineupDispatchesByTableIdAndRejectsSecondStart() {
-        var types = Map.of(ColorCards.GAME.id(), ColorCardsSession.class, Doudizhu.GAME.id(), DoudizhuSession.class);
+        var types = Map.of(ColorCards.GAME.id(), ColorCardsSession.class, Doudizhu.GAME.id(), DoudizhuSession.class,
+                TexasHoldem.GAME.id(), HoldemSession.class);
         assertEquals(BuiltInGames.REGISTRY.ids(), types.keySet());
         for (var id : types.keySet()) {
             var storage = new TableMatchStorage(new GameId(id.value()));

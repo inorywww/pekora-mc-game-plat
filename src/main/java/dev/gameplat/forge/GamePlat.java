@@ -4,8 +4,9 @@ import com.mojang.logging.LogUtils;
 import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.forge.compat.ftbteams.FtbTeamsBridge;
 import dev.gameplat.forge.network.ColorCardsNetwork;
-import dev.gameplat.forge.network.RoomNetwork;
 import dev.gameplat.forge.network.DoudizhuNetwork;
+import dev.gameplat.forge.network.HoldemNetwork;
+import dev.gameplat.forge.network.RoomNetwork;
 import dev.gameplat.forge.registry.FurnitureRegistry;
 import dev.gameplat.forge.registry.SeatRegistry;
 import net.minecraftforge.fml.ModList;
@@ -20,6 +21,7 @@ public final class GamePlat {
         RoomNetwork.register();
         ColorCardsNetwork.register();
         DoudizhuNetwork.register();
+        HoldemNetwork.register();
         FurnitureRegistry.register(context.getModEventBus());
         SeatRegistry.register(context.getModEventBus());
         if (ModList.get().isLoaded("ftbteams")) {

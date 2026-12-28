@@ -3,6 +3,7 @@ package dev.gameplat.common.world.table;
 import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.common.world.maid.MaidWork;
 import dev.gameplat.common.world.seat.SeatEntity;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
@@ -38,6 +39,7 @@ public final class TableMaids {
     }
 
     static boolean accept(TableBlockEntity table, TableMount mount) {
+        if (table.game().equals(TexasHoldem.GAME)) return false;
         var mob = mount.maid();
         if (!MaidWork.active(mob) || table.hasBlockedCorruptSnapshot() || table.isRemoved()) return false;
         var id = mob.getUUID();

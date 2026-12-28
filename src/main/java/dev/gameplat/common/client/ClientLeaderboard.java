@@ -7,6 +7,7 @@ import dev.gameplat.common.network.RoomView;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 
 import java.util.Optional;
@@ -33,7 +34,7 @@ public final class ClientLeaderboard {
         if (BuiltInGames.REGISTRY.find(id).isEmpty()) throw new IllegalArgumentException("Unknown game: " + id);
         clear();
         game = id;
-        loading = true;
+        loading = !TexasHoldem.GAME.id().equals(id);
         return new LeaderboardRequest(++sequence);
     }
 

@@ -10,6 +10,7 @@ import dev.gameplat.common.game.doudizhu.network.PokerLeaderboardUpdate;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -25,7 +26,7 @@ import static dev.gameplat.common.client.ui.UiText.MUTED;
 /** 在房间界面内绘制，返回时保留房间订阅和准备状态。 */
 final class LeaderboardPanel {
     private static final Map<GameId, String> PREFIX = BuiltInGames.REGISTRY.bind(Map.of(
-            ColorCards.GAME, "", Doudizhu.GAME, "poker."));
+            ColorCards.GAME, "", Doudizhu.GAME, "poker.", TexasHoldem.GAME, "holdem."));
 
     private LeaderboardPanel() {}
 
@@ -59,7 +60,8 @@ final class LeaderboardPanel {
         UiButton.SECONDARY.draw(g, font, label("back"), w - 65, 5, 58, 17, true, box.onBack(mouseX, mouseY));
         var board = ClientLeaderboard.current();
         var ranking = ClientLeaderboard.ranking();
-        if (ranking.isPresent()) drawPoker(g, font, ranking.get());
+        if (TexasHoldem.GAME.id().equals(game)) UiText.title(g, font, label("holdem.pending"), 0, 100, w);
+        else if (ranking.isPresent()) drawPoker(g, font, ranking.get());
         else if (board.isPresent()) drawBoard(g, font, board.get());
         else UiText.title(g, font, label(ClientLeaderboard.loading() ? "loading" : "failed"), 0, 100, w);
         g.pose().popPose();

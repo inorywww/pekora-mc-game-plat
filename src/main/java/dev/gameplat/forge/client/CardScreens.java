@@ -12,14 +12,18 @@ import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.TablePresentation;
 import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.room.RoomPanelScreen;
+import dev.gameplat.common.client.texasholdem.HoldemClient;
+import dev.gameplat.common.client.texasholdem.HoldemScreen;
 import dev.gameplat.common.network.LeaderboardRequest;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.forge.network.ColorCardsNetwork;
 import dev.gameplat.forge.network.DoudizhuNetwork;
+import dev.gameplat.forge.network.HoldemNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -61,7 +65,10 @@ final class CardScreens {
                         case RECENTER -> DoudizhuClient.recenter(mc);
                         case INSPECT -> DoudizhuClient.startInspect(mc, code);
                         case NONE -> false;
-                    }, DoudizhuNetwork::requestLeaderboard)));
+                    }, DoudizhuNetwork::requestLeaderboard),
+            TexasHoldem.GAME, new Binding(HoldemScreen.class, () -> new HoldemScreen(HoldemNetwork::send),
+                    HoldemClient::presentation, HoldemClient::drawWaiting, (mc, shortcut, code) -> false,
+                    request -> {})));
 
     static ColorCardsScreen colors(Integer inspectKey) {
         return new ColorCardsScreen(ColorCardsNetwork::sendAction, ColorCardsNetwork::sendManage, inspectKey);

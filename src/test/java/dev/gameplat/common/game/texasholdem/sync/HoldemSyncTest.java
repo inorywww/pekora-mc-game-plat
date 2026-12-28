@@ -1,0 +1,101 @@
+package dev.gameplat.common.game.texasholdem.sync;
+
+import dev.gameplat.common.game.texasholdem.network.HoldemRequest;
+import dev.gameplat.common.game.texasholdem.network.HoldemState;
+import dev.gameplat.common.game.texasholdem.session.HoldemSession;
+import dev.gameplat.common.world.table.TableMatchStorage;
+import dev.gameplat.engine.Presence;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
+import dev.gameplat.engine.room.GameRoom.Member;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.*;
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.CALL;
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.RAISE;
+import static org.junit.Assert.*;
+
+public class HoldemSyncTest {
+    private static final ResourceLocation WORLD = ResourceLocation.tryBuild("minecraft", "overworld");
+    private static final BlockPos POS = new BlockPos(15, 92, -16);
+    private final UUID a = UUID.randomUUID(), b = UUID.randomUUID(), table = UUID.randomUUID();
+    private final TableMatchStorage storage = new TableMatchStorage(TexasHoldem.GAME.id());
+    private final HoldemSession session = (HoldemSession) storage.start(table,
+            List.of(new Member(a, 3, 42), new Member(b, 7, 21)), Map.of(), 4096, () -> {}, () -> {});
+
+    private static HoldemState personal(HoldemSession session, UUID player) {
+        return HoldemSync.state(WORLD, POS, session, player, true, Optional.empty());
+    }
+
+    @Test
+    public void onlyActualDecisionCanCommitAtOriginalTable() {
+        session.tick();
+        var view = personal(session, a);
+        var bet = HoldemRequest.bet(view, RAISE, 100);
+        assertTrue(HoldemSync.accepts(view, bet));
+        assertFalse(HoldemSync.accepts(personal(session, b), bet));
+        assertFalse(HoldemSync.accepts(personal(session, null), bet));
+        assertFalse(HoldemSync.accepts(HoldemSync.board(WORLD, POS, session), bet));
+        for (long n : new long[]{Long.MIN_VALUE, -1, 0, 39, 1000, Long.MAX_VALUE}) {
+            assertFalse(HoldemSync.accepts(view, HoldemRequest.bet(view, RAISE, n)));
+        }
+        var other = ResourceLocation.tryBuild("minecraft", "the_end");
+        long t = session.token();
+        var round = session.roundId();
+        for (var stale : List.of(new HoldemRequest(other, POS, table, round, t, BET, CALL, 0),
+                new HoldemRequest(WORLD, POS.north(), table, round, t, BET, CALL, 0),
+                new HoldemRequest(WORLD, POS, UUID.randomUUID(), round, t, BET, CALL, 0),
+                new HoldemRequest(WORLD, POS, table, UUID.randomUUID(), t, BET, CALL, 0),
+                new HoldemRequest(WORLD, POS, table, round, t + 1, BET, CALL, 0))) {
+            assertFalse(HoldemSync.accepts(view, stale));
+        }
+        assertTrue(session.submit(a, t, RAISE, 100));
+        assertFalse(HoldemSync.accepts(personal(session, a), bet));
+        assertFalse(HoldemSync.accepts(personal(session, b), bet));
+    }
+
+    @Test
+    public void managementConfirmationIsSeparateFromOrdinaryRevisionAndPublicView() {
+        session.tick();
+        var publicView = HoldemSync.board(WORLD, POS, session);
+        var outside = personal(session, null);
+        assertEquals(publicView.view(), outside.view());
+        assertFalse(HoldemSync.accepts(publicView, HoldemRequest.manage(publicView, CLEAR)));
+        assertTrue(HoldemSync.accepts(outside, HoldemRequest.manage(outside, CLEAR)));
+        assertFalse(HoldemSync.accepts(outside, HoldemRequest.manage(outside, CONFIRM_CLEAR)));
+        var confirm = HoldemSync.state(WORLD, POS, session, null, true, Optional.of(session.revision() + 77));
+        assertFalse(HoldemSync.accepts(confirm, HoldemRequest.manage(outside, CONFIRM_CLEAR)));
+        assertTrue(HoldemSync.accepts(confirm, HoldemRequest.manage(confirm, CONFIRM_CLEAR)));
+        assertFalse(HoldemSync.accepts(confirm, HoldemRequest.manage(confirm, CLEAR)));
+    }
+
+    @Test
+    public void liveReloadPreservesCardsAndNextDecisionButInvalidatesPackets() {
+        session.tick();
+        assertTrue(session.submit(a, session.token(), RAISE, 125));
+        var old = personal(session, b);
+        var tag = new CompoundTag();
+        storage.save(tag);
+        storage.load(table, tag, () -> 0L, () -> {}, () -> {});
+        var restored = storage.activeSession(HoldemSession.class).orElseThrow();
+        assertTrue(session.controls().closed());
+        assertTrue(restored.paused());
+        assertEquals(session.match().snapshot(), restored.match().snapshot());
+        restored.updatePresence(b, Presence.SEATED);
+        assertTrue(personal(restored, b).canResume());
+        assertFalse(personal(restored, null).canResume());
+        restored.updatePresence(a, Presence.SEATED);
+        var next = personal(restored, b);
+        assertEquals(old.view(), next.view());
+        assertEquals(old.decision().orElseThrow().amounts(), next.decision().orElseThrow().amounts());
+        assertFalse(HoldemSync.accepts(next, HoldemRequest.bet(old, CALL, 0)));
+        assertTrue(HoldemSync.accepts(next, HoldemRequest.bet(next, CALL, 0)));
+    }
+}
