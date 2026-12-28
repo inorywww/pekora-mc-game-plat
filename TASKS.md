@@ -9,7 +9,7 @@
 | 分支与基线 | 原 `feature/texas-holdem` 从 `55ef1b8` 快进 32 个提交至 `525d476`。同步时本地和远端 `main` 均在此处，已含[平台优化七组](docs/common/verification.md#p7-综合回归与最终验收) |
 | 本轮起点 | 从 `1312e2c` 续接，玩家已确认 [11-C 五项](docs/games/texas_holdem/README.md#11-c-比牌与结算)，普通河牌采用方案 A。原稿 `e2924e3` 已取回并保留，无需再次应用 |
 | 授权与分工 | 主 Agent 仅讨论、维护文档，按[小批本地提交策略](DISCUSSIONS.md#平台优化决定)提交。不开发功能、不推送、不发布、不改正式服。清理前先列范围并取得确认 |
-| 下一步 | 11-D 讨论桌面、席位与下注操作。沿用 11-B 已定的金额、全下确认和真人 20 秒时限 |
+| 下一步 | [11-D 六项](docs/games/texas_holdem/README.md#11-d-牌桌与操作)均待确认，从 11-D.1 公共牌与底池开始。结合[小盲加注示意](docs/games/texas_holdem/README.md#从小盲看一次加注)核对快捷金额、短码与全下确认。11-E、11-F 尚未开始 |
 
 **恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区，运行 `git log --oneline 525d476..HEAD` 和 `python3 -B scripts/docs/check.py --compare 525d476`。本轮只检查文档与牌例，未做游戏验收。
 
