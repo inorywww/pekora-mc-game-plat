@@ -28,7 +28,9 @@
 | 斗地主 | v7 | [DoudizhuNetwork](../../src/main/java/dev/gameplat/forge/network/DoudizhuNetwork.java) | [DoudizhuProtocolTest](../../src/test/java/dev/gameplat/forge/network/DoudizhuProtocolTest.java) |
 | 德州扑克（隔离测试） | v4 | [HoldemNetwork](../../src/main/java/dev/gameplat/forge/network/HoldemNetwork.java) | [HoldemProtocolTest](../../src/test/java/dev/gameplat/forge/network/HoldemProtocolTest.java) |
 
-德州分支增加必需通道 `texas_holdem`，第八组增加净收益榜，客户端和服务端须一起更新至 v4，不能与 v1～3 或缺少该通道的旧端混用。[德州快照](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java)全真人沿用 v1（含掉线托管），普通电脑局用 v2，含女仆局用 v3。各版本新增可选的展示进度，旧档按静态牌面续局。独立账本与待补见[存档与一致性](../common/architecture.md#5-存档与一致性)，旧两款快照不变。长桌沿用占位块 ID 并新增桌型字段，旧方桌缺省沿用原偏移。第五至八组仅用隔离测试世界，回退用原世界备份和配套 JAR，勿让旧版加载已有长桌的副本。
+德州分支增加必需通道 `texas_holdem`，第八组增加净收益榜，客户端和服务端须一起更新至 v4，不能与 v1～3 或缺少该通道的旧端混用。[第九组握手实测](../games/texas_holdem/stage11.md#候选范围和构建)中，Forge 拒绝连接时两栏都可能显示 `0.1.0-SNAPSHOT`。在客户端 `latest.log` 搜索 `pekora_game_plat:texas_holdem` 和 `rejected`，核对双方完整 JAR 的 SHA-256。
+
+[德州快照](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java)全真人沿用 v1（含掉线托管），普通电脑局用 v2，含女仆局用 v3。各版本新增可选的展示进度，旧档按静态牌面续局。独立账本与待补见[存档与一致性](../common/architecture.md#5-存档与一致性)，旧两款快照不变。长桌沿用占位块 ID 并新增桌型字段，旧方桌缺省沿用原偏移。第五至九组仅用隔离测试世界和[旧世界副本](../games/texas_holdem/stage11.md#旧桌旧档与回退)，回退用原世界备份和配套 JAR，勿让旧版加载已有长桌的副本。
 
 [构建配置](../../gradle.properties)为 Minecraft 1.20.1、Forge 47.4.28、模组 `0.1.0-SNAPSHOT`。[加载声明](../../src/main/resources/META-INF/mods.toml)允许 Forge 47 系列，兼容目标为 47.2.x～47.4.x。最低实测支持版本尚未确定。干净 Forge 47.4.20 和整合包副本的通过范围按[版本与证据](#版本与证据)分别查阅。
 

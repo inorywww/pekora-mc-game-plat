@@ -4,7 +4,7 @@
 
 ## 现在到哪了
 
-2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。[德州扑克设计](docs/games/texas_holdem/README.md)已确认 6/6 组，[九组开发计划](docs/games/texas_holdem/plan.md)已完成前五组及[第八组续局与战绩](docs/games/texas_holdem/stage11.md#第八组-续局与战绩)，T1 已验收，[第六组操作与表现](docs/games/texas_holdem/stage11.md#第六组-操作与表现)和[第七组电脑与女仆](docs/games/texas_holdem/stage11.md#第七组-电脑与女仆)通过自动回归，T2、T3 均暂缓待验收。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
+2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。[德州扑克设计](docs/games/texas_holdem/README.md)已确认 6/6 组，[九组开发计划](docs/games/texas_holdem/plan.md)已完成前五组及[第八组续局与战绩](docs/games/texas_holdem/stage11.md#第八组-续局与战绩)，T1 已验收，[第六组操作与表现](docs/games/texas_holdem/stage11.md#第六组-操作与表现)和[第七组电脑与女仆](docs/games/texas_holdem/stage11.md#第七组-电脑与女仆)通过自动回归，T2、T3 均暂缓待验收。[第九组综合验收](docs/games/texas_holdem/stage11.md#第九组-综合验收)已通过 11.3.30～33，操作复核待做，T4 暂缓待验收。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
@@ -42,7 +42,7 @@
 | --- | --- | --- |
 | [x] | 8 · 斗地主 | 6/6 组，25/25 项。2026-12-26 [玩家最终验收通过](docs/games/doudizhu/stage8.md#玩家最终验收) |
 | [x] | 9 · 内置 AI 与车万女仆 | [六组计划](docs/common/ai_plan.md) 26/26 项。2026-12-27 [9.4.4 玩家最终验收通过](docs/common/verification.md#阶段-9-最终验收) |
-| [ ] | 11 · 德州扑克 | [11-A～11-F 设计已确认](docs/games/texas_holdem/README.md)。[任务 42/50，试玩验收 1/4](docs/games/texas_holdem/plan.md) · [路线父项](docs/games/roadmap.md#阶段-11--德州扑克) |
+| [ ] | 11 · 德州扑克 | [11-A～11-F 设计已确认](docs/games/texas_holdem/README.md)。[任务 46/50，试玩验收 1/4](docs/games/texas_holdem/plan.md) · [路线父项](docs/games/roadmap.md#阶段-11--德州扑克) |
 | [ ] | 12 · 川麻 | 多人独立选择与碰杠胡优先级不受消息到达次序影响 |
 | [ ] | 13 · 日麻 | 验证规则切换、役种、点数、轮庄及续局门风 |
 | [ ] | 10 · 飞行棋 | 完成掷骰、选棋与移动，世界和俯视界面一致，各自缩放互不影响 |

@@ -2,22 +2,22 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **阶段 11 第八组自动验证完成。T2、T3 按玩家决定保留待验收，不启动。**
+2026-12-28 · **阶段 11 德州扑克完成 46/50 项、6/9 组，玩家验收 1/4。T1 已通过，T2、T3、T4 均按玩家要求暂缓，不自动启动。**
 
-[九组计划](docs/games/texas_holdem/plan.md#第八组-续局与战绩) · [第八组证据](docs/games/texas_holdem/stage11.md#第八组-续局与战绩)
+[九组计划](docs/games/texas_holdem/plan.md#第九组-综合验收) · [第九组证据与限制](docs/games/texas_holdem/stage11.md#第九组-综合验收)
 
 | 接手项 | 现场 |
 | --- | --- |
-| 基线 | Mac `feature/texas-holdem`，第八组开工 `248c5ba`。完成第一至五组和第八组，共 6/9 组、42/50 项、1/4 次玩家验收 |
-| 范围 | 本轮仅 11.3.24～29。小批本地提交。不推送、合并、发布或改服，清理前先列范围并确认。常驻试玩世界及女仆依赖保留 |
-| 分工 | 快照、账本、成绩单及各自测试并行。主 Agent 负责桌心、协议接线、重启及双端驱动、回归、审查和交接 |
-| 已验证 | 会话 `732cefb`、账本 `5278809`、协议 v4 与界面 `e908483`、隔离联调 `961562f`。h8r2 五次重启、h8ui1 断线查榜与重开通过，均已退出并保存停服。两轮全量回归各 1,741 项通过。Bugbot 流程由主 Agent 本地复查 |
-| 续接 | 尚未验收 11.3.17 T2、11.3.23 T3。若指定第九组，从 [11.3.30](docs/games/texas_holdem/plan.md#第九组-综合验收) 开始，复核分支差异和候选缺口。未收到玩家反馈不勾选体验项或 11.3 |
+| 基线 | Mac `feature/texas-holdem`，第九组开工干净。锁定 `d155abdd7b25530fd9beaf11ecfa417ff9d8eedd`，其后本轮仅更新验收文档 |
+| 授权 | 本轮限第九组，按批本地提交。不推送、合并、共享、发布或改服，清理前先列范围并确认。保留常驻试玩世界和女仆依赖 |
+| 分工与结论 | 主 Agent 负责候选、串行联调、回归、Bugbot 流程本地审查和交接。11.3.30～33 通过，独立执行 1,741 项，两次日常构建与独立构建 JAR 指纹一致。所有隔离客户端及测试服已退出 |
+| 续接 | 首个未完成项 11.3.17 T2，另有 11.3.23 T3、11.3.34 操作录像与视角复核、11.3.35 T4。等待玩家指定恢复哪项。自动审批曾因与 T2 共用入口拒绝脚本录制。没有体验反馈不勾相应任务、11.3 或阶段 11 |
 
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对，`git status -sb -uall`、`git log --oneline 248c5ba..HEAD`。独立回归用 `python3 -B scripts/maintenance/verify.py fresh`，文档用 `python3 -B scripts/docs/check.py --compare 6e6cdb7`。专项测试按[德州牌桌联调](docs/common/development.md#德州牌桌联调)用新名称。
+**恢复现场**　先用 `git status -sb -uall`、`git log -1 --oneline`、`git diff --stat d155abd` 核对现场。证据在 `.local/holdem-g9/`，独立构建在 `.local/checks/20261228-210110-33cff920/`。按[德州牌桌联调](docs/common/development.md#德州牌桌联调)使用独立副本或新用例名。候选变化先复核影响范围，独立回归用 `python3 -B scripts/maintenance/verify.py fresh`，文档用 `python3 -B scripts/docs/check.py --compare 6e6cdb7`。
 
 ## 独立待反馈与暂缓事项
 
+- [11.3.35 T4](docs/games/texas_holdem/plan.md#四次玩家试玩与验收) 仅在玩家要求时启动。锁定候选隔离副本双端真人记榜，下注后离席、停服、重启归位，打完再重启核账，混合重开并查两款旧桌。
 - [11.3.23 T3](docs/games/texas_holdem/stage11.md#第七组-电脑与女仆) 仅在玩家要求时启动。`-PtrioHoldem -PtrioHoldemCompanions -PtrioHoldemPlay` 先 server、A 补齐七电脑，正常退出停服后另取新名，三端均加 `-PwithMaid` 按 server、B、A 开混合局。观察 B 离线、托管、归位，女仆换工作及全员离席暂停。
 - [11.3.17 T2](docs/games/texas_holdem/stage11.md#第六组-操作与表现) 仅在玩家要求时启动。四端另用新名称，`-PtrioHoldem -PtrioHoldemUi -PtrioHoldemPlay`，按 server、B、C、A 启动。A 真人操作，B、C 脚本联机。先双人，回房再三人，检查下注、全下、等待查看与结算。
 
