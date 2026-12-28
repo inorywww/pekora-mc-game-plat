@@ -2,17 +2,17 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · P6 文档整理 5/5 组通过。** [D5 已归档](docs/common/documentation_plan.md#d5-核对记录)，下一组为 P1，尚未开发。
+2026-12-28 · **平台优化 · P1 游戏注册与公共逻辑解耦进行中。** [D5 已归档](docs/common/documentation_plan.md#d5-核对记录)。
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由 `main` 的 `b540912` 建立。D5 基线 `bbeadd8` |
-| 授权范围 | D5 已在 `ffd298b` 完成。本轮已更新 [Token 使用规范](AGENTS.md#token-使用与开发效率)与[会话切换提醒](AGENTS.md#每次交接)，仅本地提交，不推送。P1 和 P6 余项未启动 |
-| 已核对 | [D4 历史](docs/common/documentation_plan.md#d4-核对记录) · [D5 现行文档与同步](docs/common/documentation_plan.md#d5-核对记录) · [后续归档示例](docs/common/documentation_plan.md#归档示例) |
-| 首个待办 | [P1 游戏注册与公共逻辑解耦](DEVELOPMENT_PLAN.md#平台优化专项)。先对照[工程架构](docs/common/architecture.md#2-注册与新增游戏)梳理两款游戏的开局、存档与渲染入口，再定实施和回归范围 |
-| 阻塞 | 无 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，P1 从干净的 `b83c531` 开始 |
+| 授权范围 | 仅 [P1](DEVELOPMENT_PLAN.md#平台优化专项)，主 Agent 负责接口、接线和回归。按[已确认策略](DISCUSSIONS.md#平台优化决定)做可回退的本地提交，不推送、合并、发布或改正式服 |
+| 分项 | P1.1 游戏定义、专属桌注册和开局资格。P1.2 会话开局、存取、结算与旧档保护。P1.3 桌面渲染分派、范围及组末回归 |
+| 首个待办 | P1.1 注册与房间测试 15 项通过（`.local/p1/registration.log`）。下一步 P1.2 让桌心和存储按游戏 ID 选择会话和编解码器。两款游戏的座次、规则、存档格式与协议保持不变 |
+| 阻塞 | 无。综合实机联调与人工验收在 P7 |
 
-**恢复现场**　Mac 先按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。可用 `git diff --stat bbeadd8 ffd298b` 对照 D5。Windows 试玩副本先核对 `.pekora-version`，跳过 Git。
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。用 `git diff --stat b83c531` 对照改动，`./scripts/gradle17 --offline build` 回归，日志保留在 `.local/p1/`。
 
 ## 独立待反馈与暂缓事项
 

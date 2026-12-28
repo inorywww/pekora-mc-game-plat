@@ -11,6 +11,7 @@ import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -193,16 +194,12 @@ public final class RoomViews {
         return Optional.of(table);
     }
 
-    private static boolean canStart(GameDefinition game) {
-        return ColorCards.GAME.equals(game) || Doudizhu.GAME.equals(game);
-    }
-
     private static int filledCount(GameDefinition game, int chairMask) {
         return Math.min(game.maxPlayers(), Integer.bitCount(chairMask));
     }
 
     static RoomView.Action hostAction(GameDefinition game, GameRoom room, UUID player, int chairMask) {
-        if (!canStart(game)) return RoomView.Action.NONE;
+        if (!BuiltInGames.REGISTRY.contains(game)) return RoomView.Action.NONE;
         return switch (room.checkStart(player, filledCount(game, chairMask))) {
             case NOT_HOST, WAITING_FOR_PLAYERS -> RoomView.Action.NONE;
             case INVALID_PLAYER_COUNT -> RoomView.Action.NEED_CHAIRS;

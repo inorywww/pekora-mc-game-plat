@@ -3,6 +3,7 @@ package dev.gameplat.common.world.room;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.room.GameRoom;
@@ -94,6 +95,15 @@ public class DoudizhuRoomTest {
         assertEquals(START, RoomViews.hostAction(ColorCards.GAME, colors, host, 0b1111));
         assertTrue(colors.requestStart(host, colors.startRevision()));
         assertEquals(START_ACCEPTED, RoomViews.hostAction(ColorCards.GAME, colors, host, 0b1111));
+    }
+
+    @Test
+    public void unknownOrConflictingDefinitionsCannotWatchOrStart() {
+        for (var game : List.of(new GameDefinition(new GameId("unknown"), 3, 3),
+                new GameDefinition(Doudizhu.GAME.id(), 2, 4))) {
+            assertFalse(new WatchTarget(table).canWatch(game));
+            assertEquals(NONE, RoomViews.hostAction(game, readyRoom(game), host, 15));
+        }
     }
 
     @Test

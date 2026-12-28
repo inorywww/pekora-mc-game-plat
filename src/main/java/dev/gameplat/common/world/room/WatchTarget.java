@@ -2,8 +2,7 @@ package dev.gameplat.common.world.room;
 
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.engine.GameDefinition;
-import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.registry.BuiltInGames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -13,7 +12,7 @@ import java.util.UUID;
 /** 桌边查房只在准备阶段有效，开局后不能沿用它订阅对局。 */
 record WatchTarget(UUID table) {
     boolean canWatch(GameDefinition game) {
-        return ColorCards.GAME.equals(game) || Doudizhu.GAME.equals(game);
+        return BuiltInGames.REGISTRY.contains(game);
     }
 
     boolean matches(UUID currentTable, boolean active) {

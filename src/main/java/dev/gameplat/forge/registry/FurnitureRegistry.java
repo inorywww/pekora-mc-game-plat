@@ -7,8 +7,7 @@ import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableItem;
 import dev.gameplat.common.world.table.TableSpaceBlock;
 import dev.gameplat.engine.GameDefinition;
-import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
@@ -26,6 +25,8 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+import java.util.List;
+
 public final class FurnitureRegistry {
     private FurnitureRegistry() {}
 
@@ -35,8 +36,8 @@ public final class FurnitureRegistry {
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, GamePlat.MOD_ID);
 
-    private static final RegistryObject<TableBlock> COLOR_CARDS_TABLE = registerTable(ColorCards.GAME);
-    private static final RegistryObject<TableBlock> DOUDIZHU_TABLE = registerTable(Doudizhu.GAME);
+    private static final List<RegistryObject<TableBlock>> TABLES = BuiltInGames.REGISTRY.definitions().stream()
+            .map(FurnitureRegistry::registerTable).toList();
     private static final RegistryObject<GameChairBlock> GAME_CHAIR = BLOCKS.register("game_chair",
             () -> new GameChairBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).noOcclusion(),
                     SeatRegistry.SEAT, RoomViews::sit));
@@ -46,7 +47,8 @@ public final class FurnitureRegistry {
 
     public static final RegistryObject<BlockEntityType<TableBlockEntity>> TABLE_ENTITY =
             BLOCK_ENTITIES.register("table", () -> BlockEntityType.Builder
-                    .of(FurnitureRegistry::createTableEntity, COLOR_CARDS_TABLE.get(), DOUDIZHU_TABLE.get()).build(null));
+                    .of(FurnitureRegistry::createTableEntity, TABLES.stream()
+                            .map(RegistryObject::get).toArray(Block[]::new)).build(null));
 
     private static RegistryObject<TableBlock> registerTable(GameDefinition game) {
         String id = game.id().value() + "_table";
@@ -74,8 +76,7 @@ public final class FurnitureRegistry {
 
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
-            event.accept(COLOR_CARDS_TABLE.get());
-            event.accept(DOUDIZHU_TABLE.get());
+            TABLES.forEach(table -> event.accept(table.get()));
             event.accept(GAME_CHAIR.get());
         }
     }
