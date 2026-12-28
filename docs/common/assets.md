@@ -202,3 +202,7 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 - [ ] 覆盖单张贴图并移除重载，恢复原有内置贴图或程序回退。
 - [ ] 两个客户端使用不同外观，出牌结果、选中区域和手牌隐私保持一致。
 - [ ] 检查最终 JAR，确认未包含设计稿和源工程，记录替换前后的包体积。
+
+### 德州体验专项结算预览
+
+[结算原型](../../src/holdemScene/java/dev/gameplat/scene/holdem/SettlementHud.java)在 640×360 GUI 上按项目图稿绘制 420×299 面板、按钮、筹码和演示指针。项目原创排版，复用 T1 框、原版字体和[已有扑克牌](#德州第五组基础资源)。仅在隔离预览使用，未引入新的发布资源。改样式在预览类中调整，移除 `-PholdemSettlement` 即恢复原 T1 分镜。
