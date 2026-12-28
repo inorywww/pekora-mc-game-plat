@@ -1,5 +1,7 @@
 package dev.gameplat.engine.games.texasholdem;
 
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.Round;
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.Stake;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action;
 import dev.gameplat.engine.games.texasholdem.betting.BetOptions;
@@ -23,6 +25,8 @@ final class HoldemBetting {
     private int increment = BIG_BLIND;
     private BetDecision decision;
     private BettingEnd end;
+    private int after;
+    private Round locked;
 
     HoldemBetting(HoldemSeats seats, HoldemHand hand, long firstId) {
         this.seats = seats;
@@ -30,6 +34,51 @@ final class HoldemBetting {
         for (int seat : seats.clockwise()) paid.put(seat, hand.chips(seat).invested());
         // 扣盲没有消耗行动权。单挑时大盲的下一席恰是庄家。
         findNext(hand.bigBlind(), firstId, hand.deal().dealtAtMillis());
+    }
+
+    HoldemBetting(HoldemSeats seats, HoldemHand hand, Round saved, long firstId) {
+        this.seats = seats;
+        this.hand = hand;
+        int street = saved.boardSize();
+        int previous = saved.stakes().values().stream().mapToInt(Stake::previous).max().orElseThrow();
+        price = street == 0 ? BIG_BLIND : 0;
+        increment = saved.increment();
+        for (int seat : seats.clockwise()) {
+            var s = saved.stakes().get(seat);
+            int blind = hand.chips(seat).invested();
+            // 除已弃牌、已全下者外，所有人都必须在上一轮跟齐才会翻下一张。
+            if (s.invested() < blind || street == 0 && s.previous() != 0 || street > 0 && s.previous() < blind
+                    || !s.acted() && s.paid() != (street == 0 ? blind : 0)
+                    || s.folded() && street == 0 && !s.acted()
+                    || !s.folded() && s.invested() < s.opening() && s.previous() != previous) {
+                throw new IllegalArgumentException("Invalid saved investment");
+            }
+            hand.invest(seat, s.invested() - blind);
+            paid.put(seat, s.paid());
+            if (s.folded()) folded.add(seat);
+            if (s.acted()) acted.add(seat);
+            price = Math.max(price, s.paid());
+        }
+        int start = street == 0 ? hand.bigBlind() : hand.dealer();
+        int maxRaise = street == 0 ? price - BIG_BLIND : price;
+        if (increment > Math.max(BIG_BLIND, maxRaise) || (acted.isEmpty()
+                ? saved.after() != start : !acted.contains(saved.after()))) {
+            throw new IllegalArgumentException("Invalid saved raise or action order");
+        }
+        // 从上次行动位置重新确定本席及加注权。绝不信任存档直接指定的操作权限。
+        findNext(saved.after(), firstId, hand.deal().dealtAtMillis());
+        if (!saved.equals(snapshot())) throw new IllegalArgumentException("Inconsistent betting decision");
+    }
+
+    Round snapshot() {
+        if (locked != null) return locked;
+        var stakes = new HashMap<Integer, Stake>();
+        for (int seat : seats.clockwise()) {
+            var chips = hand.chips(seat);
+            stakes.put(seat, new Stake(chips.balance() + chips.invested(), chips.invested(),
+                    paid(seat), folded(seat), acted.contains(seat)));
+        }
+        return new Round(hand.deal().boardSize(), after, decision == null ? -1 : decision.seat(), increment, stakes);
     }
 
     int paid(int seat) {
@@ -82,6 +131,7 @@ final class HoldemBetting {
     }
 
     private void findNext(int after, long id, long now) {
+        this.after = after;
         decision = null;
         var active = seats.clockwise().stream().filter(this::canAct).toList();
         if (active.size() <= 1) {
@@ -121,6 +171,7 @@ final class HoldemBetting {
         acted.clear();
         price = 0;
         increment = BIG_BLIND;
+        this.after = hand.dealer();
         int first = seats.next(hand.dealer());
         while (!canAct(first)) first = seats.next(first);
         offer(first, id, 0, true);
@@ -140,11 +191,13 @@ final class HoldemBetting {
         contenders.removeAll(folded);
         var invested = new HashMap<Integer, Integer>();
         for (int seat : seats.clockwise()) invested.put(seat, hand.chips(seat).invested());
+        locked = snapshot();
         end = new BettingEnd(contenders, invested);
         // 留存退款前明细，亮牌时桌上只剩匹配过的筹码。上轮已跟齐，退款来自本轮。
         for (int seat : seats.clockwise()) {
             int refund = end.refund(seat);
             if (refund == 0) continue;
+            if (refund > paid(seat)) throw new IllegalArgumentException("Refund exceeds last bet");
             hand.refund(seat, refund);
             paid.put(seat, paid(seat) - refund);
         }

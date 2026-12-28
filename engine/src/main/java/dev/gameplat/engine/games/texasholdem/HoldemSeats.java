@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 /** 一场只排座、抽庄一次。物理椅号按长桌示意图从 0 开始顺时针编号。 */
 final class HoldemSeats {
@@ -19,6 +20,14 @@ final class HoldemSeats {
     private final int firstDealerIndex;
 
     HoldemSeats(List<Member> lineup, Random random) {
+        this(lineup, seats -> random.nextInt(seats.size()));
+    }
+
+    HoldemSeats(List<Member> lineup, int firstDealer) {
+        this(lineup, seats -> seats.indexOf(firstDealer));
+    }
+
+    private HoldemSeats(List<Member> lineup, ToIntFunction<List<Integer>> pick) {
         if (lineup.size() < 2 || lineup.size() > CHAIRS.size()) {
             throw new IllegalArgumentException("Expected 2 to 8 players");
         }
@@ -34,7 +43,8 @@ final class HoldemSeats {
         }
         members = lineup.stream().sorted(Comparator.comparingInt(m -> CHAIRS.rank(m.chairIndex()))).toList();
         clockwise = members.stream().map(Member::seatId).toList();
-        firstDealerIndex = random.nextInt(clockwise.size());
+        firstDealerIndex = pick.applyAsInt(clockwise);
+        if (firstDealerIndex < 0) throw new IllegalArgumentException("Unknown first dealer");
     }
 
     List<Member> members() {

@@ -18,6 +18,18 @@ final class HandClock {
         return showing;
     }
 
+    void restore(HoldemSnapshot.Phase phase, long remaining, HandResult result) {
+        long limit = switch (phase) {
+            case DECISION -> DECISION_MS;
+            case RESULT -> result.displayMillis();
+            default -> 0;
+        };
+        if (remaining < 0 || remaining > limit) throw new IllegalArgumentException("Invalid remaining time");
+        showing = phase == HoldemSnapshot.Phase.DEAL;
+        budget = remaining;
+        paused = true;
+    }
+
     void startDecision(long now) {
         start(now, DECISION_MS);
     }

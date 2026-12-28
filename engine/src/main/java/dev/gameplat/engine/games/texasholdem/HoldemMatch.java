@@ -1,5 +1,6 @@
 package dev.gameplat.engine.games.texasholdem;
 
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.Phase;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.betting.BettingEnd;
 import dev.gameplat.engine.games.texasholdem.settlement.MatchScore;
@@ -38,11 +39,20 @@ public final class HoldemMatch {
     }
 
     HoldemMatch(List<Member> members, Random random, LongSupplier clockMillis) {
-        this(new HoldemSeats(members, random), () -> {
+        this(new HoldemSeats(members, random), shuffled(random), clockMillis);
+    }
+
+    /** 开局种子只用于抽庄，洗牌独立于房间及后续陪玩策略。 */
+    public HoldemMatch(List<Member> members, long seed, LongSupplier clockMillis) {
+        this(new HoldemSeats(members, new Random(seed)), shuffled(new SecureRandom()), clockMillis);
+    }
+
+    private static Supplier<List<HoldemCard>> shuffled(Random random) {
+        return () -> {
             var cards = new ArrayList<>(HoldemCard.deck());
             Collections.shuffle(cards, random);
             return cards;
-        }, clockMillis);
+        };
     }
 
     HoldemMatch(HoldemSeats seats, Supplier<List<HoldemCard>> decks, LongSupplier clockMillis) {
@@ -52,6 +62,43 @@ public final class HoldemMatch {
         var balances = new HashMap<Integer, Integer>();
         for (int seat : seats.clockwise()) balances.put(seat, INITIAL_STACK);
         openHand(1, balances);
+    }
+
+    /** 读回一律暂停。按原牌序还原下注结束前和补牌后的公共牌，不重演玩家动作。 */
+    public HoldemMatch(List<Member> members, HoldemSnapshot saved, LongSupplier clockMillis) {
+        this.seats = new HoldemSeats(members, saved.firstDealer());
+        this.decks = shuffled(new SecureRandom());
+        this.clockMillis = clockMillis;
+        var opening = new HashMap<Integer, Integer>();
+        saved.round().stakes().forEach((id, s) -> opening.put(id, s.opening()));
+        hand = new HoldemHand(seats, saved.hand(), opening, saved::deck, clockMillis);
+        long now = hand.deal().dealtAtMillis();
+        while (hand.deal().boardSize() < saved.round().boardSize()) hand.deal().revealNext(now);
+        betting = new HoldemBetting(seats, hand, saved.round(), ((long) saved.hand() << 32) | 1L);
+        if (betting.end() != null) {
+            // 有人全下时，亮牌后可能已补发一部分公共牌。分池由锁定的原投入重新推导。
+            while (hand.deal().boardSize() < saved.boardSize()) reveal(now);
+            if (result == null) endBetting(now);
+            finished = saved.phase() == Phase.FINISHED && finalScore != null;
+        } else if (saved.phase() == Phase.DEAL && saved.round().stakes().values().stream().noneMatch(s -> s.acted())) {
+            clock.waitForDeal();
+        }
+        if (phase() != saved.phase() || hand.deal().boardSize() != saved.boardSize()) {
+            throw new IllegalArgumentException("Inconsistent hand phase");
+        }
+        clock.restore(saved.phase(), saved.remainingMillis(), result);
+    }
+
+    public HoldemSnapshot snapshot() {
+        return new HoldemSnapshot(hand.number(), seats.dealer(1), hand.deal().deck(), betting.snapshot(),
+                hand.deal().boardSize(), phase(), result != null ? resultRemainingMillis() : remainingMillis());
+    }
+
+    private Phase phase() {
+        if (finished) return Phase.FINISHED;
+        if (result != null) return Phase.RESULT;
+        if (betting.end() != null) return Phase.SHOWDOWN;
+        return showingDeal() ? Phase.DEAL : Phase.DECISION;
     }
 
     HoldemHand hand() {
@@ -142,10 +189,7 @@ public final class HoldemMatch {
         if (betting.end() == null) return expire(now);
         if (result == null) {
             if (now <= lastRevealAt) return false;
-            hand.deal().revealNext(now);
-            betting.collectBets();
-            lastRevealAt = now;
-            if (hand.deal().boardSize() == 5) settle(now);
+            reveal(now);
             return true;
         }
         if (clock.remaining(now) > 0) return false;
@@ -186,6 +230,13 @@ public final class HoldemMatch {
     private void endBetting(long now) {
         if (hand.deal().closed()) settle(now);
         else lastRevealAt = now;
+    }
+
+    private void reveal(long now) {
+        hand.deal().revealNext(now);
+        betting.collectBets();
+        lastRevealAt = now;
+        if (hand.deal().boardSize() == 5) settle(now);
     }
 
     private void settle(long now) {

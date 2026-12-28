@@ -61,6 +61,10 @@ final class HoldemDeal {
         return cards;
     }
 
+    List<HoldemCard> deck() {
+        return deck;
+    }
+
     int boardSize() {
         return board.size();
     }

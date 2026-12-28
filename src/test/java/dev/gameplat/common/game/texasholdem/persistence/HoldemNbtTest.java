@@ -1,0 +1,179 @@
+package dev.gameplat.common.game.texasholdem.persistence;
+
+import dev.gameplat.common.game.texasholdem.session.HoldemSession;
+import dev.gameplat.common.world.table.TableMatchStorage;
+import dev.gameplat.engine.Presence;
+import dev.gameplat.engine.SnapshotException;
+import dev.gameplat.engine.control.ComputerRoster;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
+import dev.gameplat.engine.room.GameRoom.Member;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import org.junit.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
+import static org.junit.Assert.*;
+
+public class HoldemNbtTest {
+    private static final UUID TABLE = UUID.randomUUID(), A = UUID.randomUUID(), B = UUID.randomUUID();
+    private final AtomicLong clock = new AtomicLong();
+    private final AtomicInteger settled = new AtomicInteger();
+    private final AtomicInteger notices = new AtomicInteger();
+    private final HoldemSession session = HoldemSession.start(TABLE, List.of(new Member(A, 2, 5), new Member(B, 6, 9)),
+            Map.of(A, "甲", B, "乙"), ComputerRoster.EMPTY, 4096, clock::get, settled::incrementAndGet, () -> {});
+
+    @Test
+    public void roundTripDuringRaiseAndFollowSameCardsToRiver() throws Exception {
+        var opening = load(HoldemNbt.write(session));
+        seatBoth(opening);
+        assertTrue(opening.match().showingDeal());
+        opening.tick();
+        assertTrue(opening.submit(A, opening.token(), RAISE, 160));
+        long old = opening.token();
+        clock.set(12_345);
+        opening.tick();
+        var saved = HoldemNbt.write(opening);
+        var loaded = load(saved);
+        assertEquals(opening.roundId(), loaded.roundId());
+        assertEquals(opening.names(), loaded.names());
+        assertEquals(saved, HoldemNbt.write(loaded));
+        assertNotEquals(opening.revision(), loaded.revision());
+        assertTrue(loaded.paused());
+        assertTrue(loaded.match().actor().isEmpty());
+        assertEquals(Presence.OFFLINE, loaded.presence(5).orElseThrow());
+        seatBoth(loaded);
+        assertEquals(7_655, loaded.match().remainingMillis());
+        assertFalse(loaded.submit(B, old, CALL, 0));
+        for (var current : List.of(opening, loaded)) {
+            assertEquals(180, current.match().viewFor(null).pot());
+            assertTrue(current.submit(B, current.token(), CALL, 0));
+            for (int size : List.of(3, 4, 5)) {
+                assertTrue(current.tick());
+                assertEquals(size, current.match().viewFor(null).board().size());
+                assertTrue(current.submit(B, current.token(), CHECK, 0));
+                assertTrue(current.submit(A, current.token(), CHECK, 0));
+            }
+        }
+        assertEquals(opening.match().viewFor(A), loaded.match().viewFor(A));
+        assertEquals(opening.match().viewFor(B), loaded.match().viewFor(B));
+        assertEquals(HoldemNbt.write(opening), HoldemNbt.write(loaded));
+    }
+
+    @Test
+    public void finalResultPublishedOnceEvenAcrossPausedReloadAndEarlyResume() throws Exception {
+        session.whenResultReady(s -> notices.incrementAndGet());
+        playToFinalResult();
+        assertEquals(1, notices.get());
+        assertEquals(0, settled.get());
+        assertTrue(session.controls().closed());
+        clock.addAndGet(1000);
+        assertTrue(session.updatePresence(A, Presence.OFFLINE));
+        assertTrue(session.updatePresence(B, Presence.AWAY));
+        assertTrue(session.paused());
+        var loaded = load(HoldemNbt.write(session));
+        assertTrue(loaded.controls().closed());
+        assertTrue(loaded.isActive());
+        loaded.whenResultReady(s -> notices.incrementAndGet());
+        assertEquals(1, notices.get());
+        assertEquals(session.match().finalScore(), loaded.match().finalScore());
+        clock.addAndGet(90_000);
+        assertTrue(loaded.updatePresence(B, Presence.SEATED));
+        assertTrue(loaded.resume(B));
+        assertEquals(2000, loaded.match().resultRemainingMillis());
+        clock.addAndGet(2000);
+        assertTrue(loaded.tick());
+        assertFalse(loaded.tick());
+        assertFalse(loaded.isActive());
+        assertEquals(1, notices.get());
+        assertEquals(1, settled.get());
+    }
+
+    @Test
+    public void lateRegistrationAfterReloadPublishesPendingFinalScoreOnce() throws Exception {
+        playToFinalResult();
+        assertFalse(session.resultNotified());
+        var restored = load(HoldemNbt.write(session));
+        restored.whenResultReady(s -> notices.incrementAndGet());
+        restored.whenResultReady(s -> notices.incrementAndGet());
+        assertEquals(1, notices.get());
+        assertTrue(restored.resultNotified());
+        assertTrue(restored.updatePresence(A, Presence.SEATED));
+        assertTrue(restored.updatePresence(B, Presence.SEATED));
+        assertFalse(restored.paused());
+        assertFalse(restored.submit(A, restored.token(), CALL, 0));
+    }
+
+    private void playToFinalResult() {
+        for (int hand = 1; hand <= 4; hand++) {
+            assertTrue(session.tick());
+            assertTrue(session.submit(hand % 2 == 1 ? A : B, session.token(), FOLD, 0));
+            if (hand == 4) break;
+            assertEquals(0, notices.get());
+            clock.addAndGet(3000);
+            assertTrue(session.tick());
+        }
+    }
+
+    @Test
+    public void malformedSnapshotsCannotChangePlayersAmountsOrderOrPhase() {
+        invalid(tag -> tag.putString("GameId", "doudizhu"));
+        invalid(tag -> tag.putUUID("TableId", UUID.randomUUID()));
+        invalid(tag -> tag.putLong("RemainingMs", 1));
+        invalid(tag -> tag.putBoolean("ResultNotified", true));
+        invalid(tag -> tag.putInt("Actor", 9));
+        invalid(tag -> tag.putInt("BoardSize", 4));
+        invalid(tag -> tag.putInt("After", 5));
+        invalid(tag -> tag.putString("Phase", "RESULT"));
+        invalid(tag -> tag.putInt("ComputerCount", 1));
+        invalid(tag -> tag.getList("Seats", Tag.TAG_COMPOUND).getCompound(0).putUUID("Player", B));
+        invalid(tag -> tag.getList("Seats", Tag.TAG_COMPOUND).getCompound(0).putInt("Opening", 999));
+        invalid(tag -> tag.getList("Seats", Tag.TAG_COMPOUND).getCompound(0).putInt("Paid", 11));
+        invalid(tag -> tag.getList("Seats", Tag.TAG_COMPOUND).getCompound(0).putByte("Acted", (byte) 2));
+        invalid(tag -> {
+            var deck = tag.getList("Deck", Tag.TAG_STRING);
+            deck.set(0, deck.get(1));
+        });
+        protectedSnapshot(tag -> tag.putInt("FormatVersion", 77), SnapshotException.Reason.UNSUPPORTED_VERSION);
+    }
+
+    private HoldemSession load(CompoundTag tag) throws SnapshotException {
+        return HoldemNbt.read(TABLE, tag, clock::get, settled::incrementAndGet, () -> {});
+    }
+
+    private void invalid(Consumer<CompoundTag> mutate) {
+        protectedSnapshot(mutate, SnapshotException.Reason.CORRUPTED);
+    }
+
+    private void protectedSnapshot(Consumer<CompoundTag> mutate, SnapshotException.Reason reason) {
+        var tag = HoldemNbt.write(session);
+        mutate.accept(tag);
+        var table = new CompoundTag();
+        table.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, tag);
+        var original = table.copy();
+        var storage = new TableMatchStorage(TexasHoldem.GAME.id());
+        storage.load(TABLE, table, clock::get, () -> fail(), () -> fail());
+        assertEquals(reason, storage.corruptReason().orElseThrow());
+        assertFalse(storage.hasActiveMatch());
+        assertTrue(storage.hasBlockedCorruptSnapshot());
+        assertThrows(IllegalStateException.class,
+                () -> storage.start(TABLE, session.members(), session.names(), 1, () -> {}, () -> {}));
+        tag.remove("RoundId");
+        var preserved = new CompoundTag();
+        storage.save(preserved);
+        assertEquals(original, preserved);
+    }
+
+    private void seatBoth(HoldemSession loaded) {
+        assertTrue(loaded.updatePresence(A, Presence.SEATED));
+        assertTrue(loaded.paused());
+        assertTrue(loaded.updatePresence(B, Presence.SEATED));
+        assertFalse(loaded.paused());
+    }
+}
