@@ -2,21 +2,15 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **阶段 11 德州扑克 48/50 项、8/9 组，玩家验收 3/4。** T1～T3 已验收。[四处界面修正和录屏](docs/games/texas_holdem/stage11.md#四处界面反馈复验)完成自动核对，11.3.34 等待玩家复核，11.3.35 由玩家在 Windows 验收 T4。
+2026-12-29 · [德州扑克阶段 11 已归档](docs/games/texas_holdem/stage11.md#玩家最终验收)，9/9 组、50/50 项、T1～T4 全通过。当前按玩家要求单独规划新手上手和牌局反馈优化。
 
-[九组计划](docs/games/texas_holdem/plan.md#第九组-综合验收) · [T4 核对步骤](docs/games/texas_holdem/plan.md#四次玩家试玩与验收) · [每次界面或交互变化的交付要求](docs/common/development.md#截图与实机录屏交付)
-
-| 接手项 | 现场 |
-| --- | --- |
-| 基线与分工 | Mac `feature/texas-holdem` 从 `3cedf7d` 开始。主 Agent 完成四处修正、录制、回归与复查。正式代码 `402096c`，隔离录制 `7225e30` |
-| 授权 | 本轮仅调整底部避让、结算名称、顶部牌框及桌面公牌中线，弃牌逻辑未变。每次界面或交互变化须同时展示当前截图与实机录屏。仅本地提交，不推送、合并、对外发布、共享或改服，清理前列范围并确认 |
-| 续接 | 用 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`、`git diff --stat 402096c -- src/main` 核对现场。先接 11.3.34 画面和操作反馈，再核对 Windows T4，不重复启动 Mac 人工试玩 |
-
-**候选核对**　`shasum -a 256 .local/delivery/texas-ui-2b793148bedc/pekora_game_plat-0.1.0-SNAPSHOT.jar` 应与[阶段记录](docs/games/texas_holdem/stage11.md#四处界面反馈复验)一致。旧候选 `texas-art-95db3a41656b` 不含本轮四处修正。保留 `.local/holdem-art/` 下的日志和 `holdem-ui-four.zip`、各次采图与存档。正式代码或资源变更后重建，影响界面或交互时复拍。文档检查用 `python3 -B scripts/docs/check.py --compare 6e6cdb7`。
+- Mac `feature/texas-holdem`，基线 `97a455c`，正式代码 `402096c`。开工已有 `AGENTS.md` 的打包说明变更，保持原样，不纳入本轮提交。
+- 主 Agent 负责记录验收和起草专项。仅讨论与规划，不写功能代码、不启动试玩、不重新打包。仅本地提交，未授权推送、合并、发布、上传、改服。任何清理先列范围并确认。
+- 接手先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`、`git diff --stat 402096c -- src/main engine/src/main`。最近交付与取证见[四处界面反馈复验](docs/games/texas_holdem/stage11.md#四处界面反馈复验)。文档用 `python3 -B scripts/docs/check.py --compare 97a455c`。
 
 ## 独立待反馈与暂缓事项
 
-- [11.3.34、11.3.35](docs/games/texas_holdem/plan.md#第九组-综合验收) 分别记录操作复核与 Windows T4 反馈。保留未实测的范围，暂不勾选阶段 11。
+阶段 11 无待验项目。新专项方案待讨论，保留原验收材料与未覆盖环境说明。
 
 ## 旧看板索引
 
