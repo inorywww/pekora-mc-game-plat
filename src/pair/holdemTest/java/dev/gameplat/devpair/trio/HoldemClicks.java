@@ -1,0 +1,176 @@
+package dev.gameplat.devpair.trio;
+
+import com.mojang.logging.LogUtils;
+import dev.gameplat.common.client.texasholdem.HoldemClient;
+import dev.gameplat.common.client.texasholdem.HoldemScreen;
+import dev.gameplat.common.game.texasholdem.network.HoldemState;
+import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayDeque;
+
+import static dev.gameplat.devpair.trio.HoldemChecks.check;
+import static dev.gameplat.devpair.trio.HoldemUiServer.MANUAL;
+import static dev.gameplat.devpair.trio.TrioRun.*;
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
+import static org.lwjgl.glfw.GLFW.*;
+
+/** 操作上一帧实际绘制的 Screen，脚本绝不直接提交下注包。 */
+final class HoldemClicks {
+    private static final ArrayDeque<Runnable> steps = new ArrayDeque<>();
+    private static long token, next;
+    private static int middle, right, end, bottom;
+    private static int seconds;
+
+    static void tick(Minecraft mc, HoldemState state) {
+        if (state.token() != token) {
+            check(steps.isEmpty(), "decision changed during input");
+            token = state.token();
+            if (state.decision().isPresent()) {
+                next = Util.getMillis() + (MANUAL ? 1600 : 650);
+                plan(mc, state, state.decision().get());
+            }
+        }
+        if (steps.isEmpty() || Util.getMillis() < next) return;
+        steps.remove().run();
+        next = Util.getMillis() + 380;
+    }
+
+    private static void plan(Minecraft mc, HoldemState s, BetDecision decision) {
+        var v = s.view();
+        var a = decision.amounts();
+        int w = mc.getWindow().getGuiScaledWidth();
+        bottom = mc.getWindow().getGuiScaledHeight();
+        end = w - 6;
+        int span = Math.min(312, w - 94);
+        middle = end - span / 2;
+        right = end - span / 6;
+        int top = bottom - 20;
+        boolean pair = v.seats().size() == 2;
+        boolean opening = v.handNumber() == 1 && v.board().isEmpty();
+        var action = decision.actions().contains(ALL_IN) ? ALL_IN : a.callCost() > 0 ? CALL : CHECK;
+        if (ROLE.equals("c") && decision.actions().contains(FOLD)) action = FOLD;
+        else if (pair && opening && v.dealer() == s.self() && a.paid() == 10 && a.acceptsRaiseTo(160)) action = RAISE;
+        else if (pair && v.handNumber() == 1 && v.board().size() <= 3 && a.callCost() < a.balance()) {
+            action = a.callCost() == 0 ? CHECK : CALL;
+        }
+        check(decision.actions().contains(action), "illegal script action");
+        LogUtils.getLogger().info("[H6] PLAN {} seats={} hand={} board={} paid={} call={} stack={} {}",
+                ROLE, v.seats().size(), v.handNumber(), v.board().size(), a.paid(), a.callCost(), a.balance(), action);
+        if (action == RAISE) {
+            if (!MANUAL) exercise(mc, s, span);
+            steps.add(() -> click(mc, right, top));
+            steps.add(() -> {
+                click(mc, end - 27, bottom - 44);
+                for (char digit : "160".toCharArray()) key(mc, GLFW_KEY_0 + digit - '0');
+                key(mc, GLFW_KEY_ENTER);
+            });
+            steps.add(() -> {
+                HoldemUi.image(mc, "amount");
+                click(mc, right, top);
+            });
+        } else if (action == ALL_IN) {
+            boolean call = a.balance() == a.callCost();
+            var legal = decision.actions();
+            steps.add(() -> click(mc, call ? middle : right, top));
+            if (legal.contains(BET) || legal.contains(RAISE)) {
+                steps.add(() -> click(mc, end - 16, bottom - 68));
+                steps.add(() -> click(mc, right, top));
+            }
+            steps.add(() -> {
+                HoldemUi.image(mc, call ? "all-in-call" : "all-in");
+                key(mc, GLFW_KEY_ENTER);
+            });
+            steps.add(() -> click(mc, w / 2 + 60, bottom / 2 + 12));
+        } else {
+            int x = action == FOLD ? end - span * 5 / 6 : middle;
+            steps.add(() -> click(mc, x, top));
+        }
+    }
+
+    private static void exercise(Minecraft mc, HoldemState s, int span) {
+        steps.add(() -> {
+            seconds = s.seconds();
+            LogUtils.getLogger().info("[H6] FOCUS {} cameraBefore={} / {}", ROLE, mc.player.getYRot(), mc.player.getXRot());
+            mc.screen.mouseClicked(100, 100, 1);
+            float yaw = mc.player.getYRot();
+            mc.screen.mouseMoved(120, 118);
+            mc.screen.mouseReleased(120, 118, 1);
+            check(yaw != mc.player.getYRot(), "right drag");
+            key(mc, GLFW_KEY_R);
+        });
+        steps.add(() -> {
+            float expected = ROLE.equals("b") ? 16.44f : 11.78f;
+            check(Math.abs(mc.player.getXRot() - expected) < .3, "recenter pitch");
+            key(mc, GLFW_KEY_E);
+        });
+        steps.add(() -> {
+            check(mc.screen instanceof InventoryScreen || mc.screen instanceof CreativeModeInventoryScreen,
+                    "inventory " + mc.screen);
+            mc.screen.onClose();
+        });
+        steps.add(() -> key(mc, GLFW_KEY_T));
+        steps.add(() -> {
+            check(mc.screen instanceof ChatScreen, "chat");
+            mc.screen.onClose();
+        });
+        steps.add(() -> click(mc, right, bottom - 20));
+        steps.add(() -> {
+            int x = end - span + 42;
+            mc.screen.mouseClicked(x, bottom - 44, 0);
+            mc.screen.mouseDragged(x + 80, bottom - 44, 0, 80, 0);
+            mc.screen.mouseReleased(x + 80, bottom - 44, 0);
+        });
+        steps.add(() -> click(mc, end - 70, bottom - 44));
+        steps.add(() -> click(mc, end - span + 12, bottom - 44));
+        steps.add(() -> {
+            click(mc, end - 27, bottom - 44);
+            key(mc, GLFW_KEY_1);
+        });
+        steps.add(() -> {
+            HoldemUi.image(mc, "invalid");
+            click(mc, right, bottom - 20);
+        });
+        steps.add(() -> click(mc, end - 16, bottom - 68));
+        steps.add(() -> {
+            mc.screen.mouseClicked(right, bottom - 20, 0);
+            mc.screen.mouseClicked((end + 6) / 2 + 60, bottom / 2 + 12, 0);
+            mc.screen.mouseReleased(right, bottom - 20, 0);
+            click(mc, (end + 6) / 2 + 60, bottom / 2 + 12);
+            key(mc, GLFW_KEY_ENTER);
+        });
+        for (int i = 0; i < 3; i++) steps.add(() -> key(mc, GLFW_KEY_ESCAPE));
+        steps.add(() -> {
+            check(mc.screen == null, "Esc did not collapse");
+            HoldemUi.image(mc, "collapsed");
+            check(!HoldemClient.startInspect(mc, GLFW_KEY_LEFT_ALT), "inspect restored decision");
+            var hit = new BlockHitResult(Vec3.atBottomCenterOf(CENTER).add(0, 1, 0), Direction.UP, CENTER, false);
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+        });
+        steps.add(() -> {
+            var current = HoldemClient.current().orElseThrow();
+            check(mc.screen instanceof HoldemScreen && current.seconds() < seconds && token == current.token(), "restore");
+            LogUtils.getLogger().info("[H6] RESTORE {} -> {} same token, input checks passed", seconds, current.seconds());
+        });
+    }
+
+    static void click(Minecraft mc, int x, int y) {
+        check(mc.screen instanceof HoldemScreen, "missing table screen for click");
+        mc.screen.mouseClicked(x, y, 0);
+        mc.screen.mouseReleased(x, y, 0);
+    }
+
+    private static void key(Minecraft mc, int key) {
+        check(mc.screen instanceof HoldemScreen, "missing table screen for key " + key);
+        mc.screen.keyPressed(key, 0, 0);
+        mc.screen.keyReleased(key, 0, 0);
+    }
+}

@@ -38,7 +38,7 @@ public final class HoldemProbe {
         if (!sized) {
             verify();
             var w = mc.getWindow();
-            GLFW.glfwHideWindow(w.getWindow());
+            if (!HoldemUi.PLAYER) GLFW.glfwHideWindow(w.getWindow());
             GLFW.glfwSetWindowAttrib(w.getWindow(), GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
             GLFW.glfwSetWindowSize(w.getWindow(), 1920, 1080);
             sized = true;
@@ -50,7 +50,7 @@ public final class HoldemProbe {
                 mc.stop();
                 return;
             }
-            check(++ticks < 7200, "timeout");
+            check(++ticks < 7200 || HoldemUiServer.MANUAL, "timeout");
             if (mc.getConnection() == null || mc.player == null || mc.level == null || mc.getOverlay() != null) return;
             var connection = mc.getConnection().getConnection();
             check(connection.getRemoteAddress() instanceof InetSocketAddress peer && peer.getAddress().isLoopbackAddress()
@@ -65,12 +65,17 @@ public final class HoldemProbe {
                 mc.resizeDisplay();
                 return;
             }
-            mc.setWindowActive(true);
+            if (!HoldemUi.PLAYER) mc.setWindowActive(true);
             if (!has("online-" + ROLE)) {
+                if (HoldemUiServer.UI && !HoldemUi.ready(mc)) return;
                 mark("online-" + ROLE, true);
                 LogUtils.getLogger().info("[H5] ONLINE {} {}x{}", ROLE, w.getWidth(), w.getHeight());
             }
             if (!has("pair")) return;
+            if (HoldemUiServer.UI) {
+                HoldemUi.tick(mc);
+                return;
+            }
             boolean trio = has("trio");
             if (!trio && !has("seen-" + ROLE) || trio && !has("show-" + ROLE)) {
                 ClientRoom.current().filter(v -> v.center().equals(CENTER)
@@ -105,7 +110,7 @@ public final class HoldemProbe {
         }
     }
 
-    private static void ready(RoomView room) {
+    static void ready(RoomView room) {
         if (ticks < roomTick || room.action() != RoomView.Action.READY && room.action() != RoomView.Action.START) return;
         check(!room.canFill() && room.chairMask() == 255, "fill or chair mask");
         RoomNetwork.sendAction(room);

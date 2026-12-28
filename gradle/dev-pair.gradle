@@ -4,6 +4,11 @@ import java.nio.file.Files
 def trio = project.hasProperty('trio')
 def automated = project.hasProperty('trioTest')
 def holdem = project.hasProperty('trioHoldem')
+def holdemUi = project.hasProperty('trioHoldemUi')
+def holdemPlay = project.hasProperty('trioHoldemPlay')
+if (holdemUi && !holdem || holdemPlay && !holdemUi) {
+    throw new GradleException('德州 T2 需要 -PtrioHoldem -PtrioHoldemUi，真人操作另加 -PtrioHoldemPlay。')
+}
 def colorPair = project.hasProperty('trioColors')
 def practice = project.hasProperty('trioPractice')
 if (practice && !colorPair) throw new GradleException('-PtrioPractice 仅用于 -PtrioColors 的双人转盘陪练。')
@@ -62,6 +67,8 @@ if (automated) {
             !entry.directory && entry.file.path.contains('/src/pair/trioTest/') && entry.name != 'TrioRun.java'
         }
         sourceSets.main.java.srcDir('src/pair/holdemTest/java')
+        launch.property 'pekora.holdem.ui', holdemUi.toString()
+        launch.property 'pekora.holdem.play', holdemPlay.toString()
         if (!server) launch.args '--width', '1920', '--height', '1080'
     }
     launch.property 'pekora.trio.test', testId
@@ -88,7 +95,7 @@ if (!server) {
                 def options = new File(dir, 'options.txt')
                 if (Files.isSymbolicLink(options.toPath())) throw new GradleException("拒绝改写链接：$options")
                 if (!options.exists()) {
-                    options.setText('''version:3465
+                    def settings = '''version:3465
 lang:zh_cn
 onboardAccessibility:true
 tutorialStep:none
@@ -99,7 +106,9 @@ graphicsMode:0
 maxFps:30
 mipmapLevels:0
 pauseOnLostFocus:false
-''', 'UTF-8')
+'''
+                    if (holdemUi) settings += 'guiScale:3\noverrideWidth:1920\noverrideHeight:1080\n'
+                    options.setText(settings, 'UTF-8')
                 } else {
                     def old = options.getText('UTF-8')
                     def updated = (old =~ /(?m)^lang:/) ? old.replaceAll(/(?m)^lang:.*$/, 'lang:zh_cn')
