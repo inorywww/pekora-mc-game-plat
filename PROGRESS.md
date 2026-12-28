@@ -4,11 +4,11 @@
 
 ## 现在到哪了
 
-2026-12-28 · **阶段 1～9 已验收，平台优化已完成 P1～P5 和 P6 的文档整理。** 四色牌与斗地主可玩。德州扑克暂缓在 11-C，尚未开发。
+2026-12-28 · **阶段 1～9 已验收，平台优化已完成 P1～P6。** 四色牌与斗地主可玩。德州扑克暂缓在 11-C，尚未开发。
 
 | 当前事项 | 状态 | 核对入口 |
 | --- | --- | --- |
-| [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 5/7 组 | [P1 注册](docs/common/verification.md#p1-游戏注册与公共逻辑解耦)、[P2 布局](docs/common/verification.md#p2-桌型与座位布局)、[P3 公共界面与输入](docs/common/verification.md#p3-公共界面输入与跨游戏交互规范)、[P4 验证工具](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具)和 [P5 动画与事件](docs/common/verification.md#p5-动画时序事件与可复用特效)各 3/3 项通过。[P6 文档整理](docs/common/documentation_plan.md#d5-核对记录)已通过 5/5 组。下一组为 P6 剩余的构建流程与临时文件管理 |
+| [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 6/7 组 | [P1 注册](docs/common/verification.md#p1-游戏注册与公共逻辑解耦)、[P2 布局](docs/common/verification.md#p2-桌型与座位布局)、[P3 公共界面与输入](docs/common/verification.md#p3-公共界面输入与跨游戏交互规范)、[P4 验证工具](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具)、[P5 动画与事件](docs/common/verification.md#p5-动画时序事件与可复用特效)和 [P6 文档、构建与临时文件](docs/common/verification.md#p6-构建流程与临时文件管理)各 3/3 项通过。下一组为 P7 综合回归、独立服联调、审查与最终人工验收 |
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
