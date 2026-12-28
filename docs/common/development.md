@@ -226,6 +226,8 @@ A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试
 
 **第七组陪玩联调和 T3**　在 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem` 上加 `-PtrioHoldemCompanions`，每轮独立取名，不加 `-PtrioHoldemUi`。先启动 server、A，脚本补齐七个电脑。退出后向服端输入 `stop`，等待保存。另取新名称，server、A、B 均加 `-PwithMaid`。等真实女仆入座后普通开局。B 到决定时断线，A 看到托管后 B 重连归座，随后一名女仆换工作。两名真人均起身至少 5.5 秒再归座。比对 `[T3]` 记录、`PASS`、客户端截图和原始尺寸，再正常停服。
 
+只体验正式电脑的正常下注时，使用第一轮的 server、A 并加 `-PtrioHoldemPlay`，由 A 点「补齐并开局」。七个电脑使用正式陪玩策略，不启动 T2 脚本对手。
+
 玩家 T3 在上述两轮分别加 `-PtrioHoldemPlay`，混合局按 server、B、A 启动。只有 A 可见，由玩家点「补齐并开局」，混合局等 B 准备后改点普通开局。A 自行下注，断线、女仆换工作和短暂离席由测试驱动安排。手动模式不自动截图或退出，结束后让 A 退出并在该次测试服控制台正常停服。
 
 **第八组重启**　只启动独立服，使用已接受 EULA 的环境。命令为 `./scripts/gradle17 --offline -Ptrio -PtrioHoldem -PtrioTest=新用例名 -PtrioHoldemRestart=0 -Ppair=server runServer`。等日志出现 `[H8] READY` 后输入 `stop` 并等保存完成。保持同一用例名，把步骤依次换为 1、2、3、4、5，每次先等上一步停服，最后一次等 `[H8] PASS` 再停。用例目录保留每站的 `before-N.dat`、`after-N.dat` 和实际世界，读档只取实际世界，旁证文件用于比对。失败保留现场，另取新名重跑。

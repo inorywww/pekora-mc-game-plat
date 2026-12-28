@@ -77,7 +77,7 @@ public class HoldemHudTest {
                         assertEquals(slot.local(), self.seatId() == slot.seat());
                         for (var other : ring.slots()) {
                             if (slot == other) continue;
-                            assertTrue(Math.abs(slot.x() - other.x()) >= 42 || Math.abs(slot.y() - other.y()) >= 50);
+                            assertTrue(Math.abs(slot.x() - other.x()) >= 44 || Math.abs(slot.y() - other.y()) >= 60);
                         }
                     }
                 }
@@ -86,13 +86,32 @@ public class HoldemHudTest {
     }
 
     @Test
-    public void compactHandsLeaveFixedActionAreaAndUseThePublicStreetAndClock() {
+    public void centeredActionsAndCardsFitBetweenBoardAndTimerEvenWithEightSeats() {
         for (int width = 320; width <= 960; width++) {
-            int card = HoldemHud.handWidth(width, true);
-            int left = width - 6 - Math.min(312, width - 94);
-            assertTrue(card > HoldemHud.handWidth(width, false));
-            assertTrue(3 + 2 * card + 12 <= left);
+            for (int height : List.of(240, 269, 300, 360, 540)) {
+                var l = new HoldemLayout(width, height);
+                assertTrue(l.cardWidth(true) > l.cardWidth(false));
+                assertEquals(width / 2, l.actionX(1) + 39);
+                assertEquals(82, l.actionX(2) - l.actionX(1));
+                assertEquals(82, l.actionX(1) - l.actionX(0));
+                assertTrue(l.actionX(0) >= 0 && l.actionX(2) + 78 <= width);
+                assertTrue(l.actionY() + 20 <= l.handY(0) - 18);
+                assertTrue(l.handY(0) + l.cardWidth(true) * 3 / 2 <= height - 8);
+                assertTrue(l.handY(42) + l.cardWidth(false) * 3 / 2 <= height - 50);
+                assertTrue(l.editorLeft() >= 4 && l.editorLeft() + l.editorSpan() <= width - 4);
+                int ring = Math.min((int) Math.ceil(width * .35f), l.ringLimit(l.handY(0) - 18, true));
+                int span = l.boardWidth(ring);
+                assertTrue(l.boardLeft(ring) > ring && l.boardLeft(ring) + span <= width - 104);
+                if (height >= 360) assertEquals(l.ringLimit(270, false), l.ringLimit(270, true));
+                assertTrue(5 * l.boardCard(span) + 8 <= span);
+                assertTrue(43 + 3 * l.boardCard(span) / 2 < l.editorTop());
+                assertTrue(l.editorLeft() >= ring || l.editorTop() > ring);
+            }
         }
+    }
+
+    @Test
+    public void publicStreetAndClockUseVisibleProgress() {
         assertEquals("pre_flop", HoldemHud.street(0));
         assertEquals("flop", HoldemHud.street(3));
         assertEquals("turn_card", HoldemHud.street(4));

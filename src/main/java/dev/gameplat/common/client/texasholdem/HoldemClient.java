@@ -103,6 +103,13 @@ public final class HoldemClient {
                 || !FOLD.folded() && (s.canResume() || s.decision().isPresent());
     }
 
+    // 查看时点齿轮后仍需操作菜单。松开查看键不退出，换手或授权变化由 receive 关闭。
+    static void manageFromInspect() {
+        if (!inspecting()) return;
+        stopInspect();
+        managing = true;
+    }
+
     static void fold() {
         managing = false;
         FOLD.fold();

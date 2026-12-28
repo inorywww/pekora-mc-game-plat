@@ -87,6 +87,34 @@ public class HoldemInputTest {
     }
 
     @Test
+    public void gearBlocksBettingAndEscOnlyClosesTheMenuBeforeTheEditor() {
+        var input = new HoldemInput();
+        var live = state(12, 20, 53);
+        input.sync(live);
+        input.edit(RAISE);
+        input.select(160);
+        input.amount().focus();
+        input.openMenu();
+        input.sync(state(12, 19, 53));
+        assertTrue(input.menu());
+        assertFalse(input.amount().focused());
+        assertTrue(input.submit(live, RAISE, 160, 400).isEmpty());
+        assertTrue(input.back());
+        assertFalse(input.menu());
+        assertEquals(160, input.target());
+        input.openMenu();
+        input.sync(state(12, 20, 54));
+        assertFalse(input.menu());
+        assertNull(input.amount());
+        input.sync(state(-1, 20, 54));
+        input.openMenu();
+        assertFalse(input.menu());
+        input.sync(paused(false, true));
+        input.openMenu();
+        assertFalse(input.menu());
+    }
+
+    @Test
     public void amountIsRoundTargetAndConfirmationsCannotMoveToANewWindow() {
         var input = new HoldemInput();
         input.sync(state(12, 20, 53));

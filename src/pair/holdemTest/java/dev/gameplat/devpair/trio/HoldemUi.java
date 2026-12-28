@@ -142,8 +142,13 @@ final class HoldemUi {
         } else if (inspection > 0 && Util.getMillis() - inspection > 850) {
             check(mc.screen instanceof HoldemScreen, "inspect pointer");
             image(mc, "inspect");
-            HoldemClicks.click(mc, mc.screen.width - 20, mc.screen.height - 20);
+            HoldemClicks.click(mc, mc.screen.width - 18, 18);
             HoldemClient.releaseInspect(GLFW_KEY_UNKNOWN);
+            inspection = -Util.getMillis();
+        } else if (inspection < -2 && Util.getMillis() + inspection > 450) {
+            check(mc.screen instanceof HoldemScreen, "gear closed on Alt release");
+            image(mc, "waiting-gear");
+            mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0);
             inspection = -1;
         } else if (inspection == -1 && mc.screen == null) {
             LogUtils.getLogger().info("[H6] INSPECT leftAlt=true released=true no decision");

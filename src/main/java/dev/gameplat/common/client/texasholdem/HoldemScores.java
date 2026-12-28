@@ -76,7 +76,7 @@ final class HoldemScores {
                 g.fill(8, y - 4, 10, y + 13, GOLD);
             }
             label(g, font, Component.literal(Integer.toString(row.rank())), 19, y, 16, row.rank() == 1 ? GOLD : DIM);
-            HoldemRing.portrait(g, font, state, row.seat(), 40, y + 4);
+            HoldemRing.portrait(g, font, state, row.seat(), 40, y + 4, 14);
             int nameColor = row.self() ? GOLD : UiText.CREAM;
             int offset = 57;
             if (row.self()) {

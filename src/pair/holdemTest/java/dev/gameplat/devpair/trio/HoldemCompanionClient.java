@@ -23,7 +23,7 @@ import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*
 final class HoldemCompanionClient {
     private static final String ADDRESS = "127.0.0.1:25566";
     private static boolean left;
-    private static int wait, roomDelay, managedTicks, replacedTicks;
+    private static int wait, roomDelay, managedTicks, replacedTicks, fullTicks;
     private static long sent;
 
     static void disconnect(Minecraft mc, int seat) {
@@ -67,10 +67,13 @@ final class HoldemCompanionClient {
         check(s.self() >= 0 && s.view().ownCards().size() == 2, "own hand");
         if (!MIXED) {
             check(drivers.computers().size() == 7 && s.view().handLimit() == 16, "seven computers");
-            if (mc.level.getBlockEntity(CENTER) instanceof TableBlockEntity table && table.computerChairs().size() == 7
-                    && s.actor() != -1) {
+            // 稍后再截图，避开原版入服和下马提醒，不延迟下注。
+            if (!HoldemUi.PLAYER && ++fullTicks >= 240 && mc.level.getBlockEntity(CENTER) instanceof TableBlockEntity table
+                    && table.computerChairs().size() == 7 && s.actor() != -1) {
                 HoldemUi.image(mc, "full");
-                if (!has("full-a")) mark("full-a", true);
+                // 尽量核对翻牌后的布局。若连续提前收池，不把随机牌序当作测试失败。
+                if (!s.view().board().isEmpty()) HoldemUi.image(mc, "full-board");
+                if ((!s.view().board().isEmpty() || fullTicks >= 800) && !has("full-a")) mark("full-a", true);
             }
         } else {
             check(drivers.maidIds().size() == drivers.maids().size(), "maid portrait identities");

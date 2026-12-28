@@ -27,7 +27,7 @@ import static org.lwjgl.glfw.GLFW.*;
 final class HoldemClicks {
     private static final ArrayDeque<Runnable> steps = new ArrayDeque<>();
     private static long token, next;
-    private static int middle, right, end, bottom;
+    private static int middle, right, end, bottom, actionY;
     private static int seconds;
 
     static void tick(Minecraft mc, HoldemState state) {
@@ -49,11 +49,14 @@ final class HoldemClicks {
         var a = decision.amounts();
         int w = mc.getWindow().getGuiScaledWidth();
         bottom = mc.getWindow().getGuiScaledHeight();
-        end = w - 6;
-        int span = Math.min(312, w - 94);
-        middle = end - span / 2;
-        right = end - span / 6;
-        int top = bottom - 20;
+        // 联调独立核对 1K、GUI 3 的实际命中位置，不从被测界面取按钮。
+        check(w == 640 && bottom == 360, "expected 640x360 GUI");
+        int span = 312;
+        middle = w / 2;
+        end = middle + span / 2;
+        right = middle + 82;
+        actionY = 262;
+        int top = actionY;
         boolean pair = v.seats().size() == 2;
         boolean opening = v.handNumber() == 1 && v.board().isEmpty();
         var action = decision.actions().contains(ALL_IN) ? ALL_IN : a.callCost() > 0 ? CALL : CHECK;
@@ -69,7 +72,7 @@ final class HoldemClicks {
             if (!MANUAL) exercise(mc, s, span);
             steps.add(() -> click(mc, right, top));
             steps.add(() -> {
-                click(mc, end - 27, bottom - 44);
+                click(mc, end - 27, actionY - 24);
                 for (char digit : "160".toCharArray()) key(mc, GLFW_KEY_0 + digit - '0');
                 key(mc, GLFW_KEY_ENTER);
             });
@@ -82,7 +85,7 @@ final class HoldemClicks {
             var legal = decision.actions();
             steps.add(() -> click(mc, call ? middle : right, top));
             if (legal.contains(BET) || legal.contains(RAISE)) {
-                steps.add(() -> click(mc, end - 16, bottom - 68));
+                steps.add(() -> click(mc, end - 16, actionY - 48));
                 steps.add(() -> click(mc, right, top));
             }
             steps.add(() -> {
@@ -91,7 +94,7 @@ final class HoldemClicks {
             });
             steps.add(() -> click(mc, w / 2 + 60, bottom / 2 + 12));
         } else {
-            int x = action == FOLD ? end - span * 5 / 6 : middle;
+            int x = action == FOLD ? middle - 82 : middle;
             steps.add(() -> click(mc, x, top));
         }
     }
@@ -122,29 +125,42 @@ final class HoldemClicks {
             check(mc.screen instanceof ChatScreen, "chat");
             mc.screen.onClose();
         });
-        steps.add(() -> click(mc, right, bottom - 20));
+        steps.add(() -> click(mc, 622, 18));
+        steps.add(() -> {
+            HoldemUi.image(mc, "gear");
+            click(mc, 586, 42);
+        });
+        steps.add(() -> {
+            check(HoldemClient.current().orElseThrow().confirming(), "gear confirmation");
+            HoldemUi.image(mc, "clear-confirm");
+            key(mc, GLFW_KEY_ESCAPE);
+        });
+        steps.add(() -> {
+            check(!HoldemClient.current().orElseThrow().confirming(), "cancel clear");
+            click(mc, right, actionY);
+        });
         steps.add(() -> {
             int x = end - span + 42;
-            mc.screen.mouseClicked(x, bottom - 44, 0);
-            mc.screen.mouseDragged(x + 80, bottom - 44, 0, 80, 0);
-            mc.screen.mouseReleased(x + 80, bottom - 44, 0);
+            mc.screen.mouseClicked(x, actionY - 24, 0);
+            mc.screen.mouseDragged(x + 80, actionY - 24, 0, 80, 0);
+            mc.screen.mouseReleased(x + 80, actionY - 24, 0);
         });
-        steps.add(() -> click(mc, end - 70, bottom - 44));
-        steps.add(() -> click(mc, end - span + 12, bottom - 44));
+        steps.add(() -> click(mc, end - 70, actionY - 24));
+        steps.add(() -> click(mc, end - span + 12, actionY - 24));
         steps.add(() -> {
-            click(mc, end - 27, bottom - 44);
+            click(mc, end - 27, actionY - 24);
             key(mc, GLFW_KEY_1);
         });
         steps.add(() -> {
             HoldemUi.image(mc, "invalid");
-            click(mc, right, bottom - 20);
+            click(mc, right, actionY);
         });
-        steps.add(() -> click(mc, end - 16, bottom - 68));
+        steps.add(() -> click(mc, end - 16, actionY - 48));
         steps.add(() -> {
-            mc.screen.mouseClicked(right, bottom - 20, 0);
-            mc.screen.mouseClicked((end + 6) / 2 + 60, bottom / 2 + 12, 0);
-            mc.screen.mouseReleased(right, bottom - 20, 0);
-            click(mc, (end + 6) / 2 + 60, bottom / 2 + 12);
+            mc.screen.mouseClicked(right, actionY, 0);
+            mc.screen.mouseClicked(middle + 60, bottom / 2 + 12, 0);
+            mc.screen.mouseReleased(right, actionY, 0);
+            click(mc, middle + 60, bottom / 2 + 12);
             key(mc, GLFW_KEY_ENTER);
         });
         for (int i = 0; i < 3; i++) steps.add(() -> key(mc, GLFW_KEY_ESCAPE));

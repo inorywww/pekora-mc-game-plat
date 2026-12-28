@@ -1,6 +1,8 @@
 package dev.gameplat.common.client.texasholdem;
 
 import dev.gameplat.common.client.ring.DecisionBar;
+import dev.gameplat.common.client.ui.TableHud;
+import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
@@ -14,10 +16,8 @@ final class HoldemHud {
     static final int GOLD = 0xFFFFD277;
     static final int MINT = 0xFF8DFFCD;
     static final int DIM = 0xFFB5C7BB;
-    static final int INK = 0xFF122520;
     static final int JADE = 0xFF1C5849;
     static final int TRIM = 0xFFC5995D;
-    private static final int WOOD = 0xFF543223;
 
     private HoldemHud() {}
 
@@ -42,15 +42,16 @@ final class HoldemHud {
         // 规则层已经一次派完全部池。与世界共用未送达金额，收池期间不再叠加席前投入。
         var chips = HoldemFelt.Chips.at(s.view(), frame.pool(), frame.payout(), 0);
         int balance = balance(self, chips, frame);
-        int handTop = hand(g, font, s, self, balance, frame.dealt(), bottom, inset == 0, folded);
-        int limit = Math.min(handTop - 3, editing ? h - 105 : h);
+        var layout = new HoldemLayout(w, h);
+        int handTop = hand(g, font, s, self, balance, frame.dealt(), layout, inset, folded);
+        int limit = layout.ringLimit(handTop, editing);
         var ring = HoldemRing.layout(s.view(), s.self(), w, limit);
-        int boardBottom = board(g, font, s, frame, chips.center(), ring.right());
+        int boardBottom = board(g, font, s, frame, chips.center(), layout, ring.right());
         if (s.decision().isPresent()) {
             new DecisionBar(false, frame.remainingMillis(), fraction(frame.remainingMillis())).draw(g, bottom, handTop);
         }
         if (!s.view().showdown().isEmpty() || frame.pool() >= 0) {
-            HoldemAwards.draw(g, font, s, frame, Math.max(ring.right(), 110), boardBottom, bottom);
+            HoldemAwards.draw(g, font, s, frame, Math.max(ring.right(), 110), boardBottom, handTop);
         }
         HoldemRing.draw(g, font, s, ring, frame, chips, mouseX, mouseY);
     }
@@ -77,27 +78,22 @@ final class HoldemHud {
         };
     }
 
-    private static int board(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int total, int left) {
+    private static int board(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int total,
+                             HoldemLayout layout, int left) {
         var v = s.view();
-        // 顶部给右侧管理按钮留位。未发出的牌槽不查询任何牌面。
-        int w = g.guiWidth(), width = Math.min(190, w - left - 76);
-        int x = Math.max(left + 4, Math.min((w - width) / 2, w - width - 72));
-        int size = 2 * ((width - 30) / 10), gap = (width - 5 * size) / 6;
-        int bottom = 33 + 3 * size / 2;
-        panel(g, x, 5, width, bottom - 5);
-        label(g, font, text("hand_number", v.handNumber(), v.handLimit()), x + width / 6 + 3, 13,
+        int width = layout.boardWidth(left), x = layout.boardLeft(left);
+        int size = layout.boardCard(width), count = frame.visibleCards();
+        int top = TableHud.TOP;
+        UiFrame.COCOA.draw(g, x, top, width, 18);
+        label(g, font, text("hand_number", v.handNumber(), v.handLimit()), x + width / 6 + 3, top + 5,
                 width / 3 - 5, UiText.CREAM);
-        label(g, font, text(street(frame.visibleCards())), x + width / 2, 13, width / 3 - 4, MINT);
-        label(g, font, text("pot_total", total), x + 5 * width / 6 - 3, 13, width / 3 - 5, GOLD);
-        int start = x + (width - size * 5 - gap * 4) / 2;
-        for (int i = 0; i < 5; i++) {
-            int px = start + i * (size + gap);
-            if (i < frame.visibleCards()) card(g, v.board().get(i), px, 26, size);
-            else {
-                g.fill(px, 26, px + size, 26 + 3 * size / 2, INK);
-                g.renderOutline(px, 26, size, 3 * size / 2, 0xFF346453);
-            }
-        }
+        label(g, font, text(street(count)), x + width / 2, top + 5, width / 3 - 4, UiText.CREAM);
+        label(g, font, text("pot_total", total), x + 5 * width / 6 - 3, top + 5, width / 3 - 5, UiText.HONEY);
+        int bottom = top + 20;
+        // 和斗地主顶牌一样只画实际翻开的牌，翻牌前不铺五个空槽。
+        int start = x + (width - count * (size + 2) + 2) / 2;
+        for (int i = 0; i < count; i++) card(g, v.board().get(i), start + i * (size + 2), bottom, size);
+        if (count > 0) bottom += 3 * size / 2 + 3;
         Component caption;
         if (s.paused()) caption = text("paused");
         else if (s.actor() >= 0) {
@@ -106,27 +102,21 @@ final class HoldemHud {
         } else if (frame.refundAmount() > 0 && frame.pool() < 0) {
             caption = text("refund_to", seat(v, frame.refundSeat()).chairIndex() + 1, frame.refundAmount());
         } else return bottom;
-        g.fill(x + 6, bottom, x + width - 6, bottom + 14, INK);
-        label(g, font, caption, x + width / 2, bottom + 2, width - 18, MINT);
-        return bottom + 14;
-    }
-
-    static int handWidth(int width, boolean expanded) {
-        // 最窄操作区从 x=88 起，宽屏右侧的操作区最多 312。
-        int room = Math.max(88, width - 318);
-        return Math.min(expanded ? 48 : 32, (room - 16) / 4 * 2);
+        int span = Math.min(width, Math.max(64, font.width(caption) + 16));
+        UiFrame.COCOA.draw(g, x + (width - span) / 2, bottom, span, 15);
+        label(g, font, caption, x + width / 2, bottom + 3, span - 10, UiText.CREAM);
+        return bottom + 15;
     }
 
     private static int hand(GuiGraphics g, Font font, HoldemState s, HoldemView.Seat self,
-                            int balance, float dealt, int bottom, boolean expanded, boolean folded) {
-        int size = handWidth(g.guiWidth(), expanded);
-        int span = Math.max(84, 2 * size + 12);
-        int y = bottom - 11 - 3 * size / 2, mid = 3 + span / 2;
+                            int balance, float dealt, HoldemLayout layout, int inset, boolean folded) {
+        int size = layout.cardWidth(inset == 0), y = layout.handY(inset), mid = layout.width() / 2;
         int top = y - (folded ? 32 : 18);
-        panel(g, 3, top, span, y - top + 12);
-        if (folded) label(g, font, text("restore"), 3 + span / 2, top + 6, span - 10, MINT);
-        label(g, font, text("stack_paid", balance, self.paidThisRound()), 3 + span / 2, y - 12,
-                span - 10, GOLD);
+        if (folded) label(g, font, text("restore"), mid, top, 150, UiText.CREAM);
+        Component stack = text("stack_paid", balance, self.paidThisRound());
+        int span = Math.min(156, Math.max(2 * size + 4, font.width(stack) + 16));
+        UiFrame.COCOA.draw(g, mid - span / 2, y - 17, span, 16);
+        label(g, font, stack, mid, y - 13, span - 10, UiText.HONEY);
         for (int pass = 0; pass < s.view().ownCards().size(); pass++) {
             if (HoldemFelt.deal(s.view(), dealt, s.self(), pass) < .95f) continue;
             int x = pass == 0 ? mid - size - 2 : mid + 2;
@@ -137,12 +127,7 @@ final class HoldemHud {
     }
 
     static void panel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x + 2, y + 2, x + w + 2, y + h + 2, 0x6608110D);
-        g.fill(x + 2, y, x + w - 2, y + h, WOOD);
-        g.fill(x, y + 2, x + w, y + h - 2, WOOD);
-        g.renderOutline(x + 2, y + 2, w - 4, h - 4, TRIM);
-        g.fill(x + 3, y + 3, x + w - 3, y + h - 3, 0xFF123C34);
-        g.fill(x + 4, y + 4, x + w - 4, y + 5, JADE);
+        UiFrame.COCOA.draw(g, x, y, w, h);
     }
 
     static void label(GuiGraphics g, Font font, Component message, int center, int y, int span, int color) {

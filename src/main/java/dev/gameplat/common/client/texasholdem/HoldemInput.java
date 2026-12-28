@@ -26,6 +26,7 @@ final class HoldemInput {
     private HoldemState shown;
     private Action raise;
     private HoldemAmount amount;
+    private boolean menu;
     private boolean allIn;
     private boolean submitted;
     private long blockUntil;
@@ -46,6 +47,7 @@ final class HoldemInput {
         if (!matches(next)) {
             raise = null;
             amount = null;
+            menu = false;
             allIn = false;
             submitted = false;
         }
@@ -72,8 +74,18 @@ final class HoldemInput {
         if (shown.decision().orElseThrow().actions().contains(ALL_IN)) allIn = true;
     }
 
+    boolean menu() { return menu; }
+
+    void openMenu() {
+        if (shown == null || shown.self() < 0 || !shown.canClear() || shown.managementDialog()
+                || shown.view().score().isPresent() || allIn || submitted) return;
+        if (amount != null) amount.blur();
+        menu = true;
+    }
+
     boolean back() {
-        if (allIn) allIn = false;
+        if (menu) menu = false;
+        else if (allIn) allIn = false;
         else if (raise != null) {
             raise = null;
             amount = null;
@@ -85,7 +97,7 @@ final class HoldemInput {
     boolean acceptsClick(long now) { return !submitted && now >= blockUntil; }
 
     Optional<HoldemRequest> submit(HoldemState live, Action action, int target, long now) {
-        if (!acceptsClick(now) || !matches(live) || live.managementDialog() || live.decision().isEmpty()
+        if (menu || !acceptsClick(now) || !matches(live) || live.managementDialog() || live.decision().isEmpty()
                 || allIn != (action == ALL_IN) || !live.decision().orElseThrow().accepts(action, target)) {
             return Optional.empty();
         }
