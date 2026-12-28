@@ -1,6 +1,7 @@
 package dev.gameplat.common.game.texasholdem.persistence;
 
 import dev.gameplat.common.game.texasholdem.session.HoldemSession;
+import dev.gameplat.common.game.texasholdem.network.HoldemReady;
 import dev.gameplat.common.world.table.TableMatchStorage;
 import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.SnapshotException;
@@ -56,15 +57,91 @@ public class HoldemNbtTest {
         assertTrue(session.updatePresence(A, Presence.OFFLINE));
         assertTrue(session.paused());
         var restored = load(HoldemNbt.write(session));
-        assertEquals(6_000, restored.match().resultRemainingMillis());
+        assertEquals(14_200, restored.match().resultRemainingMillis());
         clock.addAndGet(60_000);
         seatBoth(restored);
         assertFalse(restored.tick());
         assertEquals(session.match().viewFor(A).result(), restored.match().viewFor(A).result());
-        clock.addAndGet(6_000);
+        clock.addAndGet(14_200);
         assertTrue(restored.tick());
         assertEquals(2, restored.match().snapshot().hand());
         assertEquals(30, restored.match().viewFor(null).pot());
+    }
+
+    @Test
+    public void partialReadySurvivesRestartButOldCredentialsDoNot() throws Exception {
+        clock.addAndGet(950);
+        assertTrue(session.tick());
+        assertTrue(session.submit(A, session.token(), FOLD, 0));
+        clock.addAndGet(5_200);
+        assertTrue(session.ready(A, session.token()));
+        var tag = HoldemNbt.write(session);
+        assertArrayEquals(new int[]{5}, tag.getIntArray("ReadySeats"));
+        var loaded = load(tag);
+        assertEquals(tag, HoldemNbt.write(loaded));
+        clock.addAndGet(80_000);
+        seatBoth(loaded);
+        assertEquals(9_000, loaded.match().resultRemainingMillis());
+        assertEquals(new HoldemReady(1, 2, true), loaded.ready(5));
+        assertEquals(new HoldemReady(1, 2, false), loaded.ready(9));
+        assertFalse(loaded.ready(A, loaded.token()));
+        assertFalse(loaded.ready(B, session.token()));
+        assertTrue(loaded.ready(B, loaded.token()));
+        assertEquals(2, loaded.match().snapshot().hand());
+        assertFalse(HoldemNbt.write(loaded).contains("ReadySeats"));
+    }
+
+    @Test
+    public void legacyResultKeepsRemainingTimeWithoutReplayingPayout() throws Exception {
+        clock.addAndGet(950);
+        assertTrue(session.tick());
+        assertTrue(session.submit(A, session.token(), FOLD, 0));
+        var tag = HoldemNbt.write(session);
+        tag.remove("ReadySeats");
+        tag.putLong("RemainingMs", 2_345);
+        var loaded = load(tag);
+        assertTrue(loaded.match().readingResult());
+        assertTrue(loaded.readySeats().isEmpty());
+        assertEquals(2_345, loaded.match().resultRemainingMillis());
+        assertEquals(session.match().viewFor(A), loaded.match().viewFor(A));
+        var updated = HoldemNbt.write(loaded);
+        assertTrue(updated.contains("ReadySeats", Tag.TAG_INT_ARRAY));
+        assertEquals(updated, HoldemNbt.write(load(updated)));
+        tag.putLong("RemainingMs", 6_001);
+        assertThrows(SnapshotException.class, () -> load(tag));
+    }
+
+    @Test
+    public void legacyLastHandMigratesOnceAndCannotBeReadied() throws Exception {
+        playToFinalResult();
+        var tag = HoldemNbt.write(session);
+        tag.remove("ReadySeats");
+        tag.putLong("RemainingMs", 5_000);
+        var loaded = load(tag);
+        assertEquals(1_200, loaded.match().resultRemainingMillis());
+        var again = load(HoldemNbt.write(loaded));
+        assertEquals(1_200, again.match().resultRemainingMillis());
+        seatBoth(again);
+        assertFalse(again.ready(A, again.token()));
+        clock.addAndGet(1_200);
+        assertTrue(again.tick());
+        assertTrue(again.match().finished());
+        assertEquals(session.match().finalScore(), again.match().finalScore());
+        assertEquals(1, settled.get());
+    }
+
+    @Test
+    public void readyListRequiresUniqueBoundSeatsDuringReadingOnly() {
+        invalid(tag -> tag.putIntArray("ReadySeats", new int[0]));
+        clock.addAndGet(950);
+        assertTrue(session.tick());
+        assertTrue(session.submit(A, session.token(), FOLD, 0));
+        invalid(tag -> tag.putIntArray("ReadySeats", new int[]{5}));
+        clock.addAndGet(2_200);
+        assertFalse(session.tick());
+        invalid(tag -> tag.putString("ReadySeats", "5"));
+        invalid(tag -> tag.putIntArray("ReadySeats", new int[]{5, 5}));
+        invalid(tag -> tag.putIntArray("ReadySeats", new int[]{42}));
     }
 
     @Test
@@ -131,8 +208,8 @@ public class HoldemNbtTest {
         clock.addAndGet(90_000);
         assertTrue(loaded.updatePresence(B, Presence.SEATED));
         assertTrue(loaded.resume(B));
-        assertEquals(5000, loaded.match().resultRemainingMillis());
-        clock.addAndGet(5000);
+        assertEquals(1_200, loaded.match().resultRemainingMillis());
+        clock.addAndGet(1_200);
         assertTrue(loaded.tick());
         assertFalse(loaded.tick());
         assertFalse(loaded.isActive());

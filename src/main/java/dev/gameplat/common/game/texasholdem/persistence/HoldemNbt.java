@@ -43,6 +43,9 @@ public final class HoldemNbt {
         tag.putLong("RemainingMs", state.remainingMillis());
         tag.putBoolean("ResultNotified", session.resultNotified());
         tag.putInt("BoardSize", state.boardSize());
+        if (state.phase() == Phase.RESULT) {
+            tag.putIntArray("ReadySeats", session.readySeats().stream().mapToInt(Integer::intValue).sorted().toArray());
+        }
         if (state.phase() == Phase.DEAL || state.phase() == Phase.SHOWDOWN) {
             var motion = session.motion();
             // 旧档没有当时的收池与翻牌过程，再次保存时也不虚构进度。
@@ -123,6 +126,15 @@ public final class HoldemNbt {
             var roster = COMPUTERS.read(tag, version, members.size(), participants);
             var id = uuid(tag, "RoundId");
             boolean notified = bool(tag, "ResultNotified");
+            boolean legacy = !tag.contains("ReadySeats");
+            if (!legacy && (!tag.contains("ReadySeats", Tag.TAG_INT_ARRAY) || state.phase() != Phase.RESULT)) {
+                throw invalid("ReadySeats");
+            }
+            if (state.phase() == Phase.RESULT) {
+                if (tag.contains("Presentation")) throw invalid("Presentation");
+                return HoldemSession.restoreResult(tableId, id, members, names, roster, state, notified, clock,
+                        settled, dirty, tag.getIntArray("ReadySeats"), legacy);
+            }
             if (!tag.contains("Presentation")) {
                 return HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty);
             }

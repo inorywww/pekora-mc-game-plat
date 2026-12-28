@@ -15,7 +15,17 @@ public record HoldemState(ResourceLocation dimension, BlockPos center, UUID tabl
                           HoldemView view, Map<Integer, String> names, int self, int actor, int seconds,
                           boolean paused, boolean canResume, boolean canClear, long revision, long token,
                           Optional<BetDecision> decision, boolean confirming, HoldemMotion motion,
+                          HoldemDrivers drivers, boolean needsMaidReplacement, boolean confirmingReplacement, HoldemReady ready) {
+    public HoldemState(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
+                          HoldemView view, Map<Integer, String> names, int self, int actor, int seconds,
+                          boolean paused, boolean canResume, boolean canClear, long revision, long token,
+                          Optional<BetDecision> decision, boolean confirming, HoldemMotion motion,
                           HoldemDrivers drivers, boolean needsMaidReplacement, boolean confirmingReplacement) {
+        this(dimension, center, tableId, roundId, view, names, self, actor, seconds, paused, canResume, canClear,
+                revision, token, decision, confirming, motion, drivers, needsMaidReplacement, confirmingReplacement,
+                HoldemReady.NONE);
+    }
+
     public HoldemState(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
                        HoldemView view, Map<Integer, String> names, int self, int actor, int seconds,
                        boolean paused, boolean canResume, boolean canClear, long revision, long token,
@@ -45,6 +55,10 @@ public record HoldemState(ResourceLocation dimension, BlockPos center, UUID tabl
             throw new IllegalArgumentException("Invalid seat or decision");
         }
         drivers.validate(seats, self);
+        if (ready.total() > 0 && (self < 0 || ready.total() > seats.size() || decision.isPresent()
+                || view.score().isPresent() || view.result().filter(r -> r.readingMillis() > 0).isEmpty())) {
+            throw new IllegalArgumentException("Invalid settlement phase");
+        }
         if (needsMaidReplacement && (self < 0 || !paused || !canResume)
                 || confirmingReplacement && (!needsMaidReplacement || confirming)) {
             throw new IllegalArgumentException("Invalid replacement confirmation");

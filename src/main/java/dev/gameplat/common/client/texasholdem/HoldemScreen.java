@@ -47,6 +47,7 @@ public final class HoldemScreen extends TableScreen {
     private final List<Button> buttons = new ArrayList<>();
     private int mouseX, mouseY;
     private HoldemLayout layout;
+    private boolean settlementButton;
 
     public HoldemScreen(Consumer<HoldemRequest> send, ToIntFunction<Minecraft> hudHeight) {
         super(Component.translatable("game.pekora_game_plat.texas_holdem"));
@@ -114,6 +115,7 @@ public final class HoldemScreen extends TableScreen {
     @Override
     public void render(GuiGraphics g, int x, int y, float partialTick) {
         buttons.clear();
+        settlementButton = false;
         if (!foreground()) return;
         var s = HoldemClient.visible(minecraft).filter(HoldemClient::pointer).orElse(null);
         input.sync(s);
@@ -122,11 +124,21 @@ public final class HoldemScreen extends TableScreen {
         mouseY = look.looking() ? -1 : y;
         boolean dialog = s.managementDialog() || input.allIn();
         layout = HoldemLayout.screen(width, height, hudHeight.applyAsInt(minecraft), s.decision().isPresent());
-        HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY, input.amount() != null);
+        boolean settlement = s.ready().total() > 0 || s.view().score().isPresent();
+        if (settlement) {
+            var frame = HoldemFrame.of(s);
+            settlementButton = !dialog && !input.menu() && frame.panelProgress(s) >= 1;
+            HoldemSettlement.draw(g, font, s, layout, frame, settlementButton ? mouseX : -1,
+                    settlementButton ? mouseY : -1, input.submitted());
+            if (!dialog) {
+                if (s.canClear()) gear(g, s);
+                return;
+            }
+        } else {
+            HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY, input.amount() != null);
+        }
 
-        if (s.view().score().isPresent()) {
-            button(g, width / 2 - 54, layout.returnY(), 108, text("return"), PRIMARY, () -> close(s));
-        } else if (s.confirmingReplacement()) {
+        if (s.confirmingReplacement()) {
             dialog(g, Component.translatable("gui.pekora_game_plat.confirm_replace_maid"), text("confirm_replace"),
                     () -> close(s), () -> send.accept(HoldemRequest.manage(s, CONFIRM_REPLACE)));
         } else if (s.confirming()) {
@@ -160,11 +172,11 @@ public final class HoldemScreen extends TableScreen {
 
     private boolean menuOpen(HoldemState s) {
         return input.menu() || s.self() >= 0 && s.canClear() && !HoldemClient.inspecting()
-                && !s.managementDialog() && s.decision().isEmpty() && !s.canResume();
+                && !s.managementDialog() && s.decision().isEmpty() && !s.canResume() && s.ready().total() == 0;
     }
 
     private void dismissMenu(HoldemState s) {
-        if (s.decision().isEmpty() && !s.canResume()) HoldemClient.fold();
+        if (s.decision().isEmpty() && !s.canResume() && s.ready().total() == 0) HoldemClient.fold();
         if (input.menu()) input.back();
         input.guardClick(Util.getMillis());
     }
@@ -309,7 +321,7 @@ public final class HoldemScreen extends TableScreen {
             else if (HoldemClient.inspecting()) HoldemClient.stopInspect();
             else if (input.back()) input.guardClick(Util.getMillis());
             else if (s.self() < 0 || s.managementDialog() || s.view().score().isPresent()) close(s);
-            else HoldemClient.fold();
+            else if (s.ready().total() == 0) HoldemClient.fold();
             return true;
         }
         // 回车只结束输入，任何状态下都不转发给默认按钮。
@@ -351,12 +363,22 @@ public final class HoldemScreen extends TableScreen {
         long now = Util.getMillis();
         var s = live();
         if (s == null || !input.acceptsClick(now)) return true;
+        if (settlementButton && HoldemSettlement.hit(layout, x, y)) {
+            settlementButton = false;
+            if (s.view().score().isPresent()) close(s);
+            else if (s.canResume()) {
+                input.guardClick(now);
+                send.accept(HoldemRequest.manage(s, RESUME));
+            } else input.ready(s, now).ifPresent(send);
+            return true;
+        }
         boolean menu = menuOpen(s);
         for (var target : buttons) {
             if (!target.contains(x, y)) continue;
             boolean before = input.allIn();
             var action = input.raise();
             mouseX = (int) x;
+            settlementButton = false;
             target.click().run();
             // 从动作位切到金额栏、确认框及返回时，都要挡住第二次连击。
             if (menu != menuOpen(s) || before != input.allIn() || action != input.raise()) input.guardClick(now);

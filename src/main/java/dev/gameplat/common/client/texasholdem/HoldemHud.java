@@ -29,12 +29,16 @@ final class HoldemHud {
     static void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, boolean folded,
                      int mouseX, int mouseY, boolean editing) {
         if (s.self() < 0) return;
-        if (s.view().score().isPresent()) {
-            HoldemScores.draw(g, font, s, layout.returnY());
-            return;
-        }
         int w = g.guiWidth(), bottom = layout.bottom();
         var frame = HoldemFrame.of(s);
+        if (frame.panelProgress(s) > 0 || s.view().score().isPresent()) {
+            HoldemSettlement.draw(g, font, s, layout, frame, -1, -1, false);
+            return;
+        }
+        if (s.view().result().filter(r -> r.pools().size() == 1).isPresent()) {
+            HoldemAwards.show(g, font, s, frame, layout);
+            return;
+        }
         var self = seat(s.view(), s.self());
         // 规则层已经一次派完全部池。与世界共用未送达金额，收池期间不再叠加席前投入。
         var chips = HoldemFelt.Chips.at(s.view(), frame.pool(), frame.payout(), 0);

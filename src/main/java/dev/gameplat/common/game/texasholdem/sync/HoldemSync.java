@@ -35,13 +35,15 @@ public final class HoldemSync {
         boolean replacing = confirmation.map(HoldemPanels.Prompt::replace).orElse(false);
         var decision = self == -1 ? Optional.<BetDecision>empty() : match.decisionFor(self);
         int actor = decision.map(BetDecision::seat).orElseGet(() -> match.actor().orElse(-1));
-        long millis = Math.max(match.remainingMillis(), match.resultRemainingMillis());
+        var ready = session.ready(self);
+        boolean canReady = !session.paused() && ready.total() > 0 && !ready.self();
+        long millis = self < 0 ? match.remainingMillis() : session.time().remaining();
         return new HoldemState(dimension, center, session.tableId(), session.roundId(), match.viewFor(participant),
                 names, self, actor, (int) ((millis + 999) / 1000), session.paused(),
-                self >= 0 && session.paused(), personal && session.isActive() && match.finalScore().isEmpty(),
+                self >= 0 && session.paused() && session.isActive(), personal && session.isActive() && match.finalScore().isEmpty(),
                 personal ? confirmation.map(HoldemPanels.Prompt::nonce).orElse(session.revision()) : 0,
-                decision.isPresent() ? session.token() : 0, decision, confirmation.isPresent() && !replacing,
-                session.motion(), drivers(session, self >= 0), self >= 0 && session.needsMaidReplacement(), replacing);
+                decision.isPresent() || canReady ? session.token() : 0, decision, confirmation.isPresent() && !replacing,
+                session.motion(), drivers(session, self >= 0), self >= 0 && session.needsMaidReplacement(), replacing, ready);
     }
 
     private static HoldemDrivers drivers(HoldemSession session, boolean seated) {
@@ -82,7 +84,8 @@ public final class HoldemSync {
             HoldemPanels.forget(player);
             return new HoldemUpdate(state, false);
         }
-        return new HoldemUpdate(state, HoldemPanels.consumeOpen(player, session.roundId()), session.time());
+        return new HoldemUpdate(state, HoldemPanels.consumeOpen(player, session.roundId()),
+                state.get().self() < 0 ? session.publicTime() : session.time());
     }
 
     static boolean accepts(HoldemState view, HoldemRequest request) {
@@ -92,6 +95,10 @@ public final class HoldemSync {
             return view.self() >= 0 && view.token() == request.token() && view.decision()
                     .filter(d -> d.accepts(request.action(), request.target())).isPresent();
         }
+        if (request.kind() == HoldemRequest.Kind.READY) {
+            return !view.paused() && !view.managementDialog() && view.ready().total() > 0
+                    && !view.ready().self() && view.token() != 0 && view.token() == request.token();
+        }
         if (view.revision() != request.token()) return false;
         return switch (request.kind()) {
             case CLEAR -> view.canClear() && !view.managementDialog();
@@ -99,7 +106,7 @@ public final class HoldemSync {
             case RESUME -> view.canResume() && !view.managementDialog();
             case CONFIRM_REPLACE -> view.canResume() && view.needsMaidReplacement() && view.confirmingReplacement();
             case CLOSE -> true;
-            case BET -> false;
+            case BET, READY -> false;
         };
     }
 
@@ -110,6 +117,7 @@ public final class HoldemSync {
         var session = table.latestSession(HoldemSession.class).orElseThrow();
         if (project(player, table, session).filter(v -> accepts(v, request)).isEmpty()) return;
         switch (request.kind()) {
+            case READY -> session.ready(player.getUUID(), request.token());
             case BET -> session.submit(player.getUUID(), request.token(), request.action(), request.target());
             case RESUME -> {
                 if (session.needsMaidReplacement()) HoldemPanels.confirm(player, session, true);

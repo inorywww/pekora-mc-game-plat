@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.CALL;
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.FOLD;
 import static org.junit.Assert.*;
 
 public class HoldemCompanionNbtTest {
@@ -36,6 +37,31 @@ public class HoldemCompanionNbtTest {
 
     private HoldemSession load(CompoundTag tag) throws SnapshotException {
         return HoldemNbt.read(TABLE, tag, clock::get, () -> fail(), () -> {});
+    }
+
+    @Test
+    public void mixedResultsAcceptOnlyHumanReadinessOnReload() throws SnapshotException {
+        for (var roster : List.of(new ComputerRoster(Map.of(1, ComputerAppearance.CAT)),
+                new ComputerRoster(Map.of(), Map.of(1, C)))) {
+            var s = open(roster);
+            assertTrue(s.submit(A, s.token(), FOLD, 0));
+            assertTrue(s.submit(B, s.token(), FOLD, 0));
+            clock.addAndGet(2_200);
+            assertTrue(s.ready(A, s.token()));
+            var tag = HoldemNbt.write(s);
+            var loaded = load(tag);
+            assertEquals(roster, loaded.computers());
+            assertEquals(s.readySeats(), loaded.readySeats());
+            tag.putIntArray("ReadySeats", new int[]{4, 1});
+            assertThrows(SnapshotException.class, () -> load(tag));
+            tag.remove("ReadySeats");
+            tag.putLong("RemainingMs", 4_000);
+            var legacy = load(tag);
+            assertEquals(roster, legacy.computers());
+            assertEquals(4_000, legacy.match().resultRemainingMillis());
+            assertTrue(legacy.readySeats().isEmpty());
+            clock.set(-950);
+        }
     }
 
     @Test

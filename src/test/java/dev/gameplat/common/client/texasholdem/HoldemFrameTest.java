@@ -50,21 +50,25 @@ public class HoldemFrameTest {
     @Test
     public void riverPrecedesWinnerAndLateArrivalJumpsDirectlyToCurrentPool() {
         var state = river(false);
-        var sample = new HoldemFrame.Sample(new HoldemTime(0, 9000), 500);
+        var sample = new HoldemFrame.Sample(new HoldemTime(0, 32_250), 500);
         var early = sample.at(state, 510);
         assertEquals(4, early.visibleCards());
         assertEquals(-1, early.pool());
         assertEquals(0, early.payout(), 0);
-        var main = sample.at(state, 1600);
+        assertEquals(-1, sample.at(state, 3999).pool());
+        var main = sample.at(state, 4000);
         assertEquals(5, main.visibleCards());
         assertEquals(0, main.pool());
-        assertEquals(0, sample.at(state, 6499).pool());
-        assertEquals(1, sample.at(state, 6500).pool());
-        assertEquals(0, sample.at(state, 6500).payout(), 0);
-        assertEquals(1, sample.at(state, 7150).payout(), 0);
-        var late = new HoldemFrame.Sample(new HoldemTime(8200, 800), 8700);
-        assertEquals(sample.at(state, 8900), late.at(state, 8900));
-        assertEquals(1, late.at(state, 8900).pool());
+        assertEquals(0, sample.at(state, 5599).pool());
+        assertEquals(1, sample.at(state, 5600).pool());
+        assertEquals(0, sample.at(state, 5600).payout(), 0);
+        assertEquals(1, sample.at(state, 6450).payout(), 0);
+        assertEquals(0, sample.at(state, 6450).panelProgress(state), 0);
+        assertEquals(.5f, sample.at(state, 6600).panelProgress(state), 0);
+        assertEquals(1, sample.at(state, 6750).panelProgress(state), 0);
+        var late = new HoldemFrame.Sample(new HoldemTime(31_450, 800), 31_950);
+        assertEquals(sample.at(state, 32_150), late.at(state, 32_150));
+        assertEquals(1, late.at(state, 32_150).pool());
         assertEquals(800, late.at(river(true), 90_000).remainingMillis());
         assertEquals(0, late.at(state, 90_000).remainingMillis());
         assertEquals(1, late.at(state, 90_000).payout(), 0);

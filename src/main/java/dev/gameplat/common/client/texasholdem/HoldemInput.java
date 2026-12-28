@@ -39,6 +39,7 @@ final class HoldemInput {
                 && shown.revision() == next.revision() && shown.confirming() == next.confirming()
                 && shown.confirmingReplacement() == next.confirmingReplacement()
                 && shown.needsMaidReplacement() == next.needsMaidReplacement()
+                && shown.ready().total() == next.ready().total() && shown.ready().self() == next.ready().self()
                 && shown.canClear() == next.canClear() && shown.canResume() == next.canResume()
                 && shown.decision().equals(next.decision()) && shown.view().equals(next.view());
     }
@@ -91,6 +92,16 @@ final class HoldemInput {
             amount = null;
         } else return false;
         return true;
+    }
+
+    boolean submitted() { return submitted; }
+
+    Optional<HoldemRequest> ready(HoldemState live, long now) {
+        if (!acceptsClick(now) || !matches(live) || menu || live.managementDialog() || live.paused()
+                || live.ready().total() == 0 || live.ready().self() || live.token() == 0) return Optional.empty();
+        submitted = true;
+        guardClick(now);
+        return Optional.of(HoldemRequest.ready(live));
     }
 
     void guardClick(long now) { blockUntil = now + ScreenPresses.DOUBLE_CLICK_MS; }

@@ -10,10 +10,9 @@ import java.util.List;
 import java.util.Map;
 
 /** 原始投入包含未被跟注的部分。退款已在下注结束时入账，只参与净变化计算。 */
-public record HandResult(List<Pool> pools, Map<Integer, Change> changes) {
-    // 服务端续手与客户端切池共用同一时间表。主池时段包含收注和亮牌。
-    public static final int MAIN_POOL_MILLIS = 6_000;
-    public static final int SIDE_POOL_MILLIS = 3_000;
+public record HandResult(List<Pool> pools, Map<Integer, Change> changes, int readingMillis) {
+    public static final int PAYOUT_MILLIS = 850;
+    public static final int PANEL_MILLIS = 300;
 
     public record Change(int invested, int refund, int won, int net, int balance) {}
 
@@ -27,10 +26,37 @@ public record HandResult(List<Pool> pools, Map<Integer, Change> changes) {
     public HandResult {
         pools = List.copyOf(pools);
         changes = Map.copyOf(changes);
+        if (pools.isEmpty() || readingMillis < 0) throw new IllegalArgumentException("Invalid hand result");
+    }
+
+    public HandResult(List<Pool> pools, Map<Integer, Change> changes) {
+        this(pools, changes, readingTime(pools, changes, false, Map.of()));
+    }
+
+    private static int readingTime(List<Pool> pools, Map<Integer, Change> changes, boolean lastHand,
+                                   Map<Integer, BestFive> values) {
+        // 只看分配后的余额。末把在演示完毕后不限时阅读，不能触发下一把。
+        if (lastHand || changes.values().stream().anyMatch(change -> change.balance() == 0)) return 0;
+        if (pools.size() > 1) return 20_000 + (pools.size() - 1) * 6_000;
+        var pot = pools.get(0).pot();
+        if (pot.eligible().size() == 1) return 12_000;
+        if (pot.awards().size() > 1) return 20_000;
+        int winner = pot.awards().keySet().iterator().next();
+        var best = values.get(winner);
+        if (best != null && values.values().stream().filter(v -> v.category() == best.category()).count() > 1) {
+            return 20_000;
+        }
+        return 18_000;
+    }
+
+    /** 主池下标为零。亮牌、逐池分配、面板展开均先于阅读倒计时。 */
+    public int payoutStartMillis(int pool) {
+        int first = pools.get(0).pot().eligible().size() == 1 ? 1_050 : 3_500;
+        return first + pool * 1_600;
     }
 
     public long displayMillis() {
-        return MAIN_POOL_MILLIS + (pools.size() - 1L) * SIDE_POOL_MILLIS;
+        return payoutStartMillis(pools.size() - 1) + PAYOUT_MILLIS + PANEL_MILLIS + (long) readingMillis;
     }
 
     static HandResult resolve(HoldemSeats seats, HoldemHand hand, BettingEnd end) {
@@ -66,6 +92,6 @@ public record HandResult(List<Pool> pools, Map<Integer, Change> changes) {
             totalNet += net;
         }
         if (totalNet != 0) throw new IllegalStateException("Payout does not conserve chips");
-        return new HandResult(pools, changes);
+        return new HandResult(pools, changes, readingTime(pools, changes, hand.number() == seats.handLimit(), values));
     }
 }

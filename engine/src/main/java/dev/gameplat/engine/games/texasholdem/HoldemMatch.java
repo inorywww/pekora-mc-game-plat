@@ -66,6 +66,10 @@ public final class HoldemMatch {
 
     /** 读回一律暂停。按原牌序还原下注结束前和补牌后的公共牌，不重演玩家动作。 */
     public HoldemMatch(List<Member> members, HoldemSnapshot saved, LongSupplier clockMillis) {
+        this(members, saved, clockMillis, false);
+    }
+
+    public HoldemMatch(List<Member> members, HoldemSnapshot saved, LongSupplier clockMillis, boolean legacyResult) {
         this.seats = new HoldemSeats(members, saved.firstDealer());
         this.decks = shuffled(new SecureRandom());
         this.clockMillis = clockMillis;
@@ -86,7 +90,14 @@ public final class HoldemMatch {
         if (phase() != saved.phase() || hand.deal().boardSize() != saved.boardSize()) {
             throw new IllegalArgumentException("Inconsistent hand phase");
         }
-        clock.restore(saved.phase(), saved.remainingMillis(), result);
+        long remaining = saved.remainingMillis();
+        if (legacyResult && saved.phase() == Phase.RESULT) {
+            long oldDuration = 6_000 + (result.pools().size() - 1L) * 3_000;
+            if (remaining > oldDuration) throw new IllegalArgumentException("Invalid legacy result time");
+            // 普通旧局保留余时直接阅读。末把扣去旧版已经展示的时间，避免重新播放。
+            if (finalScore != null) remaining = Math.max(0, result.displayMillis() - (oldDuration - remaining));
+        }
+        clock.restore(saved.phase(), remaining, result);
     }
 
     public HoldemSnapshot snapshot() {
@@ -215,6 +226,18 @@ public final class HoldemMatch {
 
     public long resultRemainingMillis() {
         return result == null || finished ? 0 : clock.remaining(clockMillis.getAsLong());
+    }
+
+    public boolean readingResult() {
+        long remaining = resultRemainingMillis();
+        return remaining > 0 && remaining <= result.readingMillis();
+    }
+
+    /** 服务端确认真人全齐后调用。只使用刚结算的余额，换把后旧请求自动失效。 */
+    public boolean advanceReady(int completedHand) {
+        if (paused() || completedHand != hand.number() || !readingResult()) return false;
+        openHand(completedHand + 1, hand.balances());
+        return true;
     }
 
     private boolean expire(long now) {

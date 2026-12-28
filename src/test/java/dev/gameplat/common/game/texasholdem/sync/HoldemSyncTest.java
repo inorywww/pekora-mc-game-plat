@@ -13,6 +13,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.Test;
+import dev.gameplat.common.game.texasholdem.network.HoldemReady;
+import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.FOLD;
 
 import java.util.List;
 import java.util.Map;
@@ -34,6 +41,51 @@ public class HoldemSyncTest {
 
     private static HoldemState personal(HoldemSession session, UUID player) {
         return HoldemSync.state(WORLD, POS, session, player, true, Optional.empty());
+    }
+
+    @Test
+    public void onlyReadingParticipantsReceiveAndMayUseReadiness() {
+        var clock = new AtomicLong();
+        var game = HoldemSession.start(table, session.members(), Map.of(), ComputerRoster.EMPTY,
+                4096, clock::get, () -> {}, () -> {});
+        clock.set(1000);
+        game.tick();
+        var betting = personal(game, a);
+        assertFalse(HoldemSync.accepts(betting, HoldemRequest.ready(betting)));
+        assertTrue(game.submit(a, betting.token(), FOLD, 0));
+        assertEquals(0, personal(game, a).token());
+        clock.addAndGet(2200);
+        game.tick();
+        var reading = personal(game, a);
+        var request = HoldemRequest.ready(reading);
+        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            request.encode(buf);
+            assertEquals(request, HoldemRequest.decode(buf));
+            assertTrue(HoldemSync.accepts(reading, request));
+            var prompt = HoldemSync.state(WORLD, POS, game, a, true, Optional.of(new HoldemPanels.Prompt(17, false)));
+            assertFalse(HoldemSync.accepts(prompt, request));
+            assertTrue(game.ready(a, request.token()));
+            var mine = personal(game, a);
+            assertFalse(HoldemSync.accepts(mine, request));
+            assertEquals(new HoldemReady(1, 2, true), mine.ready());
+            assertEquals(new HoldemReady(1, 2, false), personal(game, b).ready());
+            var update = new HoldemUpdate(Optional.of(mine), false, game.time());
+            update.encode(buf);
+            assertEquals(update, HoldemUpdate.decode(buf));
+            assertFalse(buf.isReadable());
+            assertEquals(0, game.publicTime().remaining());
+            for (var outside : List.of(HoldemSync.board(WORLD, POS, game), personal(game, null))) {
+                assertEquals(HoldemReady.NONE, outside.ready());
+                assertEquals(0, outside.token());
+                assertEquals(0, outside.seconds());
+                assertFalse(HoldemSync.accepts(outside, request));
+            }
+            assertTrue(game.ready(b, request.token()));
+            assertFalse(HoldemSync.accepts(personal(game, b), request));
+        } finally {
+            buf.release();
+        }
     }
 
     @Test

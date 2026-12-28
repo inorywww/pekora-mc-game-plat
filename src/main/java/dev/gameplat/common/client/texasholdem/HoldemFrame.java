@@ -8,8 +8,8 @@ import net.minecraft.Util;
 
 import java.util.Map;
 
-import static dev.gameplat.engine.games.texasholdem.HandResult.MAIN_POOL_MILLIS;
-import static dev.gameplat.engine.games.texasholdem.HandResult.SIDE_POOL_MILLIS;
+import static dev.gameplat.engine.games.texasholdem.HandResult.PAYOUT_MILLIS;
+import static dev.gameplat.engine.games.texasholdem.HandResult.PANEL_MILLIS;
 
 /** 每次按最近一次服务端采样定位，不累加帧差，也不排队重播落后的阶段。 */
 record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remainingMillis,
@@ -27,10 +27,8 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
             int index = -1;
             float payout = 0;
             if (result != null && !pending) {
-                index = shown < MAIN_POOL_MILLIS ? 0 : Math.min(result.pools().size() - 1,
-                        1 + (int) (shown - MAIN_POOL_MILLIS) / SIDE_POOL_MILLIS);
-                int start = index == 0 ? 1_500 : MAIN_POOL_MILLIS + (index - 1) * SIDE_POOL_MILLIS;
-                payout = progress(shown - start, 650);
+                while (index + 1 < result.pools().size() && shown >= result.payoutStartMillis(index + 1)) index++;
+                if (index >= 0) payout = progress(shown - result.payoutStartMillis(index), PAYOUT_MILLIS);
             }
             return new HoldemFrame(state.motion(), size, time.elapsed() + delta, remaining, index, payout);
         }
@@ -42,6 +40,18 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
 
     private static float progress(long elapsed, int duration) {
         return Math.max(0f, Math.min(1f, (float) elapsed / duration));
+    }
+
+    float panelProgress(HoldemState state) {
+        var result = state.view().result().orElse(null);
+        if (result == null) return 0;
+        // 末把由正式成绩包打开，始终等服务端确认结束。普通把在完整展开后才允许准备。
+        if (state.view().score().isPresent()) {
+            // 已结束的存档不会再走恢复计时，直接显示可点的完整成绩。
+            return state.paused() ? 1 : progress(elapsed, PANEL_MILLIS);
+        }
+        if (result.readingMillis() == 0) return 0;
+        return progress(result.readingMillis() + PANEL_MILLIS - remainingMillis, PANEL_MILLIS);
     }
 
     float dealt() { return motion.dealing() ? progress(elapsed, 800) : 1; }

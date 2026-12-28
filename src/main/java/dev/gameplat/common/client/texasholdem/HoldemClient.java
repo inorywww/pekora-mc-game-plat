@@ -30,6 +30,7 @@ public final class HoldemClient {
     private record Location(ResourceLocation dimension, BlockPos center) {}
     private record Board(HoldemState state, HoldemFrame.Sample sample) {}
     private static HoldemFrame.Sample personal;
+    private static HoldemSettlementText settlement;
     private static Integer inspectKey;
     private static final TableRecenter AIM = new TableRecenter();
     private static final Map<Location, Board> TABLES = new HashMap<>();
@@ -44,6 +45,7 @@ public final class HoldemClient {
     public static void receive(HoldemUpdate update) {
         var before = current.orElse(null);
         current = update.state();
+        settlement = null;
         personal = new HoldemFrame.Sample(update.time(), Util.getMillis());
         var s = current.orElse(null);
         if (s == null || s.self() < 0 || s.decision().isEmpty() && !s.canResume()) {
@@ -55,7 +57,7 @@ public final class HoldemClient {
         boolean same = before != null && s != null && before.self() == s.self()
                 && before.tableId().equals(s.tableId()) && before.roundId().equals(s.roundId())
                 && before.revision() == s.revision() && before.view().handNumber() == s.view().handNumber();
-        if (!same || s.decision().isPresent() || s.canResume() || s.managementDialog() || s.view().score().isPresent()) {
+        if (!same || s.ready().total() > 0 || s.decision().isPresent() || s.canResume() || s.managementDialog() || s.view().score().isPresent()) {
             stopInspect();
         }
         // 在座右键的 open 只恢复本人的操作区。等待时只有主动点齿轮才保留管理指针。
@@ -71,6 +73,12 @@ public final class HoldemClient {
 
     public static Optional<HoldemState> publicAt(ResourceLocation dimension, BlockPos center) {
         return Optional.ofNullable(TABLES.get(new Location(dimension, center))).map(Board::state);
+    }
+
+    // 只缓存当前私人包的摊牌计算，换包或离桌立即释放，避免每帧重复评估八席牌力。
+    static HoldemSettlementText settlement(HoldemState state) {
+        if (settlement == null || settlement.state != state) settlement = new HoldemSettlementText(state);
+        return settlement;
     }
 
     static HoldemFrame.Sample sample(HoldemState state) {
@@ -126,7 +134,7 @@ public final class HoldemClient {
 
     static boolean pointer(HoldemState s) {
         if (s.self() < 0) return s.canClear();
-        return inspecting() || s.managementDialog() || managing || s.view().score().isPresent()
+        return s.ready().total() > 0 || inspecting() || s.managementDialog() || managing || s.view().score().isPresent()
                 || !FOLD.folded() && (s.canResume() || s.decision().isPresent());
     }
 

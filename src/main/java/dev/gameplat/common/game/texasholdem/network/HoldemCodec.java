@@ -109,6 +109,9 @@ final class HoldemCodec {
         out.writeBoolean(s.canClear());
         out.writeLong(s.revision());
         out.writeLong(s.token());
+        out.writeVarInt(s.ready().count());
+        out.writeVarInt(s.ready().total());
+        out.writeBoolean(s.ready().self());
         out.writeBoolean(s.confirming());
         out.writeBoolean(s.needsMaidReplacement());
         out.writeBoolean(s.confirmingReplacement());
@@ -132,6 +135,7 @@ final class HoldemCodec {
         int self = in.readVarInt();
         boolean resume = in.readBoolean(), clear = in.readBoolean();
         long revision = in.readLong(), token = in.readLong();
+        var ready = new HoldemReady(in.readVarInt(), in.readVarInt(), in.readBoolean());
         boolean confirming = in.readBoolean(), needsReplacement = in.readBoolean(), replacing = in.readBoolean();
         var d = s.drivers();
         var drivers = new HoldemDrivers(d.computers(), d.maids(), bySeat(in, in::readUUID),
@@ -146,7 +150,7 @@ final class HoldemCodec {
                 v.pot(), v.seats(), v.board(), own, shown, result, score);
         return new HoldemState(s.dimension(), s.center(), s.tableId(), s.roundId(), view, s.names(), self,
                 s.actor(), s.seconds(), s.paused(), resume, clear, revision, token, decision, confirming, s.motion(),
-                drivers, needsReplacement, replacing);
+                drivers, needsReplacement, replacing, ready);
     }
 
     private static void writeDecision(FriendlyByteBuf out, BetDecision decision) {
@@ -166,6 +170,7 @@ final class HoldemCodec {
     }
 
     private static void writeResult(FriendlyByteBuf out, HandResult result) {
+        out.writeVarInt(result.readingMillis());
         out.writeVarInt(result.pools().size());
         for (var pool : result.pools()) {
             var pot = pool.pot();
@@ -183,6 +188,7 @@ final class HoldemCodec {
     }
 
     private static HandResult readResult(FriendlyByteBuf in, List<HoldemCard> board, Map<Integer, List<HoldemCard>> shown) {
+        int reading = in.readVarInt();
         var pools = new ArrayList<HandResult.Pool>();
         for (int n = count(in, MAX_SEATS); n > 0; n--) {
             int amount = in.readVarInt();
@@ -201,7 +207,7 @@ final class HoldemCodec {
             pools.add(new HandResult.Pool(pot, hands));
         }
         return new HandResult(pools, bySeat(in, () -> new HandResult.Change(in.readVarInt(), in.readVarInt(),
-                in.readVarInt(), in.readVarInt(), in.readVarInt())));
+                in.readVarInt(), in.readVarInt(), in.readVarInt())), reading);
     }
 
     private static void cards(FriendlyByteBuf out, List<HoldemCard> cards) {

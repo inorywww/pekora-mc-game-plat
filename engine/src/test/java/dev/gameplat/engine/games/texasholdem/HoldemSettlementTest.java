@@ -17,7 +17,7 @@ import static org.junit.Assert.*;
 
 public class HoldemSettlementTest {
     @Test
-    public void riverTiePaysOnceThenPostsNextBlindsAtSixSeconds() {
+    public void riverTiePaysOnceThenPostsNextBlindsAfterFullReadingTime() {
         var clock = new Clock();
         var match = fixed(FOUR, FOUR_PLAYER_DECK, clock);
         assertEquals(30, match.hand().pot());
@@ -51,8 +51,10 @@ public class HoldemSettlementTest {
         assertEquals(0, pool.winningHands().get(5).compareTo(pool.winningHands().get(37)));
         assertEquals(Map.of(12, 940, 5, 1040, 21, 980, 37, 1040), match.hand().balances());
         assertThrows(IllegalStateException.class, () -> match.hand().distribute(result));
-        assertEquals(6000, match.resultRemainingMillis());
-        clock.millis = 5999;
+        assertEquals(20_000, result.readingMillis());
+        assertEquals(3_500, result.payoutStartMillis(0));
+        assertEquals(24_650, match.resultRemainingMillis());
+        clock.millis = 24_649;
         assertFalse(match.tick());
         assertEquals(12, match.hand().dealer());
         assertEquals(0, match.hand().pot());
@@ -107,13 +109,15 @@ public class HoldemSettlementTest {
         assertEquals(FULL_HOUSE, side.winningHands().get(2).category());
         assertEquals(Map.of(0, 900, 1, 900, 2, 1200), match.hand().balances());
         assertTrue(match.finalScore().isEmpty());
-        assertEquals(9000, match.resultRemainingMillis());
+        assertEquals(26_000, result.readingMillis());
+        assertEquals(5_100, result.payoutStartMillis(1));
+        assertEquals(32_250, match.resultRemainingMillis());
         clock.millis += 2000;
         match.pause();
         clock.millis += 8000;
-        assertEquals(7000, match.resultRemainingMillis());
+        assertEquals(30_250, match.resultRemainingMillis());
         match.resume();
-        clock.millis += 6999;
+        clock.millis += 30_249;
         assertFalse(match.tick());
         clock.millis++;
         assertTrue(match.tick());
@@ -174,7 +178,7 @@ public class HoldemSettlementTest {
     }
 
     @Test
-    public void twoSidePotsShowForTwelveSeconds() {
+    public void twoSidePotsWithBustFinishAfterTheLastPayoutAndPanel() {
         var clock = new Clock();
         var match = carried(FOUR_PLAYER_DECK, clock, 3400, 100, 200, 300);
         play(match, 3, ALL_IN, 300);
@@ -184,11 +188,13 @@ public class HoldemSettlementTest {
         runout(match, clock, 3, 4, 5);
         var pools = view(match, 3).result().orElseThrow().pools();
         assertEquals(List.of(400, 300, 200), pools.stream().map(pool -> pool.pot().amount()).toList());
-        assertEquals(12000, match.resultRemainingMillis());
-        clock.millis += 11999;
+        assertEquals(0, view(match, 3).result().orElseThrow().readingMillis());
+        assertEquals(7_850, match.resultRemainingMillis());
+        clock.millis += 7_849;
         assertFalse(match.tick());
         clock.millis++;
         assertTrue(match.tick());
+        assertTrue(match.finished());
     }
 
     @Test
@@ -218,7 +224,9 @@ public class HoldemSettlementTest {
         assertTrue(snapshot(match).burned().isEmpty() && view(match, 37).board().isEmpty());
         assertEquals(new Change(60, 40, 50, 30, 1030), result.changes().get(37));
         assertTrue(result.pools().get(0).winningHands().isEmpty());
-        assertEquals(6000, result.displayMillis());
+        assertEquals(12_000, result.readingMillis());
+        assertEquals(1_050, result.payoutStartMillis(0));
+        assertEquals(14_200, result.displayMillis());
         assertPublicOnly(match);
     }
 
@@ -235,7 +243,12 @@ public class HoldemSettlementTest {
         assertEquals(score, match.finalScore().orElseThrow());
         assertTrue(view(match, 1).score().isEmpty());
         var before = snapshot(match);
-        clock.millis += 6000;
+        assertEquals(0, view(match, 1).result().orElseThrow().readingMillis());
+        clock.millis += 4_649;
+        assertFalse(match.tick());
+        assertFalse(match.readingResult());
+        assertFalse(match.advanceReady(1));
+        clock.millis++;
         assertTrue(match.tick());
         assertTrue(match.finished());
         assertEquals(score, view(match, 0).score().orElseThrow());
@@ -252,7 +265,8 @@ public class HoldemSettlementTest {
         for (int hand = 1; hand <= 4; hand++) {
             play(match, (hand - 1) % 2, FOLD);
             assertEquals(hand == 4, match.finalScore().isPresent());
-            clock.millis += 6000;
+            assertEquals(hand == 4 ? 0 : 12_000, view(match, 1).result().orElseThrow().readingMillis());
+            clock.millis += hand == 4 ? 2_200 : 14_200;
             assertTrue(match.tick());
             assertEquals(hand == 4, match.finished());
         }

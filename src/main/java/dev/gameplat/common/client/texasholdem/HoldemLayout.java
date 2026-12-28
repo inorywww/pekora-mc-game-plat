@@ -18,7 +18,6 @@ record HoldemLayout(int width, int height, int inset, boolean expanded) {
     }
 
     int bottom() { return height - inset; }
-    int returnY() { return bottom() - 34; }
 
     static final int HEADER_HEIGHT = 22;
     static final int CAPTION_HEIGHT = 20;

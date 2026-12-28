@@ -2,6 +2,7 @@ package dev.gameplat.common.game.texasholdem.session;
 
 import dev.gameplat.common.game.DisconnectTracker;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
+import dev.gameplat.common.game.texasholdem.network.HoldemReady;
 import dev.gameplat.common.game.texasholdem.network.HoldemTime;
 import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.engine.Presence;
@@ -20,6 +21,7 @@ import dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action;
 import dev.gameplat.engine.room.GameRoom.Member;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,6 +42,7 @@ public final class HoldemSession implements SeatSession {
     private Map<UUID, String> names;
     private ComputerRoster computers;
     private final Map<Integer, Presence> presence = new HashMap<>();
+    private final Set<Integer> ready = new HashSet<>();
     private final SeatControls<Input, Intent> controls;
     private final DisconnectTracker disconnects;
     private final HoldemMatch match;
@@ -66,7 +69,7 @@ public final class HoldemSession implements SeatSession {
     public static HoldemSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
                                       ComputerRoster computers, long seed, LongSupplier clock,
                                       Runnable settled, Runnable dirty) {
-        return new HoldemSession(tableId, UUID.randomUUID(), members, names, computers, seed, null, false,
+        return new HoldemSession(tableId, UUID.randomUUID(), members, names, computers, seed, null, false, false,
                 clock, settled, dirty);
     }
 
@@ -80,7 +83,7 @@ public final class HoldemSession implements SeatSession {
                                         ComputerRoster computers, HoldemSnapshot state, boolean notified,
                                         LongSupplier clock, Runnable settled, Runnable dirty) {
         return new HoldemSession(tableId, roundId, members, names, computers, 0, Objects.requireNonNull(state),
-                notified, clock, settled, dirty);
+                notified, false, clock, settled, dirty);
     }
 
     /** 只有服务端阻塞的发牌、换轮和全下补牌需要重新定位展示。 */
@@ -93,8 +96,23 @@ public final class HoldemSession implements SeatSession {
         return session;
     }
 
+    public static HoldemSession restoreResult(UUID tableId, UUID roundId, List<Member> members,
+                                              Map<UUID, String> names, ComputerRoster computers,
+                                              HoldemSnapshot state, boolean notified, LongSupplier clock,
+                                              Runnable settled, Runnable dirty, int[] seats, boolean legacy) {
+        var session = new HoldemSession(tableId, roundId, members, names, computers, 0, state, notified,
+                legacy, clock, settled, dirty);
+        for (int seat : seats) {
+            if (!session.match.readingResult() || computers.isComputer(seat)
+                    || !session.presence.containsKey(seat) || !session.ready.add(seat)) {
+                throw new IllegalArgumentException("Invalid ready seat");
+            }
+        }
+        return session;
+    }
+
     private HoldemSession(UUID tableId, UUID roundId, List<Member> members, Map<UUID, String> names,
-                          ComputerRoster computers, long seed, HoldemSnapshot state, boolean notified,
+                          ComputerRoster computers, long seed, HoldemSnapshot state, boolean notified, boolean legacy,
                           LongSupplier clock, Runnable settled, Runnable dirty) {
         this.computers = Objects.requireNonNull(computers);
         this.tableId = Objects.requireNonNull(tableId);
@@ -117,7 +135,7 @@ public final class HoldemSession implements SeatSession {
         // 一次服务端事件中，读计时、检查超时、提交和保存始终看到同一刻。
         lastTick = clock.getAsLong();
         match = state == null ? new HoldemMatch(this.members, seed, () -> lastTick)
-                : new HoldemMatch(this.members, state, () -> lastTick);
+                : new HoldemMatch(this.members, state, () -> lastTick, legacy);
         if (notified && match.finalScore().isEmpty()) throw new IllegalArgumentException("Premature result");
         presentation = new HandPresentation(match, lastTick, state != null);
         // 桌档里的通知位只做一致性检查。账本可能尚未落盘，每次重载都按原 ID 重新核账。
@@ -143,6 +161,9 @@ public final class HoldemSession implements SeatSession {
     public HoldemMatch match() { return match; }
     public HoldemMotion motion() { return presentation.motion(); }
     public HoldemTime time() { return new HoldemTime(presentation.elapsed(lastTick), (int) remaining()); }
+    public HoldemTime publicTime() {
+        return new HoldemTime(presentation.elapsed(lastTick), (int) match.remainingMillis());
+    }
     public long token() { return token; }
     public long revision() { return revision; }
     public boolean resultNotified() { return notified; }
@@ -206,9 +227,49 @@ public final class HoldemSession implements SeatSession {
         return true;
     }
 
+    public Set<Integer> readySeats() { return Set.copyOf(ready); }
+
+    private boolean seatedHuman(int seat) {
+        return presence.get(seat) == Presence.SEATED && !computers.isComputer(seat);
+    }
+
+    public HoldemReady ready(int self) {
+        return match.readingResult() && seatedHuman(self) ? countReady(self) : HoldemReady.NONE;
+    }
+
+    private HoldemReady countReady(int self) {
+        int total = 0, count = 0;
+        for (int seat : presence.keySet()) {
+            if (!seatedHuman(seat)) continue;
+            total++;
+            if (ready.contains(seat)) count++;
+        }
+        return new HoldemReady(count, total, ready.contains(self));
+    }
+
+    public boolean ready(UUID player, long expected) {
+        tick();
+        int seat = seatOf(player).orElse(-1);
+        if (expected != token || !match.readingResult() || !canSubmit(seat, player, Driver.PLAYER)
+                || !ready.add(seat)) return false;
+        // 同一把内不同真人可以并发准备，不能让第一人的点击使第二人的凭据失效。
+        if (!advanceIfReady()) onDirty.run();
+        return true;
+    }
+
+    private boolean advanceIfReady() {
+        if (ready.isEmpty() || paused() || !match.readingResult()) return false;
+        var summary = countReady(-1);
+        if (summary.total() == 0 || summary.count() < summary.total()
+                || !match.advanceReady(match.viewFor(null).handNumber())) return false;
+        changed();
+        return true;
+    }
+
     public boolean tick() {
         if (!isActive() || paused()) return false;
         long before = remaining();
+        boolean reading = match.readingResult();
         long previousTick = lastTick;
         lastTick = Math.max(lastTick, clock.getAsLong());
         boolean advanced;
@@ -224,7 +285,7 @@ public final class HoldemSession implements SeatSession {
             advanced = match.tick();
         }
         if (advanced) changed();
-        else if (before / 1000 != remaining() / 1000) onDirty.run();
+        else if (reading != match.readingResult() || before / 1000 != remaining() / 1000) onDirty.run();
         return advanced;
     }
 
@@ -239,6 +300,7 @@ public final class HoldemSession implements SeatSession {
     }
 
     private void changed() {
+        ready.clear();
         presentation.advance(match, lastTick);
         renewToken();
         publishResult();
@@ -263,6 +325,7 @@ public final class HoldemSession implements SeatSession {
         if (state == null || presence.get(seat) == state || !isActive()) return false;
         tick();
         if (!isActive()) return false;
+        if (presence.get(seat) == Presence.SEATED) ready.remove(seat);
         presence.put(seat, state);
         return changedSeats();
     }
@@ -284,7 +347,7 @@ public final class HoldemSession implements SeatSession {
 
     private boolean changedSeats() {
         // 在桌的是电脑或女仆时仍应冻结发牌、结果、思考时间和离线计时。
-        if (presence.keySet().stream().noneMatch(id -> !computers.isComputer(id) && presence.get(id) == Presence.SEATED)) {
+        if (presence.keySet().stream().noneMatch(this::seatedHuman)) {
             match.pause();
         } else if (paused() && presence.values().stream().allMatch(p -> p == Presence.SEATED)) {
             resumeClock();
@@ -292,7 +355,7 @@ public final class HoldemSession implements SeatSession {
         renewToken();
         revision++;
         disconnects.reconcile(this);
-        onDirty.run();
+        if (!advanceIfReady()) onDirty.run();
         return true;
     }
 

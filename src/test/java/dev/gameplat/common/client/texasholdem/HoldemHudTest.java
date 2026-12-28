@@ -172,7 +172,7 @@ public class HoldemHudTest {
                 var expanded = HoldemLayout.screen(640, height, hud, false);
                 var decision = HoldemLayout.screen(640, height, hud, true);
                 int safe = height - Math.max(24, Math.min(height / 3, hud));
-                assertTrue(expanded.returnY() + 20 <= safe);
+                assertTrue(HoldemSettlement.place(expanded).centerY() < safe);
                 assertTrue(expanded.handY() + expanded.cardWidth(true) * 3 / 2 + 2 < safe);
                 assertTrue(expanded.expanded());
                 int span = decision.boardWidth(140);

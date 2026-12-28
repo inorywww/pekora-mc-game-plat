@@ -6,6 +6,7 @@ import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
 
@@ -17,6 +18,55 @@ final class HoldemAwards {
     private static final int WIDTH = 332;
 
     private HoldemAwards() {}
+
+    /** 单池亮牌只使用服务端摊开的牌。弃牌收池时连本人的底牌也不展示。 */
+    static void show(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, HoldemLayout layout) {
+        var info = HoldemClient.settlement(s);
+        var view = s.view();
+        int center = layout.width() / 2;
+        var pot = info.result.pools().get(0).pot();
+        if (info.fold()) {
+            panel(g, center - 109, 16, 218, 43);
+            label(g, font, s.paused() ? text("paused") : info.title(), center, 24, 206, GOLD);
+            var caption = HoldemSettlementText.t("pot", HoldemSettlementText.num(pot.amount())).copy();
+            info.result.changes().values().stream().filter(c -> c.refund() > 0).findFirst()
+                    .ifPresent(c -> caption.append("   ·   ").append(text("refund")).append(" " + c.refund()));
+            label(g, font, caption, center, 41, 206, CREAM);
+            return;
+        }
+        panel(g, center - 102, 8, 204, 78);
+        var title = HoldemSettlementText.t("board").copy().append("   ·   ").append(HoldemSettlementText.t("pot", HoldemSettlementText.num(pot.amount())));
+        label(g, font, s.paused() ? text("paused") : title, center, 16, 190, GOLD);
+        for (int i = 0; i < view.board().size(); i++) {
+            if (frame.flip(i) >= .5f) card(g, view.board().get(i), center - 89 + 36 * i, 27, 34);
+        }
+        long shown = info.result.displayMillis() - frame.remainingMillis();
+        if (shown < 350 || frame.visibleCards() < 5) return;
+        int count = view.showdown().size();
+        int columns = Math.min(count, 4), rows = (count + columns - 1) / columns;
+        float scale = Math.min(1, Math.min((layout.width() - 8f) / (columns * 140),
+                (layout.bottom() - 96f) / (rows * 76)));
+        int y = layout.bottom() - 4 + Math.round(9 * Math.max(0, 1 - (shown - 350) / 230f));
+        int i = 0;
+        for (var row : view.seats()) {
+            int id = row.seatId();
+            var pair = view.showdown().get(id);
+            if (pair == null) continue;
+            int col = i % columns, line = i / columns;
+            int n = Math.min(columns, count - line * columns);
+            g.pose().pushPose();
+            g.pose().translate(center + (col * 140 + 70 - n * 70) * scale, y - ((rows - line) * 76 - 38) * scale, 0);
+            g.pose().scale(scale, scale, 1);
+            panel(g, -67, -35, 134, 70);
+            card(g, pair.get(0), -64, -26, 34);
+            card(g, pair.get(1), -28, -26, 34);
+            var name = id == s.self() ? HoldemSettlementText.t("you") : Component.literal(HoldemRing.scoreName(s, id));
+            label(g, font, name, 35, -14, 54, CREAM);
+            label(g, font, info.handType(id), 35, 6, 54, GOLD);
+            g.pose().popPose();
+            i++;
+        }
+    }
 
     static int ringLimit(int width) {
         // 窄窗口保留席位环，结果表等比缩放，左右留白始终相等。
@@ -69,7 +119,7 @@ final class HoldemAwards {
                 : text("pool_progress", frame.pool() + 1, result.pools().size());
         label(g, font, reason, 166, 8, 112, CREAM);
         var next = s.paused() ? text("paused") : last(view) ? text("last_hand")
-                : text("next_hand", (frame.remainingMillis() + 999) / 1000);
+                : HoldemSettlementText.t(pool.pot().awards().size() > 1 ? "split" : "winner");
         label(g, font, next, 277, 8, 94, MINT);
         g.fill(8, 21, 324, 22, LINE);
         label(g, font, text("seat"), 38, 24, 58, DIM);

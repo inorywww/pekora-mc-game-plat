@@ -26,7 +26,7 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class HoldemNetwork {
     static final class Protocol {
-        static final String VERSION = "4";
+        static final String VERSION = "5";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);

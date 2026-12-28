@@ -68,7 +68,7 @@ public class HoldemDisconnectTest {
         clock.set(22_000);
         assertTrue(session.serverTick());
         assertTrue(session.isManaged(0));
-        assertEquals(4_000, session.match().resultRemainingMillis());
+        assertEquals(12_200, session.match().resultRemainingMillis());
         assertEquals(result, session.match().bettingEnd().orElseThrow());
         assertFalse(session.serverTick());
     }
@@ -161,7 +161,7 @@ public class HoldemDisconnectTest {
         clock.addAndGet(80_000);
         assertFalse(session.serverTick());
         assertEquals(1, session.match().snapshot().hand());
-        assertEquals(6_000, session.match().resultRemainingMillis());
+        assertEquals(14_200, session.match().resultRemainingMillis());
     }
 
     @Test
