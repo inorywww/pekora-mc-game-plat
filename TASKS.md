@@ -2,16 +2,14 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **阶段 11 德州扑克第一组已完成，5/50 项，玩家验收 0/4 次。** [九组计划](docs/games/texas_holdem/plan.md) · [第一组记录与固定牌例](docs/games/texas_holdem/stage11.md#第一组-牌组与发牌)
+2026-12-28 · **阶段 11 德州扑克第二组开发中。** [九组计划](docs/games/texas_holdem/plan.md#第二组-下注与计时) · [第一组记录与固定牌例](docs/games/texas_holdem/stage11.md#第一组-牌组与发牌)
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac `feature/texas-holdem`。设计已推至 `6e6cdb7`，本地计划 `f3b8d99`，第一组代码与测试 `5768ba0`、`eae1aba` |
-| 授权与分工 | 本轮只授权第一组 11.1.1～5，主 Agent 完成实现、测试和本地 Bugbot 审查。沿用[小批本地提交策略](DISCUSSIONS.md#平台优化决定)，不推送、合并、发布或改服。清理前先列范围并确认 |
-| 验证范围 | 德州 16 项，含在引擎 421 项中。根工程另 1,152 项通过。仅规则层发牌，尚未注册游戏或启动实机。保留原试玩世界的女仆依赖 |
-| 下一项 | 待授权后从[第二组 11.1.6 合法动作](docs/games/texas_holdem/plan.md#第二组-下注与计时)开始。按 `HoldemSeats` 的逻辑席序和 `HoldemHand` 已扣盲状态接入，复用测试 `HoldemScenario`。首轮玩家试玩在第四组 |
-
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区，`git log --oneline f3b8d99..HEAD` 查看本地改动。规则回归用 `python3 -B scripts/maintenance/verify.py engine`，文档检查用 `python3 -B scripts/docs/check.py --compare 6e6cdb7`。
+| 分支与基线 | Mac `feature/texas-holdem`，开工基线 `2d8ca1e`，接手时工作区干净。第一组 16 项定向、421 项引擎、1,152 项根工程通过 |
+| 授权与分工 | 本轮仅第二组 11.1.6～10，沿用[小批本地提交策略](DISCUSSIONS.md#平台优化决定)，不推送、合并、发布或改服。清理前先列范围并确认。主 Agent 负责接口、下注状态、计时、集成、Gradle 与本地 Bugbot 审查，子 Agent 单独实现 BetOptions 金额计算与测试 |
+| 当前步骤 | 金额与动作校验 8 项通过，四轮下注与拒绝非法请求定向通过。短大盲跟注修正后德州 37 项通过，下一项为 11.1.10 时钟与暂停。收池、摊牌交界按组末约定处理，暂不接入 MC |
+| 恢复现场 | 按[接手顺序](AGENTS.md#接手顺序)核对工作区，`git log --oneline 2d8ca1e..HEAD`。执行 `python3 -B scripts/maintenance/verify.py engine` 和 `python3 -B scripts/docs/check.py --compare 6e6cdb7` |
 
 ## 独立待反馈与暂缓事项
 

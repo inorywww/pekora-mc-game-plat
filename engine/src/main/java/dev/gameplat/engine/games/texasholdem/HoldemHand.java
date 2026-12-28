@@ -69,6 +69,12 @@ final class HoldemHand {
         return stack;
     }
 
+    void invest(int seat, int cost) {
+        var current = chips(seat);
+        if (cost < 0 || cost > current.balance()) throw new IllegalArgumentException("Invalid investment");
+        chips.put(seat, new Chips(current.balance() - cost, current.invested() + cost));
+    }
+
     int pot() {
         return chips.values().stream().mapToInt(Chips::invested).sum();
     }

@@ -32,8 +32,12 @@ final class HoldemDeal {
     }
 
     void revealNext() {
+        revealNext(clockMillis.getAsLong());
+    }
+
+    // 同一次操作只取一次服务器时间，避免扣款后再次读钟。
+    void revealNext(long now) {
         if (closed || board.size() == 5) throw new IllegalStateException("No further cards to reveal");
-        long now = clockMillis.getAsLong();
         int count = board.isEmpty() ? 3 : 1;
         burned.add(deck.get(cursor++));
         for (int i = 0; i < count; i++) board.add(deck.get(cursor++));

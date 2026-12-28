@@ -43,7 +43,8 @@ public class HoldemMatchTest {
         assertEquals(51, view.smallBlind());
         assertEquals(9, view.bigBlind());
         assertEquals(30, view.pot());
-        assertEquals(List.of(new HoldemView.Seat(51, 2, 990, 10), new HoldemView.Seat(9, 7, 980, 20)), view.seats());
+        assertEquals(List.of(new HoldemView.Seat(51, 2, 990, 10, 10, false),
+                new HoldemView.Seat(9, 7, 980, 20, 20, false)), view.seats());
         assertDeal(match, HoldemCard.deck(), List.of(9, 51));
         match.hand().deal().close();
         match.nextHand(1, Map.of(51, 12, 9, 1988));
@@ -62,8 +63,10 @@ public class HoldemMatchTest {
         assertEquals(5, view.smallBlind());
         assertEquals(21, view.bigBlind());
         assertEquals(30, view.pot());
-        assertEquals(List.of(new HoldemView.Seat(12, 0, 1000, 0), new HoldemView.Seat(5, 2, 990, 10),
-                new HoldemView.Seat(21, 4, 980, 20), new HoldemView.Seat(37, 7, 1000, 0)), view.seats());
+        assertEquals(List.of(new HoldemView.Seat(12, 0, 1000, 0, 0, false),
+                new HoldemView.Seat(5, 2, 990, 10, 10, false),
+                new HoldemView.Seat(21, 4, 980, 20, 20, false),
+                new HoldemView.Seat(37, 7, 1000, 0, 0, false)), view.seats());
         assertDeal(match, FOUR_PLAYER_DECK, List.of(5, 21, 37, 12));
 
         var before = snapshot(match);
