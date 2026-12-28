@@ -2,17 +2,18 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · P6 已完成**。[专项计划](DEVELOPMENT_PLAN.md#平台优化专项)已完成 6/7 组。[P6 文档、构建与临时文件管理](docs/common/verification.md#p6-构建流程与临时文件管理)分别验收，3/3 项通过。
+2026-12-28 · **平台优化 · P7 综合回归与最终验收**。[专项计划](DEVELOPMENT_PLAN.md#平台优化专项)已完成 6/7 组。
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，本轮从干净的 `be3f9a5` 开始。用 `git log --oneline be3f9a5..HEAD` 核对本地提交 |
-| 授权范围 | 本轮仅 P6 余项，主 Agent 顺序完成构建、文件管理及回归。按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交，未推送、合并、发布或改正式服 |
-| 已验证 | 两次独立全量构建各 1557 项通过，隔离 JAR 与原件一致。工具 63 项通过。只读复查两款游戏 38 张原图及独立服重启证据 |
-| 文件管理 | 玩家确认的 6 项已清理一次，授权已用完。两款 `p501` 仅移除世界副本，原图和日志保留。其余 4 项为旧隔离构建的重复中间文件。复盘无候选。后续任何清理先列范围并重新确认 |
-| 首个待办 | 待授权后从 P7 综合回归开始，分组列出独立服联调、差异审查和玩家验收。未实测部分见各组[验证记录](docs/common/verification.md)。保留原试玩世界的车万女仆依赖和验收证据 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由干净的 `5224e4b` 起步。专项与 main 的共同基线为 `b540912` |
+| 授权范围 | P7，主 Agent 统筹分组、共享构建、测试服、审查及交接。按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交，不推送、合并、发布或操作正式服。之前的清理授权已用完，任何新清理先列范围并确认 |
+| 分组与次序 | P7.1 全量构建、工具与固定机位。P7.2 新世界独立服重启及多客户端联调。P7.3 专项分支差异审查、修复与复测。P7.4 玩家最终体验，收到反馈后单独记录 |
+| 已核实 | [P7 验收记录](docs/common/verification.md#p7-综合回归与最终验收) 3/4 项通过。P7.1 构建、工具与固定场景，P7.2 双桌重启及三轮一服三端，P7.3 按 Bugbot 流程就地审查。测试服与自动化客户端均已退出 |
+| 首个待办 | P7.4 收集玩家在两款游戏中的实体键鼠、切焦、发牌音画反馈。未收到确认前不勾 P7 或整组。若反馈涉及共用操作，先核查另一款游戏 |
+| 边界 | 不自动操作或关闭玩家世界。原试玩必须保留车万女仆，启动前核查是否已运行。自动化静音与模拟前台不能替代玩家体验 |
 
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交及未跟踪文件。日常回归用 `python3 -B scripts/maintenance/verify.py build`，全量验证见[构建命令](docs/common/development.md#离线构建验证)。用 `python3 -B scripts/maintenance/storage.py` 只读盘点，`python3 -B scripts/playtest/scenes.py both p502 --deal --check` 和 `python3 -B scripts/playtest/recovery.py p4both01 --check` 只读复查。重新实测必须换新用例名。
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区。用 `git log --oneline 5224e4b..HEAD` 核对本轮提交。按[玩家最终体验](docs/common/verification.md#p74-玩家最终体验)执行，启动命令为 `./scripts/gradle17 --offline -PwithMaid -Pplay runClient`。已有证据可用 `python3 -B scripts/playtest/scenes.py both p701 --deal --check` 和 `python3 -B scripts/playtest/recovery.py p7both01 --check` 只读复查。重跑自动化必须另取新用例名。
 
 ## 独立待反馈与暂缓事项
 

@@ -8,7 +8,7 @@
 
 | 当前事项 | 状态 | 核对入口 |
 | --- | --- | --- |
-| [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 6/7 组 | [P1 注册](docs/common/verification.md#p1-游戏注册与公共逻辑解耦)、[P2 布局](docs/common/verification.md#p2-桌型与座位布局)、[P3 公共界面与输入](docs/common/verification.md#p3-公共界面输入与跨游戏交互规范)、[P4 验证工具](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具)、[P5 动画与事件](docs/common/verification.md#p5-动画时序事件与可复用特效)和 [P6 文档、构建与临时文件](docs/common/verification.md#p6-构建流程与临时文件管理)各 3/3 项通过。下一组为 P7 综合回归、独立服联调、审查与最终人工验收 |
+| [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 6/7 组 | [P1 注册](docs/common/verification.md#p1-游戏注册与公共逻辑解耦)、[P2 布局](docs/common/verification.md#p2-桌型与座位布局)、[P3 公共界面与输入](docs/common/verification.md#p3-公共界面输入与跨游戏交互规范)、[P4 验证工具](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具)、[P5 动画与事件](docs/common/verification.md#p5-动画时序事件与可复用特效)和 [P6 文档、构建与临时文件](docs/common/verification.md#p6-构建流程与临时文件管理)各 3/3 项通过。[P7](docs/common/verification.md#p7-综合回归与最终验收) 综合回归、独立服联调与审查通过，3/4 项，待玩家最终验收 |
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
