@@ -169,6 +169,20 @@ python3 -B scripts/playtest/scenes.py both sample01 --check
 - 日志和清单的 `elapsed` 为本次发牌经过的毫秒数，`launched`、`landed` 在四色牌按张、斗地主按批计数。逐图查看头像角标与桌面牌背。四色牌各席角标之和应等于已落地张数，首张无报单金框，本人手牌在落地前开始淡入。斗地主两帧各席应分别为 0 和 9 张，决策时为 17 张。
 - 该场景静音，音效触发时机另查自动测试。五图场景和已有清单仍用原命令复查。
 
+### 德州长桌原型
+
+[德州 T1](../games/texas_holdem/plan.md#第四组-长桌动态原型) 复用上面的场景复制与模板锁。仅 Mac，JDK 17。自动录制用系统 Swift、ImageIO 与 AVFoundation。每次启动使用新的 1～32 位字母、数字、下划线或连字符名称，示例如下。
+
+```sh
+python3 -B scripts/playtest/holdem.py preview01
+python3 -B scripts/playtest/holdem.py preview01 --check
+python3 -B scripts/playtest/holdem.py player01 --play
+```
+
+- [录制工具](../../scripts/playtest/holdem.py) 用 `./scripts/gradle17 --offline --console=plain -Pautomation -Pscene=holdem-preview01 runClient` 进入有标记的副本。可见窗口可能短暂出现。固定时间采集双人金额、确认各一帧，八席每个机位 85 帧。保存退出后在 `run/automation/scenes/holdem-preview01/` 生成 `long.mp4`、`end.mp4`、`corner.mp4` 和 `captures.json`。只读复查用原名加 `--check`，不会启动游戏。
+- 手动体验用另一新名称加 `--play`，底层加 `-PholdemPlay`。显示窗口，无自动输入、采图和限时退出。双人起播，Tab 循环切换双人、八人、四人，1/2/3 切长边、端位、斜角。空格暂停或继续，左右键逐步前后 200 毫秒，R 重播，Esc 退出本次客户端。悬停头像查长名和投入。下注按钮只演示，按键仅在预览界面生效。
+- 复测几何与样本用 `./scripts/gradle17 --offline -Pautomation -Pscene=holdem-check :test --tests 'dev.gameplat.scene.holdem.*'`，不启动游戏。工具单测用 `python3 -B -m unittest scripts/playtest/tests/test_holdem.py scripts/playtest/tests/test_scenes.py`。
+
 ### 本机双人联机测试
 
 先完成普通开发环境的依赖下载。在 Cursor 中依次运行「双人测试服（仅本机）」「双人测试客户端 A」「双人测试客户端 B」，或在三个终端分别运行：
