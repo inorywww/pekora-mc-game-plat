@@ -41,7 +41,7 @@ public class HoldemNbtTest {
         assertEquals(session.match().snapshot(), restored.match().snapshot());
         clock.addAndGet(90_000);
         seatBoth(restored);
-        assertEquals(15_433, restored.match().remainingMillis());
+        assertEquals(40_433, restored.match().remainingMillis());
         assertFalse(restored.submit(A, session.token(), RAISE, 160));
         assertEquals(30, restored.match().viewFor(null).pot());
         assertTrue(restored.submit(A, restored.token(), RAISE, 160));
@@ -53,7 +53,7 @@ public class HoldemNbtTest {
         clock.set(950);
         assertTrue(session.tick());
         assertTrue(session.updatePresence(B, Presence.AWAY));
-        clock.addAndGet(20_000);
+        clock.addAndGet(45_000);
         assertTrue(session.updatePresence(A, Presence.OFFLINE));
         assertTrue(session.paused());
         var restored = load(HoldemNbt.write(session));
@@ -185,7 +185,7 @@ public class HoldemNbtTest {
         assertTrue(loaded.match().actor().isEmpty());
         assertEquals(Presence.OFFLINE, loaded.presence(5).orElseThrow());
         seatBoth(loaded);
-        assertEquals(7_655, loaded.match().remainingMillis());
+        assertEquals(32_655, loaded.match().remainingMillis());
         assertFalse(loaded.submit(B, old, CALL, 0));
         for (var current : List.of(opening, loaded)) {
             assertEquals(180, current.match().viewFor(null).pot());

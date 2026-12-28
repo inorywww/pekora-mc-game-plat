@@ -22,7 +22,7 @@ public final class HoldemReference {
         act(0, CALL, 0);
         if (checkpoint >= 2) act(1, RAISE, 160);
         if (checkpoint <= 2) {
-            now.addAndGet(20_000 - remaining);
+            now.addAndGet(TexasHoldem.DECISION_MILLIS - remaining);
             return match;
         }
         act(2, FOLD, 0);

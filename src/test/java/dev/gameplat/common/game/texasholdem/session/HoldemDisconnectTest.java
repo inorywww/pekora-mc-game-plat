@@ -33,10 +33,10 @@ public class HoldemDisconnectTest {
     @Test
     public void twelveSecondsRemainingFoldsImmediatelyAfterFiveOfflineAndPostsNextBlind() {
         deal();
-        clock.set(8_000);
+        clock.set(33_000);
         session.updatePresence(A, Presence.OFFLINE);
         assertEquals(12_000, session.match().remainingMillis());
-        clock.set(12_999);
+        clock.set(37_999);
         assertFalse(session.serverTick());
         assertFalse(session.isManaged(0));
         clock.incrementAndGet();
@@ -58,14 +58,14 @@ public class HoldemDisconnectTest {
     @Test
     public void threeSecondsRemainingExpiresOnceBeforeTakeover() {
         deal();
-        clock.set(17_000);
+        clock.set(42_000);
         session.updatePresence(A, Presence.OFFLINE);
         assertEquals(3_000, session.match().remainingMillis());
-        clock.set(20_000);
+        clock.set(45_000);
         assertTrue(session.serverTick());
         assertFalse(session.isManaged(0));
         var result = session.match().bettingEnd().orElseThrow();
-        clock.set(22_000);
+        clock.set(47_000);
         assertTrue(session.serverTick());
         assertTrue(session.isManaged(0));
         assertEquals(13_740, session.match().resultRemainingMillis());
@@ -135,7 +135,7 @@ public class HoldemDisconnectTest {
         assertFalse(session.serverTick());
         assertFalse(session.isManaged(0));
         session.markOnline(A);
-        clock.set(20_000);
+        clock.set(45_000);
         assertTrue(session.serverTick());
         assertFalse(session.isManaged(0));
     }
@@ -149,7 +149,7 @@ public class HoldemDisconnectTest {
         assertTrue(session.paused());
         clock.addAndGet(80_000);
         assertFalse(session.serverTick());
-        assertEquals(16_000, session.match().remainingMillis());
+        assertEquals(41_000, session.match().remainingMillis());
         session.updatePresence(B, Presence.SEATED);
         assertTrue(session.resume(B));
         clock.addAndGet(999);

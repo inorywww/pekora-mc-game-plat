@@ -21,13 +21,13 @@ public class HoldemTimingTest {
         clock.millis += 1_500;
         assertEquals(1_500, match.decisionElapsedMillis());
         match.pause();
-        clock.millis += 9_000;
+        clock.millis += 34_000;
         assertEquals(0, match.decisionElapsedMillis());
         match.resume();
         assertEquals(1_500, match.decisionElapsedMillis());
         play(match, 0, CALL);
         assertEquals(0, match.decisionElapsedMillis());
-        clock.millis += 20_000;
+        clock.millis += 45_000;
         assertEquals(0, match.decisionElapsedMillis());
     }
 
@@ -44,35 +44,35 @@ public class HoldemTimingTest {
         assertFalse(match.finishDeal(2, 0));
         assertFalse(match.finishDeal(1, 3));
         assertTrue(match.finishDeal(1, 0));
-        assertEquals(20_000, match.remainingMillis());
+        assertEquals(45_000, match.remainingMillis());
         clock.millis += 3_000;
         assertFalse(match.tick());
-        assertEquals(17_000, match.remainingMillis());
+        assertEquals(42_000, match.remainingMillis());
         assertFalse(match.finishDeal(1, 0));
         var first = turn(match, 0);
         reject(match, 0, first.id(), RAISE, 39);
-        assertEquals(17_000, match.remainingMillis());
-        clock.millis += 16_999;
+        assertEquals(42_000, match.remainingMillis());
+        clock.millis += 41_999;
         assertEquals(1, match.remainingMillis());
         assertTrue(match.submit(0, first.id(), CALL, 0));
         assertFalse(match.submit(0, first.id(), CALL, 0));
         assertFalse(match.tick());
         assertEquals(40, match.hand().pot());
-        assertEquals(20_000, match.remainingMillis());
+        assertEquals(45_000, match.remainingMillis());
         play(match, 1, CHECK);
         assertTrue(match.showingDeal());
         clock.millis += 35_000;
         assertFalse(match.tick());
         assertFalse(match.finishDeal(1, 0));
         assertTrue(match.finishDeal(1, 3));
-        assertEquals(20_000, match.remainingMillis());
+        assertEquals(45_000, match.remainingMillis());
         turn(match, 1);
     }
 
     @Test
     public void timeoutAndLateRaiseOnSameTickOnlyFoldOnceInEitherOrder() {
         for (boolean tickFirst : List.of(false, true)) {
-            for (long elapsed : List.of(20_000L, 20_001L, 80_000L)) {
+            for (long elapsed : List.of(45_000L, 45_001L, 80_000L)) {
                 var clock = new Clock();
                 var match = fixed(FOUR, FOUR_PLAYER_DECK, clock);
                 var first = turn(match, 37);
@@ -85,7 +85,7 @@ public class HoldemTimingTest {
                 assertEquals(30, match.hand().pot());
                 assertEquals(1000, row(match, 37).balance());
                 turn(match, 12);
-                assertEquals(20_000, match.remainingMillis());
+                assertEquals(45_000, match.remainingMillis());
             }
         }
     }
@@ -96,7 +96,7 @@ public class HoldemTimingTest {
         var match = headsUp(clock);
         play(match, 0, CALL);
         var blind = turn(match, 1);
-        clock.millis = 19_999;
+        clock.millis = 44_999;
         assertFalse(match.tick());
         clock.millis++;
         assertFalse(match.submit(1, blind.id(), ALL_IN, 1000));
@@ -107,11 +107,11 @@ public class HoldemTimingTest {
         assertFalse(match.tick());
         assertTrue(match.finishDeal(1, 3));
         reject(match, 1, blind.id(), CHECK, 0);
-        clock.millis += 20_000;
+        clock.millis += 45_000;
         assertTrue(match.tick());
         assertFalse(match.tick());
         turn(match, 0);
-        assertEquals(20_000, match.remainingMillis());
+        assertEquals(45_000, match.remainingMillis());
         assertEquals(3, match.viewFor(null).board().size());
     }
 
@@ -126,13 +126,13 @@ public class HoldemTimingTest {
         clock.millis += 60_000;
         match.pause();
         assertFalse(match.tick());
-        assertEquals(12_000, match.remainingMillis());
+        assertEquals(37_000, match.remainingMillis());
         assertTrue(match.actor().isEmpty());
         reject(match, 0, first.id(), CALL, 0);
         match.resume();
         assertNotEquals(first.id(), turn(match, 0).id());
         reject(match, 0, first.id(), CALL, 0);
-        clock.millis += 9_000;
+        clock.millis += 34_000;
         match.resume();
         assertEquals(3_000, match.remainingMillis());
         match.pause();
@@ -157,14 +157,14 @@ public class HoldemTimingTest {
         assertFalse(match.finishDeal(1, 0));
         match.resume();
         assertTrue(match.finishDeal(1, 0));
-        clock.millis += 20_000;
+        clock.millis += 45_000;
         match.pause();
         assertTrue(row(match, 37).folded());
-        assertEquals(20_000, match.remainingMillis());
+        assertEquals(45_000, match.remainingMillis());
         clock.millis += 45_000;
         match.resume();
         turn(match, 12);
-        assertEquals(20_000, match.remainingMillis());
+        assertEquals(45_000, match.remainingMillis());
         assertFalse(match.tick());
     }
 

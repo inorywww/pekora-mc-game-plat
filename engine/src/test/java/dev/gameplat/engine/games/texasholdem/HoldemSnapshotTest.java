@@ -26,7 +26,7 @@ public class HoldemSnapshotTest {
         clock.millis += 75_000;
         assertFalse(loaded.tick());
         loaded.resume();
-        assertEquals(15_100, loaded.remainingMillis());
+        assertEquals(40_100, loaded.remainingMillis());
         assertEquals(Set.of(CALL, FOLD), turn(loaded, 3).actions());
         assertEquals(25, turn(loaded, 3).amounts().callCost());
     }

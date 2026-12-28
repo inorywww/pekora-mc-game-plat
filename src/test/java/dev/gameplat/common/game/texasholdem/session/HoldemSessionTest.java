@@ -61,7 +61,7 @@ public class HoldemSessionTest {
         clock.set(80_000);
         session.markOnline(A);
         assertTrue(session.paused());
-        assertEquals(12_000, session.match().remainingMillis());
+        assertEquals(37_000, session.match().remainingMillis());
         assertFalse(session.resume(A));
         assertTrue(session.updatePresence(A, Presence.SEATED));
         assertFalse(session.resume(B));
@@ -69,7 +69,7 @@ public class HoldemSessionTest {
         assertTrue(session.resume(A));
         assertFalse(session.resume(A));
         assertFalse(session.submit(A, initial, CALL, 0));
-        assertEquals(12_000, session.match().remainingMillis());
+        assertEquals(37_000, session.match().remainingMillis());
         assertTrue(session.submit(A, session.token(), CALL, 0));
         long old = session.token();
         assertTrue(session.updatePresence(B, Presence.SEATED));
@@ -81,7 +81,7 @@ public class HoldemSessionTest {
     public void deadlineBeatsLateRaiseAndTimeoutIsNotReapplied() {
         clock.set(0);
         session.tick();
-        clock.set(20_000);
+        clock.set(45_000);
         assertFalse(session.submit(A, session.token(), RAISE, 160));
         assertFalse(session.tick());
         assertEquals(21, session.match().bettingEnd().orElseThrow().soleWinner().orElseThrow());
@@ -114,7 +114,7 @@ public class HoldemSessionTest {
         assertFalse(session.tick());
         clock.addAndGet(100);
         assertTrue(session.tick());
-        assertEquals(20_000, session.time().remaining());
+        assertEquals(45_000, session.time().remaining());
         assertTrue(session.submit(A, session.token(), CALL, 0));
         assertEquals(10, session.motion().added());
         assertEquals(42, session.motion().pusher());
@@ -125,7 +125,7 @@ public class HoldemSessionTest {
         assertTrue(session.match().actor().isEmpty());
         clock.addAndGet(8_000);
         assertTrue(session.tick());
-        assertEquals(20_000, session.match().remainingMillis());
+        assertEquals(45_000, session.match().remainingMillis());
         assertEquals(3, session.motion().fromBoard());
         assertEquals(40, session.match().viewFor(null).pot());
     }

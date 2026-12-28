@@ -122,7 +122,7 @@ public class HoldemDealRecoveryTest {
         assertTrue(s.motion().dealing());
         s = restartDuringMotion(s, 650);
         assertEquals(fourth, s.match().viewFor(null));
-        assertEquals(20_000, s.match().remainingMillis());
+        assertEquals(45_000, s.match().remainingMillis());
         assertEquals(1, s.match().actor().orElseThrow());
     }
 
@@ -139,6 +139,6 @@ public class HoldemDealRecoveryTest {
         s = restartDuringMotion(s, 370);
         assertEquals(3, s.match().viewFor(null).board().size());
         assertEquals(480, s.match().viewFor(null).pot());
-        assertEquals(20_000, s.match().remainingMillis());
+        assertEquals(45_000, s.match().remainingMillis());
     }
 }

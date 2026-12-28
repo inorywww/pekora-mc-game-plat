@@ -146,7 +146,7 @@ public class HoldemCompanionTest {
         s.updateComputerPresence(8, false);
         clock.set(99_000);
         assertFalse(s.serverTick());
-        assertEquals(19_000, s.match().remainingMillis());
+        assertEquals(44_000, s.match().remainingMillis());
         s.updatePresence(A, Presence.SEATED);
         assertFalse(s.needsMaidReplacement());
         assertFalse(s.resumeWithMaidReplacement(A));
@@ -154,7 +154,7 @@ public class HoldemCompanionTest {
         clock.addAndGet(2_000);
         assertFalse(s.serverTick());
         assertEquals(B, s.computers().maids().get(8));
-        clock.addAndGet(17_000);
+        clock.addAndGet(42_000);
         assertTrue(s.serverTick());
         assertTrue(s.match().snapshot().round().stakes().get(8).folded());
     }

@@ -159,7 +159,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 [HoldemSync](../../src/main/java/dev/gameplat/common/game/texasholdem/sync/HoldemSync.java) 从实际乘坐、原椅和本人绑定生成私人视图。每次决定换用独立凭据，换席状态、暂停、恢复与读档都会使旧凭据失效。只有行动席能提交本轮目标额。附近玩家只收公开字段，已弃牌者仍按参赛者接收摊牌。局外管理检查距离和当前授权，清空另需绑定本连接、场次和管理版本的一次性确认，200 游戏刻后过期。
 
-[HandPresentation](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HandPresentation.java) 根据前后公开投入和锁定的退款计算动画。德州通道从 v2 起在有状态变更时附上阶段已过和时钟剩余的毫秒数，去重仍按状态和整秒。开手与换轮由服务端放行后再开始 20 秒，普通推注不阻塞操作。全下补牌每次只推进一轮。[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 从最近采样插值，暂停时冻结，归位不补播历史。公开和私人通道使用同一套时间基准，只有本人视图能提供摊牌和分池明细。发牌、收池换轮和全下补牌时，桌档的可选 `Presentation` 保存公开筹码移动、已翻牌数及已过毫秒。旧档无此字段时保持原静态牌面。
+[HandPresentation](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HandPresentation.java) 根据前后公开投入和锁定的退款计算动画。德州通道从 v2 起在有状态变更时附上阶段已过和时钟剩余的毫秒数，去重仍按状态和整秒。开手与换轮由服务端放行后再开始 45 秒。旧桌档的进行中决定沿用原剩余时间，不补时。下一次决定使用新时限。普通推注不阻塞操作。全下补牌每次只推进一轮。[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 从最近采样插值，暂停时冻结，归位不补播历史。公开和私人通道使用同一套时间基准，只有本人视图能提供摊牌和分池明细。发牌、收池换轮和全下补牌时，桌档的可选 `Presentation` 保存公开筹码移动、已翻牌数及已过毫秒。旧档无此字段时保持原静态牌面。
 
 [HoldemControlPort](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HoldemControlPort.java) 在决定到达 2 秒目标时按本席取可见牌和合法操作。电脑和女仆使用各自随机源，连续离线 5 秒的真人仅过牌或弃牌，归座由原绑定收回控制权。两类动作和真人共用规则校验。从 v3 起公开包给出席位标记，女仆头像的实体标识仅随在座者个人包发送。提前恢复需要替补时另发确认凭据，与清空分开。
 

@@ -166,7 +166,7 @@ public class HoldemAccountingTest {
             if (replace) assertTrue(mixed.replaceMaid(11, ComputerAppearance.CAT));
             // 直接由服务端超时推进。即使一方已替换为普通电脑，仍是混合开局。
             for (int step = 0; step < 16 && mixed.match().finalScore().isEmpty(); step++) {
-                clock.addAndGet(20_000);
+                clock.addAndGet(45_000);
                 assertTrue(mixed.tick());
             }
             assertTrue(mixed.match().finalScore().isPresent());
