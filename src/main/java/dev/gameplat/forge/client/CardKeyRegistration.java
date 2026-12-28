@@ -1,10 +1,6 @@
 package dev.gameplat.forge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.gameplat.common.client.ClientColorCards;
-import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
-import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
-import dev.gameplat.common.client.doudizhu.DoudizhuClient;
 import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.client.KeyMapping;
@@ -27,11 +23,7 @@ public final class CardKeyRegistration {
     private static final IKeyConflictContext MATCH = new IKeyConflictContext() {
         @Override
         public boolean isActive() {
-            var mc = Minecraft.getInstance();
-            if (DoudizhuClient.canRecenter(mc)) return true;
-            boolean waiting = mc.screen == null && RoomClientEvents.cardSurface(mc) == Surface.HUD;
-            return (waiting || mc.screen instanceof ColorCardsScreen) && mc.isWindowActive() && mc.getOverlay() == null
-                    && ClientColorCards.expanded() && ClientColorCards.hasActiveMatch();
+            return CardScreens.shortcuts(Minecraft.getInstance());
         }
 
         @Override

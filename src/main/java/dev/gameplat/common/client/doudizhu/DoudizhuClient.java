@@ -3,13 +3,14 @@ package dev.gameplat.common.client.doudizhu;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.doudizhu.audio.PokerAudio;
 import dev.gameplat.common.client.input.CardShortcut;
+import dev.gameplat.common.client.input.ClientTableSeat;
+import dev.gameplat.common.client.input.TablePresentation;
 import dev.gameplat.common.client.input.TableRecenter;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
-import dev.gameplat.common.world.seat.SeatEntity;
-import dev.gameplat.common.world.table.TableSeats;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -76,10 +77,21 @@ public final class DoudizhuClient {
 
     static Optional<DoudizhuView> visible(Minecraft mc) {
         if (mc.level == null || mc.player == null || !mc.player.isAlive()) return Optional.empty();
-        return current.filter(view -> view.board().dimension().equals(mc.level.dimension().location()))
-                .filter(view -> view.self() < 0 || !view.points().isEmpty()
-                        || mc.player.getVehicle() instanceof SeatEntity seat && !seat.isRemoved()
-                        && TableSeats.ownerOf(mc.level, seat.chairPosition()).filter(view.board().center()::equals).isPresent());
+        return current.filter(view -> {
+            var board = view.board();
+            if (view.self() < 0) return ClientTableSeat.canManageOnFoot(mc, board.dimension(), board.center());
+            // 本人的结算可以在起身后看完，但不能遮住后来坐下的另一桌。
+            if (!view.points().isEmpty() && !mc.player.isPassenger()) {
+                return board.dimension().equals(mc.level.dimension().location());
+            }
+            return ClientTableSeat.mounted(mc, board.dimension(), board.center(), Doudizhu.GAME);
+        });
+    }
+
+    public static TablePresentation presentation(Minecraft mc) {
+        return visible(mc).map(view -> TablePresentation.match(Doudizhu.GAME.id(), INPUT.pointer(view),
+                !INPUT.menu() && view.self() >= 0 && view.points().isEmpty(), view.timedDecision()))
+                .orElse(TablePresentation.WORLD);
     }
 
     private static final TableRecenter AIM = new TableRecenter();

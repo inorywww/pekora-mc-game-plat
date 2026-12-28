@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
+import dev.gameplat.common.client.input.ClientTableSeat;
 import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiText;
@@ -45,10 +46,7 @@ public final class OutsideManagementScreen extends TableScreen {
     }
 
     private static boolean reachable(Minecraft mc, OutsideManagement view) {
-        return mc.level != null && mc.player != null && mc.player.isAlive() && !mc.player.isPassenger()
-                && !mc.player.isSpectator() && !mc.player.isSleeping()
-                && view.dimension().equals(mc.level.dimension().location())
-                && view.center().closerToCenterThan(mc.player.position(), 8);
+        return ClientTableSeat.canManageOnFoot(mc, view.dimension(), view.center());
     }
 
     private boolean active() {

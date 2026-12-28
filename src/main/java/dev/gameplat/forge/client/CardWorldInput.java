@@ -2,14 +2,15 @@ package dev.gameplat.forge.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.gameplat.common.client.ClientColorCards;
-import dev.gameplat.common.client.effect.EffectFrame;
-import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
-import dev.gameplat.common.client.input.ScreenPresses;
-import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.colorcards.input.DiscardAim;
 import dev.gameplat.common.client.doudizhu.DoudizhuClient;
+import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.input.CardShortcut;
+import dev.gameplat.common.client.input.ScreenPresses;
+import dev.gameplat.common.client.input.TablePresentation.Layer;
 import dev.gameplat.common.client.input.TableRecenter;
+import dev.gameplat.common.client.input.TableScreen;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
@@ -35,7 +36,9 @@ public final class CardWorldInput {
     private CardWorldInput() {}
 
     private static boolean waiting(Minecraft mc) {
-        return mc.screen == null && RoomClientEvents.cardSurface(mc) == Surface.HUD;
+        if (mc.screen != null) return false;
+        var display = CardScreens.current(mc);
+        return display.layer() == Layer.HUD && ColorCards.GAME.id().equals(display.game());
     }
 
     @SubscribeEvent
@@ -45,8 +48,8 @@ public final class CardWorldInput {
         if (event.getAction() != GLFW.GLFW_REPEAT) HANDOFF.keys.remove(event.getKey());
         if (mc.screen != null) return;
         if (event.getAction() == GLFW.GLFW_REPEAT) suppressHeld(mc);
-        if (event.getAction() == GLFW.GLFW_PRESS && (waiting(mc) || DoudizhuClient.canRecenter(mc))) {
-            shortcut(mc, CardShortcut.keyboard(event.getKey(), event.getScanCode()), event.getKey());
+        if (event.getAction() == GLFW.GLFW_PRESS) {
+            CardScreens.worldShortcut(mc, CardShortcut.keyboard(event.getKey(), event.getScanCode()), event.getKey());
         }
     }
 
@@ -58,22 +61,18 @@ public final class CardWorldInput {
         if (mc.screen != null || mc.getOverlay() != null) return;
         int button = event.getButton();
         if (HANDOFF.repeated(button, Util.getMillis())
-                || (waiting(mc) || DoudizhuClient.canRecenter(mc)) && shortcut(mc, CardShortcut.mouse(button), ~button)) {
+                || CardScreens.worldShortcut(mc, CardShortcut.mouse(button), ~button)) {
             event.setCanceled(true);
         }
     }
 
-    private static boolean shortcut(Minecraft mc, CardShortcut shortcut, int code) {
-        if (DoudizhuClient.canRecenter(mc)) {
-            if (shortcut == CardShortcut.RECENTER) return DoudizhuClient.recenter(mc);
-            return shortcut == CardShortcut.INSPECT && DoudizhuClient.startInspect(mc, code);
-        }
+    static boolean colorShortcut(Minecraft mc, CardShortcut shortcut, int code) {
         switch (shortcut) {
             case NONE -> { return false; }
             case INSPECT -> {
                 // 收起时仍有本人决策，不能借用等待查看入口重新抓取鼠标。
                 if (ClientColorCards.folded()) return false;
-                RoomClientEvents.openCards(mc, code);
+                mc.setScreen(CardScreens.colors(code));
             }
             case RECENTER -> {
                 var view = ClientColorCards.current().orElseThrow();
@@ -116,7 +115,7 @@ public final class CardWorldInput {
             // 资源重载可能跳过 Screen.tick 和 render，仍需撤销旧命中区域和环顾。
             else if (mc.screen instanceof TableScreen screen) screen.foreground();
         }
-        if (!waiting(mc)) AIM.cancel();
+        if (AIM.active() && !waiting(mc)) AIM.cancel();
     }
 
     private static void suppressHeld(Minecraft mc) {
@@ -135,6 +134,7 @@ public final class CardWorldInput {
         EffectFrame.begin(Util.getMillis());
         var mc = Minecraft.getInstance();
         DoudizhuClient.updateAim(mc);
+        if (!AIM.active()) return;
         if (waiting(mc)) ClientColorCards.current().ifPresent(s -> AIM.update(mc, s.tableId(), s.roundId(),
                     () -> DiscardAim.target(mc, s)));
         else AIM.cancel();

@@ -5,11 +5,11 @@ import dev.gameplat.common.client.colorcards.card.HandTray;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.ring.TurnRing;
 import dev.gameplat.common.client.colorcards.tabletop.render.LastCardSeats;
+import dev.gameplat.common.client.input.ClientTableSeat;
 import dev.gameplat.common.client.ring.DecisionBar;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
-import dev.gameplat.common.world.seat.SeatEntity;
-import dev.gameplat.common.world.table.TableSeats;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -25,10 +25,8 @@ public final class MatchDisplay {
     final HandPanel hand = new HandPanel();
     final CloverMotion clover = new CloverMotion();
 
-    // 客户端乘坐实体没有服务端的桌引用，按实际椅位和朝向核实桌心。
     public static boolean mountedHere(Minecraft mc, ColorCardsSnapshot view) {
-        return mc.player != null && mc.level != null && mc.player.getVehicle() instanceof SeatEntity seat
-                && !seat.isRemoved() && TableSeats.ownerOf(mc.level, seat.chairPosition()).filter(view.center()::equals).isPresent();
+        return ClientTableSeat.mounted(mc, view.dimension(), view.center(), ColorCards.GAME);
     }
 
     /** 个人与公开通道必须同时指向当前参赛席。暂停时允许显示静态余牌，天气另行检查。 */

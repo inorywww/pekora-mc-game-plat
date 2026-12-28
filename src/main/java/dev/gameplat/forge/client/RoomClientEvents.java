@@ -5,10 +5,10 @@ import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientTabletops;
 import dev.gameplat.common.client.colorcards.audio.CardAudio;
-import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
-import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.colorcards.screen.OutsideManagementScreen;
-import dev.gameplat.common.client.colorcards.screen.MatchDisplay;
+import dev.gameplat.common.client.doudizhu.DoudizhuClient;
+import dev.gameplat.common.client.doudizhu.audio.PokerAudio;
+import dev.gameplat.common.client.input.TablePresentation.Layer;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.common.network.RoomUpdate;
@@ -50,6 +50,7 @@ public final class RoomClientEvents {
             CardAudio.clear(Minecraft.getInstance().getSoundManager());
             ClientTabletops.unload(dimension);
             ClientColorCards.unload(dimension);
+            DoudizhuClient.unload(dimension);
             if (ClientRoom.current().filter(room -> room.dimension().equals(dimension)).isPresent()) {
                 ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
             }
@@ -63,6 +64,7 @@ public final class RoomClientEvents {
         ClientLeaderboard.clear();
         ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
         ClientColorCards.disconnect();
+        DoudizhuClient.disconnect();
     }
 
     @SubscribeEvent
@@ -79,61 +81,23 @@ public final class RoomClientEvents {
         }
     }
 
-    static void openCards(Minecraft mc, Integer inspectKey) {
-        mc.setScreen(new ColorCardsScreen(ColorCardsNetwork::sendAction, ColorCardsNetwork::sendManage, inspectKey));
-    }
-
-    static Surface cardSurface(Minecraft mc) {
-        if (mc.player == null || mc.level == null || !mc.player.isAlive() || !ClientColorCards.expanded()
-                || !mc.isWindowActive() || mc.getOverlay() != null) return Surface.NONE;
-        var screen = mc.screen instanceof ColorCardsScreen cards ? cards : null;
-        if (mc.screen != null && screen == null && !(mc.screen instanceof RoomPanelScreen)) return Surface.NONE;
-        var view = ClientColorCards.current().orElse(null);
-        if (view == null || !view.dimension().equals(mc.level.dimension().location())) return Surface.NONE;
-        return ClientColorCards.surface(mc.player.getUUID(), MatchDisplay.mountedHere(mc, view),
-                screen != null && screen.managing(), screen != null && screen.inspecting());
-    }
-
     @SubscribeEvent
     public static void updatePanel(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
         CardAudio.tick(mc, Util.getMillis());
+        PokerAudio.tick(mc, Util.getMillis());
+        DoudizhuClient.checkFocus(mc);
         OutsideManagementScreen.sync(mc, ColorCardsNetwork::sendManage);
         // 背包和聊天只接管输入，不中断已有请求的状态核对。
         if (mc.level != null && mc.player != null && mc.getConnection() != null) {
             ClientColorCards.pollRefresh(Util.getMillis()).ifPresent(ColorCardsNetwork::refresh);
         }
-        if (mc.screen != null && !(mc.screen instanceof RoomPanelScreen) && !(mc.screen instanceof ColorCardsScreen)) {
-            return;
-        }
-        boolean alive = mc.player != null && mc.level != null && mc.player.isAlive();
-        if (!mc.isWindowActive() || mc.getOverlay() != null) return;
-        var surface = cardSurface(mc);
-        if (surface == Surface.HUD) {
-            if (mc.screen != null) mc.setScreen(null);
-            return;
-        }
-        if (surface == Surface.SCREEN) {
-            if (!(mc.screen instanceof ColorCardsScreen)) {
-                openCards(mc, null);
-            }
-            return;
-        }
-        if (mc.screen instanceof ColorCardsScreen) {
-            mc.setScreen(null);
-        }
-
-        boolean roomVisible = alive && ClientRoom.expanded()
-                && ClientRoom.current().filter(v -> v.dimension().equals(mc.level.dimension().location())).isPresent();
-        if (!roomVisible && mc.screen instanceof RoomPanelScreen) mc.setScreen(null);
-        if (roomVisible && mc.screen == null && mc.getOverlay() == null) {
-            mc.setScreen(new RoomPanelScreen(RoomNetwork::sendAction, RoomNetwork::sendStopWatching,
-                    room -> {
-                        if (RoomPanel.isPoker(room)) DoudizhuNetwork.requestLeaderboard(ClientLeaderboard.beginPoker());
-                        else ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin());
-                    }));
-        }
+        CardScreens.sync(mc, () -> new RoomPanelScreen(RoomNetwork::sendAction, RoomNetwork::sendStopWatching,
+                room -> {
+                    if (RoomPanel.isPoker(room)) DoudizhuNetwork.requestLeaderboard(ClientLeaderboard.beginPoker());
+                    else ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin());
+                }));
     }
 
     @SubscribeEvent
@@ -141,15 +105,15 @@ public final class RoomClientEvents {
         var mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getOverlay() != null || mc.options.hideGui
                 || mc.player == null || mc.level == null || !mc.player.isAlive()) return;
-        if (cardSurface(mc) == Surface.HUD) {
-            ClientColorCards.display().drawWaiting(event.getGuiGraphics(), mc.font,
-                    ClientColorCards.current().orElseThrow(), CardHud.height(mc));
+        var display = CardScreens.current(mc);
+        if (display.layer() == Layer.HUD) {
+            CardScreens.drawHud(mc, event.getGuiGraphics(), display);
             return;
         }
-        if (ClientRoom.expanded()) return;
+        if (display.layer() != Layer.WORLD) return;
         // Esc 立即释放鼠标。收起动效只借用当前房间快照，不在其他界面上方继续绘制。
         float opacity = ClientRoom.closingOpacity(Util.getMillis());
-        if (opacity > 0 && ClientColorCards.current().isEmpty()) {
+        if (opacity > 0) {
             ClientRoom.current().ifPresent(room -> RoomPanel.drawClosing(event.getGuiGraphics(), room, opacity));
         }
         ClientRoom.current()

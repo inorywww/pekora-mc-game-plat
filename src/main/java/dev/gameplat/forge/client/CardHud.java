@@ -1,11 +1,5 @@
 package dev.gameplat.forge.client;
 
-import dev.gameplat.common.client.ClientColorCards;
-import dev.gameplat.common.client.colorcards.input.CardInputMode;
-import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
-import dev.gameplat.common.client.doudizhu.DoudizhuClient;
-import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
-import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
@@ -25,13 +19,8 @@ public final class CardHud {
     public static void beforeOverlay(RenderGuiOverlayEvent.Pre event) {
         if (!VanillaGuiOverlay.HOTBAR.id().equals(event.getOverlay().id())) return;
         var mc = Minecraft.getInstance();
-        if (mc.screen instanceof ColorCardsScreen) {
-            if (ClientColorCards.current().filter(CardInputMode::hasDecision).isPresent()
-                    && RoomClientEvents.cardSurface(mc) == CardInputMode.Surface.SCREEN) event.setCanceled(true);
-        } else if (mc.screen instanceof DoudizhuScreen) {
-            if (DoudizhuClient.current().filter(DoudizhuView::timedDecision).isPresent()
-                    && DoudizhuClient.wantsScreen(mc)) event.setCanceled(true);
-        }
+        var display = CardScreens.current(mc);
+        if (display.hideHotbar() && CardScreens.activeScreen(mc, display)) event.setCanceled(true);
     }
 
     static int height(Minecraft mc) {
