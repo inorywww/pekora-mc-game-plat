@@ -8,6 +8,11 @@ def automation = project.hasProperty('automation')
 def debugPlay = project.hasProperty('debugPlay')
 if (play && automation) throw new GradleException('Choose either -Pplay or -Pautomation.')
 if (debugPlay && !play) throw new GradleException('-PdebugPlay requires -Pplay.')
+if (project.hasProperty('scene')) {
+    if (!automation) throw new GradleException('-Pscene 仅限 -Pautomation。')
+    apply from: 'gradle/dev-scene.gradle'
+    return
+}
 if (!play && !automation) return
 
 def clientDir = file(play ? 'run/play' : 'run/automation')

@@ -1,0 +1,67 @@
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption
+
+def scene = project.property('scene')
+if (!(scene ==~ /(?:color_cards|doudizhu)-[a-zA-Z0-9_-]{1,32}/)) {
+    throw new GradleException('请使用 -Pscene=color_cards-新用例名 或 -Pscene=doudizhu-新用例名。')
+}
+def dir = file("run/automation/scenes/$scene")
+def template = file('run/automation/saves/Automation')
+def launch = minecraft.runs.getByName('client')
+launch.workingDirectory(dir)
+launch.args '--width', '1920', '--height', '1080', '--quickPlaySingleplayer', 'Automation'
+launch.property 'pekora.scene', scene
+sourceSets.main.java.srcDir('src/automation/java')
+tasks.named('jar') {
+    exclude 'dev/gameplat/common/client/room/SceneClient*.class'
+    exclude 'dev/gameplat/common/client/room/SceneTable*.class'
+}
+tasks.matching { it.name == 'runServer' }.configureEach {
+    doFirst { throw new GradleException('-Pscene 仅允许 runClient。') }
+}
+
+tasks.matching { it.name == 'runClient' }.configureEach {
+    doFirst {
+        if (dir.canonicalFile != dir.absoluteFile || template.canonicalFile != template.absoluteFile ||
+                !new File(template, 'level.dat').isFile()) {
+            throw new GradleException('请检查 Automation 模板和隔离目录，不允许符号链接。')
+        }
+        def source = template.toPath()
+        def lock = source.resolve('session.lock')
+        if (Files.isSymbolicLink(lock)) throw new GradleException('模板锁不能使用符号链接。')
+        // 只读共享锁与 Minecraft 的独占世界锁互斥。新目录只允许使用一次。
+        FileChannel.open(lock, StandardOpenOption.READ).withCloseable { channel ->
+            if (channel.tryLock(0L, Long.MAX_VALUE, true) == null) throw new GradleException('Automation 正在使用。')
+            Files.createDirectories(dir.parentFile.toPath())
+            Files.createDirectory(dir.toPath())
+            def target = dir.toPath().resolve('saves/Automation')
+            Files.createDirectory(target.parent)
+            Files.walk(source).withCloseable { paths ->
+                paths.forEach { path ->
+                    if (Files.isSymbolicLink(path)) throw new GradleException("拒绝复制链接 $path")
+                    if (path != lock) Files.copy(path, target.resolve(source.relativize(path)))
+                }
+            }
+        }
+        new File(dir, 'config').mkdir()
+        new File(dir, 'config/fml.toml').text = 'earlyWindowControl = false\n'
+        new File(dir, 'options.txt').text = '''version:3465
+lang:zh_cn
+onboardAccessibility:true
+tutorialStep:none
+soundCategory_master:0.0
+renderDistance:4
+simulationDistance:5
+enableVsync:false
+guiScale:3
+graphicsMode:0
+maxFps:30
+mipmapLevels:0
+pauseOnLostFocus:false
+overrideWidth:1920
+overrideHeight:1080
+'''
+        new File(dir, '.pekora-scene').text = scene
+    }
+}
