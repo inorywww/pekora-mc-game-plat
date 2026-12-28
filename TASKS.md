@@ -5,9 +5,9 @@
 2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，完成 1/5 组、9/58 项，T5-A～T5-D 未执行。**第 1 组已正式验收，首个未完成项是 2.1。**
 
 - Mac `feature/texas-holdem`，第 1 组正式实现 `08d7f9a`，取证记录 `c53536b`。见[玩家验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)与[实录和测试](docs/games/texas_holdem/experience.md#第-1-组正式同框转场复验)。保留 `.local/holdem-experience/g1/live/clips05/`、原始证据和存档。
-- 本轮授权第 2 组，基线 `b890c14`。主 Agent 独立制作 2.1～2.13 简中静态稿，等待玩家确认后才进入最小动态原型，原型确认后再正式实现。按组执行，小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
+- 本轮授权第 2 组，基线 `b890c14`。静态图已全部确认。主 Agent 在 `e03239a` 上独立制作隔离动态原型，等待玩家确认后才可正式实现。按组执行，小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
 - 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。核对[第 2 组 12 项清单](docs/games/texas_holdem/experience.md#第-2-组让第一次操作看得懂)、[四人牌例](docs/games/texas_holdem/experience.md#建议先试的一手牌)和[计时边界](docs/games/texas_holdem/experience.md#计时与衔接)。
-- [第二组 12 张静态图](docs/games/texas_holdem/experience.md#第-2-组静态效果图)中其余 11 张已确认。仅待确认 `.local/holdem-experience/g2/v2/` 的 `11-idle.png` 与 `11-hover.png`。确认后从 2.1～2.2 入口与四页翻页开始最小动态原型，覆盖图鉴、金额、梭哈与超时后再请玩家确认。保留第 1 组结算，后四组按[分组与依赖](docs/games/texas_holdem/experience.md#分组与依赖)依次执行。
+- [第二组 12 张静态图](docs/games/texas_holdem/experience.md#第-2-组静态效果图)已确认，含第 11 张右侧悬停修订。原型目录 `.local/holdem-experience/g2/demo/`，[四段动态原型](docs/games/texas_holdem/experience.md#第-2-组动态原型)已交付待确认。未获确认前不接入正式游戏。确认后先从 2.1 准备房入口开始。保留第 1 组结算，后四组按[分组与依赖](docs/games/texas_holdem/experience.md#分组与依赖)依次执行。
 
 ## 独立待反馈与暂缓事项
 
