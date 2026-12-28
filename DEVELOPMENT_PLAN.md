@@ -27,7 +27,7 @@
 | 8 斗地主 | [六组任务与验收](docs/games/doudizhu/plan.md#开发与验收) · [8-R 四组优化](docs/games/doudizhu/feedback.md#开发与验收)独立计数，集中复验归 8.4.2 |
 | 9 陪玩 | [9.1～9.4 父项](docs/games/roadmap.md#阶段-9--内置-ai-与车万女仆) · [六组计划](docs/common/ai_plan.md) |
 | 维护专项 | [计时 T](#两款游戏计时专项) · [转盘 W](#四色牌转盘专项) · [游玩反馈 GF](#四色牌游玩反馈优化) · [实服反馈 CF](#四色牌实服反馈与两款牌局读条) · [报单与雷暴 CR](#两款游戏报单与四色牌雷暴) |
-| 11 德州扑克 | [完整设计](docs/games/texas_holdem/README.md) · [九组 50 项任务](docs/games/texas_holdem/plan.md#分组与依赖) · [四次玩家试玩](docs/games/texas_holdem/plan.md#四次玩家试玩与验收) · [新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)独立计数，五组草案待讨论 |
+| 11 德州扑克 | [完整设计](docs/games/texas_holdem/README.md) · [九组 50 项任务](docs/games/texas_holdem/plan.md#分组与依赖) · [四次玩家试玩](docs/games/texas_holdem/plan.md#四次玩家试玩与验收) · [新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)独立计数，见[当前讨论进度](docs/games/texas_holdem/README.md#新手上手与牌局反馈讨论清单) |
 | 后续玩法 | [后续游戏路线](docs/games/roadmap.md#第四部分--扩展游戏类型) |
 
 ## 平台优化专项
