@@ -44,13 +44,13 @@ public class HoldemFrameTest {
                 List.of(), Map.of(), Optional.of(result), Optional.empty());
         return new HoldemState(ResourceLocation.tryParse("minecraft:overworld"), BlockPos.ZERO,
                 UUID.randomUUID(), UUID.randomUUID(), view, Map.of(0, "A", 1, "B", 2, "C"),
-                0, -1, 4, paused, false, false, 0, 0, Optional.empty(), false, HoldemMotion.still(4));
+                0, -1, 9, paused, false, false, 0, 0, Optional.empty(), false, HoldemMotion.still(4));
     }
 
     @Test
     public void riverPrecedesWinnerAndLateArrivalJumpsDirectlyToCurrentPool() {
         var state = river(false);
-        var sample = new HoldemFrame.Sample(new HoldemTime(0, 4000), 500);
+        var sample = new HoldemFrame.Sample(new HoldemTime(0, 9000), 500);
         var early = sample.at(state, 510);
         assertEquals(4, early.visibleCards());
         assertEquals(-1, early.pool());
@@ -58,9 +58,13 @@ public class HoldemFrameTest {
         var main = sample.at(state, 1600);
         assertEquals(5, main.visibleCards());
         assertEquals(0, main.pool());
-        var late = new HoldemFrame.Sample(new HoldemTime(3200, 800), 3700);
-        assertEquals(sample.at(state, 3900), late.at(state, 3900));
-        assertEquals(1, late.at(state, 3900).pool());
+        assertEquals(0, sample.at(state, 6499).pool());
+        assertEquals(1, sample.at(state, 6500).pool());
+        assertEquals(0, sample.at(state, 6500).payout(), 0);
+        assertEquals(1, sample.at(state, 7150).payout(), 0);
+        var late = new HoldemFrame.Sample(new HoldemTime(8200, 800), 8700);
+        assertEquals(sample.at(state, 8900), late.at(state, 8900));
+        assertEquals(1, late.at(state, 8900).pool());
         assertEquals(800, late.at(river(true), 90_000).remainingMillis());
         assertEquals(0, late.at(state, 90_000).remainingMillis());
         assertEquals(1, late.at(state, 90_000).payout(), 0);

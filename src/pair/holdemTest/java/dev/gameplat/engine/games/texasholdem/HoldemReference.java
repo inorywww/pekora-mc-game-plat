@@ -38,7 +38,7 @@ public final class HoldemReference {
         act(1, CALL, 0);
         for (int n = 0; n < 3; n++) advance();
         if (checkpoint == 3) {
-            now.addAndGet(4_000 - remaining);
+            now.addAndGet(match.resultRemainingMillis() - remaining);
             return match;
         }
         advance();
@@ -49,7 +49,7 @@ public final class HoldemReference {
             act(hand % 3, FOLD, 0);
             if (hand < 6) advance();
         }
-        now.addAndGet(3_000 - remaining);
+        now.addAndGet(match.resultRemainingMillis() - remaining);
         return match;
     }
 

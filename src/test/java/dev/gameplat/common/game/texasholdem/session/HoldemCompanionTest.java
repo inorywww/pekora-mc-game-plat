@@ -74,7 +74,7 @@ public class HoldemCompanionTest {
         assertTrue(s.submit(B, s.token(), FOLD, 0));
         var result = s.match().viewFor(A).result().orElseThrow();
         assertEquals(10, result.changes().get(1).net());
-        clock.addAndGet(3_000);
+        clock.addAndGet(result.displayMillis());
         assertTrue(s.serverTick());
         assertEquals(2, s.match().snapshot().hand());
         assertEquals(1010, s.match().snapshot().round().stakes().get(1).opening());

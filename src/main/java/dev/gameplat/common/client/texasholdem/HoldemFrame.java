@@ -8,6 +8,9 @@ import net.minecraft.Util;
 
 import java.util.Map;
 
+import static dev.gameplat.engine.games.texasholdem.HandResult.MAIN_POOL_MILLIS;
+import static dev.gameplat.engine.games.texasholdem.HandResult.SIDE_POOL_MILLIS;
+
 /** 每次按最近一次服务端采样定位，不累加帧差，也不排队重播落后的阶段。 */
 record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remainingMillis,
                    int pool, float payout) {
@@ -17,14 +20,19 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
             long remaining = Math.max(0, time.remaining() - delta);
             var result = state.view().result().orElse(null);
             long shown = result == null ? 0 : result.displayMillis() - remaining;
-            // 第一池留给退款与亮牌两秒缓冲，其余每池一秒。
+            // 用服务端剩余时间定位当前池，晚到的包和暂停恢复不从第一池重播。
             int size = state.view().board().size();
             boolean pending = time.elapsed() + delta < state.motion().displayMillis(size)
                     && (state.motion().fromBoard() < size || state.motion().sweepEnd() > 0);
-            int index = result == null || pending ? -1 : Math.min(result.pools().size() - 1,
-                    (int) Math.max(0, shown - 2_000) / 1_000);
-            return new HoldemFrame(state.motion(), size, time.elapsed() + delta,
-                    remaining, index, index < 0 ? 0 : progress(shown - (index == 0 ? 1_500 : 2_000 + index * 1_000), 650));
+            int index = -1;
+            float payout = 0;
+            if (result != null && !pending) {
+                index = shown < MAIN_POOL_MILLIS ? 0 : Math.min(result.pools().size() - 1,
+                        1 + (int) (shown - MAIN_POOL_MILLIS) / SIDE_POOL_MILLIS);
+                int start = index == 0 ? 1_500 : MAIN_POOL_MILLIS + (index - 1) * SIDE_POOL_MILLIS;
+                payout = progress(shown - start, 650);
+            }
+            return new HoldemFrame(state.motion(), size, time.elapsed() + delta, remaining, index, payout);
         }
     }
 

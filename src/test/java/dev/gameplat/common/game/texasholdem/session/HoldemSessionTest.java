@@ -85,7 +85,7 @@ public class HoldemSessionTest {
         assertFalse(session.submit(A, session.token(), RAISE, 160));
         assertFalse(session.tick());
         assertEquals(21, session.match().bettingEnd().orElseThrow().soleWinner().orElseThrow());
-        assertEquals(3_000, session.match().resultRemainingMillis());
+        assertEquals(6_000, session.match().resultRemainingMillis());
     }
 
     @Test
@@ -139,7 +139,7 @@ public class HoldemSessionTest {
         assertEquals(140, session.motion().refundAmount());
         assertEquals(42, session.motion().refundSeat());
         assertEquals(Map.of(42, 20, 21, 20), session.motion().collecting());
-        clock.addAndGet(3_000);
+        clock.addAndGet(session.match().resultRemainingMillis());
         assertTrue(session.tick());
         clock.addAndGet(950);
         assertTrue(session.tick());
@@ -156,6 +156,6 @@ public class HoldemSessionTest {
             assertEquals(size, session.match().viewFor(null).board().size());
             assertEquals(0, session.motion().refundAmount());
         }
-        assertEquals(3000, session.match().resultRemainingMillis());
+        assertEquals(6000, session.match().resultRemainingMillis());
     }
 }

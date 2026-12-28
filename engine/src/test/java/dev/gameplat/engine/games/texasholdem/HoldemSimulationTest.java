@@ -59,7 +59,7 @@ public class HoldemSimulationTest {
                     checkAwards(result.get(), opening, table);
                     settled++;
                     assertEquals(settled == 2 * n || opening.containsValue(0), match.finalScore().isPresent());
-                    clock.millis += 3000 + 1000L * (result.get().pools().size() - 1);
+                    clock.millis += result.get().displayMillis();
                     assertTrue(match.tick());
                 } else if (match.showingDeal()) {
                     assertTrue(match.finishDeal(table.handNumber(), table.board().size()));

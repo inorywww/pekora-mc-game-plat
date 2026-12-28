@@ -226,7 +226,7 @@ A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试
 
 **T2 玩家试玩**　四端再加 `-PtrioHoldemPlay`，用新名称按 server、B、C、A 启动。只显示 A，B、C 为脚本操作的联机客户端。A 自己点开始、操作、返回房间。第二场等 C 入座再开局。若中途退出，检查其余进程并正常停服。试玩不自动截图，不接触常驻存档。
 
-**第七组陪玩联调和 T3**　在 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem` 上加 `-PtrioHoldemCompanions`，每轮独立取名，不加 `-PtrioHoldemUi`。先启动 server、A，脚本补齐七个电脑。退出后向服端输入 `stop`，等待保存。另取新名称，server、A、B 均加 `-PwithMaid`。等真实女仆入座后普通开局。B 到决定时断线，A 看到托管后 B 重连归座，随后一名女仆换工作。两名真人均起身至少 5.5 秒再归座。比对 `[T3]` 记录、`PASS`、客户端截图和原始尺寸，再正常停服。
+**第七组陪玩联调和 T3**　在 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem` 上加 `-PtrioHoldemCompanions`，每轮独立取名，不加 `-PtrioHoldemUi`。先启动 server、A，脚本补齐七个电脑，检查顶部信息及本手结算 `awards.png`、`awards-late.png`。退出后向服端输入 `stop`，等待保存。另取新名称，server、A、B 均加 `-PwithMaid`。等真实女仆入座后普通开局。B 到决定时断线，A 看到托管后 B 重连归座，随后一名女仆换工作。两名真人均起身至少 5.5 秒再归座。比对 `[T3]` 记录、`PASS`、客户端截图和原始尺寸，再正常停服。
 
 只体验正式电脑的正常下注时，使用第一轮的 server、A 并加 `-PtrioHoldemPlay`，由 A 点「补齐并开局」。七个电脑使用正式陪玩策略，不启动 T2 脚本对手。
 

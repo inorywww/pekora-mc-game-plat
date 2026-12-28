@@ -284,8 +284,6 @@
   "gui.pekora_game_plat.texas_holdem.dealer_small": "D + SB",
   "gui.pekora_game_plat.texas_holdem.small_blind": "SB",
   "gui.pekora_game_plat.texas_holdem.big_blind": "BB",
-  "gui.pekora_game_plat.texas_holdem.players": "%1$s players",
-  "gui.pekora_game_plat.texas_holdem.self_chair": "You · %1$s",
   "gui.pekora_game_plat.texas_holdem.shoved": "All-in %1$s",
   "gui.pekora_game_plat.texas_holdem.stack_paid": "Left %1$s   Paid %2$s",
   "gui.pekora_game_plat.texas_holdem.invested": "Invested this hand %1$s",

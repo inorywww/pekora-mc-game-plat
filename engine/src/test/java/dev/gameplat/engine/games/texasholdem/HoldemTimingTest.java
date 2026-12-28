@@ -175,7 +175,7 @@ public class HoldemTimingTest {
         var first = turn(match, 0);
         play(match, 0, FOLD);
         assertThrows(IllegalStateException.class, () -> match.nextHand(1, Map.of(0, 990, 1, 1010)));
-        clock.millis += 3_000;
+        clock.millis += match.resultRemainingMillis();
         assertTrue(match.tick());
         assertFalse(match.finishDeal(1, 0));
         play(match, 1, CALL);

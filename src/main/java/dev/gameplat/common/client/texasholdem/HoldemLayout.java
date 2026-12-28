@@ -5,6 +5,9 @@ import dev.gameplat.common.client.ui.TableHud;
 
 /** 居中的手牌、动作位和金额栏共用一条中线。单位均为 GUI 坐标。 */
 record HoldemLayout(int width, int height) {
+    static final int HEADER_HEIGHT = 22;
+    static final int CAPTION_HEIGHT = 20;
+    static final int BOARD_TEXT_HEIGHT = TableHud.TOP + HEADER_HEIGHT + 2 + 3 + CAPTION_HEIGHT;
     static final int ACTION_WIDTH = 78;
     private static final int ACTION_STEP = ACTION_WIDTH + 4;
 
@@ -39,7 +42,7 @@ record HoldemLayout(int width, int height) {
     }
 
     int boardWidth(int ringRight) {
-        return Math.min(230, width - ringRight - 108);
+        return Math.min(280, width - ringRight - 108);
     }
 
     int boardLeft(int ringRight) {
@@ -48,7 +51,7 @@ record HoldemLayout(int width, int height) {
     }
 
     int boardCard(int span) {
-        int fit = Math.min((span - 8) / 5, (editorTop() - 44) * 2 / 3);
+        int fit = Math.min((span - 8) / 5, (editorTop() - BOARD_TEXT_HEIGHT - 1) * 2 / 3);
         return Math.min(TableHud.cardWidth(width, height), fit / 2 * 2);
     }
 }

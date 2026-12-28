@@ -114,10 +114,33 @@ public class HoldemHudTest {
                 assertTrue(l.boardLeft(ring) > ring && l.boardLeft(ring) + span <= width - 104);
                 if (height >= 360) assertEquals(l.ringLimit(270, false), l.ringLimit(270, true));
                 assertTrue(5 * l.boardCard(span) + 8 <= span);
-                assertTrue(43 + 3 * l.boardCard(span) / 2 < l.editorTop());
+                assertTrue(HoldemLayout.BOARD_TEXT_HEIGHT + 3 * l.boardCard(span) / 2 < l.editorTop());
                 assertTrue(l.editorLeft() >= ring || l.editorTop() > ring);
             }
         }
+    }
+
+    @Test
+    public void awardsCenterOnTableAndStayBetweenBoardAndHandAtCompactSizes() {
+        for (int width : List.of(320, 427, 570, 640, 960)) {
+            for (int height : List.of(240, 320, 360, 540)) {
+                var layout = new HoldemLayout(width, height);
+                int ring = Math.min(HoldemAwards.ringLimit(width), 238);
+                int top = HoldemLayout.BOARD_TEXT_HEIGHT + 3 * layout.boardCard(layout.boardWidth(ring)) / 2;
+                for (int inset : List.of(0, 24, 42, height / 3)) {
+                    int bottom = layout.handY(inset) - 18;
+                    for (int rows : List.of(68, 88, 172, 232)) {
+                        var panel = HoldemAwards.placement(width, height, ring, top, bottom, rows);
+                        assertTrue(panel.scale() > 0 && panel.scale() <= 1);
+                        assertEquals(width / 2f, panel.x() + 166 * panel.scale(), .001);
+                        assertTrue(panel.x() > ring && panel.y() > top);
+                        assertTrue(panel.y() + rows * panel.scale() < bottom);
+                    }
+                }
+            }
+        }
+        var panel = HoldemAwards.placement(640, 360, 148, 98, 268, 172);
+        assertEquals(180, panel.y() + 86 * panel.scale(), .001);
     }
 
     @Test

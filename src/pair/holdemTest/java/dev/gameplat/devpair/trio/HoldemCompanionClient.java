@@ -76,7 +76,15 @@ final class HoldemCompanionClient {
                 }
                 // 尽量核对翻牌后的布局。若连续提前收池，不把随机牌序当作测试失败。
                 if (!s.view().board().isEmpty()) HoldemUi.image(mc, "full-board");
-                if ((!s.view().board().isEmpty() || fullTicks >= 800) && !has("full-a")) mark("full-a", true);
+                if (!has("full-a")) mark("full-a", true);
+            }
+            if (!HoldemUi.PLAYER && s.view().result().isPresent() && s.view().score().isEmpty()) {
+                long shown = s.view().result().orElseThrow().displayMillis() - s.seconds() * 1000L;
+                if (shown >= 2_000) HoldemUi.image(mc, "awards");
+                if (shown >= 5_000 && !has("awards-a")) {
+                    HoldemUi.image(mc, "awards-late");
+                    mark("awards-a", true);
+                }
             }
         } else {
             check(drivers.maidIds().size() == drivers.maids().size(), "maid portrait identities");

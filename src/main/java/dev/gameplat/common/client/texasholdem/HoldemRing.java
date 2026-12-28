@@ -71,10 +71,6 @@ final class HoldemRing {
         ring.draw(g, () -> {
             var step = FLOW.sample(s.roundId(), true, s.paused(), Util.getMillis());
             RingTrack.draw(g, ring, step.arrows(), true);
-            int mid = ring.center();
-
-            label(g, font, text("players", ring.slots().size()), mid, mid - 10, 46, UiText.HONEY);
-            label(g, font, text("self_chair", seat(s.view(), s.self()).chairIndex() + 1), mid, mid + 1, 46, UiText.CREAM);
             for (var slot : ring.slots()) face(g, font, s, ring, slot, frame, chips);
         });
         int focus = hovered(ring, x, y);

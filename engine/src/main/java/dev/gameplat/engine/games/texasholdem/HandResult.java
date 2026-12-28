@@ -11,6 +11,10 @@ import java.util.Map;
 
 /** 原始投入包含未被跟注的部分。退款已在下注结束时入账，只参与净变化计算。 */
 public record HandResult(List<Pool> pools, Map<Integer, Change> changes) {
+    // 服务端续手与客户端切池共用同一时间表。主池时段包含收注和亮牌。
+    public static final int MAIN_POOL_MILLIS = 6_000;
+    public static final int SIDE_POOL_MILLIS = 3_000;
+
     public record Change(int invested, int refund, int won, int net, int balance) {}
 
     /** 只给需要比牌的池附上赢家的有效五张。 */
@@ -26,7 +30,7 @@ public record HandResult(List<Pool> pools, Map<Integer, Change> changes) {
     }
 
     public long displayMillis() {
-        return 3_000L + (pools.size() - 1) * 1_000L;
+        return MAIN_POOL_MILLIS + (pools.size() - 1L) * SIDE_POOL_MILLIS;
     }
 
     static HandResult resolve(HoldemSeats seats, HoldemHand hand, BettingEnd end) {

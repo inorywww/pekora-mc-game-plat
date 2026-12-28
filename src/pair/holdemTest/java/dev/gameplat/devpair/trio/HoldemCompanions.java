@@ -75,7 +75,7 @@ final class HoldemCompanions {
         }
         if (stage != 8) record(s);
         if (!MIXED) {
-            if (moved.size() == 7 && has("full-a") && !HoldemUiServer.MANUAL) complete("seven computers");
+            if (moved.size() == 7 && has("full-a") && has("awards-a") && !HoldemUiServer.MANUAL) complete("seven computers");
             return;
         }
         int seat = s.seatOf(maid).orElseThrow();

@@ -100,7 +100,7 @@ public class HoldemAccountingTest {
                 if (hand == 4) break;
                 assertFalse(accounting.recorded(session.roundId()));
                 assertTrue(accounting.leaderboard().isEmpty());
-                clock.addAndGet(3_000);
+                clock.addAndGet(6_000);
                 assertTrue(session.serverTick());
             }
             assertFalse(session.match().finished());

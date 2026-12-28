@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 
 /** 等待与操作使用同一份牌桌视图，查看键只放大底牌。 */
 final class HoldemHud {
+    private static final float HEADER_SCALE = 1.25f;
     static final int GOLD = 0xFFFFD277;
     static final int MINT = 0xFF8DFFCD;
     static final int DIM = 0xFFB5C7BB;
@@ -45,13 +46,14 @@ final class HoldemHud {
         var layout = new HoldemLayout(w, h);
         int handTop = hand(g, font, s, self, balance, frame.dealt(), layout, inset, folded);
         int limit = layout.ringLimit(handTop, editing);
+        if (frame.pool() >= 0) limit = Math.min(limit, HoldemAwards.ringLimit(w));
         var ring = HoldemRing.layout(s.view(), s.self(), w, limit);
         int boardBottom = board(g, font, s, frame, chips.center(), layout, ring.right());
         if (s.decision().isPresent()) {
             new DecisionBar(false, frame.remainingMillis(), fraction(frame.remainingMillis())).draw(g, bottom, handTop);
         }
         if (!s.view().showdown().isEmpty() || frame.pool() >= 0) {
-            HoldemAwards.draw(g, font, s, frame, Math.max(ring.right(), 110), boardBottom, handTop);
+            HoldemAwards.draw(g, font, s, frame, ring.right(), boardBottom, handTop);
         }
         HoldemRing.draw(g, font, s, ring, frame, chips, mouseX, mouseY);
     }
@@ -84,12 +86,12 @@ final class HoldemHud {
         int width = layout.boardWidth(left), x = layout.boardLeft(left);
         int size = layout.boardCard(width), count = frame.visibleCards();
         int top = TableHud.TOP;
-        UiFrame.COCOA.draw(g, x, top, width, 18);
-        label(g, font, text("hand_number", v.handNumber(), v.handLimit()), x + width / 6 + 3, top + 5,
+        UiFrame.COCOA.draw(g, x, top, width, HoldemLayout.HEADER_HEIGHT);
+        header(g, font, text("hand_number", v.handNumber(), v.handLimit()), x + width / 6 + 3, top + 7,
                 width / 3 - 5, UiText.CREAM);
-        label(g, font, text(street(count)), x + width / 2, top + 5, width / 3 - 4, UiText.CREAM);
-        label(g, font, text("pot_total", total), x + 5 * width / 6 - 3, top + 5, width / 3 - 5, UiText.HONEY);
-        int bottom = top + 20;
+        header(g, font, text(street(count)), x + width / 2, top + 7, width / 3 - 4, UiText.CREAM);
+        header(g, font, text("pot_total", total), x + 5 * width / 6 - 3, top + 7, width / 3 - 5, UiText.HONEY);
+        int bottom = top + HoldemLayout.HEADER_HEIGHT + 2;
         // 和斗地主顶牌一样只画实际翻开的牌，翻牌前不铺五个空槽。
         int start = x + (width - count * (size + 2) + 2) / 2;
         for (int i = 0; i < count; i++) card(g, v.board().get(i), start + i * (size + 2), bottom, size);
@@ -97,15 +99,15 @@ final class HoldemHud {
         Component caption;
         if (s.paused()) caption = text("paused");
         else if (s.actor() >= 0) {
-            var name = UiText.fit(font, HoldemRing.turnName(s, s.actor()), width - 56);
+            var name = UiText.fit(font, HoldemRing.turnName(s, s.actor()), (int) (width / HEADER_SCALE) - 48);
             caption = text("turn", name, (frame.remainingMillis() + 999) / 1000);
         } else if (frame.refundAmount() > 0 && frame.pool() < 0) {
             caption = text("refund_to", seat(v, frame.refundSeat()).chairIndex() + 1, frame.refundAmount());
         } else return bottom;
-        int span = Math.min(width, Math.max(64, font.width(caption) + 16));
-        UiFrame.COCOA.draw(g, x + (width - span) / 2, bottom, span, 15);
-        label(g, font, caption, x + width / 2, bottom + 3, span - 10, UiText.CREAM);
-        return bottom + 15;
+        int span = Math.min(width, Math.max(80, Math.round(font.width(caption) * HEADER_SCALE) + 16));
+        UiFrame.COCOA.draw(g, x + (width - span) / 2, bottom, span, HoldemLayout.CAPTION_HEIGHT);
+        header(g, font, caption, x + width / 2, bottom + 6, span - 10, UiText.CREAM);
+        return bottom + HoldemLayout.CAPTION_HEIGHT;
     }
 
     private static int hand(GuiGraphics g, Font font, HoldemState s, HoldemView.Seat self,
@@ -131,7 +133,16 @@ final class HoldemHud {
     }
 
     static void label(GuiGraphics g, Font font, Component message, int center, int y, int span, int color) {
-        float scale = Math.min(1f, span / (float) Math.max(1, font.width(message)));
+        label(g, font, message, center, y, span, color, 1f);
+    }
+
+    private static void header(GuiGraphics g, Font font, Component message, int center, int y, int span, int color) {
+        label(g, font, message, center, y, span, color, HEADER_SCALE);
+    }
+
+    private static void label(GuiGraphics g, Font font, Component message, int center, int y, int span, int color,
+                              float maxScale) {
+        float scale = Math.min(maxScale, span / (float) Math.max(1, font.width(message)));
         g.pose().pushPose();
         g.pose().translate(center, y + (1 - scale) * font.lineHeight / 2, 0);
         g.pose().scale(scale, scale, 1);

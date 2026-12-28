@@ -17,6 +17,23 @@ final class HoldemAwards {
 
     private HoldemAwards() {}
 
+    static int ringLimit(int width) {
+        // 窄窗口保留席位环，结果表等比缩放，左右留白始终相等。
+        return Math.max(72, (width - WIDTH) / 2 - 6);
+    }
+
+    record Placement(float x, float y, float scale) {}
+
+    static Placement placement(int width, int height, int ringRight, int top, int bottom, int rowsHeight) {
+        float room = Math.min(height - 2f * top, 2f * bottom - height) - 8;
+        // 优先对准屏幕中心。状态栏过高时改用公共牌和手牌之间的空间，避免过度缩小文字。
+        float available = Math.max(room, Math.min(rowsHeight * .75f, bottom - top - 8f));
+        float scale = Math.min(1, Math.min((width - 2 * ringRight - 8f) / WIDTH, available / rowsHeight));
+        float h = scale * rowsHeight;
+        float y = Math.max(top + 4, Math.min((height - h) / 2, bottom - 4 - h));
+        return new Placement((width - scale * WIDTH) / 2, y, scale);
+    }
+
     static boolean winner(HoldemView view, int pool, int seat) {
         return pool >= 0 && view.result().orElseThrow().pools().get(pool).pot().awards().containsKey(seat);
     }
@@ -33,12 +50,12 @@ final class HoldemAwards {
             return;
         }
         int height = 40 + 14 * view.seats().size() + 10 * view.showdown().size();
-        float scale = Math.min(1, Math.min((g.guiWidth() - left - 8f) / WIDTH, (bottom - top - 12f) / height));
+        var panel = placement(g.guiWidth(), g.guiHeight(), left, top, bottom, height);
         var result = view.result().orElseThrow();
         var pool = result.pools().get(frame.pool());
         g.pose().pushPose();
-        g.pose().translate(g.guiWidth() - 5 - scale * WIDTH, bottom - 6 - scale * height, 0);
-        g.pose().scale(scale, scale, 1);
+        g.pose().translate(panel.x(), panel.y(), 0);
+        g.pose().scale(panel.scale(), panel.scale(), 1);
         panel(g, 0, 0, WIDTH, height);
         var heading = frame.pool() == 0 ? text("main_pool", pool.pot().amount())
                 : text("side_pool", frame.pool(), pool.pot().amount());

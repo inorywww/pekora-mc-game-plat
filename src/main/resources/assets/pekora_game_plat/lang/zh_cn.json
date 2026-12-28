@@ -284,8 +284,6 @@
   "gui.pekora_game_plat.texas_holdem.dealer_small": "庄兼小盲",
   "gui.pekora_game_plat.texas_holdem.small_blind": "小盲",
   "gui.pekora_game_plat.texas_holdem.big_blind": "大盲",
-  "gui.pekora_game_plat.texas_holdem.players": "%1$s 人桌",
-  "gui.pekora_game_plat.texas_holdem.self_chair": "我在 %1$s 席",
   "gui.pekora_game_plat.texas_holdem.shoved": "全下 %1$s",
   "gui.pekora_game_plat.texas_holdem.stack_paid": "余 %1$s   本轮 %2$s",
   "gui.pekora_game_plat.texas_holdem.invested": "本手已投 %1$s",
