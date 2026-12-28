@@ -2,13 +2,13 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)设计 5/5 组，开发完成 0/5 组、8/58 项，T5-A～T5-D 未执行。**第 1 组正式开发、回归与实录已完成，1.10 已收到亮牌与转场反馈，待复验。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)设计 5/5 组，开发完成 0/5 组、8/58 项，T5-A～T5-D 未执行。**第 1 组正式开发、回归与实录已完成，1.10 顶部同框静态方案已确认，新版动态原型待玩家确认，正式转场待改和复验。**
 
 - Mac `feature/texas-holdem`，正式基线 `20c9dcb`。主 Agent 负责准备、网络、读档、输入和集成，clock 负责引擎计时，panel 负责结算绘制和文案，filmdriver 负责隔离取证。
 - 仅第 1 组，按五组正式计划顺序执行。小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
 - 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat` 和 `git diff --stat 20c9dcb -- src/main engine/src/main`。文档检查用 `python3 -B scripts/docs/check.py --compare 20c9dcb`。
 - 静态图、动态原型 `dc59ec0` 已确认。实现 `41c0825`、隔离取证 `f81a64f`。定向 199 项、全项目 1,772 项及双端三场通过。见[正式联机验证](docs/games/texas_holdem/experience.md#第-1-组正式联机验证)和 `.local/holdem-experience/g1/formal/clips02/`。
-- 首个未完成项 1.10。底部两栏用途不明，亮牌缺少提示、衔接生硬。先确认新静态示意，再做动态原型，正式修改后重测并重新取证。确认后再勾本组，未授权第 2 组。保留全部证据和存档。
+- 首个未完成项 1.10。底部两栏用途不明，亮牌缺少提示、衔接生硬。新版顶部同框静态示意已确认。本轮基线 `36ca15b`，主 Agent 只完成[新版隔离原型](docs/games/texas_holdem/experience.md#第-1-组同框转场原型) `a834b74` 及三段实录，未改正式代码。先看 `.local/holdem-experience/g1/flow/clips/transition.mp4`，待玩家确认节奏并授权接入。复录按记录换新场景名，如 `holdem-g1flow04`。正式版仍须另做联机实录和验收，未授权第 2 组。保留全部证据和存档。
 
 ## 独立待反馈与暂缓事项
 

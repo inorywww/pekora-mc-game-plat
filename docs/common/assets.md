@@ -209,4 +209,4 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 ### 德州体验专项结算预览
 
-[结算原型](../../src/holdemScene/java/dev/gameplat/scene/holdem/SettlementHud.java)在 640×360 GUI 上按项目图稿绘制 420×299 面板、按钮、筹码和演示指针。项目原创排版，复用 T1 框、原版字体和[已有扑克牌](#德州第五组基础资源)。仅在隔离预览使用，未引入新的发布资源。改样式在预览类中调整，移除 `-PholdemSettlement` 即恢复原 T1 分镜。
+[结算原型](../../src/holdemScene/java/dev/gameplat/scene/holdem/SettlementHud.java)在 640×360 GUI 上按项目图稿绘制 420×299 面板、按钮、筹码和演示指针。[同框亮牌](../../src/holdemScene/java/dev/gameplat/scene/holdem/ShowdownHud.java)将顶部 204×78 公共牌框展开到 420×126，再向下接入原面板。翻牌、桌面筹码与面板共用 [SettlementMotion](../../src/holdemScene/java/dev/gameplat/scene/holdem/SettlementMotion.java) 时间轴。项目原创排版和动效，复用 T1 框、原版字体和[已有扑克牌](#德州第五组基础资源)。仅在隔离预览使用，未引入新的发布资源。改样式在预览类中调整，移除 `-PholdemSettlement` 即恢复原 T1 分镜。
