@@ -3,6 +3,7 @@ package dev.gameplat.common.world.table;
 import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
+import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.engine.room.GameRoom.Member;
 
 import java.util.ArrayList;
@@ -31,13 +32,13 @@ record MatchLineup(List<Member> members, Map<UUID, String> names, ComputerRoster
         var members = new ArrayList<>(players);
         var labels = new HashMap<>(names);
         int free = chairMask;
-        int capacity = TableSeats.capacity(game);
-        if (players.isEmpty() || chairMask >>> capacity != 0) {
+        var chairs = BuiltInGames.chairs(game.id());
+        if (players.isEmpty() || !BuiltInGames.REGISTRY.contains(game) || !chairs.acceptsMask(chairMask)) {
             throw new IllegalArgumentException("Invalid starting room");
         }
         for (Member player : players) {
             int chair = 1 << player.chairIndex();
-            if (player.chairIndex() < 0 || player.chairIndex() >= capacity || (free & chair) == 0
+            if (!chairs.contains(player.chairIndex()) || (free & chair) == 0
                     || player.seatId() < 0 || seats.get(player.seatId()) || !names.containsKey(player.playerId())
                     || !participants.add(player.playerId())) {
                 throw new IllegalArgumentException("Missing or duplicate participant");
@@ -55,7 +56,8 @@ record MatchLineup(List<Member> members, Map<UUID, String> names, ComputerRoster
         if (fill) {
             // 按实际可用方向填空，沿用真人与女仆原有逻辑席号，斗地主可能还有第四把空椅。
             var pool = new ArrayList<>(List.of(ComputerAppearance.values()));
-            while (free != 0 && members.size() < game.maxPlayers()) {
+            int limit = game.playerLimitForChairs(Integer.bitCount(chairMask));
+            while (free != 0 && members.size() < limit) {
                 int chair = Integer.numberOfTrailingZeros(free);
                 free &= ~(1 << chair);
                 int seat = seats.nextClearBit(0);

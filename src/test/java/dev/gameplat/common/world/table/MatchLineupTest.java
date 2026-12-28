@@ -78,6 +78,22 @@ public class MatchLineupTest {
     }
 
     @Test
+    public void everyPokerHostAndMissingSideKeepsThreeDistinctChairs() {
+        for (int host = 0; host < 4; host++) {
+            var player = new Member(HOST, host, 7);
+            for (int missing = 0; missing < 4; missing++) {
+                if (host == missing) continue;
+                int mask = 15 ^ (1 << missing);
+                var lineup = MatchLineup.create(Doudizhu.GAME, List.of(player), NAME, mask, true, appearances);
+                assertEquals(player, lineup.members().get(0));
+                assertEquals(3, lineup.members().size());
+                assertEquals(mask, lineup.members().stream().mapToInt(m -> 1 << m.chairIndex()).reduce(0, (a, b) -> a | b));
+                assertEquals(Set.of(0, 1), lineup.computers().bySeat().keySet());
+            }
+        }
+    }
+
+    @Test
     public void fourthChairIsSkippedInPokerAndRealSeatsStayBound() {
         var guests = List.of(SOLO, new Member(GUEST, 1, 2));
         var names = Map.of(HOST, "Alice", GUEST, "Bob");

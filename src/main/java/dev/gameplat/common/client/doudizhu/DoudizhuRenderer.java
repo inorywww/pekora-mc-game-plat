@@ -73,7 +73,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         int chair = frame.kind() == Kind.REVEAL ? landlordChair(board) : -1;
         for (int i = 0; bottom != Bottom.NONE && i < 3; i++) {
             pose.pushPose();
-            frame.bottom(pose, i, chair);
+            frame.bottom(pose, i, chair < 0 ? -1 : Doudizhu.CHAIRS.rank(chair));
             if (bottom == Bottom.FACES) {
                 publicCard(pose, buffers, surface, light, overlay, board.bottom().get(i), true);
                 if (frame.kind() == Kind.REVEAL) {
@@ -113,7 +113,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
                     if (t <= 0 || t >= 1) continue;
                     for (int i = 0; i < 3; i++) {
                         pose.pushPose();
-                        frame.deal(pose, t, seat.chair(), i);
+                        frame.deal(pose, t, Doudizhu.CHAIRS.rank(seat.chair()), i);
                         PokerSurfaces.surface(pose.last(), surface, light, overlay, back, PokerSurfaces.BLUE, true);
                         pose.popPose();
                     }
@@ -163,7 +163,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
             int from = board.seats().stream().filter(s -> s.id() == scene.previousCandidate())
                     .mapToInt(DoudizhuBoard.Seat::chair).findFirst().orElse(-1);
             pose.pushPose();
-            frame.crown(pose, from, seat.chair());
+            frame.crown(pose, from < 0 ? -1 : Doudizhu.CHAIRS.rank(from), Doudizhu.CHAIRS.rank(seat.chair()));
             var crown = UiTexture.resolve(id -> Minecraft.getInstance().getResourceManager()
                     .getResource(id).isPresent(), CROWN);
             if (crown.isPresent()) {

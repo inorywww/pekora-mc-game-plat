@@ -259,7 +259,13 @@ final class WheelRecovery {
                 && level.destroyBlock(CENTER, false) && !table.hasActiveMatch() && table.latestSession(ColorCardsSession.class).isEmpty()
                 && !table.saveWithoutMetadata().contains(TableMatchStorage.KEY_MATCH_SNAPSHOT)
                 && !ActiveMatches.loadedTables().contains(table) && level.getBlockEntity(CENTER) == null, "Break cleanup");
+        RecoveryLayout.checkRemoved(level);
         TrioServer.placeTable(level, CENTER, "color_cards_table");
+        require(level.destroyBlock(CENTER.north().east(), false), "Break from edge");
+        RecoveryLayout.checkRemoved(level);
+        TrioServer.placeTable(level, CENTER, "color_cards_table");
+        RecoveryLayout.check(level, CENTER.south(5), true);
+        LOG.info("[P2] REPLACED center=true edge=true neighbor=true");
         require(level.getBlockEntity(CENTER) instanceof TableBlockEntity replacement && !replacement.hasActiveMatch()
                 && replacement != table && !replacement.saveWithoutMetadata().contains(TableMatchStorage.KEY_MATCH_SNAPSHOT),
                 "Replacement recovered deleted round");

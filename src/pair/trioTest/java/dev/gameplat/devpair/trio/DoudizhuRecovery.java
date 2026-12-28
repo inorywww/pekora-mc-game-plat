@@ -31,6 +31,7 @@ final class DoudizhuRecovery {
         if (!(level.getBlockEntity(center) instanceof TableBlockEntity table) || !Doudizhu.GAME.equals(table.game())) {
             throw new IllegalStateException("Missing recovery side table");
         }
+        RecoveryLayout.check(level, center, restoring);
         var accounting = DoudizhuAccounting.forServer(level.getServer());
         if (!restoring) {
             var room = table.room();
@@ -54,6 +55,9 @@ final class DoudizhuRecovery {
         var loaded = table.activeSession(DoudizhuSession.class).orElseThrow();
         var points = loaded.round().settlement().orElseThrow().points();
         var rows = accounting.leaderboard();
+        if (!loaded.seatChairs().equals(Map.of(0, 0, 1, 1, 2, 3))) {
+            throw new IllegalStateException("Reassigned physical chairs " + loaded.seatChairs());
+        }
         if (!loaded.paused() || !loaded.roundId().toString().equals(read("poker-round"))
                 || table.latestSession(ColorCardsSession.class).isPresent() || rows.size() != 3
                 || rows.stream().anyMatch(row -> row.games() != 1

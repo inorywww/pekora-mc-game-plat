@@ -179,11 +179,18 @@ public final class RoomViews {
     }
 
     private static int filledCount(GameDefinition game, int chairMask) {
-        return Math.min(game.maxPlayers(), Integer.bitCount(chairMask));
+        return game.playerLimitForChairs(Integer.bitCount(chairMask));
     }
 
     static RoomView.Action hostAction(GameDefinition game, GameRoom room, UUID player, int chairMask) {
         if (!BuiltInGames.REGISTRY.contains(game)) return RoomView.Action.NONE;
+        var chairs = BuiltInGames.chairs(game.id());
+        if (!chairs.acceptsMask(chairMask)) return RoomView.Action.NONE;
+        for (var member : room.members()) {
+            if (!chairs.contains(member.chairIndex()) || (chairMask & (1 << member.chairIndex())) == 0) {
+                return RoomView.Action.NONE;
+            }
+        }
         return switch (room.checkStart(player, filledCount(game, chairMask))) {
             case NOT_HOST, WAITING_FOR_PLAYERS -> RoomView.Action.NONE;
             case INVALID_PLAYER_COUNT -> RoomView.Action.NEED_CHAIRS;

@@ -85,7 +85,7 @@ public final class GameRoom {
     /** 准备中拆掉空椅时，让最后入座的女仆先让出首位真人需要的椅子。 */
     public List<UUID> excessMaids(int chairMask) {
         if (maids.isEmpty() || host().isPresent()) return List.of();
-        int limit = Math.max(0, Math.min(game.maxPlayers(), Integer.bitCount(chairMask)) - 1);
+        int limit = Math.max(0, game.playerLimitForChairs(Integer.bitCount(chairMask)) - 1);
         if (members.size() <= limit) return List.of();
         return members.stream().skip(limit).map(Member::playerId).toList();
     }
@@ -100,7 +100,7 @@ public final class GameRoom {
             }
         }
         // 无真人时同时保留一个玩法名额和一把实椅，斗地主的第四把椅子不能增加名额。
-        int capacity = Math.min(Integer.bitCount(mask), game.maxPlayers());
+        int capacity = game.playerLimitForChairs(Integer.bitCount(mask));
         if (!retaining && capacity < game.minPlayers()) return JoinResult.INVALID_CHAIR;
         int reserved = host().isEmpty() ? 1 : 0;
         return members.size() < capacity - reserved ? JoinResult.JOINED : JoinResult.FULL;

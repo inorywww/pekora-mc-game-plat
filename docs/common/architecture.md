@@ -32,7 +32,8 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 | 接入位置 | 选择方式 |
 | --- | --- |
-| [专属桌](../../src/main/java/dev/gameplat/forge/registry/FurnitureRegistry.java) | 当前每款游戏按声明顺序注册一张 `<游戏 ID>_table`，方块、物品、共用方块实体和创造栏使用同一列表。未来同一麻将桌可选多种规则时再分离桌型与玩法。 |
+| [专属桌](../../src/main/java/dev/gameplat/forge/registry/FurnitureRegistry.java) | 当前每款游戏按声明顺序注册一张 `<游戏 ID>_table`，方块、物品、共用方块实体和创造栏使用同一列表。同桌选择多套规则的入口留到麻将阶段。 |
+| [桌面与椅位](../../src/main/java/dev/gameplat/common/world/table/layout/TableLayouts.java) | 按游戏注册占地和椅位。引擎用 [ChairOrder](../../engine/src/main/java/dev/gameplat/engine/room/ChairOrder.java) 在物理椅号和顺时针位置间换算，人数范围仍由 GameDefinition 指定。 |
 | [会话类型](../../src/main/java/dev/gameplat/common/world/table/SessionType.java) | 桌心决定会话工厂、快照读写和记账。读档器校验快照中的游戏 ID，不能借此切换桌型。未知或异常快照原样保留并阻止开局。原地重读和区块挂载都接回结果通知，每次会话只接一次。 |
 | [房间通知](../../src/main/java/dev/gameplat/common/world/room/GamePanels.java) | 四色牌开局显式展开，斗地主由首份视图展开。归位和局外管理分别走原通道。同步按会话类型取值，终局可继续展示，只有活跃会话接收操作。 |
 | [渲染范围](../../src/main/java/dev/gameplat/common/world/table/TableRenderBounds.java) 与 [客户端注册](../../src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) | 公共层只算空间范围，客户端在每次资源重载时创建渲染器。先画共用电脑，再画对应桌面，未知 ID 不绘制游戏内容。 |
@@ -41,7 +42,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 新增游戏时依次补齐以下内容。
 
-1. 指定可用桌型、席位人数、默认规则、固定时限、超时动作和获胜条件。
+1. 指定占地、各椅位偏移和朝向、稳定椅号、参与人数与行动顺序。确定默认规则、固定时限、超时动作和获胜条件。
 2. 在纯 Java 层实现初始状态、按席位查询合法操作、应用操作、处理阶段转换和生成结算结果。
 3. 分别定义公共视图、个人视图和可恢复快照，提供稳定的版本标识及读写测试。
 4. 注册服务端规则和客户端表现，补齐资源、输入方式及统计指标。无需为新游戏另开发布工程。
@@ -62,7 +63,18 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 桌心的 `TableBlockEntity` 用 NBT 字段 `TableId` 保存桌子 UUID。服务端在 `onLoad` 时只为缺少标识的新桌或旧版桌子生成 UUID。通过 `TableItem` 放置时忽略物品携带的方块实体数据，保证原地重放也会得到新标识。桌子标识与对局快照分开保存。
 
-边缘 `TableSpaceBlock` 通过偏移找桌心，不另存标识。`TableSeats.at` 只返回归属本桌的椅位。增减椅子保留空号，见[四色牌正座与角座编号](../games/color_cards/interaction.md#桌椅布局)。
+### 桌型与座位布局
+
+[TableFootprint](../../src/main/java/dev/gameplat/common/world/table/layout/TableFootprint.java) 以桌心为原点，按正面朝向计算占地。净空检查、摆放、回滚和拆除共用同一范围。两款牌桌沿用 3×3 方桌模型和碰撞，边缘 `TableSpaceBlock` 保留轴向及 0～2 的 X、Z 编码，通过偏移找桌心，不另存标识。新尺寸接入时要配套占位方块、碰撞与渲染资源。
+
+[TableLayout](../../src/main/java/dev/gameplat/common/world/table/layout/TableLayout.java) 从正面朝北时的椅位偏移、面向和斜向标记生成四个朝向。椅号与坐标分别定义。放椅时按位置和视线选桌，此后 [TableSeats](../../src/main/java/dev/gameplat/common/world/table/TableSeats.java) 按现有朝向反查归属。缺椅保留空号，拆桌后独立椅保持原朝向。
+
+| 游戏 | 顺时针物理椅号 | 参与人数与行动 | 准备房间 |
+| --- | --- | --- | --- |
+| [四色牌](../games/color_cards/interaction.md#桌椅布局) | 0、4、1、5、2、6、3、7 | 2～8 人，按当前方向跳过空位 | 从正面起顺时针列出在座成员 |
+| [斗地主](../games/doudizhu/interaction.md#8-e1-桌面与跟牌目标) | 0、1、2、3 | 固定 3 人，逆时针跳过空位 | 从房主起逆时针显示三行，无房主从正面起排 |
+
+房间同步、补位和女仆留座分别核对物理椅号和人数上限。第四把斗地主椅子可以入选，满三人后停止补位。行动顺序由规则按实际参局成员生成，不依赖面板排序。
 
 物理椅子、逻辑席位、庄家等规则角色、操作者是四个概念。轮庄只改角色。替补只换操作者并更新授权。重连按当前绑定找席位。同步时重新核对实际乘坐关系，避免把存档里的旧在线状态当成当前授权。
 

@@ -112,6 +112,17 @@ public class DoudizhuRoomTest {
     }
 
     @Test
+    public void hostCannotStartWithPhantomChairsOrWhenAnOccupiedChairIsMissing() {
+        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME)) {
+            var room = readyRoom(game);
+            int high = 1 << TableSeats.capacity(game);
+            assertEquals(NONE, RoomViews.hostAction(game, room, host, high | 15));
+            assertEquals(NONE, RoomViews.hostAction(game, room, host, 0b0111));
+            assertEquals(START, RoomViews.hostAction(game, room, host, 0b1011));
+        }
+    }
+
+    @Test
     public void soloHostNeedsTwoChairsForColorsAndThreeForPoker() {
         for (var game : new GameDefinition[]{ColorCards.GAME, Doudizhu.GAME}) {
             var room = new GameRoom(game, TableSeats.capacity(game));
