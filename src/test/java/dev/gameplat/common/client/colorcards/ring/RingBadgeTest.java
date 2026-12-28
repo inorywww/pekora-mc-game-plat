@@ -4,6 +4,7 @@ import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.session.WheelSessionFixture;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.PublicTimer;
 import dev.gameplat.engine.games.colorcards.card.Card;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -22,9 +23,22 @@ public class RingBadgeTest {
     private static final UUID A = new UUID(1, 1);
 
     private static RingBadge badge(int count, int actor, int power) {
-        var table = new Table(new Card(RED, CardKind.NUMBER, 1, 1), new TableColors(RED, RED),
+        return RingBadge.from(new SeatEntry(8, A, "A", count), table(actor, power), Optional.of(A));
+    }
+
+    private static Table table(int actor, int power) {
+        return new Table(new Card(RED, CardKind.NUMBER, 1, 1), new TableColors(RED, RED),
                 0, actor, false, 4, power, false, 5000, false, new PublicTimer(3, 15000));
-        return RingBadge.from(new SeatEntry(8, A, "A", count), table, Optional.of(A));
+    }
+
+    @Test
+    public void firstArrivalIsNotALastCard() {
+        var entry = new SeatEntry(8, A, "A", 7);
+        var first = RingBadge.from(entry, table(8, 0), Optional.empty(), Optional.of(A), 7,
+                List.of(new Hand(2, 1, Optional.empty(), 0), new Hand(8, 0, Optional.of(A), 1)));
+        assertEquals(1, first.count());
+        assertFalse(first.single());
+        assertFalse(first.fresh());
     }
 
     @Test

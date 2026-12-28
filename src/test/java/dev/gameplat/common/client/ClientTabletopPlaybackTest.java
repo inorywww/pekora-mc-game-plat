@@ -1,6 +1,7 @@
 package dev.gameplat.common.client;
 
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
+import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
@@ -53,16 +54,21 @@ public class ClientTabletopPlaybackTest {
         ClientTabletops.receive(connection, WORLD,
                 new TabletopUpdate(1, key, Optional.of(opening), List.of(), true), 100);
         var baseline = ClientTabletops.landings(WORLD, A).orElseThrow();
+        var viewer = new ColorCardsSnapshot(WORLD, A, key.tableId(), key.roundId(), List.of(),
+                Optional.empty(), Optional.empty(), Optional.empty(), 0, Optional.empty());
         for (int sequence = 2; sequence <= 3; sequence++) {
             ClientTabletops.receive(connection, WORLD,
                     new TabletopUpdate(sequence, key, Optional.of(opening), List.of(), sequence == 3), 250);
             var scene = ClientTabletops.sceneAt(WORLD, A, 300).orElseThrow();
             assertEquals(5, scene.flights().size());
+            assertEquals(scene.hands(), ClientTabletops.openingHands(viewer, 300));
+            assertEquals(1, ClientTabletops.openingHands(viewer, 350).get(1).count());
             assertEquals(.8f, scene.flights().get(0).progress(), 0);
             assertSame(baseline, ClientTabletops.landings(WORLD, A).orElseThrow());
         }
         ClientTabletops.receive(connection, WORLD, new TabletopUpdate(5, key, Optional.of(opening)), 310);
         assertTrue(ClientTabletops.sceneAt(WORLD, A, 320).orElseThrow().flights().isEmpty());
+        assertTrue(ClientTabletops.openingHands(viewer, 350).isEmpty());
         assertTrue(baseline.interrupted());
     }
 

@@ -61,7 +61,6 @@ final class MatchHud {
                         && !board.paused()).flatMap(PokerTabletop::motion);
         long now = EffectFrame.time(Util.getMillis());
         var frame = TableAnimation.sample(motion, now);
-        float pulse = pulse(frame);
         var display = SeatDisplay.arrange(board, view.self(), layout.width(), layout.height());
         int topRight = 0, topBottom = 0;
         if (!input.menu()) {
@@ -84,7 +83,7 @@ final class MatchHud {
                 g.drawCenteredString(font, phase, layout.width() / 2, y, UiText.HONEY);
             }
         }
-        SeatRing.draw(g, font, view, display, mouseX, mouseY, pulse, now);
+        SeatRing.draw(g, font, view, display, mouseX, mouseY, frame, now);
         if (layout.waiting()) {
             var hint = input.folded() ? Component.translatable("gui.pekora_game_plat.card.restore")
                     : input.canInspect(view) ? text(input.canPreselect(view) ? "preselect" : "inspect",

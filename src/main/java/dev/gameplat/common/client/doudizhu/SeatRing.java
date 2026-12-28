@@ -3,6 +3,7 @@ package dev.gameplat.common.client.doudizhu;
 import dev.gameplat.common.client.computer.ComputerPortrait;
 import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.PlayerPortrait;
+import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
 import dev.gameplat.common.client.ring.RingFace;
 import dev.gameplat.common.client.ring.RingFlow;
 import dev.gameplat.common.client.ring.RingLayout;
@@ -37,7 +38,7 @@ final class SeatRing {
     private SeatRing() {}
 
     static void draw(GuiGraphics g, Font font, DoudizhuView view, SeatDisplay display,
-                     int mouseX, int mouseY, float pulse, long now) {
+                     int mouseX, int mouseY, TableAnimation frame, long now) {
         var board = display.board();
         int self = display.seats().get(0).id();
         var layout = display.layout();
@@ -45,10 +46,10 @@ final class SeatRing {
             var step = FLOW.sample(board.roundId(), false, board.paused(), now);
             RingTrack.draw(g, layout, step.arrows(), false);
             for (int i = 0; i < display.seats().size(); i++) {
-                drawSeat(g, font, view, display, display.seats().get(i), layout.slots().get(i));
+                drawSeat(g, font, view, display, display.seats().get(i), layout.slots().get(i), frame);
             }
             if (board.paused()) RingTrack.pause(g, font, layout.center(), display.attendance());
-            else display.centerAmount().ifPresent(value -> score(g, font, layout, value, pulse,
+            else display.centerAmount().ifPresent(value -> score(g, font, layout, value, pulse(frame),
                     SeatDisplay.atCap(board, self)));
         });
         int hovered = display.hovered(mouseX, mouseY);
@@ -70,7 +71,7 @@ final class SeatRing {
     }
 
     private static void drawSeat(GuiGraphics g, Font font, DoudizhuView view, SeatDisplay display,
-                                 Seat seat, RingLayout.Slot slot) {
+                                 Seat seat, RingLayout.Slot slot, TableAnimation frame) {
         int size = display.layout().faceSize(), x = slot.x() - size / 2, y = slot.y() - size / 2;
         if (display.active(seat)) RingTrack.highlight(g, slot.x(), slot.y(), size);
         RingFace.frame(g, slot, size);
@@ -81,9 +82,10 @@ final class SeatRing {
         if (timer > 0) {
             RingTimer.drawOuter(g, display.layout(), slot, timer, display.board().seconds() * 1000L);
         }
+        int count = frame.arrived(seat.count());
         int alert = countColor(seat.count());
         if (seat.count() == 1 || seat.count() == 2) g.renderOutline(x, y, size, size, alert);
-        RingFace.count(g, font, slot, size, seat.count(), alert);
+        RingFace.count(g, font, slot, size, count, alert);
         // 身份在左上，已锁定在右上。加倍揭晓前只标是否选择。
         badge(g, font, display.board(), seat, x - 7, y - (slot.local() ? 2 : 7), 12);
         if (display.locked(seat) && !UiIcon.READY.draw(g, x + size - 4, y - 6, 10)) {

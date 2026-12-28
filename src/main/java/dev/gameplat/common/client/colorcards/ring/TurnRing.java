@@ -49,6 +49,7 @@ public final class TurnRing {
         var progress = ClientColorCards.progress(now);
         var announcement = ClientColorCards.announcement(now);
         var penalty = RingPenalty.from(table, scene);
+        var opening = ClientTabletops.openingHands(snapshot, now);
         for (int i = 0; i < layout.slots().size(); i++) {
             var slot = layout.slots().get(i);
             var entry = seats.clockwise().get(i);
@@ -58,7 +59,8 @@ public final class TurnRing {
                 var timer = progress.get();
                 RingTimer.drawOuter(g, layout, slot, timer.fraction(), timer.remainingMillis());
             }
-            var badge = RingBadge.from(entry, table, scene, announcement, ClientTabletops.visibleCount(snapshot, entry, now));
+            var badge = RingBadge.from(entry, table, scene, announcement,
+                    ClientTabletops.visibleCount(snapshot, entry, now), opening);
             badge.draw(g, font, slot, layout.faceSize(), ClientColorCards.announcementAge(now));
             if (penalty.seat() == entry.seat() && !(table.paused() && layout.dense())) {
                 penalty.draw(g, font, layout, slot, preview.isPresent());

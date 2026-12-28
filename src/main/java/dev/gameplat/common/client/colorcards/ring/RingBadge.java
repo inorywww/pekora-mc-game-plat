@@ -7,17 +7,19 @@ import dev.gameplat.common.client.ring.RingFace;
 import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot.SeatEntry;
+import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 /** 余牌与威力标记跟随当前画面，报单事件只影响短暂弹出和金色亮度。 */
-record RingBadge(int count, int power, boolean fresh) {
+record RingBadge(int count, int power, boolean single, boolean fresh) {
     static RingBadge from(SeatEntry entry, Table table, Optional<UUID> announcement) {
-        return from(entry, table, Optional.empty(), announcement, entry.remaining());
+        return from(entry, table, Optional.empty(), announcement, entry.remaining(), List.of());
     }
 
     static int lightningSeat(Table table, Optional<TabletopScene> scene) {
@@ -33,17 +35,16 @@ record RingBadge(int count, int power, boolean fresh) {
     }
 
     static RingBadge from(SeatEntry entry, Table table, Optional<TabletopScene> scene,
-                          Optional<UUID> announcement, int visible) {
+                          Optional<UUID> announcement, int visible, List<Hand> opening) {
+        for (var hand : opening) {
+            if (hand.seat() == entry.seat()) return new RingBadge(hand.count(), 0, false, false);
+        }
         int bolt = entry.seat() == lightningSeat(table, scene)
                 ? scene.flatMap(TabletopScene::lightning).map(TabletopScene.LightningState::power)
                     .orElse(table.lightningPower()) : 0;
         boolean justAnnounced = visible == 1 && announcement.isPresent()
                 && announcement.equals(entry.playerId());
-        return new RingBadge(visible, bolt, justAnnounced);
-    }
-
-    boolean single() {
-        return count == 1;
+        return new RingBadge(visible, bolt, visible == 1, justAnnounced);
     }
 
     static void stamp(GuiGraphics g, RingLayout.Slot slot, int size) {

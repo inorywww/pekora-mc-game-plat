@@ -47,6 +47,24 @@ public class PokerMotionTest {
     }
 
     @Test
+    public void seatCountsAndPersonalHandAdvanceOnTheSameBatch() {
+        var board = board("DEAL", List.of(), false);
+        var scene = new PokerTabletop(null, board, true, Spring.NONE, 200);
+        var player = new DoudizhuView(board, 7, HAND.subList(0, 17), Set.of(), 42, 3,
+                false, true, true, List.of(), Optional.empty());
+        int expected = 0;
+        for (int i = 0; i < 4; i++) {
+            long landing = 200 + 700 + i * 360;
+            var flying = TableAnimation.sample(scene.motion(), landing - 1);
+            assertEquals(expected, flying.arrived(17));
+            var landed = TableAnimation.sample(scene.motion(), landing);
+            expected = List.of(4, 9, 13, 17).get(i);
+            assertEquals(expected, MatchHud.visibleCards(player, landed).size());
+            for (var seat : board.seats()) assertEquals(expected, landed.arrived(seat.count()));
+        }
+    }
+
+    @Test
     public void liveDealBatchesOnceButReconnectUsesWholeHandAndDecisionNeverWaits() {
         var board = board("DEAL", List.of(), false);
         var fresh = new PokerTabletop(null, board, true, Spring.NONE, 200);

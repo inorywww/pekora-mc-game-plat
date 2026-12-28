@@ -171,6 +171,12 @@ public final class ClientTabletops {
         return matching(snapshot).map(p -> p.lastCardAge(hand, now)).orElse(LastCardMarker.STEADY);
     }
 
+    /** 开局的落手数只用于绘制，不能让第一张到达触发局中的报单逻辑。 */
+    public static List<ColorCardsTabletop.Hand> openingHands(ColorCardsSnapshot snapshot, long now) {
+        return matching(snapshot).filter(p -> p.openingBeat(now).isPresent())
+                .map(p -> p.scene(now).hands()).orElse(List.of());
+    }
+
     public static int visibleCount(ColorCardsSnapshot snapshot, ColorCardsSnapshot.SeatEntry entry, long now) {
         return matching(snapshot).map(p -> p.visibleCount(entry.seat(), entry.remaining(), now))
                 .orElse(entry.remaining());
