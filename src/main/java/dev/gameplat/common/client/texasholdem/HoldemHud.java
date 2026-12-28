@@ -33,7 +33,7 @@ final class HoldemHud {
                      int mouseX, int mouseY, boolean editing) {
         if (s.self() < 0) return;
         if (s.view().score().isPresent()) {
-            score(g, font, s);
+            HoldemScores.draw(g, font, s);
             return;
         }
         int w = g.guiWidth(), h = g.guiHeight(), bottom = h - inset;
@@ -134,23 +134,6 @@ final class HoldemHud {
             if (self.folded()) g.fill(x, y, x + size, y + 3 * size / 2, 0x930A1917);
         }
         return top;
-    }
-
-    private static void score(GuiGraphics g, Font font, HoldemState s) {
-        var view = s.view();
-        int mid = g.guiWidth() / 2, y = g.guiHeight() / 2 - view.seats().size() * 8;
-        panel(g, mid - 114, y - 24, 228, 32 + 16 * view.seats().size());
-        g.drawCenteredString(font, text("score"), mid, y - 16, GOLD);
-        var score = view.score().orElseThrow();
-        for (var row : view.seats()) {
-            int seat = row.seatId();
-            int net = score.net().get(seat);
-            HoldemRing.portrait(g, font, s, row, mid - 96, y + 4);
-            g.drawString(font, UiText.fit(font, HoldemRing.scoreName(s, seat), 124), mid - 84, y,
-                    seat == s.self() ? GOLD : UiText.CREAM);
-            g.drawString(font, (net > 0 ? "+" : "") + net, mid + 50, y, UiText.CREAM);
-            y += 16;
-        }
     }
 
     static void panel(GuiGraphics g, int x, int y, int w, int h) {

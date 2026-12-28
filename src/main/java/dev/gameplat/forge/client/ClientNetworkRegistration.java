@@ -32,6 +32,7 @@ public final class ClientNetworkRegistration {
                 },
                 ClientLeaderboard::receive,
                 ClientLeaderboard::receivePoker,
+                ClientLeaderboard::receiveHoldem,
                 (source, update) -> {
                     // 应用消息时再检查连接与维度，切换世界后不能把旧桌面带入新世界。
                     var level = Minecraft.getInstance().level;

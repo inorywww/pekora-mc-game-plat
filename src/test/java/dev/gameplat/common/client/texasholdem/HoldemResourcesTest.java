@@ -73,11 +73,14 @@ public class HoldemResourcesTest {
     }
 
     @Test
-    public void recoveryAndSeatStatusLabelsAreLocalized() throws IOException {
+    public void recoverySeatAndScoreLabelsAreLocalized() throws IOException {
         for (String locale : List.of("zh_cn", "en_us")) {
             var lang = json("lang/" + locale);
             for (String key : List.of("managed", "confirm_replace_maid", "texas_holdem.confirm_replace",
-                    "texas_holdem.away", "texas_holdem.missing")) {
+                    "texas_holdem.away", "texas_holdem.missing", "texas_holdem.score", "texas_holdem.score_summary",
+                    "texas_holdem.hand_limit", "texas_holdem.bust", "texas_holdem.final_balance", "texas_holdem.match_net",
+                    "texas_holdem.ranked", "texas_holdem.unranked", "board.holdem.open", "board.holdem.title",
+                    "board.holdem.net", "board.holdem.mine", "board.holdem.summary")) {
                 assertFalse(locale + " " + key, lang.get("gui." + MOD_ID + "." + key).getAsString().isBlank());
             }
         }

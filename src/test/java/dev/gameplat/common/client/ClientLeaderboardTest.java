@@ -2,11 +2,13 @@ package dev.gameplat.common.client;
 
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
 import dev.gameplat.common.game.doudizhu.network.PokerLeaderboardUpdate;
+import dev.gameplat.common.game.texasholdem.network.HoldemLeaderboardUpdate;
 import dev.gameplat.common.network.RoomUpdate.Panel;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.After;
@@ -24,7 +26,7 @@ public class ClientLeaderboardTest {
 
     private static RoomView room(GameId game, UUID id, String dimension, BlockPos pos, long revision) {
         return new RoomView(ResourceLocation.tryParse("minecraft:" + dimension), pos, id, game,
-                game.equals(COLORS) ? 8 : 3, 15, List.of(), RoomView.Action.NONE, revision);
+                game.equals(POKER) ? 3 : 8, 15, List.of(), RoomView.Action.NONE, revision);
     }
 
     @After
@@ -68,6 +70,30 @@ public class ClientLeaderboardTest {
         assertFalse(ClientLeaderboard.openIn(update));
         ClientLeaderboard.receivePoker(PokerLeaderboardUpdate.from(request.sequence(), TABLE, List.of()));
         assertTrue(ClientLeaderboard.ranking().isEmpty());
+    }
+
+    @Test
+    public void holdemAcceptsOnlyFirstMatchingAnswerAndNeverCarriesItIntoAnotherGame() {
+        var original = room(TexasHoldem.GAME.id(), TABLE, "overworld", BlockPos.ZERO, 1);
+        var old = ClientLeaderboard.begin(original);
+        var next = ClientLeaderboard.begin(original);
+        ClientLeaderboard.receiveHoldem(HoldemLeaderboardUpdate.from(old.sequence(), TABLE, List.of()));
+        ClientLeaderboard.receivePoker(PokerLeaderboardUpdate.from(next.sequence(), TABLE, List.of()));
+        ClientLeaderboard.receive(new LeaderboardUpdate(next.sequence(), Optional.empty()));
+        assertTrue(ClientLeaderboard.loading());
+        assertTrue(ClientLeaderboard.holdem().isEmpty());
+        var update = HoldemLeaderboardUpdate.from(next.sequence(), TABLE, List.of());
+        ClientLeaderboard.receiveHoldem(update);
+        ClientLeaderboard.receiveHoldem(new HoldemLeaderboardUpdate(next.sequence(), Optional.empty()));
+        assertFalse(ClientLeaderboard.loading());
+        assertEquals(update.board(), ClientLeaderboard.holdem());
+        for (var other : List.of(COLORS, POKER)) {
+            var request = ClientLeaderboard.begin(other);
+            ClientLeaderboard.receiveHoldem(HoldemLeaderboardUpdate.from(request.sequence(), TABLE, List.of()));
+            assertTrue(ClientLeaderboard.loading());
+            assertTrue(ClientLeaderboard.holdem().isEmpty());
+            assertFalse(ClientLeaderboard.openIn(original));
+        }
     }
 
     @Test

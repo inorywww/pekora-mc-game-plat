@@ -71,8 +71,7 @@ final class CardScreens {
                         case RECENTER -> HoldemClient.recenter(mc);
                         case INSPECT -> HoldemClient.startInspect(mc, code);
                         case NONE -> false;
-                    },
-                    request -> {})));
+                    }, HoldemNetwork::requestLeaderboard)));
 
     static ColorCardsScreen colors(Integer inspectKey) {
         return new ColorCardsScreen(ColorCardsNetwork::sendAction, ColorCardsNetwork::sendManage, inspectKey);

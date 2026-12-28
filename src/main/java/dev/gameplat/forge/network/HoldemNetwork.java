@@ -1,10 +1,13 @@
 package dev.gameplat.forge.network;
 
+import dev.gameplat.common.game.texasholdem.network.HoldemLeaderboardUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemRequest;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
+import dev.gameplat.common.game.texasholdem.stats.HoldemAccounting;
 import dev.gameplat.common.game.texasholdem.sync.HoldemSync;
+import dev.gameplat.common.network.LeaderboardRequest;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +26,7 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class HoldemNetwork {
     static final class Protocol {
-        static final String VERSION = "3";
+        static final String VERSION = "4";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);
@@ -52,6 +55,31 @@ public final class HoldemNetwork {
                     var player = ctx.get().getSender();
                     if (player != null) HoldemSync.handle(player, msg);
                 }).add();
+        CHANNEL.messageBuilder(LeaderboardRequest.class, 3, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(LeaderboardRequest::encode).decoder(LeaderboardRequest::decode)
+                .consumerMainThread((request, ctx) -> {
+                    var player = ctx.get().getSender();
+                    if (player != null) sendLeaderboard(player, request.sequence());
+                }).add();
+        CHANNEL.messageBuilder(HoldemLeaderboardUpdate.class, 4, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(HoldemLeaderboardUpdate::encode).decoder(HoldemLeaderboardUpdate::decode)
+                .consumerMainThread((msg, ctx) -> ClientboundHandlers.current().holdemRanking().accept(msg)).add();
+    }
+
+    public static void requestLeaderboard(LeaderboardRequest request) {
+        CHANNEL.sendToServer(request);
+    }
+
+    private static void sendLeaderboard(ServerPlayer player, long sequence) {
+        HoldemLeaderboardUpdate reply;
+        try {
+            var ranking = HoldemAccounting.forServer(player.serverLevel().getServer()).leaderboard();
+            reply = HoldemLeaderboardUpdate.from(sequence, player.getUUID(), ranking);
+        } catch (RuntimeException ex) {
+            com.mojang.logging.LogUtils.getLogger().error("Cannot query Holdem leaderboard", ex);
+            reply = new HoldemLeaderboardUpdate(sequence, java.util.Optional.empty());
+        }
+        sendTo(player, reply);
     }
 
     public static void send(HoldemRequest request) {

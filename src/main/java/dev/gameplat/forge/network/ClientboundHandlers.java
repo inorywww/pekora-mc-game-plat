@@ -6,6 +6,7 @@ import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuTableUpdate;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuUpdate;
 import dev.gameplat.common.game.doudizhu.network.PokerLeaderboardUpdate;
+import dev.gameplat.common.game.texasholdem.network.HoldemLeaderboardUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
 import dev.gameplat.common.network.RoomUpdate;
@@ -19,6 +20,7 @@ import java.util.function.Consumer;
 public record ClientboundHandlers(Consumer<RoomUpdate> room, BiConsumer<Connection, CardDelivery> cards,
                                   Consumer<LeaderboardUpdate> leaderboard,
                                   Consumer<PokerLeaderboardUpdate> pokerRanking,
+                                  Consumer<HoldemLeaderboardUpdate> holdemRanking,
                                   BiConsumer<Connection, TabletopUpdate> tabletop,
                                   BiConsumer<Connection, DoudizhuUpdate> poker,
                                   BiConsumer<Connection, DoudizhuTableUpdate> pokerTable,
