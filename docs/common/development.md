@@ -201,6 +201,7 @@ python3 -B scripts/playtest/scenes.py both sample01 --check
 - **局外管理**　普通五局各核对 C 的 `personal-channel packets=0`。随后原桌重开，验证无权不弹窗、B 让座、C 取消、超距撤权、旧确认失效、接替、归位与接替后清空。等待服务端 `[GF1] PASS`、`[W-19] PASS` 和三端正常退出，再输入 `stop`。如需检查真实按钮，另取以 `Ui` 结尾的新用例名，使用相同参数但按 a、b、c 启动，C 保持前台。菜单与二次确认截图在 C 的 `screenshots/`。
 - **固定场景中止**　`-PtrioWheel` 自动联调时，若测试桌被拆除，驱动记录 `[TRIO] ABORT` 和 `aborted` 标记，并通知客户端退出。该轮不计通过。正常 `stop` 停服，排查后换新用例。专用练习模式与存档恢复用例仍按各自流程处理。
 - **自适应截图**　沿用三端观察步骤，在服务端和各客户端的 `-PtrioWheel` 后加 `-PtrioWheelViews`。相同的转盘 +8 和闪电 +8 牌例重复八次。B 自动切换专用测试窗口和视野，第一局先等原版进服提示消失，再由 A 出牌。按 B 端 `[W-19] VIEW` 中的局号与实际帧缓冲尺寸查找 `<局号>_DEAL.png`。高分屏按输出像素核对，勿把窗口逻辑尺寸当作截图分辨率。
+- **一键复验重启恢复**　Mac 先确认项目的 `run/server/eula.txt` 已由本人接受，关停占用 25566 的本机测试服。运行 `python3 -B scripts/playtest/recovery.py sample02`，每轮使用新名字。[恢复工具](../../scripts/playtest/recovery.py) 只为本轮建 `run/trio/server/automation-sample02`，执行下面的两次独立服启动和两次 `stop`，不连客户端。保留 `first.log`、`restart.log`、标记和世界。加 `--check` 只读复查局号、时钟、旧局、战绩、布局与保存。等待检查点最多 180 秒，中断或超时会向自己启动的进程发送 `stop`。异常后先查看分轮日志并确认端口已释放，不复用失败目录。此用例与 A/B/C 真实联网分开验收。
 - **重启恢复**　仅用 `./scripts/gradle17 --offline -Ptrio -PtrioTest=<新用例名> -PtrioRecovery -Ppair=server runServer`，不连客户端。驱动在实体桌上分配测试席位，载入护盾版牌局，第一批发到 13 张、停针满 1.1 秒后全员离席。出现 `[W-20] RESTART_READY` 时用 `stop` 正常停服。重新执行相同命令，核对 `RESTORED_PAUSED` 的局号、时间与张数，再检查第二批到 21 张、换人、旧操作失效、结算去重与拆桌。P1 起同一新世界还会摆放斗地主副桌，模拟末手后战绩未入账的快照。两次启动都应看到 `[P1] POKER_FINISH`，局号相同、`scoredOnce=3`。看到 `[W-20] PASS` 后用 `stop` 停服。
 - 上述自动化驱动只在 `src/pair/trioTest/java` 编译。源目录的测试存档仅供读入专用世界。运行结束后在不加任何 `-Ppair` 或 `-Ptrio` 参数的情况下干净构建，检查发布包排除驱动。
 
