@@ -38,9 +38,11 @@ public final class HoldemProbe {
         var mc = Minecraft.getInstance();
         if (!initialized) {
             verify();
-            long id = mc.getWindow().getWindow();
-            if (!HoldemUi.PLAYER) GLFW.glfwHideWindow(id);
-            GLFW.glfwSetWindowAttrib(id, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
+            if (!HoldemUi.PLAYER) {
+                long id = mc.getWindow().getWindow();
+                GLFW.glfwHideWindow(id);
+                GLFW.glfwSetWindowAttrib(id, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
+            }
             initialized = true;
             return;
         }
@@ -51,7 +53,7 @@ public final class HoldemProbe {
                 return;
             }
             check(++ticks < 7200 || HoldemUiServer.MANUAL, "timeout");
-            if (windowWait == 0 && !windowReady(mc)) return;
+            if (!HoldemUi.PLAYER && windowWait == 0 && !windowReady(mc)) return;
             if ((HoldemCompanions.ENABLED || HoldemResults.ENABLED) && HoldemCompanionClient.reconnecting(mc)) return;
             if (mc.getConnection() == null || mc.player == null || mc.level == null || mc.getOverlay() != null) return;
             var connection = mc.getConnection().getConnection();
@@ -118,7 +120,7 @@ public final class HoldemProbe {
     }
 
     private static boolean windowReady(Minecraft mc) {
-        // 只校准启动窗口。交给玩家后，缩放和全屏切换由游戏正常处理。
+        // 人工窗口保留系统边框和游戏尺寸，只确认 Retina 帧缓冲与实际画面一致。
         var window = mc.getWindow();
         long id = window.getWindow();
         int[] w = {0}, h = {0}, pixelsX = {0}, pixelsY = {0};
@@ -126,6 +128,10 @@ public final class HoldemProbe {
         GLFW.glfwGetFramebufferSize(id, pixelsX, pixelsY);
         if (w[0] <= 0 || h[0] <= 0 || pixelsX[0] <= 0 || pixelsY[0] <= 0) return false;
         var target = mc.getMainRenderTarget();
+        if (HoldemUi.PLAYER) {
+            return window.getWidth() == pixelsX[0] && window.getHeight() == pixelsY[0]
+                    && target.width == pixelsX[0] && target.height == pixelsY[0];
+        }
         if (windowWait >= 100) {
             throw new IllegalStateException("Window did not settle: window=" + w[0] + "x" + h[0]
                     + " framebuffer=" + pixelsX[0] + "x" + pixelsY[0] + " render=" + target.width + "x" + target.height);
@@ -135,7 +141,6 @@ public final class HoldemProbe {
             int width = Math.round((float) WIDTH * w[0] / pixelsX[0]);
             int height = Math.round((float) HEIGHT * h[0] / pixelsY[0]);
             GLFW.glfwSetWindowSize(id, width, height);
-            if (HoldemUi.PLAYER) centerWindow(id, width, height);
             return false;
         }
         boolean ready = pixelsX[0] == WIDTH && pixelsY[0] == HEIGHT && window.getScreenWidth() == w[0]
@@ -143,14 +148,6 @@ public final class HoldemProbe {
                 && target.width == WIDTH && target.height == HEIGHT;
         if (ready) windowWait = 1;
         return ready;
-    }
-
-    private static void centerWindow(long id, int width, int height) {
-        long monitor = GLFW.glfwGetPrimaryMonitor();
-        if (monitor == 0) return;
-        int[] x = {0}, y = {0}, w = {0}, h = {0};
-        GLFW.glfwGetMonitorWorkarea(monitor, x, y, w, h);
-        GLFW.glfwSetWindowPos(id, x[0] + Math.max(0, (w[0] - width) / 2), y[0] + Math.max(0, (h[0] - height) / 2));
     }
 
     static void ready(RoomView room) {

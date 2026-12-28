@@ -2,18 +2,18 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **阶段 11 德州扑克完成 46/50 项、6/9 组，玩家验收 1/4。T1 已通过，第六组 11.3.17 T2 两场已结束，正式电脑试玩已关闭，第二轮反馈已修复，待玩家复验。T3、T4 仍暂缓。**
+2026-12-28 · **阶段 11 德州扑克完成 46/50 项、6/9 组，玩家验收 1/4。T1 已通过，第六组 11.3.17 T2 两场已结束，第二轮反馈已修复，原生窗口七电脑试玩已启动，待玩家复验。T3、T4 仍暂缓。**
 
 [T2 记录与修复复验](docs/games/texas_holdem/stage11.md#t2-玩家验收) · [九组计划](docs/games/texas_holdem/plan.md#第六组-操作与表现) · [第九组证据与限制](docs/games/texas_holdem/stage11.md#第九组-综合验收)
 
 | 接手项 | 现场 |
 | --- | --- |
-| 基线 | Mac `feature/texas-holdem`，本轮起点 `a78c4c2`。正式电脑试玩已关闭，存档保留 |
-| 授权 | 11.3.17 先关试玩，再修复可见按钮居中、顶部电脑名称和等待时右键误开管理。仅本地提交，不推送、合并、发布、共享或改服，清理前先列范围并确认 |
-| 分工 | 主 Agent 负责界面和测试驱动、自动回归、隔离实机检查、Bugbot 本地复查和交接。保留常驻试玩存档和女仆依赖 |
-| 续接 | 首个未完成项 11.3.17。核对 `git diff HEAD --stat`、`.local/holdem-ui-fix2/` 和 `lsof -nP -iTCP:25566`，隔离联调已通过，等玩家决定是否复验。不自动重开试玩，无反馈不勾 T2 或 T3 |
+| 基线 | Mac `feature/texas-holdem`，本轮起点 `4bfd6d0`。上一轮试玩已结束，存档保留 |
+| 授权 | 11.3.17 人工试玩不固定分辨率并写入文档，重开一人加七个正式电脑试玩。仅本地提交，不推送、合并、发布、共享或改服，清理前先列范围并确认 |
+| 分工 | 主 Agent 负责启动配置、窗口驱动、文档、启动验证和本地复查。保留常驻试玩存档和女仆依赖 |
+| 续接 | 首个未完成项 11.3.17。先核对 `git diff HEAD --stat`、`.local/holdem-window/huiPlay2/` 和 `lsof -nP -iTCP:25566`，收集窗口缩放和第二轮界面反馈。无反馈不勾 T2 或 T3 |
 
-**当前试玩**　按玩家要求先关闭 `huiPlay1` 的 TableA，再用 `stop` 正常停服。日志 `.local/holdem-ui-fix1/huiPlay1/` 记录全部维度保存，两个进程退出码均为 0，25566 已释放。后续隐藏用例 `huiFix2` 和 `huiBots4` 也已保存退出。
+**当前试玩**　[正式电脑入口](docs/common/development.md#德州牌桌联调) 用 `-Ptrio -PtrioTest=huiPlay2 -PtrioHoldem -PtrioHoldemCompanions -PtrioHoldemPlay` 启动 server、A。已核实入座和原生窗口，玩家点「补齐并开局」后自行下注。保持本机回环服和 A 运行，勿重复启动。结束时先确认玩家已退出、端口和日志属于本例，仅在控制管道有读端时向 `.local/holdem-window/huiPlay2/console` 发 `stop`，核实全部维度保存和端口释放。
 
 **恢复现场**　先用 `git status -sb -uall`、`git log -1 --oneline`、`git diff --stat d155abd` 核对现场。第九组证据在 `.local/holdem-g9/`，独立构建在 `.local/checks/20261228-210110-33cff920/`。按[德州牌桌联调](docs/common/development.md#德州牌桌联调)使用独立副本或新用例名。候选变化先复核影响范围，独立回归用 `python3 -B scripts/maintenance/verify.py fresh`，文档用 `python3 -B scripts/docs/check.py --compare 6e6cdb7`。
 

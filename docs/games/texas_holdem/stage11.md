@@ -206,6 +206,11 @@
 - `huiFix2` 三端双人、路过和三人场通过。核对 `run/trio/{a,b,c}/automation-huiFix2/screenshots/` 共 33 张原图均为 1920×1080。A 的 `check-pair.png` 和 `call-pair.png` 分别显示过牌和下注、弃牌和全下跟注，均居中且实测点击有效。B 的 `waiting-right-click.png` 不开菜单，随后 `waiting-gear.png` 仅在主动点齿轮后展开。A 收起后右键恢复同一决定，倒数 20 → 11。全部回房、退出并正常保存。
 - `huiBots4` 七电脑通过，三张原图均为 1920×1080，`run/trio/a/automation-huiBots4/screenshots/computer-turn.png` 顶部实显「猪灵 19 秒」。正常保存退出。主 Agent 按 Bugbot 流程本地复查本轮代码、驱动、测试和文档，未发现遗留问题。未重新启动手动试玩，T2 仍待玩家复验。
 
+**原生窗口七电脑复验**
+
+- 基线 `4bfd6d0`。按玩家要求区分[人工试玩和自动截图](../../common/development.md#游戏截图验证)。德州 T1 手动预览和 T2、T3 人工 A 均保留原生窗口，不传固定宽高或强制调整尺寸。独立核对六组 Gradle 参数，覆盖 T1 手动与自动、T2 手动 A 和隐藏 B、T2 自动 A、七电脑手动 A。两套驱动编译通过，见 `.local/holdem-window/check.log`。本轮未重跑 T1 画面及隐藏端实机。
+- `huiPlay2` 使用回环服和简中 A。核实 `online-a`、`seated`、配置宽高覆盖均为 0，游戏逻辑尺寸 854×480，Retina 帧缓冲和渲染均为 1708×960，GUI 3，FOV 70。含原生标题栏的窗口截图 `.local/holdem-window/huiPlay2/room.png` 为 1708×1016，画面铺满。未代玩家改变窗口或开局，等玩家反馈。
+
 ## 第七组 电脑与女仆
 
 2026-12-28 · Mac，`feature/texas-holdem`，起点 `95faa5c`。T2 按玩家决定暂缓。仅在隔离世界验证第七组，不计入正式战绩。

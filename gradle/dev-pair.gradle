@@ -51,6 +51,8 @@ if ((role != 'server' && !names.containsKey(role)) || ['play', 'automation', 'de
 }
 
 def server = role == 'server'
+// T2、T3 只有 A 交给玩家，隐藏端仍按固定 GUI 坐标操作。
+def manualWindow = holdemPlay && role == 'a'
 def taskName = server ? 'runServer' : 'runClient'
 def testId = project.findProperty('trioTest') ?: 'default'
 if (automated && !(testId ==~ /[a-zA-Z0-9_-]{1,32}/)) {
@@ -87,7 +89,7 @@ if (automated) {
         launch.property 'pekora.holdem.results', results.toString()
         launch.property 'pekora.holdem.ui', holdemUi.toString()
         launch.property 'pekora.holdem.play', holdemPlay.toString()
-        if (!server) launch.args '--width', '1920', '--height', '1080'
+        if (!server && !manualWindow) launch.args '--width', '1920', '--height', '1080'
     }
     launch.property 'pekora.trio.test', testId
     launch.property 'pekora.trio.colors', colorPair.toString()
@@ -126,7 +128,10 @@ maxFps:30
 mipmapLevels:0
 pauseOnLostFocus:false
 '''
-                    if (holdemUi || companions || results) settings += 'guiScale:3\noverrideWidth:1920\noverrideHeight:1080\n'
+                    if (holdemUi || companions || results) {
+                        settings += 'guiScale:3\n'
+                        if (!manualWindow) settings += 'overrideWidth:1920\noverrideHeight:1080\n'
+                    }
                     options.setText(settings, 'UTF-8')
                 } else {
                     def old = options.getText('UTF-8')

@@ -147,7 +147,9 @@ python3 -B scripts/lan/candidate/publish.py
 
 ### 游戏截图验证
 
-按玩家日常全屏习惯，默认以 1K（1920×1080、16:9）验证游戏界面、桌面布局和特效。启动测试客户端前显式指定窗口尺寸，入场后核对实际窗口、渲染分辨率和截图原图尺寸，记录 FOV 和 GUI 缩放。优先使用 1080p 全屏或同尺寸游戏窗口。多客户端分开核对各自的采样窗口。
+**人工试玩**　所有游戏默认保留游戏原生窗口和标题栏，允许拖动、缩放和切换全屏。不指定启动分辨率、强制宽高比或写入固定宽高，不按截图基准调整玩家窗口。已有显示设置保留。检查画面时以玩家当前尺寸核实是否铺满。
+
+**自动截图验证**　默认以 1K（1920×1080、16:9）验证游戏界面、桌面布局和特效。启动测试客户端前显式指定窗口尺寸，入场后核对实际窗口、渲染分辨率和截图原图尺寸，记录 FOV 和 GUI 缩放。优先使用 1080p 全屏或同尺寸游戏窗口。多客户端分开核对各自的采样窗口。
 
 Mac 的 Retina 缩放可能让窗口和原图像素不同。应分别注明两者，不能仅凭导出图宽 1920 就认定是 1K 窗口。默认小窗口截图、裁切或放大的图片不代替基准验证。若受屏幕限制未达到基准，报告实际尺寸和未验项。其他分辨率、宽高比及视野作为额外覆盖，保留玩家日常配置。
 
@@ -180,7 +182,7 @@ python3 -B scripts/playtest/holdem.py player01 --play
 ```
 
 - [录制工具](../../scripts/playtest/holdem.py) 用 `./scripts/gradle17 --offline --console=plain -Pautomation -Pscene=holdem-preview01 runClient` 进入有标记的副本。可见窗口可能短暂出现。固定时间采集双人金额、确认各一帧，八席每个机位 85 帧。保存退出后在 `run/automation/scenes/holdem-preview01/` 生成 `long.mp4`、`end.mp4`、`corner.mp4` 和 `captures.json`。只读复查用原名加 `--check`，不会启动游戏。
-- 手动体验用另一新名称加 `--play`，底层加 `-PholdemPlay`。显示窗口，无自动输入、采图和限时退出。双人起播，Tab 循环切换双人、八人、四人，1/2/3 切长边、端位、斜角。空格暂停或继续，左右键逐步前后 200 毫秒，R 重播，Esc 退出本次客户端。悬停头像查长名和投入。下注按钮只演示，按键仅在预览界面生效。
+- 手动体验用另一新名称加 `--play`，底层加 `-PholdemPlay`。使用原生可调整窗口，无自动输入、采图和限时退出。双人起播，Tab 循环切换双人、八人、四人，1/2/3 切长边、端位、斜角。空格暂停或继续，左右键逐步前后 200 毫秒，R 重播，Esc 退出本次客户端。悬停头像查长名和投入。下注按钮只演示，按键仅在预览界面生效。
 - 复测几何与样本用 `./scripts/gradle17 --offline -Pautomation -Pscene=holdem-check :test --tests 'dev.gameplat.scene.holdem.*'`，不启动游戏。工具单测用 `python3 -B -m unittest scripts/playtest/tests/test_holdem.py scripts/playtest/tests/test_scenes.py`。
 
 ### 本机双人联机测试
@@ -216,7 +218,7 @@ python3 -B scripts/playtest/holdem.py player01 --play
 
 给上面四条命令都加 `-PtrioTest=新用例名 -PtrioHoldem`，用例名使用 1～32 位英文字母、数字、下划线或连字符。每次换名，先等服端完成摆桌，再逐个等 A、B、C 的 `[H5] ONLINE`。沿用回环限制和已有 EULA，[专用驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio)只复用三端脚本的目录及标记检查。不要与其他专项参数合用。
 
-三个简体中文客户端默认隐藏，目标画面为 1920×1080 像素。[德州联机驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio/HoldemProbe.java)按 GLFW 实测窗口与帧缓冲比例换算逻辑尺寸，进入房间前核对帧缓冲和游戏渲染目标。检查各端 `[H5] ONLINE` 的 `window`、`render`、GUI、FOV 和语言。Retina 两倍缩放时应为 `window=960x540 render=1920x1080`。真人试玩另查可见窗口原图，确认画面填满且无黑边。
+自动联调的简体中文客户端默认隐藏，目标画面为 1920×1080 像素。[德州联机驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio/HoldemProbe.java)按 GLFW 实测窗口与帧缓冲比例换算逻辑尺寸，进入房间前核对帧缓冲和游戏渲染目标。检查各端 `[H5] ONLINE` 的 `window`、`render`、GUI、FOV 和语言。Retina 两倍缩放时应为 `window=960x540 render=1920x1080`。人工试玩加 `-PtrioHoldemPlay` 时，A 使用[可调整窗口](#游戏截图验证)，只检查帧缓冲与渲染目标是否一致。隐藏的脚本端保留 1K 与 GUI 3，保证点击位置正确。
 
 A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试副本内模拟同队，短暂授予测试身份 C 管理权限后撤回。核对 `run/trio/<角色>/automation-<用例名>/logs/latest.log` 中的 `[H5]`、A/B 的 `screenshots/decision.png` 和服务端 `PASS pair+trio+reload+clear`。客户端自动退出，服务端控制台输入 `stop` 等待保存。出现 `aborted` 时查四端首个错误并保留现场。
 
@@ -234,7 +236,7 @@ A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试
 
 **第八组成绩单与查榜**　另取新名，用 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemResults -PwithMaid` 依次启动 server、A、B。脚本在专用世界加入 22 个榜单测试身份，B 中途断线再归位，A 用按钮、B 用 Esc 回房。核对两端 `ranked.png`、`mixed.png` 及 A 的 `board.png`。服端出现 `[H8] PASS` 后确认两端退出并输入 `stop`。这两个专项不加玩家试玩参数。
 
-**第九组 T4 玩家试玩**　玩家确认启动后，将[锁定版本](../games/texas_holdem/stage11.md#第九组-综合验收)用 `git archive` 展开到全新本地副本，保留原有双人和三人目录。只复用项目本人已确认的 EULA。按[本机三人联机测试](#本机三人联机测试)先启动 server、A、B，使用 `-Ptrio -Ppair=角色`，不加自动用例参数。两台客户端均手动操作，启动前设简中、1920×1080，确认窗口实测尺寸。第三席可由电脑补齐。
+**第九组 T4 玩家试玩**　玩家确认启动后，将[锁定版本](../games/texas_holdem/stage11.md#第九组-综合验收)用 `git archive` 展开到全新本地副本，保留原有双人和三人目录。只复用项目本人已确认的 EULA。按[本机三人联机测试](#本机三人联机测试)先启动 server、A、B，使用 `-Ptrio -Ppair=角色`，不加自动用例参数。两台客户端均手动操作，启动前设简中，保留各自的窗口设置。第三席可由电脑补齐。
 
 1. 记录德州榜单，双人全真人开局。确认加注后记下余额、轮到的玩家和余时，两人都起身。输入 `stop` 等保存结束，在同一副本重启，重新连接并归位，核对时钟、牌面和投入。
 2. 打完整场，按最终筹码减 1,000 复算每席净收益，分别关成绩单。再次保存重启，核对场次仅加一，重开有电脑的混合局，确认每席从 1,000 开始，结束后榜单未变。

@@ -7,18 +7,20 @@ if (!(scene ==~ /(?:color_cards|doudizhu|holdem)-[a-zA-Z0-9_-]{1,32}/)) {
     throw new GradleException('请使用 -Pscene=color_cards-新用例名、-Pscene=doudizhu-新用例名 或 -Pscene=holdem-新用例名。')
 }
 def holdem = scene.startsWith('holdem-')
-if ((holdem && project.hasProperty('sceneDeal')) || (!holdem && project.hasProperty('holdemPlay'))) {
+def manualWindow = project.hasProperty('holdemPlay')
+if ((holdem && project.hasProperty('sceneDeal')) || (!holdem && manualWindow)) {
     throw new GradleException('德州 T1 使用独立分镜，-PholdemPlay 仅限该场景。')
 }
 def dir = file("run/automation/scenes/$scene")
 def template = file('run/automation/saves/Automation')
 def launch = minecraft.runs.getByName('client')
 launch.workingDirectory(dir)
-launch.args '--width', '1920', '--height', '1080', '--quickPlaySingleplayer', 'Automation'
+if (!manualWindow) launch.args '--width', '1920', '--height', '1080'
+launch.args '--quickPlaySingleplayer', 'Automation'
 launch.property 'pekora.scene', scene
 launch.property 'pekora.scene.deal', project.hasProperty('sceneDeal').toString()
 if (holdem) {
-    launch.property 'pekora.holdem.play', project.hasProperty('holdemPlay').toString()
+    launch.property 'pekora.holdem.play', manualWindow.toString()
     sourceSets.test.java.srcDir('src/holdemScene/test')
 }
 sourceSets.main.java.srcDir(holdem ? 'src/holdemScene/java' : 'src/automation/java')
@@ -56,7 +58,7 @@ tasks.matching { it.name == 'runClient' }.configureEach {
         }
         new File(dir, 'config').mkdir()
         new File(dir, 'config/fml.toml').text = 'earlyWindowControl = false\n'
-        new File(dir, 'options.txt').text = '''version:3465
+        def settings = '''version:3465
 lang:zh_cn
 onboardAccessibility:true
 tutorialStep:none
@@ -69,9 +71,9 @@ graphicsMode:0
 maxFps:30
 mipmapLevels:0
 pauseOnLostFocus:false
-overrideWidth:1920
-overrideHeight:1080
 '''
+        if (!manualWindow) settings += 'overrideWidth:1920\noverrideHeight:1080\n'
+        new File(dir, 'options.txt').text = settings
         new File(dir, '.pekora-scene').text = scene
     }
 }

@@ -166,7 +166,7 @@
 | 独立全量回归 | `python3 -B scripts/maintenance/verify.py fresh` | 新目录重新编译、两工程测试实际执行、打包并记录完整指纹。保留 `.local/checks/<编号>/gradle.log` 和 `result.json` |
 | 文档检查 | `python3 -B scripts/docs/check.py --compare 6e6cdb7` | 检查链接、标题和入口变化，另核对勾选与实测证据 |
 
-**客户端与截图**　启动前保留各实例其他选项，核对 `options.txt` 为 `lang:zh_cn`。按[截图要求](../../common/development.md#游戏截图验证)在启动时设置 1920×1080、16:9，记录 GUI 缩放和视野，核实实际游戏画面、渲染分辨率和原始截图像素，留意 Retina 缩放。只读复查原图，不用后期缩放补足尺寸。
+**客户端与截图**　启动前保留各实例其他选项，核对 `options.txt` 为 `lang:zh_cn`。人工试玩保留原生可调整窗口，不指定分辨率。自动验证按[截图要求](../../common/development.md#游戏截图验证)在启动时设置 1920×1080、16:9，记录 GUI 缩放和视野，核实实际游戏画面、渲染分辨率和原始截图像素，留意 Retina 缩放。只读复查原图，不用后期缩放补足尺寸。
 
 - 自动客户端用 `./scripts/gradle17 --offline -Pautomation runClient`，先核对 `run/automation/saves/Automation` 或有标记的专用副本。原型录制与玩家操作分开，手动体验关闭自动输入。常驻试玩才用 `-Pplay runClient`，原女仆试玩世界须保留 `-PwithMaid`。自动测试不得操作、覆盖或关闭该世界。
 - [双人](../../common/development.md#本机双人联机测试)先核对 `run/pair` 各角色目录并确认本人已接受 EULA。执行 `./scripts/gradle17 --offline -Ppair=server runServer`，等服务端显示 `Done` 后依次执行 `./scripts/gradle17 --offline -Ppair=a runClient` 和同命令的 `-Ppair=b` 版本。A 进世界后再开 B，结束时退出客户端，用 `stop` 停服并核对保存日志。

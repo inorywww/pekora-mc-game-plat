@@ -74,8 +74,8 @@ public final class HoldemClient {
             if (!MANUAL) {
                 GLFW.glfwHideWindow(win.getWindow());
                 GLFW.glfwSetWindowAttrib(win.getWindow(), GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
+                GLFW.glfwSetWindowSize(win.getWindow(), 1920, 1080);
             }
-            GLFW.glfwSetWindowSize(win.getWindow(), 1920, 1080);
             window = true;
             return;
         }
