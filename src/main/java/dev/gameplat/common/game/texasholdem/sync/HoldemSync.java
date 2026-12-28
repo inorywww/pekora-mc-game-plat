@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.texasholdem.sync;
 
+import dev.gameplat.common.game.texasholdem.network.HoldemDrivers;
 import dev.gameplat.common.game.texasholdem.network.HoldemRequest;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
@@ -13,6 +14,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,19 +27,36 @@ public final class HoldemSync {
     }
 
     static HoldemState state(ResourceLocation dimension, BlockPos center, HoldemSession session,
-                             UUID participant, boolean personal, Optional<Long> confirmation) {
+                             UUID participant, boolean personal, Optional<HoldemPanels.Prompt> confirmation) {
         var match = session.match();
         var names = new HashMap<Integer, String>();
         for (var m : session.members()) names.put(m.seatId(), session.names().get(m.playerId()));
         int self = participant == null ? -1 : session.seatOf(participant).orElseThrow();
+        boolean replacing = confirmation.map(HoldemPanels.Prompt::replace).orElse(false);
         var decision = self == -1 ? Optional.<BetDecision>empty() : match.decisionFor(self);
         int actor = decision.map(BetDecision::seat).orElseGet(() -> match.actor().orElse(-1));
         long millis = Math.max(match.remainingMillis(), match.resultRemainingMillis());
         return new HoldemState(dimension, center, session.tableId(), session.roundId(), match.viewFor(participant),
                 names, self, actor, (int) ((millis + 999) / 1000), session.paused(),
                 self >= 0 && session.paused(), personal && session.isActive() && match.finalScore().isEmpty(),
-                personal ? confirmation.orElse(session.revision()) : 0,
-                decision.isPresent() ? session.token() : 0, decision, confirmation.isPresent(), session.motion());
+                personal ? confirmation.map(HoldemPanels.Prompt::nonce).orElse(session.revision()) : 0,
+                decision.isPresent() ? session.token() : 0, decision, confirmation.isPresent() && !replacing,
+                session.motion(), drivers(session, self >= 0), self >= 0 && session.needsMaidReplacement(), replacing);
+    }
+
+    private static HoldemDrivers drivers(HoldemSession session, boolean seated) {
+        var roster = session.computers();
+        var managed = new HashSet<Integer>();
+        var absent = new HashSet<Integer>();
+        var missing = new HashSet<Integer>();
+        for (int seat : session.seatIds()) {
+            if (session.isManaged(seat)) managed.add(seat);
+            if (session.presence(seat).orElseThrow() != Presence.SEATED) absent.add(seat);
+            if (absent.contains(seat) && !session.disconnects().hasChair(session, seat)) missing.add(seat);
+        }
+        // 旁人只看公开身份。女仆实体标识仅供在座玩家绘制头像。
+        return new HoldemDrivers(roster.bySeat(), roster.maids().keySet(),
+                seated ? roster.maids() : Map.of(), managed, absent, missing);
     }
 
     private static Optional<HoldemState> project(ServerPlayer player, TableBlockEntity table, HoldemSession session) {
@@ -44,12 +64,12 @@ public final class HoldemSync {
         if (player.isPassenger()) {
             if (!HoldemPanels.mounted(player, table, session)) return Optional.empty();
             int seat = session.seatOf(player.getUUID()).orElseThrow();
-            if (session.isActive() && (session.presence(seat).orElse(null) != Presence.SEATED
-                    || !session.controls().allowsPlayer(seat, player.getUUID()))) return Optional.empty();
+            if (!session.controls().allowsPlayer(seat, player.getUUID())
+                    || session.isActive() && session.presence(seat).orElse(null) != Presence.SEATED) return Optional.empty();
             participant = player.getUUID();
         }
-        Optional<Long> confirmation = session.match().finalScore().isEmpty()
-                ? HoldemPanels.nonce(player, session) : Optional.empty();
+        Optional<HoldemPanels.Prompt> confirmation = session.match().finalScore().isEmpty()
+                ? HoldemPanels.prompt(player, session) : Optional.empty();
         return Optional.of(state(player.level().dimension().location(), table.getBlockPos(), session,
                 participant, true, confirmation));
     }
@@ -74,9 +94,10 @@ public final class HoldemSync {
         }
         if (view.revision() != request.token()) return false;
         return switch (request.kind()) {
-            case CLEAR -> view.canClear() && !view.confirming();
+            case CLEAR -> view.canClear() && !view.managementDialog();
             case CONFIRM_CLEAR -> view.canClear() && view.confirming();
-            case RESUME -> view.canResume() && !view.confirming();
+            case RESUME -> view.canResume() && !view.managementDialog();
+            case CONFIRM_REPLACE -> view.canResume() && view.needsMaidReplacement() && view.confirmingReplacement();
             case CLOSE -> true;
             case BET -> false;
         };
@@ -90,8 +111,12 @@ public final class HoldemSync {
         if (project(player, table, session).filter(v -> accepts(v, request)).isEmpty()) return;
         switch (request.kind()) {
             case BET -> session.submit(player.getUUID(), request.token(), request.action(), request.target());
-            case RESUME -> session.resume(player.getUUID());
-            case CLEAR -> HoldemPanels.confirm(player, session);
+            case RESUME -> {
+                if (session.needsMaidReplacement()) HoldemPanels.confirm(player, session, true);
+                else session.resume(player.getUUID());
+            }
+            case CONFIRM_REPLACE -> session.resumeWithMaidReplacement(player.getUUID());
+            case CLEAR -> HoldemPanels.confirm(player, session, false);
             case CONFIRM_CLEAR -> {
                 HoldemPanels.forget(player);
                 table.clearMatch();

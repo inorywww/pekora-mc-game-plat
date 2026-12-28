@@ -1,11 +1,14 @@
 package dev.gameplat.common.client.texasholdem;
 
 import dev.gameplat.common.client.PlayerPortrait;
+import dev.gameplat.common.client.computer.ComputerPortrait;
+import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.ring.RingFlow;
 import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.client.ring.RingTimer;
 import dev.gameplat.common.client.ring.RingTrack;
 import dev.gameplat.common.client.ui.UiText;
+import dev.gameplat.common.game.texasholdem.network.HoldemDrivers;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import net.minecraft.Util;
@@ -77,7 +80,7 @@ final class HoldemRing {
         if (focus < 0) return;
         var row = seat(s.view(), focus);
         String role = role(s.view(), focus);
-        var name = UiText.fit(font, s.names().get(focus), g.guiWidth() / 2);
+        var name = UiText.fit(font, name(s, focus), g.guiWidth() / 2);
         g.renderComponentTooltip(font, List.of(
                 Component.literal(name + "  ").append(role.isEmpty() ? Component.empty() : text(role)),
                 text("stack_paid", balance(row, chips, frame), row.paidThisRound()),
@@ -94,24 +97,59 @@ final class HoldemRing {
         int border = won ? GOLD : slot.local() ? MINT : TRIM;
         g.fill(x - 10, y - 10, x + 10, y + 10, INK);
         g.renderOutline(x - 9, y - 9, 18, 18, border);
-        var connection = Minecraft.getInstance().getConnection();
-        var info = connection == null ? null : connection.getPlayerInfo(s.names().get(slot.seat()));
-        String number = Integer.toString(row.chairIndex() + 1);
-        if (info == null) g.drawCenteredString(font, number, x, y - 4, UiText.CREAM);
-        else PlayerPortrait.draw(g, info.getProfile().getId(), x - FACE / 2, y - FACE / 2, FACE);
+        portrait(g, font, s, row, x, y);
         if (row.folded()) g.fill(x - 9, y - 9, x + 9, y + 9, 0xAD071414);
         if (actor) {
             RingTrack.highlight(g, x, y, FACE);
             RingTimer.drawOuter(g, ring, slot, fraction(frame.remainingMillis()), frame.remainingMillis());
         }
         String role = role(s.view(), slot.seat());
-        var chair = Component.literal(number);
+        var chair = Component.literal(Integer.toString(row.chairIndex() + 1));
         if (!role.isEmpty()) chair.append(" ").append(text(role));
-        tag(g, font, x, y - 25, chair, row.folded() ? DIM : role.isEmpty() ? UiText.CREAM : GOLD,
-                actor ? JADE : INK, ring.slots().size() == 2 ? 78 : 42);
+        // 外沿计时和上下标签占满头像边缘，状态和庄盲同排，避免遮挡余额或相邻头像。
+        var status = status(s.drivers(), slot.seat());
+        if (status != null) chair.append(" ").append(status);
+        int color = status != null ? GOLD : row.folded() ? DIM : role.isEmpty() ? UiText.CREAM : GOLD;
+        tag(g, font, x, y - 25, chair, color, actor ? JADE : INK, ring.slots().size() == 2 ? 78 : 42);
         int balance = balance(row, chips, frame);
         var amount = allIn(row, balance) ? text("shoved", balance) : Component.literal(Integer.toString(balance));
         tag(g, font, x, y + 13, amount, won ? GOLD : row.folded() ? DIM : UiText.CREAM, won ? JADE : INK, 42);
+    }
+
+    static Component status(HoldemDrivers drivers, int seat) {
+        if (drivers.managed().contains(seat)) return Component.translatable("gui.pekora_game_plat.managed");
+        if (drivers.missingChairs().contains(seat)) return text("missing");
+        return drivers.absent().contains(seat) ? text("away") : null;
+    }
+
+    static String name(HoldemState s, int seat) {
+        var computer = s.drivers().computers().get(seat);
+        if (computer != null) return ComputerPortrait.label(computer.publicName());
+        String name = s.names().get(seat);
+        return s.drivers().maids().contains(seat) ? MaidPortrait.label(name) : name;
+    }
+
+    // 成绩单已有头像，与四色牌、斗地主一样省略电脑前缀，女仆保留原名。
+    static String scoreName(HoldemState state, int seat) {
+        var computer = state.drivers().computers().get(seat);
+        return computer == null ? state.names().get(seat) : ComputerPortrait.settlementLabel(computer.publicName());
+    }
+
+    static void portrait(GuiGraphics g, Font font, HoldemState s, HoldemView.Seat row, int x, int y) {
+        int seat = row.seatId(), left = x - FACE / 2, top = y - FACE / 2;
+        var computer = s.drivers().computers().get(seat);
+        if (computer != null) {
+            ComputerPortrait.draw(g, computer.publicName(), left, top, FACE);
+        } else if (s.drivers().maids().contains(seat)) {
+            var maid = s.drivers().maidId(seat);
+            if (maid.isPresent()) MaidPortrait.draw(g, font, s.center(), maid.get(), left, top, FACE);
+            else MaidPortrait.draw(g, font, left, top, FACE);
+        } else {
+            var connection = Minecraft.getInstance().getConnection();
+            var info = connection == null ? null : connection.getPlayerInfo(s.names().get(seat));
+            if (info == null) g.drawCenteredString(font, Integer.toString(row.chairIndex() + 1), x, y - 4, UiText.CREAM);
+            else PlayerPortrait.draw(g, info.getProfile().getId(), left, top, FACE);
+        }
     }
 
     private static void tag(GuiGraphics g, Font font, int x, int y, Component message, int color, int bg, int span) {

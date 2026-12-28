@@ -101,7 +101,7 @@ final class HoldemHud {
         Component caption;
         if (s.paused()) caption = text("paused");
         else if (s.actor() >= 0) {
-            var name = UiText.fit(font, s.names().get(s.actor()), width - 56);
+            var name = UiText.fit(font, HoldemRing.name(s, s.actor()), width - 56);
             caption = text("turn", name, (frame.remainingMillis() + 999) / 1000);
         } else if (frame.refundAmount() > 0 && frame.pool() < 0) {
             caption = text("refund_to", seat(v, frame.refundSeat()).chairIndex() + 1, frame.refundAmount());
@@ -145,7 +145,8 @@ final class HoldemHud {
         for (var row : view.seats()) {
             int seat = row.seatId();
             int net = score.net().get(seat);
-            g.drawString(font, UiText.fit(font, s.names().get(seat), 132), mid - 102, y,
+            HoldemRing.portrait(g, font, s, row, mid - 96, y + 4);
+            g.drawString(font, UiText.fit(font, HoldemRing.scoreName(s, seat), 124), mid - 84, y,
                     seat == s.self() ? GOLD : UiText.CREAM);
             g.drawString(font, (net > 0 ? "+" : "") + net, mid + 50, y, UiText.CREAM);
             y += 16;

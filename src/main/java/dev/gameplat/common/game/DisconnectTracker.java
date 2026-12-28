@@ -40,7 +40,7 @@ public final class DisconnectTracker {
         chairs = mask;
     }
 
-    boolean hasChair(SeatSession session, int seat) {
+    public boolean hasChair(SeatSession session, int seat) {
         return (chairs & (1 << session.chairOfSeat(seat).orElseThrow())) != 0;
     }
 

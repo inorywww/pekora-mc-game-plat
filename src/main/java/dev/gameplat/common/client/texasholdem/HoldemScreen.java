@@ -26,6 +26,7 @@ import static dev.gameplat.common.client.ui.UiButton.*;
 import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.CLEAR;
 import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.CLOSE;
 import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.CONFIRM_CLEAR;
+import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.CONFIRM_REPLACE;
 import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.RESUME;
 import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
 
@@ -114,11 +115,14 @@ public final class HoldemScreen extends TableScreen {
         if (s == null) return;
         mouseX = look.looking() ? -1 : x;
         mouseY = look.looking() ? -1 : y;
-        boolean dialog = s.confirming() || input.allIn();
+        boolean dialog = s.managementDialog() || input.allIn();
         HoldemHud.draw(g, font, s, 0, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY, input.amount() != null);
         if (HoldemClient.inspecting()) return;
         if (s.view().score().isPresent()) {
             button(g, width / 2 - 54, height - 34, 108, text("return"), PRIMARY, () -> close(s));
+        } else if (s.confirmingReplacement()) {
+            dialog(g, Component.translatable("gui.pekora_game_plat.confirm_replace_maid"), text("confirm_replace"),
+                    () -> close(s), () -> send.accept(HoldemRequest.manage(s, CONFIRM_REPLACE)));
         } else if (s.confirming()) {
             dialog(g, text("warning"), text("confirm_clear"), () -> close(s),
                     () -> send.accept(HoldemRequest.manage(s, CONFIRM_CLEAR)));
@@ -139,7 +143,11 @@ public final class HoldemScreen extends TableScreen {
             if (s.canClear()) button(g, width - 66, 4, 62, text("clear"), SECONDARY,
                     () -> send.accept(HoldemRequest.manage(s, CLEAR)));
             if (s.canResume()) button(g, width / 2 - 58, height / 2, 116, text("resume"), PRIMARY,
-                    () -> send.accept(HoldemRequest.manage(s, RESUME)));
+                    () -> {
+                        // 提前恢复与确认按钮有交叠，不能让第二次连击确认替补。
+                        if (s.needsMaidReplacement()) input.guardClick(Util.getMillis());
+                        send.accept(HoldemRequest.manage(s, RESUME));
+                    });
             else actions(g, s.decision().orElseThrow());
         }
     }
@@ -249,7 +257,7 @@ public final class HoldemScreen extends TableScreen {
     private void close(HoldemState s) {
         if (s.view().score().isPresent()) ClientRoom.returnToTable(s.tableId());
         send.accept(HoldemRequest.manage(s, CLOSE));
-        if (!s.confirming()) HoldemClient.fold();
+        if (!s.managementDialog()) HoldemClient.fold();
     }
 
     @Override
@@ -260,7 +268,7 @@ public final class HoldemScreen extends TableScreen {
             if (s == null) return true;
             if (HoldemClient.inspecting()) HoldemClient.stopInspect();
             else if (input.back()) input.guardClick(Util.getMillis());
-            else if (s.self() < 0 || s.confirming() || s.view().score().isPresent()) close(s);
+            else if (s.self() < 0 || s.managementDialog() || s.view().score().isPresent()) close(s);
             else HoldemClient.fold();
             return true;
         }

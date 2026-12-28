@@ -62,7 +62,7 @@ final class HoldemAwards {
             int mid = y + span / 2;
             int award = pool.pot().awards().getOrDefault(id, 0);
             if (award > 0) g.fill(6, y, WIDTH - 6, y + span, JADE);
-            String name = (seat.chairIndex() + 1) + " " + s.names().get(id);
+            String name = (seat.chairIndex() + 1) + " " + HoldemRing.name(s, id);
             g.drawString(font, UiText.fit(font, name, 60), 10, mid - 4,
                     s.self() == id ? MINT : award > 0 ? GOLD : UiText.CREAM);
             var pair = view.showdown().get(id);

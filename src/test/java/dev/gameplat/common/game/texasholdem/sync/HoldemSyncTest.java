@@ -3,7 +3,9 @@ package dev.gameplat.common.game.texasholdem.sync;
 import dev.gameplat.common.game.texasholdem.network.HoldemRequest;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.session.HoldemSession;
+import dev.gameplat.common.world.room.HoldemPanels;
 import dev.gameplat.common.world.table.TableMatchStorage;
+import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.room.GameRoom.Member;
@@ -70,10 +72,42 @@ public class HoldemSyncTest {
         assertFalse(HoldemSync.accepts(publicView, HoldemRequest.manage(publicView, CLEAR)));
         assertTrue(HoldemSync.accepts(outside, HoldemRequest.manage(outside, CLEAR)));
         assertFalse(HoldemSync.accepts(outside, HoldemRequest.manage(outside, CONFIRM_CLEAR)));
-        var confirm = HoldemSync.state(WORLD, POS, session, null, true, Optional.of(session.revision() + 77));
+        var confirm = HoldemSync.state(WORLD, POS, session, null, true, Optional.of(new HoldemPanels.Prompt(session.revision() + 77, false)));
         assertFalse(HoldemSync.accepts(confirm, HoldemRequest.manage(outside, CONFIRM_CLEAR)));
         assertTrue(HoldemSync.accepts(confirm, HoldemRequest.manage(confirm, CONFIRM_CLEAR)));
         assertFalse(HoldemSync.accepts(confirm, HoldemRequest.manage(confirm, CLEAR)));
+    }
+
+    @Test
+    public void replacementAndClearNeverShareAuthorityAndOutsideHasNoMaidIdentity() {
+        UUID c = UUID.randomUUID();
+        var mixed = HoldemSession.start(table, List.of(new Member(a, 3, 42), new Member(b, 7, 21),
+                new Member(c, 4, 8)), Map.of(), new ComputerRoster(Map.of(), Map.of(21, b, 8, c)),
+                101, () -> {}, () -> {});
+        var owner = personal(mixed, a);
+        assertEquals(Map.of(21, b, 8, c), owner.drivers().maidIds());
+        assertEquals(mixed.match().viewFor(a).ownCards(), owner.view().ownCards());
+        assertTrue(owner.view().showdown().isEmpty());
+        assertTrue(personal(mixed, null).drivers().maidIds().isEmpty());
+        assertTrue(HoldemSync.board(WORLD, POS, mixed).drivers().maidIds().isEmpty());
+
+        mixed.updatePresence(a, Presence.AWAY);
+        mixed.updateComputerPresence(21, false);
+        mixed.updatePresence(a, Presence.SEATED);
+        var prompt = personal(mixed, a);
+        assertTrue(prompt.needsMaidReplacement());
+        assertTrue(HoldemSync.accepts(prompt, HoldemRequest.manage(prompt, RESUME)));
+        assertFalse(HoldemSync.accepts(prompt, HoldemRequest.manage(prompt, CONFIRM_REPLACE)));
+        for (boolean replace : new boolean[]{true, false}) {
+            var confirmed = HoldemSync.state(WORLD, POS, mixed, a, true,
+                    Optional.of(new HoldemPanels.Prompt(mixed.revision() + 17, replace)));
+            assertEquals(replace, HoldemSync.accepts(confirmed, HoldemRequest.manage(confirmed, CONFIRM_REPLACE)));
+            assertEquals(!replace, HoldemSync.accepts(confirmed, HoldemRequest.manage(confirmed, CONFIRM_CLEAR)));
+            assertFalse(HoldemSync.accepts(confirmed, HoldemRequest.manage(confirmed, RESUME)));
+        }
+        mixed.disconnects().updateChairs(255 ^ (1 << 7));
+        assertFalse(personal(mixed, a).needsMaidReplacement());
+        assertTrue(personal(mixed, a).drivers().missingChairs().contains(21));
     }
 
     @Test

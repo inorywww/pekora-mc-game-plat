@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.texasholdem.network;
 
+import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.games.texasholdem.BestFive;
 import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
@@ -14,9 +15,11 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 final class HoldemCodec {
@@ -55,6 +58,20 @@ final class HoldemCodec {
             out.writeBoolean(row.folded());
             out.writeUtf(state.names().get(row.seatId()), 64);
         }
+        var drivers = state.drivers();
+        out.writeMap(drivers.computers(), FriendlyByteBuf::writeVarInt, FriendlyByteBuf::writeEnum);
+        out.writeCollection(drivers.maids(), FriendlyByteBuf::writeVarInt);
+        out.writeCollection(drivers.managed(), FriendlyByteBuf::writeVarInt);
+        out.writeCollection(drivers.absent(), FriendlyByteBuf::writeVarInt);
+        out.writeCollection(drivers.missingChairs(), FriendlyByteBuf::writeVarInt);
+    }
+
+    private static Set<Integer> seatIds(FriendlyByteBuf in) {
+        var seats = new HashSet<Integer>();
+        for (int n = count(in, MAX_SEATS); n > 0; n--) {
+            if (!seats.add(in.readVarInt())) throw new IllegalArgumentException("Duplicate seat");
+        }
+        return seats;
     }
 
     static HoldemState readBoard(FriendlyByteBuf in, ResourceLocation dimension, BlockPos center) {
@@ -77,8 +94,10 @@ final class HoldemCodec {
         }
         var view = new HoldemView(hand, limit, dealer, small, big, pot, seats, board, List.of(), Map.of(),
                 Optional.empty(), Optional.empty());
+        var drivers = new HoldemDrivers(bySeat(in, () -> in.readEnum(ComputerAppearance.class)),
+                seatIds(in), Map.of(), seatIds(in), seatIds(in), seatIds(in));
         return new HoldemState(dimension, center, table, round, view, names, -1, actor, seconds, paused,
-                false, false, 0, 0, Optional.empty(), false, motion);
+                false, false, 0, 0, Optional.empty(), false, motion, drivers, false, false);
     }
 
     static void writePersonal(FriendlyByteBuf out, HoldemState s) {
@@ -91,6 +110,9 @@ final class HoldemCodec {
         out.writeLong(s.revision());
         out.writeLong(s.token());
         out.writeBoolean(s.confirming());
+        out.writeBoolean(s.needsMaidReplacement());
+        out.writeBoolean(s.confirmingReplacement());
+        out.writeMap(s.drivers().maidIds(), FriendlyByteBuf::writeVarInt, FriendlyByteBuf::writeUUID);
         out.writeOptional(s.decision(), HoldemCodec::writeDecision);
         var view = s.view();
         cards(out, view.ownCards());
@@ -110,7 +132,10 @@ final class HoldemCodec {
         int self = in.readVarInt();
         boolean resume = in.readBoolean(), clear = in.readBoolean();
         long revision = in.readLong(), token = in.readLong();
-        boolean confirming = in.readBoolean();
+        boolean confirming = in.readBoolean(), needsReplacement = in.readBoolean(), replacing = in.readBoolean();
+        var d = s.drivers();
+        var drivers = new HoldemDrivers(d.computers(), d.maids(), bySeat(in, in::readUUID),
+                d.managed(), d.absent(), d.missingChairs());
         var decision = in.readOptional(buf -> readDecision(buf, self));
         var own = cards(in, 2);
         var shown = bySeat(in, () -> cards(in, 2));
@@ -120,7 +145,8 @@ final class HoldemCodec {
         var view = new HoldemView(v.handNumber(), v.handLimit(), v.dealer(), v.smallBlind(), v.bigBlind(),
                 v.pot(), v.seats(), v.board(), own, shown, result, score);
         return new HoldemState(s.dimension(), s.center(), s.tableId(), s.roundId(), view, s.names(), self,
-                s.actor(), s.seconds(), s.paused(), resume, clear, revision, token, decision, confirming, s.motion());
+                s.actor(), s.seconds(), s.paused(), resume, clear, revision, token, decision, confirming, s.motion(),
+                drivers, needsReplacement, replacing);
     }
 
     private static void writeDecision(FriendlyByteBuf out, BetDecision decision) {

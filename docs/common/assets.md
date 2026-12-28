@@ -183,6 +183,10 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 - [HoldemChips](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemChips.java) 引用原版白色混凝土纹理着色。十二边形庄牌半径 0.105 格，筹码半径 0.071 格，每堆上限 7 层，蓝、红、紫区分金额，金色表示收池。金额和庄位用随相机转向的原版文本。
 - [个人界面](../../src/main/java/dev/gameplat/common/client/texasholdem) 以 640×360 GUI 为复拍基准。使用项目原有头像、计时和按钮，新增墨绿金边信息栏、摊牌与分池表、金额滑条、输入框和确认层。项目原创绘制，沿用项目授权。牌面、原版材质与中英文本可按路径覆盖或撤下后 F3 + T，替换共享牌面时一起查斗地主。几何、坐姿和交互回退按对应提交重建，两端须用同版协议。
 
+### 德州第七组席位标记
+
+[HoldemRing](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRing.java) 在座次环和成绩单复用 14×14 GUI 单位的玩家、[电脑和女仆头像](../../src/main/java/dev/gameplat/common/client/computer)，实体暂不可见时回退到文字。桌边使用共用的七种原版生物坐姿。原版与女仆素材由运行环境提供，不另行打包。托管、暂离和缺椅状态沿用项目字体与按钮风格，项目原创排版。中英文本覆盖 `lang/zh_cn.json`、`lang/en_us.json` 后按 F3 + T，回退时撤下覆盖，程序绘制与协议一起按提交重建。
+
 ## 替换验收清单
 
 阶段 4～5 原型已验证单张覆盖与双端不同外观。下列为复验模板，历史结果见[阶段 6](../games/color_cards/history/stage-6.md)。

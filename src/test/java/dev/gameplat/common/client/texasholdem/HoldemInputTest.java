@@ -1,9 +1,11 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.game.texasholdem.network.HoldemDrivers;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
+import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
@@ -16,6 +18,7 @@ import org.junit.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
@@ -45,6 +48,43 @@ public class HoldemInputTest {
 
     @After
     public void reset() { HoldemClient.clear(); }
+
+    private HoldemState paused(boolean replacing, boolean clearing) {
+        var drivers = new HoldemDrivers(Map.of(), Set.of(23), Map.of(23, new UUID(7, 1)), Set.of(),
+                Set.of(23), Set.of());
+        return new HoldemState(WORLD, BlockPos.ZERO, TABLE, ROUND, state(12, 20, 53).view(), NAMES,
+                12, 12, 20, true, true, true, 112, 0, Optional.empty(), clearing,
+                HoldemMotion.still(0), drivers, true, replacing);
+    }
+
+    @Test
+    public void scoreboardReliesOnPortraitWhileTurnBannerNamesComputer() {
+        var drivers = new HoldemDrivers(Map.of(23, ComputerAppearance.CAT), Set.of(), Map.of(), Set.of(),
+                Set.of(), Set.of());
+        var table = new HoldemState(WORLD, BlockPos.ZERO, TABLE, ROUND, state(12, 20, 53).view(), NAMES,
+                12, -1, 0, false, false, false, 0, 0, Optional.empty(), false,
+                HoldemMotion.still(0), drivers, false, false);
+        assertEquals("CPU " + HoldemRing.scoreName(table, 23), HoldemRing.name(table, 23));
+        assertEquals("甲", HoldemRing.scoreName(table, 12));
+        assertEquals("乙", HoldemRing.scoreName(paused(false, false), 23));
+    }
+
+    @Test
+    public void replacementDialogHasItsOwnClickTargetAndBlocksRapidResumeClicks() {
+        var input = new HoldemInput();
+        var paused = paused(false, false);
+        var confirm = paused(true, false);
+        input.sync(paused);
+        input.guardClick(100);
+        assertFalse(input.matches(confirm));
+        input.sync(confirm);
+        assertFalse(input.matches(paused(false, true)));
+        assertFalse(input.acceptsClick(200));
+        assertTrue(input.acceptsClick(500));
+        HoldemClient.receive(new HoldemUpdate(Optional.of(confirm), false));
+        assertTrue(HoldemClient.pointer(confirm));
+        assertTrue(input.submit(confirm, CALL, 0, 501).isEmpty());
+    }
 
     @Test
     public void amountIsRoundTargetAndConfirmationsCannotMoveToANewWindow() {

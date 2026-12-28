@@ -79,7 +79,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 物理椅子、逻辑席位、庄家等规则角色、操作者是四个概念。轮庄只改角色。四色牌和斗地主的真人替补只换操作者并更新授权。重连按当前绑定找席位。同步时重新核对实际乘坐关系，避免把存档里的旧在线状态当成当前授权。
 
-**新游戏的接入边界**　按[席位与旁观决定](gameplay.md#新游戏的席位与旁观)，从德州扑克起不接入局中让座、玩家接替和主动旁观。服务端拒绝相应请求，不因同队、管理权限或旧客户端请求而改绑或发送私人视图。清空与本人归位独立校验。保留附近公开桌面的同步范围。第五组德州只允许真人，托管与女仆按[第七组计划](../games/texas_holdem/plan.md#第七组-电脑与女仆)接入。现有两款游戏的协议、存档和授权行为保持原状。
+**新游戏的接入边界**　按[席位与旁观决定](gameplay.md#新游戏的席位与旁观)，从德州扑克起不接入局中让座、玩家接替和主动旁观。服务端拒绝相应请求，不因同队、管理权限或旧客户端请求而改绑或发送私人视图。清空与本人归位独立校验。保留附近公开桌面的同步范围。德州[第七组](../games/texas_holdem/plan.md#第七组-电脑与女仆)复用房主补齐、女仆入座和断线计时。现有两款游戏的协议、存档和授权行为保持原状。
 
 ## 4. 一次操作如何完成
 
@@ -159,7 +159,9 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 [HoldemSync](../../src/main/java/dev/gameplat/common/game/texasholdem/sync/HoldemSync.java) 从实际乘坐、原椅和本人绑定生成私人视图。每次决定换用独立凭据，换席状态、暂停、恢复与读档都会使旧凭据失效。只有行动席能提交本轮目标额。附近玩家只收公开字段，已弃牌者仍按参赛者接收摊牌。局外管理检查距离和当前授权，清空另需绑定本连接、场次和管理版本的一次性确认，200 游戏刻后过期。
 
-[HandPresentation](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HandPresentation.java) 根据前后公开投入和锁定的退款计算动画。德州通道 v2 在有状态变更时附上阶段已过和时钟剩余的毫秒数，去重仍按状态和整秒。开手与换轮由服务端放行后再开始 20 秒，普通推注不阻塞操作。全下补牌每次只推进一轮。[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 从最近采样插值，暂停时冻结，归位不补播历史。公开和私人通道使用同一套时间基准，只有本人视图能提供摊牌和分池明细。读档直接按已保存牌面和剩余时限继续，不序列化动画。
+[HandPresentation](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HandPresentation.java) 根据前后公开投入和锁定的退款计算动画。德州通道从 v2 起在有状态变更时附上阶段已过和时钟剩余的毫秒数，去重仍按状态和整秒。开手与换轮由服务端放行后再开始 20 秒，普通推注不阻塞操作。全下补牌每次只推进一轮。[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 从最近采样插值，暂停时冻结，归位不补播历史。公开和私人通道使用同一套时间基准，只有本人视图能提供摊牌和分池明细。读档直接按已保存牌面和剩余时限继续，不序列化动画。
+
+[HoldemControlPort](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HoldemControlPort.java) 在决定到达 2 秒目标时按本席取可见牌和合法操作。电脑和女仆使用各自随机源，连续离线 5 秒的真人仅过牌或弃牌，归座由原绑定收回控制权。两类动作和真人共用规则校验。v3 公开包给出席位标记，女仆头像的实体标识仅随在座者个人包发送。提前恢复需要替补时另发确认凭据，与清空分开。
 
 [HoldemNbt](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java) 只在服务端保存本手牌序、席位、筹码、上次行动、加注幅度、展示阶段与剩余时间。读回从退款前投入重建决定或分池，先暂停，逐人确认原椅后恢复。末手结果通知与展示结束回房分开。`ResultNotified` 只表示已发出通知，永久战绩、失败补记及整场去重待第八组。
 

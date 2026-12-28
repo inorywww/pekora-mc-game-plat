@@ -1,15 +1,18 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.game.texasholdem.network.HoldemDrivers;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import dev.gameplat.engine.games.texasholdem.HoldemView.Seat;
 import dev.gameplat.engine.games.texasholdem.settlement.Pot;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static org.junit.Assert.*;
@@ -20,6 +23,19 @@ public class HoldemHudTest {
                 seats.size() == 2 ? seats.get(0).seatId() : seats.get(1).seatId(),
                 seats.get(seats.size() == 2 ? 1 : 2).seatId(), 0, seats, List.of(), List.of(), Map.of(),
                 Optional.ofNullable(result), Optional.empty());
+    }
+
+    @Test
+    public void absenceAloneDoesNotShowTheManagedBadge() {
+        var d = new HoldemDrivers(Map.of(), Set.of(16), Map.of(), Set.of(7), Set.of(7, 16, 29), Set.of(16));
+        assertEquals("gui.pekora_game_plat.managed", statusKey(d, 7));
+        assertEquals("gui.pekora_game_plat.texas_holdem.missing", statusKey(d, 16));
+        assertEquals("gui.pekora_game_plat.texas_holdem.away", statusKey(d, 29));
+        assertNull(HoldemRing.status(HoldemDrivers.EMPTY, 7));
+    }
+
+    private String statusKey(HoldemDrivers d, int seat) {
+        return ((TranslatableContents) HoldemRing.status(d, seat).getContents()).getKey();
     }
 
     @Test

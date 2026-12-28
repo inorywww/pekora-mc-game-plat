@@ -50,11 +50,11 @@ public final class HoldemClient {
         boolean same = before != null && s != null && before.self() == s.self()
                 && before.tableId().equals(s.tableId()) && before.roundId().equals(s.roundId())
                 && before.revision() == s.revision() && before.view().handNumber() == s.view().handNumber();
-        if (!same || s.decision().isPresent() || s.canResume() || s.confirming() || s.view().score().isPresent()) {
+        if (!same || s.decision().isPresent() || s.canResume() || s.managementDialog() || s.view().score().isPresent()) {
             stopInspect();
         }
         managing = s != null && s.self() >= 0 && s.canClear() && !s.canResume() && s.decision().isEmpty()
-                && s.view().score().isEmpty() && (update.open() || s.confirming() || managing && same);
+                && s.view().score().isEmpty() && (update.open() || s.managementDialog() || managing && same);
     }
 
     public static void table(HoldemTableUpdate update) {
@@ -99,7 +99,7 @@ public final class HoldemClient {
 
     static boolean pointer(HoldemState s) {
         if (s.self() < 0) return s.canClear();
-        return inspecting() || s.confirming() || managing || s.view().score().isPresent()
+        return inspecting() || s.managementDialog() || managing || s.view().score().isPresent()
                 || !FOLD.folded() && (s.canResume() || s.decision().isPresent());
     }
 
@@ -109,7 +109,7 @@ public final class HoldemClient {
     }
 
     private static boolean playing(HoldemState state) {
-        return state.self() >= 0 && !managing && !state.confirming() && state.view().score().isEmpty();
+        return state.self() >= 0 && !managing && !state.managementDialog() && state.view().score().isEmpty();
     }
 
     static boolean inspecting() { return inspectKey != null; }

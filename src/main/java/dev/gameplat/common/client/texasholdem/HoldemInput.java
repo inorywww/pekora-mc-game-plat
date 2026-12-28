@@ -36,6 +36,8 @@ final class HoldemInput {
                 && shown.dimension().equals(next.dimension()) && shown.center().equals(next.center())
                 && shown.roundId().equals(next.roundId()) && shown.token() == next.token()
                 && shown.revision() == next.revision() && shown.confirming() == next.confirming()
+                && shown.confirmingReplacement() == next.confirmingReplacement()
+                && shown.needsMaidReplacement() == next.needsMaidReplacement()
                 && shown.canClear() == next.canClear() && shown.canResume() == next.canResume()
                 && shown.decision().equals(next.decision()) && shown.view().equals(next.view());
     }
@@ -83,7 +85,7 @@ final class HoldemInput {
     boolean acceptsClick(long now) { return !submitted && now >= blockUntil; }
 
     Optional<HoldemRequest> submit(HoldemState live, Action action, int target, long now) {
-        if (!acceptsClick(now) || !matches(live) || live.confirming() || live.decision().isEmpty()
+        if (!acceptsClick(now) || !matches(live) || live.managementDialog() || live.decision().isEmpty()
                 || allIn != (action == ALL_IN) || !live.decision().orElseThrow().accepts(action, target)) {
             return Optional.empty();
         }

@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.texasholdem.network;
 
+import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.games.texasholdem.BestFive;
 import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -84,6 +86,54 @@ public class HoldemCodecTest {
         empty.encode(buf);
         assertEquals(empty, HoldemTableUpdate.decode(buf));
         personal(new HoldemUpdate(Optional.empty(), false), List.of());
+    }
+
+    private HoldemState mixed(int self, HoldemDrivers drivers, boolean clear, boolean replacing) {
+        return new HoldemState(WORLD, CENTER, TABLE, ROUND, board(), NAMES, self, -1, 0, true,
+                self >= 0, self >= 0, self >= 0 ? 73 : 0, 0, Optional.empty(), clear, HoldemMotion.still(5),
+                drivers, self >= 0, replacing);
+    }
+
+    @Test
+    public void maidIdentifiersNeverEnterBoardBytesAndManagedSeatsKeepTheirPlayerNames() {
+        var maid = new UUID(0x291077aa55bbccddL, 0x341207ff0210acbeL);
+        var d = new HoldemDrivers(Map.of(), Set.of(29), Map.of(29, maid),
+                Set.of(77), Set.of(29, 77), Set.of());
+        var mine = mixed(13, d, false, true);
+        assertTrue(mine.managementDialog());
+        assertFalse(mine.confirming());
+        assertEquals("丙", mine.names().get(77));
+        assertTrue(d.maidId(29).isEmpty());
+        personal(new HoldemUpdate(Optional.of(mine), true), BOARD);
+        var anonymous = new HoldemDrivers(Map.of(), Set.of(29), Map.of(), d.managed(), d.absent(), Set.of());
+        HoldemCodec.writeBoard(buf, mine);
+        var fromBoard = HoldemCodec.readBoard(buf, WORLD, CENTER);
+        assertEquals(mixed(-1, anonymous, false, false), fromBoard);
+        assertEquals(0, buf.readableBytes());
+        assertThrows(IllegalArgumentException.class, () -> mixed(-1, d, false, false));
+        assertThrows(IllegalArgumentException.class, () -> mixed(13, d, true, true));
+    }
+
+    @Test
+    public void companionBadgesAndMissingChairsUseLogicalSeatsAndRejectConflictingDrivers() {
+        var maid = new UUID(7, 1);
+        var cpu = Map.of(77, ComputerAppearance.CAT);
+        var d = new HoldemDrivers(cpu, Set.of(29), Map.of(29, maid), Set.of(), Set.of(77), Set.of(77));
+        assertEquals(Optional.of(maid), d.maidId(29));
+        assertTrue(d.maidId(77).isEmpty());
+        var s = new HoldemState(WORLD, CENTER, TABLE, ROUND, board(), NAMES, 13, -1, 0, false,
+                false, true, 88, 0, Optional.empty(), false, HoldemMotion.still(5), d, false, false);
+        personal(new HoldemUpdate(Optional.of(s), false), BOARD);
+        var none = Set.<Integer>of();
+        assertThrows(IllegalArgumentException.class,
+                () -> new HoldemDrivers(cpu, Set.of(77), Map.of(), none, none, none));
+        assertThrows(IllegalArgumentException.class,
+                () -> new HoldemDrivers(cpu, none, Map.of(), Set.of(77), none, none));
+        assertThrows(IllegalArgumentException.class,
+                () -> new HoldemDrivers(cpu, none, Map.of(29, maid), none, none, none));
+        assertThrows(IllegalArgumentException.class,
+                () -> mixed(13, new HoldemDrivers(cpu, none, Map.of(), none, none, Set.of(4)), false, false));
+        assertThrows(IllegalArgumentException.class, () -> mixed(77, d, false, false));
     }
 
     @Test

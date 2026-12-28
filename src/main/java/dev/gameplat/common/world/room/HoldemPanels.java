@@ -17,7 +17,8 @@ import java.util.WeakHashMap;
 /** 局外只保存本次主动请求的管理目标。权限变化或离开后不自动重新订阅。 */
 public final class HoldemPanels {
     private record Target(WeakReference<TableBlockEntity> table, UUID round) {}
-    private record Confirmation(UUID round, long revision, long nonce, long deadline) {}
+    public record Prompt(long nonce, boolean replace) {}
+    private record Confirmation(UUID round, long revision, Prompt prompt, long deadline) {}
     private static final Map<ServerPlayer, Target> OUTSIDE = new WeakHashMap<>();
     private static final Map<ServerPlayer, UUID> OPEN = new WeakHashMap<>();
     private static final Map<ServerPlayer, Confirmation> CONFIRM = new WeakHashMap<>();
@@ -36,7 +37,7 @@ public final class HoldemPanels {
 
     public static boolean mounted(ServerPlayer player, TableBlockEntity table, HoldemSession session) {
         int seat = session.seatOf(player.getUUID()).orElse(-1);
-        if (seat < 0 || !(player.getVehicle() instanceof SeatEntity mount)
+        if (seat < 0 || session.computers().isComputer(seat) || !(player.getVehicle() instanceof SeatEntity mount)
                 || mount.rider() != player || !mount.belongsTo(table)) return false;
         int chair = session.chairOfSeat(seat).orElseThrow();
         return TableSeats.at(player.level(), table.getBlockPos()).stream().anyMatch(s ->
@@ -52,7 +53,8 @@ public final class HoldemPanels {
 
     private static boolean authorized(ServerPlayer player, HoldemSession session) {
         return session.match().finalScore().isEmpty() && (player.hasPermissions(2) || session.members().stream().anyMatch(m ->
-                TeamAccess.areTeammates(player.serverLevel().getServer(), player.getUUID(), m.playerId())));
+                !session.computers().isComputer(m.seatId())
+                        && TeamAccess.areTeammates(player.serverLevel().getServer(), player.getUUID(), m.playerId())));
     }
 
     public static Optional<TableBlockEntity> current(ServerPlayer player) {
@@ -77,19 +79,20 @@ public final class HoldemPanels {
         return round.equals(OPEN.remove(player));
     }
 
-    public static void confirm(ServerPlayer player, HoldemSession session) {
+    public static void confirm(ServerPlayer player, HoldemSession session, boolean replace) {
         // 一次性授权与当前连接、场次和管理版本绑定。第二步还要重新核实身份与距离。
         long nonce;
         do nonce = UUID.randomUUID().getLeastSignificantBits(); while (nonce == session.revision());
-        CONFIRM.put(player, new Confirmation(session.roundId(), session.revision(), nonce,
+        CONFIRM.put(player, new Confirmation(session.roundId(), session.revision(), new Prompt(nonce, replace),
                 player.level().getGameTime() + 200));
     }
 
-    public static Optional<Long> nonce(ServerPlayer player, HoldemSession session) {
+    public static Optional<Prompt> prompt(ServerPlayer player, HoldemSession session) {
         var confirmation = CONFIRM.get(player);
         if (confirmation == null) return Optional.empty();
         if (confirmation.round().equals(session.roundId()) && confirmation.revision() == session.revision()
-                && player.level().getGameTime() < confirmation.deadline()) return Optional.of(confirmation.nonce());
+                && (!confirmation.prompt().replace() || session.needsMaidReplacement() && player.isPassenger())
+                && player.level().getGameTime() < confirmation.deadline()) return Optional.of(confirmation.prompt());
         CONFIRM.remove(player);
         return Optional.empty();
     }

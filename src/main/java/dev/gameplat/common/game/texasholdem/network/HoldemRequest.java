@@ -10,7 +10,7 @@ import java.util.UUID;
 /** 操作意图不含席位。身份、可下注范围和管理授权一律由服务端核实。 */
 public record HoldemRequest(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
                             long token, Kind kind, BetDecision.Action action, long target) {
-    public enum Kind { BET, RESUME, CLEAR, CONFIRM_CLEAR, CLOSE }
+    public enum Kind { BET, RESUME, CLEAR, CONFIRM_CLEAR, CLOSE, CONFIRM_REPLACE }
 
     public HoldemRequest {
         if (kind == null || (kind == Kind.BET) != (action != null) || kind != Kind.BET && target != 0) {

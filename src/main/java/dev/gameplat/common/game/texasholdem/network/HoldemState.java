@@ -14,7 +14,20 @@ import java.util.UUID;
 public record HoldemState(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
                           HoldemView view, Map<Integer, String> names, int self, int actor, int seconds,
                           boolean paused, boolean canResume, boolean canClear, long revision, long token,
-                          Optional<BetDecision> decision, boolean confirming, HoldemMotion motion) {
+                          Optional<BetDecision> decision, boolean confirming, HoldemMotion motion,
+                          HoldemDrivers drivers, boolean needsMaidReplacement, boolean confirmingReplacement) {
+    public HoldemState(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
+                       HoldemView view, Map<Integer, String> names, int self, int actor, int seconds,
+                       boolean paused, boolean canResume, boolean canClear, long revision, long token,
+                       Optional<BetDecision> decision, boolean confirming, HoldemMotion motion) {
+        this(dimension, center, tableId, roundId, view, names, self, actor, seconds, paused, canResume, canClear,
+                revision, token, decision, confirming, motion, HoldemDrivers.EMPTY, false, false);
+    }
+
+    public boolean managementDialog() {
+        return confirming || confirmingReplacement;
+    }
+
     public HoldemState {
         center = center.immutable();
         names = Map.copyOf(names);
@@ -30,6 +43,11 @@ public record HoldemState(ResourceLocation dimension, BlockPos center, UUID tabl
                 || actor != -1 && !seats.contains(actor) || decision.isPresent() && (paused || actor != self
                 || decision.get().seat() != self)) {
             throw new IllegalArgumentException("Invalid seat or decision");
+        }
+        drivers.validate(seats, self);
+        if (needsMaidReplacement && (self < 0 || !paused || !canResume)
+                || confirmingReplacement && (!needsMaidReplacement || confirming)) {
+            throw new IllegalArgumentException("Invalid replacement confirmation");
         }
         if (motion.fromBoard() > view.board().size() || !seats.containsAll(motion.collecting().keySet())
                 || motion.pusher() != -1 && !seats.contains(motion.pusher())

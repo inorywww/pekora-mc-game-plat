@@ -72,6 +72,17 @@ public class HoldemResourcesTest {
         }
     }
 
+    @Test
+    public void recoveryAndSeatStatusLabelsAreLocalized() throws IOException {
+        for (String locale : List.of("zh_cn", "en_us")) {
+            var lang = json("lang/" + locale);
+            for (String key : List.of("managed", "confirm_replace_maid", "texas_holdem.confirm_replace",
+                    "texas_holdem.away", "texas_holdem.missing")) {
+                assertFalse(locale + " " + key, lang.get("gui." + MOD_ID + "." + key).getAsString().isBlank());
+            }
+        }
+    }
+
     private JsonObject json(String path) throws IOException {
         try (var in = getClass().getResourceAsStream(ASSETS + path + ".json")) {
             assertNotNull(path, in);
