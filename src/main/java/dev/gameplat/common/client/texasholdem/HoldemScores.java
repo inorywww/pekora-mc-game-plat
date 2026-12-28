@@ -53,11 +53,11 @@ final class HoldemScores {
         return text("score_summary", score.hands(), text(reason), text(mixed ? "unranked" : "ranked"));
     }
 
-    static void draw(GuiGraphics g, Font font, HoldemState state) {
+    static void draw(GuiGraphics g, Font font, HoldemState state, int returnY) {
         var rows = rows(state);
         int height = 64 + rows.size() * STEP;
         // 下方留给原有返回按钮。八席在小窗口下整体缩小，名次与金额不裁切。
-        int available = Math.max(1, g.guiHeight() - 44);
+        int available = Math.max(1, returnY - 10);
         float scale = Math.min(1f, Math.min(available / (float) height, (g.guiWidth() - 8f) / WIDTH));
         g.pose().pushPose();
         g.pose().translate((g.guiWidth() - WIDTH * scale) / 2, 4 + (available - height * scale) / 2, 0);

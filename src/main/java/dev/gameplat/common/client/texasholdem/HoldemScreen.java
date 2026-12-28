@@ -11,6 +11,7 @@ import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.betting.BetOptions;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 import static dev.gameplat.common.client.texasholdem.HoldemHud.text;
 import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
@@ -39,21 +41,22 @@ public final class HoldemScreen extends TableScreen {
     }
 
     private final Consumer<HoldemRequest> send;
+    private final ToIntFunction<Minecraft> hudHeight;
     private final TableInput look = new TableInput();
     private final HoldemInput input = new HoldemInput();
     private final List<Button> buttons = new ArrayList<>();
     private int mouseX, mouseY;
     private HoldemLayout layout;
 
-    public HoldemScreen(Consumer<HoldemRequest> send) {
+    public HoldemScreen(Consumer<HoldemRequest> send, ToIntFunction<Minecraft> hudHeight) {
         super(Component.translatable("game.pekora_game_plat.texas_holdem"));
         this.send = send;
+        this.hudHeight = hudHeight;
     }
 
     @Override
     protected void init() {
         super.init();
-        layout = new HoldemLayout(width, height);
         interrupted();
         look.init(minecraft);
     }
@@ -118,10 +121,11 @@ public final class HoldemScreen extends TableScreen {
         mouseX = look.looking() ? -1 : x;
         mouseY = look.looking() ? -1 : y;
         boolean dialog = s.managementDialog() || input.allIn();
-        HoldemHud.draw(g, font, s, 0, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY, input.amount() != null);
+        layout = HoldemLayout.screen(width, height, hudHeight.applyAsInt(minecraft), s.decision().isPresent());
+        HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY, input.amount() != null);
 
         if (s.view().score().isPresent()) {
-            button(g, width / 2 - 54, height - 34, 108, text("return"), PRIMARY, () -> close(s));
+            button(g, width / 2 - 54, layout.returnY(), 108, text("return"), PRIMARY, () -> close(s));
         } else if (s.confirmingReplacement()) {
             dialog(g, Component.translatable("gui.pekora_game_plat.confirm_replace_maid"), text("confirm_replace"),
                     () -> close(s), () -> send.accept(HoldemRequest.manage(s, CONFIRM_REPLACE)));

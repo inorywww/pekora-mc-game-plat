@@ -22,25 +22,24 @@ final class HoldemHud {
         return Component.translatable("gui.pekora_game_plat.texas_holdem." + key, args);
     }
 
-    static void draw(GuiGraphics g, Font font, HoldemState s, int inset, boolean folded) {
-        draw(g, font, s, inset, folded, -1, -1, false);
+    static void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, boolean folded) {
+        draw(g, font, s, layout, folded, -1, -1, false);
     }
 
-    static void draw(GuiGraphics g, Font font, HoldemState s, int inset, boolean folded,
+    static void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, boolean folded,
                      int mouseX, int mouseY, boolean editing) {
         if (s.self() < 0) return;
         if (s.view().score().isPresent()) {
-            HoldemScores.draw(g, font, s);
+            HoldemScores.draw(g, font, s, layout.returnY());
             return;
         }
-        int w = g.guiWidth(), h = g.guiHeight(), bottom = h - inset;
+        int w = g.guiWidth(), bottom = layout.bottom();
         var frame = HoldemFrame.of(s);
         var self = seat(s.view(), s.self());
         // 规则层已经一次派完全部池。与世界共用未送达金额，收池期间不再叠加席前投入。
         var chips = HoldemFelt.Chips.at(s.view(), frame.pool(), frame.payout(), 0);
         int balance = balance(self, chips, frame);
-        var layout = new HoldemLayout(w, h);
-        int handTop = hand(g, font, s, self, balance, frame.dealt(), layout, inset, folded);
+        int handTop = hand(g, font, s, self, balance, frame.dealt(), layout, folded);
         int limit = layout.ringLimit(handTop, editing);
         if (frame.pool() >= 0) limit = Math.min(limit, HoldemAwards.ringLimit(w));
         var ring = HoldemRing.layout(s.view(), s.self(), w, limit);
@@ -82,14 +81,14 @@ final class HoldemHud {
         int width = layout.boardWidth(left), x = layout.boardLeft(left);
         int size = layout.boardCard(width), count = frame.visibleCards();
         int top = TableHud.TOP;
-        // 牌区与信息栏共用一个外框。只扩展底色，不改变公牌、倒计时和结算的锚点。
-        int boardHeight = boardHeight(count, size);
+        // 牌区与信息栏共用一个外框。牌影也留在金边以内。
+        int boardHeight = HoldemLayout.boardHeight(count, size);
         panel(g, x, top, width, boardHeight);
         header(g, font, text("hand_number", v.handNumber(), v.handLimit()), x + width / 6 + 3, top + 7,
                 width / 3 - 5, CREAM);
         header(g, font, text(street(count)), x + width / 2, top + 7, width / 3 - 4, MINT);
         header(g, font, text("pot_total", total), x + 5 * width / 6 - 3, top + 7, width / 3 - 5, GOLD);
-        int cardsY = top + HoldemLayout.HEADER_HEIGHT + 2;
+        int cardsY = top + HoldemLayout.CARDS_TOP;
         // 和斗地主顶牌一样只画实际翻开的牌，翻牌前不铺五个空槽。
         int start = x + (width - count * (size + 2) + 2) / 2;
         for (int i = 0; i < count; i++) card(g, v.board().get(i), start + i * (size + 2), cardsY, size);
@@ -109,8 +108,8 @@ final class HoldemHud {
     }
 
     private static int hand(GuiGraphics g, Font font, HoldemState s, HoldemView.Seat self,
-                            int balance, float dealt, HoldemLayout layout, int inset, boolean folded) {
-        int size = layout.cardWidth(inset == 0), y = layout.handY(inset), mid = layout.width() / 2;
+                            int balance, float dealt, HoldemLayout layout, boolean folded) {
+        int size = layout.cardWidth(layout.expanded()), y = layout.handY(), mid = layout.width() / 2;
         int top = y - (folded ? 32 : 18);
         if (folded) label(g, font, text("restore"), mid, top, 150, CREAM);
         Component stack = text("stack_paid", balance, self.paidThisRound());

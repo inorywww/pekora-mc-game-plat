@@ -67,6 +67,8 @@ public class HoldemInputTest {
         assertEquals("CPU " + HoldemRing.scoreName(table, 23), HoldemRing.name(table, 23));
         assertEquals(HoldemRing.scoreName(table, 23), HoldemRing.turnName(table, 23));
         assertFalse(HoldemRing.turnName(table, 23).startsWith("CPU "));
+        assertEquals("8 " + HoldemRing.scoreName(table, 23), HoldemAwards.seatLabel(table, table.view().seats().get(1)));
+        assertEquals("1 甲", HoldemAwards.seatLabel(table, table.view().seats().get(0)));
         assertEquals("甲", HoldemRing.turnName(table, 12));
         var maid = paused(false, false);
         assertEquals(HoldemRing.name(maid, 23), HoldemRing.turnName(maid, 23));

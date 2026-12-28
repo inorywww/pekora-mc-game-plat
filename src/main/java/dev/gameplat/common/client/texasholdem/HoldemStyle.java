@@ -31,10 +31,6 @@ final class HoldemStyle {
         g.fill(x + 4, y + 4, x + w - 4, y + 5, JADE);
     }
 
-    static int boardHeight(int count, int cardWidth) {
-        return HoldemLayout.HEADER_HEIGHT + (count > 0 ? 2 + 3 * cardWidth / 2 + 3 : 0);
-    }
-
     enum ButtonStyle {
         PRIMARY(0xFF23785F), SECONDARY(JADE), BACK(WOOD), SELECTED(0xFF946326), DANGER(0xFFA44230);
 

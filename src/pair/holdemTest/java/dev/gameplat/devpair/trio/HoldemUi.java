@@ -113,7 +113,7 @@ final class HoldemUi {
             }
             if (!PLAYER && Util.getMillis() - scoreAt > 900 && mc.screen instanceof HoldemScreen screen) {
                 image(mc, "score-" + count);
-                HoldemClicks.click(mc, screen.width / 2, screen.height - 24);
+                HoldemClicks.click(mc, screen.width / 2, screen.height - 48);
             }
             return;
         }

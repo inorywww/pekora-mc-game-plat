@@ -35,6 +35,10 @@ final class HoldemAwards {
         return new Placement((width - scale * WIDTH) / 2, y, scale);
     }
 
+    static String seatLabel(HoldemState state, HoldemView.Seat seat) {
+        return (seat.chairIndex() + 1) + " " + HoldemRing.scoreName(state, seat.seatId());
+    }
+
     static boolean winner(HoldemView view, int pool, int seat) {
         return pool >= 0 && view.result().orElseThrow().pools().get(pool).pot().awards().containsKey(seat);
     }
@@ -83,7 +87,7 @@ final class HoldemAwards {
                 g.fill(6, y, WIDTH - 6, y + span, JADE);
                 g.fill(6, y, 8, y + span, GOLD);
             }
-            String name = (seat.chairIndex() + 1) + " " + HoldemRing.name(s, id);
+            String name = seatLabel(s, seat);
             g.drawString(font, UiText.fit(font, name, 60), 10, mid - 4,
                     s.self() == id ? MINT : award > 0 ? GOLD : CREAM);
             var pair = view.showdown().get(id);

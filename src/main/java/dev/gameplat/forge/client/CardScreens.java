@@ -66,7 +66,7 @@ final class CardScreens {
                         case INSPECT -> DoudizhuClient.startInspect(mc, code);
                         case NONE -> false;
                     }, DoudizhuNetwork::requestLeaderboard),
-            TexasHoldem.GAME, new Binding(HoldemScreen.class, () -> new HoldemScreen(HoldemNetwork::send),
+            TexasHoldem.GAME, new Binding(HoldemScreen.class, () -> new HoldemScreen(HoldemNetwork::send, CardHud::height),
                     HoldemClient::presentation, HoldemClient::drawWaiting, (mc, shortcut, code) -> switch (shortcut) {
                         case RECENTER -> HoldemClient.recenter(mc);
                         case INSPECT -> HoldemClient.startInspect(mc, code);

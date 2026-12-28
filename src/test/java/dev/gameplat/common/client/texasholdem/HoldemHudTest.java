@@ -107,11 +107,11 @@ public class HoldemHudTest {
                         assertEquals(82, l.actionX(i + 1, slots) - l.actionX(i, slots));
                     }
                 }
-                assertTrue(l.actionY() + 20 <= l.handY(0) - 18);
-                assertTrue(l.handY(0) + l.cardWidth(true) * 3 / 2 <= height - 8);
-                assertTrue(l.handY(42) + l.cardWidth(false) * 3 / 2 <= height - 50);
+                assertTrue(l.actionY() + 20 <= l.handY() - 18);
+                assertTrue(l.handY() + l.cardWidth(true) * 3 / 2 <= height - 8);
+                assertTrue(new HoldemLayout(width, height, 42, false).handY() + l.cardWidth(false) * 3 / 2 <= height - 50);
                 assertTrue(l.editorLeft() >= 4 && l.editorLeft() + l.editorSpan() <= width - 4);
-                int ring = Math.min((int) Math.ceil(width * .35f), l.ringLimit(l.handY(0) - 18, true));
+                int ring = Math.min((int) Math.ceil(width * .35f), l.ringLimit(l.handY() - 18, true));
                 int span = l.boardWidth(ring);
                 assertTrue(l.boardLeft(ring) > ring && l.boardLeft(ring) + span <= width - 104);
                 if (height >= 360) assertEquals(l.ringLimit(270, false), l.ringLimit(270, true));
@@ -130,7 +130,7 @@ public class HoldemHudTest {
                 int ring = Math.min(HoldemAwards.ringLimit(width), 238);
                 int top = HoldemLayout.BOARD_TEXT_HEIGHT + 3 * layout.boardCard(layout.boardWidth(ring)) / 2;
                 for (int inset : List.of(0, 24, 42, height / 3)) {
-                    int bottom = layout.handY(inset) - 18;
+                    int bottom = new HoldemLayout(width, height, inset, inset == 0).handY() - 18;
                     for (int rows : List.of(68, 88, 172, 232)) {
                         var panel = HoldemAwards.placement(width, height, ring, top, bottom, rows);
                         assertTrue(panel.scale() > 0 && panel.scale() <= 1);
@@ -152,13 +152,33 @@ public class HoldemHudTest {
                 var layout = new HoldemLayout(width, height);
                 int span = layout.boardWidth((int) Math.ceil(width * .35f));
                 int card = layout.boardCard(span);
-                assertEquals(HoldemLayout.HEADER_HEIGHT, HoldemStyle.boardHeight(0, card));
+                assertEquals(HoldemLayout.HEADER_HEIGHT, HoldemLayout.boardHeight(0, card));
                 for (int count : List.of(1, 2, 3, 4, 5)) {
-                    int panel = HoldemStyle.boardHeight(count, card);
-                    assertEquals(3, panel - HoldemLayout.HEADER_HEIGHT - 2 - 3 * card / 2);
+                    int panel = HoldemLayout.boardHeight(count, card);
+                    int shadowEnd = HoldemLayout.CARDS_TOP + 3 * card / 2 + 2;
+                    assertTrue(shadowEnd + 3 <= panel - 3);
+                    assertTrue(count * card + (count - 1) * 2 + 16 <= span);
                     assertTrue(TableHud.TOP + panel
                             + HoldemLayout.CAPTION_HEIGHT < layout.editorTop());
                 }
+            }
+        }
+    }
+
+    @Test
+    public void inspectionAndReturnClearOccupiedHotbarWithoutShrinkingTheHand() {
+        for (int height : List.of(240, 270, 320, 360, 540)) {
+            for (int hud : List.of(0, 24, 49, 62, 120)) {
+                var expanded = HoldemLayout.screen(640, height, hud, false);
+                var decision = HoldemLayout.screen(640, height, hud, true);
+                int safe = height - Math.max(24, Math.min(height / 3, hud));
+                assertTrue(expanded.returnY() + 20 <= safe);
+                assertTrue(expanded.handY() + expanded.cardWidth(true) * 3 / 2 + 2 < safe);
+                assertTrue(expanded.expanded());
+                int span = decision.boardWidth(140);
+                assertTrue(HoldemLayout.BOARD_TEXT_HEIGHT + 3 * decision.boardCard(span) / 2 < decision.editorTop());
+                if (hud == 0) assertEquals(height, decision.bottom());
+                if (height >= 360 && hud == 49) assertEquals(height - hud, decision.bottom());
             }
         }
     }

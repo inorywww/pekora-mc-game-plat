@@ -48,6 +48,29 @@ public class HoldemFeltTest {
     }
 
     @Test
+    public void eachStreetIsCenteredWithStableSpacingEvenWhenTheRunoutIsAlreadyKnown() {
+        for (int count = 3; count <= 5; count++) {
+            var settled = new HoldemFrame(HoldemMotion.still(count), count, 0, 0, -1, 0);
+            for (int i = 0; i < count; i++) {
+                assertEquals(-settled.boardX(count - 1 - i), settled.boardX(i), 1e-6);
+                if (i > 0) assertEquals(.32, settled.boardX(i) - settled.boardX(i - 1), 1e-6);
+            }
+        }
+        var motion = HoldemMotion.still(3);
+        for (int elapsed = 0; elapsed <= 425; elapsed++) {
+            var frame = new HoldemFrame(motion, 5, elapsed, 0, -1, 0);
+            assertEquals(.32, frame.boardX(1) - frame.boardX(0), 1e-6);
+            if (elapsed == 0) assertEquals(0, frame.boardX(1), 1e-6);
+            if (elapsed == 425) assertEquals(0, frame.boardX(2), 1e-6);
+            if (elapsed != 0) {
+                var prev = new HoldemFrame(motion, 5, elapsed - 1, 0, -1, 0);
+                double shift = prev.boardX(0) - frame.boardX(0);
+                assertTrue(shift >= 0 && shift < .002);
+            }
+        }
+    }
+
+    @Test
     public void twoPassDealStartsLeftOfTheDealerAndSkipsEmptyChairs() {
         var view = view(1, false, null);
         int[] order = {18, 34, 12, 18, 34, 12};

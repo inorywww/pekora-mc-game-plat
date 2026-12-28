@@ -62,6 +62,16 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
         return offset < 0 ? -1 : progress(offset, 300);
     }
 
+    // 翻牌以三张为一组。转牌、河牌翻入时，整排平移半个牌距，连发也不预占后续牌位。
+    double boardX(int index) {
+        double count = Math.max(motion.fromBoard(), Math.min(3, boardSize));
+        for (int i = (int) count; i < boardSize; i++) {
+            float t = Math.max(0, flip(i));
+            count += t * t * (3 - 2 * t);
+        }
+        return (index - (count - 1) * .5) * .32;
+    }
+
     int visibleCards() {
         int count = motion.fromBoard();
         while (count < boardSize && flip(count) >= .5f) count++;

@@ -125,7 +125,7 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
             // 绕长边抬起后翻面，正面出现的时刻与顶部公共牌一致。
             float roll = (t < .5f ? t : t - 1) * 180;
             String id = t < .5f ? "back" : view.board().get(i).id();
-            card(pose, buffers, light, overlay, id, new Point((i - 2) * .32, 0), arc(t), .273f, 0, roll);
+            card(pose, buffers, light, overlay, id, new Point(frame.boardX(i), 0), arc(t), .273f, 0, roll);
         }
         for (var seat : view.seats()) {
             if (seat.folded()) continue;

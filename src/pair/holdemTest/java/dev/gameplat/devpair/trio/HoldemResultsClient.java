@@ -51,7 +51,7 @@ final class HoldemResultsClient {
             if (ROLE.equals("b") && !has(mixed ? "mix-a" : "room-a")) return;
             LogUtils.getLogger().info("[H8] {} score {} closed independently", ROLE, result);
             HoldemUi.image(mc, mixed ? "mixed" : "ranked");
-            if (ROLE.equals("a")) HoldemClicks.click(mc, mc.screen.width / 2, mc.screen.height - 24);
+            if (ROLE.equals("a")) HoldemClicks.click(mc, mc.screen.width / 2, mc.screen.height - 48);
             else mc.screen.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
             mixedScore = mixed;
             closed = true;
