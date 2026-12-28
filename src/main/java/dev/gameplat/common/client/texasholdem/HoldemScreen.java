@@ -44,6 +44,8 @@ public final class HoldemScreen extends TableScreen {
     private final Consumer<HoldemRequest> send;
     private final ToIntFunction<Minecraft> hudHeight;
     private final TableInput look = new TableInput();
+    private final HoldemGuide guide = new HoldemGuide();
+    private final HoldemHelp help = new HoldemHelp();
     private final HoldemInput input = new HoldemInput();
     private final List<Button> buttons = new ArrayList<>();
     private int mouseX, mouseY;
@@ -66,6 +68,9 @@ public final class HoldemScreen extends TableScreen {
 
     @Override
     protected void interrupted() {
+        guide.clearHit();
+        guide.close();
+        help.clear();
         buttons.clear();
         returning = -1;
         input.sync(null);
@@ -125,11 +130,16 @@ public final class HoldemScreen extends TableScreen {
 
     @Override
     public void render(GuiGraphics g, int x, int y, float partialTick) {
+        guide.clearHit();
         buttons.clear();
         settlementButton = false;
         if (!foreground()) return;
         var s = HoldemClient.visible(minecraft).filter(HoldemClient::pointer).orElse(null);
-        if (!input.matches(s)) returning = -1;
+        if (!input.matches(s)) {
+            returning = -1;
+            help.clear();
+            guide.close();
+        }
         input.sync(s);
         if (s == null) return;
         mouseX = look.looking() ? -1 : x;
@@ -153,9 +163,10 @@ public final class HoldemScreen extends TableScreen {
                 return;
             }
         } else {
-            HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY, input.amount() != null);
+            HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY, s.decision().isPresent());
         }
 
+        if (dialog || menuOpen(s)) help.clear();
         if (s.confirmingReplacement()) {
             dialog(g, Component.translatable("gui.pekora_game_plat.confirm_replace_maid"), text("confirm_replace"),
                     () -> close(s), () -> send.accept(HoldemRequest.manage(s, CONFIRM_REPLACE)));
@@ -163,9 +174,7 @@ public final class HoldemScreen extends TableScreen {
             dialog(g, text("warning"), text("confirm_clear"), () -> close(s),
                     () -> send.accept(HoldemRequest.manage(s, CONFIRM_CLEAR)));
         } else if (input.allIn()) {
-            var a = s.decision().orElseThrow().amounts();
-            dialog(g, text("payment", a.allInTo(), a.balance(), 0), text("confirm_all_in"),
-                    input::back, () -> bet(ALL_IN, a.allInTo()));
+            allInDialog(g, s);
         } else if (s.self() < 0) {
             if (s.canClear()) {
                 int x0 = width / 2 - 128, top = height / 2 - 36;
@@ -177,14 +186,21 @@ public final class HoldemScreen extends TableScreen {
             }
         } else {
             if (s.canClear()) gear(g, s);
-            if (HoldemClient.inspecting() || menuOpen(s)) return;
+            if (menuOpen(s)) return;
+            if (HoldemClient.inspecting()) {
+                guide.draw(g, font, s, layout, mouseX, mouseY, input.amount() != null);
+                return;
+            }
             if (s.canResume()) button(g, width / 2 - 58, height / 2, 116, text("resume"), PRIMARY,
                     () -> {
                         // 提前恢复与确认按钮有交叠，不能让第二次连击确认替补。
                         if (s.needsMaidReplacement()) input.guardClick(Util.getMillis());
                         send.accept(HoldemRequest.manage(s, RESUME));
                     });
-            else actions(g, s.decision().orElseThrow());
+            else {
+                actions(g, s);
+                guide.draw(g, font, s, layout, mouseX, mouseY, input.amount() != null);
+            }
         }
     }
 
@@ -214,19 +230,27 @@ public final class HoldemScreen extends TableScreen {
             if (open || gear.contains(mouseX, mouseY)) g.renderOutline(gear.x() + 2, gear.y() + 2, 16, 16, GOLD);
             UiIcon.GEAR.draw(g, gear.x() + 4, gear.y() + 4, 12);
             buttons.add(gear);
-        } else button(g, width - 75, 6, 68, text("manage"), SECONDARY, toggle);
+        } else button(g, width - 28, 8, 20, text("manage"), SECONDARY, toggle);
         if (open) button(g, width - 100, 32, 92, text("clear"), DANGER, () -> {
             input.guardClick(Util.getMillis());
             send.accept(HoldemRequest.manage(s, CLEAR));
         });
     }
 
-    private void actions(GuiGraphics g, BetDecision decision) {
+    private void actions(GuiGraphics g, HoldemState s) {
+        var decision = s.decision().orElseThrow();
         if (input.amount() != null) {
-            editor(g, decision.amounts());
+            editor(g, s);
             return;
         }
-        for (var face : actionFaces(layout, decision)) {
+        var faces = actionFaces(layout, decision);
+        BetDecision.Action hovered = null;
+        for (var face : faces) {
+            var bounds = new Button(face.x(), layout.actionY(), HoldemLayout.ACTION_WIDTH, null);
+            if (bounds.contains(mouseX, mouseY)) hovered = face.action();
+        }
+        help.draw(g, font, layout, s.view(), decision, hovered, Util.getMillis());
+        for (var face : faces) {
             Runnable click = switch (face.action()) {
                 case ALL_IN -> input::confirmAllIn;
                 case RAISE, BET -> () -> input.edit(face.action());
@@ -236,7 +260,8 @@ public final class HoldemScreen extends TableScreen {
         }
     }
 
-    private void editor(GuiGraphics g, BetOptions a) {
+    private void editor(GuiGraphics g, HoldemState s) {
+        var a = s.decision().orElseThrow().amounts();
         var amount = input.amount();
         var preview = amount.preview();
         int x = layout.editorLeft(), top = layout.actionY(), end = x + layout.editorSpan();
@@ -248,16 +273,19 @@ public final class HoldemScreen extends TableScreen {
         g.drawCenteredString(font, label, x + layout.editorSpan() / 2, top - 66, preview.isPresent() ? CREAM : ERROR);
 
         var shortcuts = a.shortcuts();
+        BetOptions.Shortcut hovered = null;
         for (int i = 0; i < shortcuts.size(); i++) {
             var choice = shortcuts.get(i);
             boolean all = choice.kind() == BetOptions.Kind.ALL_IN;
             var name = text(all ? "shortcut_all" : choice.kind().name().toLowerCase(Locale.ROOT));
             int start = x + i * layout.editorSpan() / shortcuts.size();
             int w = x + (i + 1) * layout.editorSpan() / shortcuts.size() - start;
+            if (new Button(start, top - 48, w - 2, null).contains(mouseX, mouseY)) hovered = choice;
             button(g, start, top - 48, w - 2, name.copy().append(" " + choice.target()),
                     all ? DANGER : input.target() == choice.target() ? SELECTED : SECONDARY,
                     all ? () -> amount.pick(choice.target()) : () -> input.select(choice.target()));
         }
+        help.drawShortcut(g, font, layout, s.view(), a, hovered, Util.getMillis());
         int target = amount.target();
         boolean valid = preview.isPresent();
         button(g, x, top - 24, 28, Component.literal("-1"), SECONDARY,
@@ -295,7 +323,26 @@ public final class HoldemScreen extends TableScreen {
     }
 
     private void bet(BetDecision.Action action, int target) {
-        input.submit(live(), action, target, Util.getMillis()).ifPresent(send);
+        var state = live();
+        if (state != null && HoldemFrame.of(state).remainingMillis() > 0) {
+            input.submit(state, action, target, Util.getMillis()).ifPresent(send);
+        }
+    }
+
+    private void allInDialog(GuiGraphics g, HoldemState s) {
+        int mid = width / 2;
+        var a = s.decision().orElseThrow().amounts();
+        int y = HoldemHelp.confirmY(layout);
+        int top = y - HoldemHelp.confirmBody(layout);
+        int step = (y - top - 6) / 4;
+        panel(g, mid - 150, top, 300, y + 26 - top);
+        boolean call = a.toMatch() >= a.allInTo();
+        HoldemHud.label(g, font, text(call ? "help.confirm_call" : "help.confirm_raise"), mid, top + 6, 278, GOLD);
+        HoldemHud.label(g, font, text("payment", a.allInTo(), a.balance(), 0), mid, top + 6 + step, 278, CREAM);
+        HoldemHud.label(g, font, HoldemHelp.pool(s.view(), s.self()), mid, top + 6 + 2 * step, 278, MINT);
+        HoldemHud.label(g, font, text("help.bust"), mid, top + 6 + 3 * step, 278, ERROR);
+        button(g, mid - 116, y, 112, text("cancel"), SECONDARY, input::back);
+        button(g, mid + 4, y, 112, text("confirm_all_in"), DANGER, () -> bet(ALL_IN, a.allInTo()));
     }
 
     private void dialog(GuiGraphics g, Component question, Component confirm, Runnable cancel, Runnable accept) {
@@ -377,6 +424,7 @@ public final class HoldemScreen extends TableScreen {
         long now = Util.getMillis();
         var s = live();
         if (s == null || !input.acceptsClick(now)) return true;
+        if (guide.click(x, y)) return true;
         if (settlementButton && HoldemSettlement.hit(layout, x, y)) {
             settlementButton = false;
             if (s.view().score().isPresent()) close(s);

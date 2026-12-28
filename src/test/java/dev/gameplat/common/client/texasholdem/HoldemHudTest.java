@@ -204,8 +204,8 @@ public class HoldemHudTest {
         assertEquals("flop", HoldemHud.street(3));
         assertEquals("turn_card", HoldemHud.street(4));
         assertEquals("river", HoldemHud.street(5));
-        assertEquals(1, HoldemHud.fraction(20_000), 0);
-        assertEquals(.25f, HoldemHud.fraction(5_000), 0);
+        assertEquals(1, HoldemHud.fraction(45_000), 0);
+        assertEquals(.25f, HoldemHud.fraction(11_250), 0);
         assertEquals(0, HoldemHud.fraction(-50), 0);
     }
 

@@ -7,7 +7,9 @@ import net.minecraft.Util;
 import dev.gameplat.common.client.ui.TableHud;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
+import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -49,12 +51,12 @@ final class HoldemHud {
         // 规则层已经一次派完全部池。与世界共用未送达金额，收池期间不再叠加席前投入。
         var chips = HoldemFelt.Chips.at(s.view(), frame.pool(), frame.payout(), 0);
         int balance = balance(self, chips, frame);
-        int handTop = hand(g, font, s, self, balance, frame.dealt(), layout, folded);
+        int handTop = hand(g, font, s, self, balance, frame, layout, folded);
         int limit = layout.ringLimit(handTop, editing);
         var ring = HoldemRing.layout(s.view(), s.self(), w, limit);
         board(g, font, s, frame, chips.center(), layout, ring.right());
         if (s.decision().isPresent()) {
-            new DecisionBar(false, frame.remainingMillis(), fraction(frame.remainingMillis())).draw(g, bottom, handTop);
+            new DecisionBar(false, frame.remainingMillis(), fraction(frame.remainingMillis())).draw(g, bottom, handTop, tint(frame.remainingMillis()));
         }
         HoldemRing.draw(g, font, s, ring, frame, chips, mouseX, mouseY);
     }
@@ -92,7 +94,7 @@ final class HoldemHud {
             boolean action = old.decision().isPresent() && previous.expanded();
             var self = seat(old.view(), old.self());
             layer(g, 1 - hide, 18 * hide, () -> {
-                hand(g, font, old, self, self.balance(), 1, previous, false);
+                hand(g, font, old, self, self.balance(), frame, previous, false);
                 if (action) leavingActions(g, font, previous, old.decision().orElseThrow());
             });
             float fade = ShowdownMotion.ease(age, 230);
@@ -113,8 +115,12 @@ final class HoldemHud {
         return row.balance() - chips.pending().getOrDefault(row.seatId(), 0) - refund;
     }
 
+    static int tint(long remaining) {
+        return remaining <= 5000 ? 0xFFFF6033 : remaining <= 15000 ? 0xFFFFC337 : MINT;
+    }
+
     static float fraction(long millis) {
-        return Math.max(0, Math.min(1, millis / 20_000f));
+        return Math.max(0, Math.min(1, millis / (float) TexasHoldem.DECISION_MILLIS));
     }
 
     static String street(int visible) {
@@ -148,24 +154,54 @@ final class HoldemHud {
         if (s.paused()) caption = text("paused");
         else if (s.actor() >= 0) {
             var name = UiText.fit(font, HoldemRing.turnName(s, s.actor()), (int) (width / HEADER_SCALE) - 48);
-            caption = text("turn", name, (frame.remainingMillis() + 999) / 1000);
+            long seconds = (frame.remainingMillis() + 999) / 1000;
+            if (s.decision().isPresent()) {
+                boolean free = s.decision().get().actions().contains(BetDecision.Action.CHECK);
+                caption = text(seconds > 10 ? "peek.turn" : free ? "peek.check" : "peek.fold", seconds);
+            } else caption = text("turn", name, seconds);
         } else if (frame.refundAmount() > 0 && frame.pool() < 0) {
             caption = text("refund_to", seat(v, frame.refundSeat()).chairIndex() + 1, frame.refundAmount());
         } else return;
         int span = Math.min(width, Math.max(80, Math.round(font.width(caption) * HEADER_SCALE) + 16));
         panel(g, x + (width - span) / 2, bottom, span, HoldemLayout.CAPTION_HEIGHT);
-        header(g, font, caption, x + width / 2, bottom + 6, span - 10, CREAM);
+        boolean timed = s.decision().isPresent() && !s.paused();
+        long remaining = frame.remainingMillis();
+        // 只在最后五秒起点闪亮一次，面板重开不重新播放。
+        if (timed && remaining <= 5000 && remaining > 4350) {
+            g.renderOutline(x + (width - span) / 2 + 2, bottom + 2, span - 4, HoldemLayout.CAPTION_HEIGHT - 4, ERROR);
+        }
+        header(g, font, caption, x + width / 2, bottom + 6, span - 10, timed ? tint(remaining) : CREAM);
     }
 
     private static int hand(GuiGraphics g, Font font, HoldemState s, HoldemView.Seat self,
-                            int balance, float dealt, HoldemLayout layout, boolean folded) {
+                            int balance, HoldemFrame frame, HoldemLayout layout, boolean folded) {
         int size = layout.cardWidth(layout.expanded()), y = layout.handY(), mid = layout.width() / 2;
-        int top = y - (folded ? 32 : 18);
+        boolean waiting = !folded && (self.folded() || self.balance() == 0);
+        int top = y - (folded || waiting ? 32 : 18);
+        if (waiting) label(g, font, text(self.folded() ? "help.folded" : "help.wait"), mid, top, 156, CREAM);
         if (folded) label(g, font, text("restore"), mid, top, 150, CREAM);
         Component stack = text("stack_paid", balance, self.paidThisRound());
-        int span = Math.min(156, Math.max(2 * size + 4, font.width(stack) + 16));
+        var own = s.view().ownCards();
+        float dealt = frame.dealt();
+        if (own.size() == 2 && dealt >= 1 && !self.folded()) {
+            int visible = frame.visibleCards();
+            var best = HoldemGuide.evaluate(own, s.view().board(), visible);
+            stack = stack.copy().append("   ").append(HoldemGuide.summary(own, best));
+        }
+        int span = Math.min(222, Math.max(2 * size + 4, font.width(stack) + 16));
         panel(g, mid - span / 2, y - 17, span, 16);
         label(g, font, stack, mid, y - 13, span - 10, GOLD);
+        int count = frame.visibleCards();
+        if (count >= 3 && count > frame.motion().fromBoard() && own.size() == 2 && !self.folded()) {
+            long age = frame.elapsed() - frame.motion().flipStart(count - 1) - 150;
+            if (age >= 0 && age < 350) {
+                var prior = HoldemGuide.evaluate(own, s.view().board(), count - 1);
+                if (prior == null || HoldemGuide.evaluate(own, s.view().board(), count).compareTo(prior) > 0) {
+                    int x = mid + span / 2 - 54 + (int) (age * 42 / 350);
+                    g.fill(x, y - 15, x + 8, y - 3, 0x60FFE28D);
+                }
+            }
+        }
         for (int pass = 0; pass < s.view().ownCards().size(); pass++) {
             if (HoldemFelt.deal(s.view(), dealt, s.self(), pass) < .95f) continue;
             int x = pass == 0 ? mid - size - 2 : mid + 2;

@@ -4,6 +4,7 @@ import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.client.input.TableScreen;
+import dev.gameplat.common.client.texasholdem.HoldemRoomGuide;
 import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
@@ -21,6 +22,7 @@ import java.util.function.Consumer;
 public final class RoomPanelScreen extends TableScreen {
     private final BiConsumer<RoomView, Boolean> sendAction;
     private final Runnable stopWatching;
+    private final HoldemRoomGuide guide = new HoldemRoomGuide();
     private LeaderboardLayout presentedRanking;
     private Optional<RoomPanelFrame> presented = Optional.empty();
     private long openedAt = Util.getMillis();
@@ -55,6 +57,7 @@ public final class RoomPanelScreen extends TableScreen {
         presentedRanking = null;
         var ranking = ClientRoom.current().filter(ClientLeaderboard::openIn);
         if (ranking.isPresent()) {
+            guide.close();
             presented = Optional.empty();
             UiMotion.fade(graphics, progress, 0, () -> {
                 presentedRanking = LeaderboardLayout.fit(graphics.guiWidth(), graphics.guiHeight());
@@ -63,17 +66,34 @@ public final class RoomPanelScreen extends TableScreen {
         } else {
             presented = ClientRoom.current().flatMap(view -> RoomPanel.draw(graphics, view,
                     input.looking() ? -1 : mouseX, input.looking() ? -1 : mouseY, progress));
+            presented.filter(RoomPanelFrame::hasGuide).ifPresent(frame -> {
+                var box = frame.box();
+                int scale = box.scale();
+                UiMotion.fade(graphics, progress, frame.slide(), () -> {
+                    graphics.pose().pushPose();
+                    graphics.pose().scale(scale, scale, 1);
+                    guide.draw(graphics, font, frame.guide(width, height), frame.room().members().size(),
+                            box.left(), box.top(), input.looking() ? -1 : (mouseX - frame.slide()) / (double) scale,
+                            input.looking() ? -1 : mouseY / (double) scale);
+                    graphics.pose().popPose();
+                });
+            });
         }
     }
 
     @Override
     public void onClose() {
+        if (guide.close()) {
+            presented = Optional.empty();
+            return;
+        }
         if (ClientRoom.current().filter(ClientLeaderboard::openIn).isPresent()) {
             presentedRanking = null;
             openedAt = Util.getMillis();
             ClientLeaderboard.clear();
             return;
         }
+        if (presented.filter(RoomPanelFrame::hasGuide).isPresent()) HoldemRoomGuide.skip();
         boolean seated = minecraft != null && minecraft.player != null
                 && minecraft.player.getVehicle() instanceof SeatEntity;
         if (seated) {
@@ -103,14 +123,27 @@ public final class RoomPanelScreen extends TableScreen {
         var frame = presented.orElse(null);
         if (frame == null) return true;
         ClientRoom.current().ifPresent(room -> {
-            switch (frame.target(room, x, y)) {
+            if (frame.hasGuide() && room.equals(frame.room())
+                    && guide.click(frame.guide(width, height), (x - frame.slide()) / frame.box().scale(),
+                    y / frame.box().scale())) {
+                presented = Optional.empty();
+                return;
+            }
+            var target = frame.target(room, x, y);
+            switch (target) {
+                case INTRO, RANKS -> {
+                    guide.open(target == RoomPanelFrame.Target.RANKS);
+                    presented = Optional.empty();
+                }
                 case LEADERBOARD -> {
                     presented = Optional.empty();
                     openedAt = Util.getMillis();
                     requestLeaderboard.accept(room);
                 }
-                case ACTION -> sendAction.accept(room, false);
-                case FILL -> sendAction.accept(room, true);
+                case ACTION, FILL -> {
+                    if (frame.hasGuide()) HoldemRoomGuide.skip();
+                    sendAction.accept(room, target == RoomPanelFrame.Target.FILL);
+                }
                 case NONE -> { }
             }
         });

@@ -203,6 +203,10 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 - [ ] 两个客户端使用不同外观，出牌结果、选中区域和手牌隐私保持一致。
 - [ ] 检查最终 JAR，确认未包含设计稿和源工程，记录替换前后的包体积。
 
+### 德州新手引导与操作
+
+[HoldemRoomGuide](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRoomGuide.java) 绘制 428×300 的准备房教程和图鉴。[HoldemGuide](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemGuide.java) 绘制局内速查与五张牌，[HoldemHelp](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemHelp.java) 和 HoldemScreen 绘制操作提示、金额与梭哈确认。沿用项目自制扑克牌、德州木边绒面和游戏字体。无外部素材。资源包覆盖原牌面或语言文件中的德州 guide、peek、help 键，F3 + T 重载，撤下覆盖恢复。布局回退同时恢复点击区域与对应测试。
+
 ### 德州体验专项结算面板
 
 [HoldemSettlement](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemSettlement.java) 在 640×360 GUI 上绘制 420×299 面板与 110×26 主按钮，按可用高度和宽度等比缩小。超过四席用紧凑行。[HoldemShowdown](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemShowdown.java) 将公牌框展开到 420×126，左右按亮牌人数缩放，最终右上角牌宽 24，金框标出底牌。[移牌与时间轴](../../src/main/java/dev/gameplat/common/client/texasholdem/showdown) 和原型共用曲线与展开节奏。[HoldemAwards](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemAwards.java) 绘制多池分配。项目自制排版、程序筹码和按钮，复用现有扑克牌和原版字体，无新增外部素材。文字可在语言资源包覆盖 `texas_holdem.settle.*` 并 F3 + T，移除覆盖恢复。改动几何时同步检查按钮命中。本轮转场回退时同步恢复 HandResult 展示时长和原型引用，未更改德州协议。

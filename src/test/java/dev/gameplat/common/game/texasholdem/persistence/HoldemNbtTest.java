@@ -49,6 +49,19 @@ public class HoldemNbtTest {
     }
 
     @Test
+    public void oldDecisionKeepsItsRemainingTimeAndOnlyNextOfferGets45Seconds() throws Exception {
+        clock.set(950);
+        assertTrue(session.tick());
+        var tag = HoldemNbt.write(session);
+        tag.putLong("RemainingMs", 15_433);
+        var restored = load(tag);
+        seatBoth(restored);
+        assertEquals(15_433, restored.match().remainingMillis());
+        assertTrue(restored.submit(A, restored.token(), RAISE, 160));
+        assertEquals(45_000, restored.match().remainingMillis());
+    }
+
+    @Test
     public void departureAtExactDecisionExpirySavesOnlyOneTimeout() throws Exception {
         clock.set(950);
         assertTrue(session.tick());

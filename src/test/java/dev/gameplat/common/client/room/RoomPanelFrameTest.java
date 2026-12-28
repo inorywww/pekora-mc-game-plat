@@ -3,6 +3,7 @@ package dev.gameplat.common.client.room;
 import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import net.minecraft.core.BlockPos;
@@ -68,6 +69,32 @@ public class RoomPanelFrameTest {
                 assertEquals(FILL, moving.target(room, fill, y));
                 assertEquals(LEADERBOARD, moving.target(room, left, (box.top() - 10) * scale));
                 assertEquals(NONE, moving.target(room, left - .01, (box.top() - 10) * scale));
+            }
+        }
+    }
+
+    @Test
+    public void onlyHoldemShowsHelpAndNeitherPageStealsReadyOrStart() {
+        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME, TexasHoldem.GAME)) {
+            var room = view(game, 7, 2, 1);
+            var frame = RoomPanelFrame.create(640, 360, room, 1).orElseThrow();
+            int y = frame.box().top() + 30;
+            assertEquals(game == TexasHoldem.GAME ? INTRO : NONE, frame.target(room, 510, y));
+            assertEquals(game == TexasHoldem.GAME ? RANKS : NONE, frame.target(room, 590, y));
+            assertEquals(NONE, frame.target(view(game, 7, 2, 2), 590, y));
+        }
+        for (int n = 1; n <= 8; n++) {
+            var room = view(TexasHoldem.GAME, 255, n, 9);
+            for (var size : List.of(new int[]{320, 240}, new int[]{480, 270}, new int[]{640, 360}, new int[]{1920, 1080})) {
+                var frame = RoomPanelFrame.create(size[0], size[1], room, .5f).orElseThrow();
+                var box = frame.box();
+                var layout = frame.guide(size[0], size[1]);
+                int scale = box.scale();
+                assertEquals(INTRO, frame.target(room, 6 + (box.left() + 10) * scale, (box.top() + 19) * scale));
+                assertTrue(layout.scale() > 0 && layout.top() >= 0 && layout.left() >= 0);
+                assertTrue(layout.left() + layout.scale() * 428 <= box.left()
+                        || layout.top() + layout.scale() * 300 < box.buttonTop());
+                assertTrue(box.bottom() * scale <= size[1] - 42);
             }
         }
     }

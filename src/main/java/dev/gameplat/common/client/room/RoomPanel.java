@@ -3,12 +3,14 @@ package dev.gameplat.common.client.room;
 import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.client.computer.MaidPortrait;
 import dev.gameplat.common.client.room.RoomPanelFrame.Target;
+import dev.gameplat.common.client.texasholdem.HoldemRoomGuide;
 import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.network.RoomView;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -79,14 +81,21 @@ public final class RoomPanel {
 
     private static void drawContents(Minecraft mc, GuiGraphics g, RoomView room, RoomPanelLayout box, Target hover) {
         int x = box.left(), y = box.top(), right = box.right();
-        UiFrame.LINEN.draw(g, x, y, box.width(), box.bottom() - y);
-        UiFrame.stitches(g, x, y + 6, box.width());
-        UiText.title(g, mc.font, title(room), x, y + 11, box.width());
-        var count = count(room);
-        int countX = right - PADDING - mc.font.width(count);
-        var rules = UiText.fit(mc.font, label("rules").getString(), countX - x - PADDING - 3);
-        g.drawString(mc.font, rules, x + PADDING, y + 26, UiText.MUTED, false);
-        g.drawString(mc.font, count, countX, y + 26, UiText.RED, false);
+        boolean holdem = TexasHoldem.GAME.id().equals(room.game());
+        int line = holdem ? 0xFF477366 : LINE;
+        if (holdem) {
+            HoldemRoomGuide.header(g, mc.font, x, y, box.width(), box.bottom() - y, title(room), count(room),
+                    hover == Target.INTRO, hover == Target.RANKS);
+        } else {
+            UiFrame.LINEN.draw(g, x, y, box.width(), box.bottom() - y);
+            UiFrame.stitches(g, x, y + 6, box.width());
+            UiText.title(g, mc.font, title(room), x, y + 11, box.width());
+            var count = count(room);
+            int countX = right - PADDING - mc.font.width(count);
+            var rules = UiText.fit(mc.font, label("rules").getString(), countX - x - PADDING - 3);
+            g.drawString(mc.font, rules, x + PADDING, y + 26, UiText.MUTED, false);
+            g.drawString(mc.font, count, countX, y + 26, UiText.RED, false);
+        }
 
         var seats = new RoomRows(room);
         boolean host = false;
@@ -94,7 +103,7 @@ public final class RoomPanel {
             var occupant = seats.occupant(i);
             int left = box.rowLeft(i);
             int row = box.rowTop(i);
-            g.fill(left + PADDING, row, box.rowRight(i) - PADDING, row + 1, LINE);
+            g.fill(left + PADDING, row, box.rowRight(i) - PADDING, row + 1, line);
             int middle = row + box.rowHeight() / 2;
             if (occupant == null) {
                 String key = seats.emptySeatKey(i);
@@ -104,15 +113,15 @@ public final class RoomPanel {
             } else {
                 boolean self = !occupant.maid() && occupant.playerId().equals(mc.player.getUUID());
                 host |= self && occupant.host();
-                drawMember(mc, g, box, i, middle, room.center(), occupant, self);
+                drawMember(mc, g, box, i, middle, room.center(), occupant, self, holdem);
             }
         }
-        g.fill(x + PADDING, box.rowsBottom(), right - PADDING, box.rowsBottom() + 1, LINE);
+        g.fill(x + PADDING, box.rowsBottom(), right - PADDING, box.rowsBottom() + 1, line);
         drawAction(mc.font, g, box, room, host, hover);
     }
 
     private static void drawMember(Minecraft mc, GuiGraphics g, RoomPanelLayout box, int index, int middle,
-                                   BlockPos center, RoomView.Member member, boolean self) {
+                                   BlockPos center, RoomView.Member member, boolean self, boolean holdem) {
         int left = box.rowLeft(index) + PADDING;
         int size = box.rowHeight() >= 28 ? 16 : 12;
         if (member.maid()) MaidPortrait.draw(g, mc.font, center, member.playerId(), left, middle - size / 2, size);
@@ -128,9 +137,11 @@ public final class RoomPanel {
         int statusX = edge - (words ? mc.font.width(status) : 0);
         int markX = statusX - (icon ? (words ? 14 : 11) : 0);
         if (icon) symbol.draw(g, markX, middle - 6, 11);
-        if (words) g.drawString(mc.font, status, statusX, middle - 4,
-                member.host() ? 0xFF814012 : member.ready() ? 0xFF34572C : UiText.MUTED, false);
-        g.drawString(mc.font, UiText.fit(mc.font, name, markX - nameX - 3), nameX, middle - 4, UiText.INK, false);
+        int color = member.host() ? 0xFF814012 : member.ready() ? 0xFF34572C : UiText.MUTED;
+        if (holdem) color = member.host() ? 0xFFFFD277 : member.ready() ? 0xFF8DFFCD : 0xFFB5C7BB;
+        if (words) g.drawString(mc.font, status, statusX, middle - 4, color, false);
+        g.drawString(mc.font, UiText.fit(mc.font, name, markX - nameX - 3), nameX, middle - 4,
+                holdem ? (self ? 0xFFFFD277 : UiText.CREAM) : UiText.INK, false);
     }
 
     static UiIcon statusIcon(RoomView.Member member) {
@@ -167,13 +178,21 @@ public final class RoomPanel {
         String key = actionKey(room, host);
         int top = box.buttonTop();
         int left = box.left() + PADDING;
-        var style = action == RoomView.Action.CANCEL_READY ? UiButton.SECONDARY : UiButton.PRIMARY;
-        style.draw(g, font, label(key), left, top, box.buttonRight() - left, BUTTON_HEIGHT,
-                actionable(action), hover == Target.ACTION);
+        drawButton(room, g, font, label(key), left, top, box.buttonRight() - left,
+                action != RoomView.Action.CANCEL_READY, actionable(action), hover == Target.ACTION);
         if (box.split()) {
-            var fill = action == RoomView.Action.FILL_ONLY ? UiButton.PRIMARY : UiButton.SECONDARY;
-            fill.draw(g, font, label("fill_start"), box.fillLeft(), top,
-                    box.right() - PADDING - box.fillLeft(), BUTTON_HEIGHT, true, hover == Target.FILL);
+            drawButton(room, g, font, label("fill_start"), box.fillLeft(), top,
+                    box.right() - PADDING - box.fillLeft(), action == RoomView.Action.FILL_ONLY, true, hover == Target.FILL);
+        }
+    }
+
+    private static void drawButton(RoomView room, GuiGraphics g, Font font, Component title, int x, int y,
+                                   int width, boolean primary, boolean enabled, boolean hovered) {
+        if (TexasHoldem.GAME.id().equals(room.game())) {
+            HoldemRoomGuide.action(g, font, title, x, y, width, primary, enabled, hovered);
+        } else {
+            var style = primary ? UiButton.PRIMARY : UiButton.SECONDARY;
+            style.draw(g, font, title, x, y, width, BUTTON_HEIGHT, enabled, hovered);
         }
     }
 
