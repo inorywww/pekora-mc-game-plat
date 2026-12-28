@@ -2,20 +2,20 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化专项已归档，7/7 组通过。** [分组计划](DEVELOPMENT_PLAN.md#平台优化专项) · [P7 验收记录](docs/common/verification.md#p7-综合回归与最终验收) · [项目时间线](docs/history/project.md#更新记录)
+2026-12-28 · **阶段 11 德州扑克恢复设计讨论。** [11-A、11-B 已确认](docs/games/texas_holdem/rules.md) · [11-C 比牌与结算讨论稿](docs/games/texas_holdem/README.md#11-c-比牌与结算)
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，共同基线 `b540912`。本轮收尾从干净的 `786fcfe` 开始 |
-| 本轮结论 | 玩家确认[两款游戏 P7.4 验收通过](docs/common/verification.md#p74-玩家最终体验)。原世界已保存退出。后续启动原试玩仍保留车万女仆 |
-| 授权范围 | 主 Agent 完成本地归档，沿用[小批本地提交策略](DISCUSSIONS.md#平台优化决定)。未推送、合并、发布或操作正式服。本轮未清理，后续清理须先列范围并取得确认 |
-| 下一步 | 平台优化无未验收项。等待新指令，德州讨论保持暂停，未切换分支或应用草稿 |
+| 分支与基线 | 原 `feature/texas-holdem` 从 `55ef1b8` 快进 32 个提交至 `525d476`。同步时本地和远端 `main` 均在此处，已含[平台优化七组](docs/common/verification.md#p7-综合回归与最终验收) |
+| 草稿 | 已用 `git stash apply e2924e3` 无冲突取回 11-C，应用后核对补丁一致。原 stash 保留，无需再次应用 |
+| 授权与分工 | 主 Agent 仅讨论、维护文档，按[小批本地提交策略](DISCUSSIONS.md#平台优化决定)提交。不开发功能、不推送、不发布、不改正式服。清理前先列范围并取得确认 |
+| 下一步 | 11-C 共 5 项待确认，从 11-C.1 最佳五张起，结合牌例确认亮牌、分池、余数和结果展示。确认后再更新规则页 |
 
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区。用 `git log --oneline b540912..HEAD` 查看专项提交，`python3 -B scripts/docs/check.py --compare 786fcfe` 核对归档前后的文档入口。若后续授权推送，先完整复审届时拟推送的全部差异。
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区，运行 `git log --oneline 525d476..HEAD` 和 `python3 -B scripts/docs/check.py --compare 525d476`。本轮只检查文档与牌例，未做游戏验收。
 
 ## 独立待反馈与暂缓事项
 
-- **暂停讨论**　德州 [11-A 和 11-B](docs/games/texas_holdem/rules.md)已确认，[11-C](docs/games/texas_holdem/README.md#后续讨论)仍为草稿。恢复时再核对 `feature/texas-holdem`（暂停点 `55ef1b8`）和 `git stash show --stat e2924e3`。确认原分支、工作区和草稿匹配后，在该分支用 `git stash apply e2924e3` 取回。
+- 德州 11-D～11-F 仍按[原顺序](docs/games/texas_holdem/README.md#后续讨论)待讨论。平台优化已完成，原试玩世界继续保留车万女仆。
 
 ## 旧看板索引
 
