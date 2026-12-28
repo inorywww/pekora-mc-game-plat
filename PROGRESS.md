@@ -4,7 +4,7 @@
 
 ## 现在到哪了
 
-2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。[德州扑克设计](docs/games/texas_holdem/README.md)已确认 6/6 组，[九组开发计划](docs/games/texas_holdem/plan.md)已完成前五组及[第八组续局与战绩](docs/games/texas_holdem/stage11.md#第八组-续局与战绩)，T1 已验收，[第六组操作与表现](docs/games/texas_holdem/stage11.md#第六组-操作与表现)和[第七组电脑与女仆](docs/games/texas_holdem/stage11.md#第七组-电脑与女仆)通过自动回归，[T2 已启动](docs/games/texas_holdem/stage11.md#t2-玩家验收)，待玩家反馈，T3 暂缓待验收。[第九组综合验收](docs/games/texas_holdem/stage11.md#第九组-综合验收)已通过 11.3.30～33，操作复核待做，T4 暂缓待验收。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
+2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。[德州扑克设计](docs/games/texas_holdem/README.md)已确认 6/6 组，[九组开发计划](docs/games/texas_holdem/plan.md)已完成前五组及[第八组续局与战绩](docs/games/texas_holdem/stage11.md#第八组-续局与战绩)，T1 已验收，[第六组操作与表现](docs/games/texas_holdem/stage11.md#第六组-操作与表现)和[第七组电脑与女仆](docs/games/texas_holdem/stage11.md#第七组-电脑与女仆)通过自动回归，[T2 已试玩](docs/games/texas_holdem/stage11.md#t2-玩家验收)，界面布局待修复，T3 暂缓待验收。[第九组综合验收](docs/games/texas_holdem/stage11.md#第九组-综合验收)已通过 11.3.30～33，操作复核待做，T4 暂缓待验收。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
