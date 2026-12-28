@@ -2,17 +2,16 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克阶段 11 已归档](docs/games/texas_holdem/stage11.md#玩家最终验收)，9/9 组、50/50 项、T1～T4 全通过。当前按玩家要求单独规划新手上手和牌局反馈优化。
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)正式计划已定稿。设计 5/5 组，开发 0/5 组、0/58 项，T5-A～T5-D 未执行。**停在规划完成，等待开发授权。**
 
-- Mac `feature/texas-holdem`，专项草案基线 `eb049af`，正式代码 `402096c`。本轮按用户要求修改 `AGENTS.md` 的讨论汇报规则，已有的打包说明变更保持原样，不纳入提交。
-- 主 Agent 负责更新当前讨论规则和专项范围。仅讨论与规划，不写功能代码、不启动试玩、不重新打包。仅本地提交，未授权推送、合并、发布、上传、改服。任何清理先列范围并确认。
-- 接手先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`、`git diff --stat 402096c -- src/main engine/src/main`。最近交付与取证见[四处界面反馈复验](docs/games/texas_holdem/stage11.md#四处界面反馈复验)。文档用 `python3 -B scripts/docs/check.py --compare 97a455c`。
+- Mac `feature/texas-holdem`，定稿前基线 `08b0c80`，正式代码 `402096c`。已有 `AGENTS.md` 的打包说明变更保持原样，不纳入本轮提交。
+- 本轮仅授权主 Agent 整理计划和文档，不开发、不制作原型、不启动试玩、不打包。沿用本地提交策略，不推送、合并、发布或改服。清理前先列范围并确认。
+- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat` 和 `git diff --stat 402096c -- src/main engine/src/main`。文档检查用 `python3 -B scripts/docs/check.py --compare 08b0c80`。
+- 首个未实施项为[第 1 组 1.1](docs/games/texas_holdem/experience.md#第-1-组先讲清一手与一场)。获得授权后先对照[已验收正式画面](docs/games/texas_holdem/stage11.md#四处界面反馈复验)，准备平分、其他人弃牌、整场提前结束三类简中静态效果图。布局确认后再做动态原型、正式实现与实机复验。每次界面或交互变更都须交付[当次原图与实机录屏](docs/common/development.md#截图与实机录屏交付)。
 
 ## 独立待反馈与暂缓事项
 
-阶段 11 无待验项目。验收归档提交 `1aa0be4`。保留原验收材料与未覆盖环境说明。
-
-[德州新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)的[前四组设计已确认](docs/games/texas_holdem/README.md#新手上手与牌局反馈讨论清单)，未进入开发。取消上一把结果回看，保留本把行动记录和当次结算。接续[第 5 组综合体验验收讨论](docs/games/texas_holdem/experience.md#第-5-组验证第一次能独立玩完)，先确认新手独立试玩、分配与计时复核、回归范围和交付证据。每轮涉及界面或交互时必须展示[当次截图和实机录屏](docs/common/development.md#截图与实机录屏交付)。
+[阶段 11 已归档](docs/games/texas_holdem/stage11.md#玩家最终验收)，无待验项目。专项单独记录[执行与验收证据](docs/games/texas_holdem/experience.md#执行记录)，不能沿用阶段 11 的玩家结论代签。保留原验收材料与未覆盖环境说明。
 
 ## 旧看板索引
 
