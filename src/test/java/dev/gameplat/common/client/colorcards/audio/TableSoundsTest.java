@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.audio;
 
+import dev.gameplat.common.client.animation.DealTiming;
 import dev.gameplat.common.client.colorcards.tabletop.playback.OpeningBeat;
 import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.network.update.TabletopUpdate.Key;
@@ -118,13 +119,14 @@ public class TableSoundsTest {
     @Test
     public void openingSkipsMissedCardsAndHitsOnceWhenTheStarterTouches() {
         var track = new TableSounds();
-        var first = new OpeningBeat(0, 1, 28, 1600);
+        var timing = new DealTiming(28, 0, 50, 250);
+        var first = new OpeningBeat(0, timing);
         assertEquals(DEAL, track.opening(first).orElseThrow().sample());
         assertTrue(track.opening(first).isEmpty());
-        assertEquals(DEAL, track.opening(new OpeningBeat(420, 9, 28, 1600)).orElseThrow().sample());
-        assertTrue(track.opening(new OpeningBeat(1839, 28, 28, 1600)).isEmpty());
-        assertEquals(SLAM, track.opening(new OpeningBeat(1840, 28, 28, 1600)).orElseThrow().sample());
-        assertTrue(track.opening(new OpeningBeat(1899, 28, 28, 1600)).isEmpty());
+        assertEquals(DEAL, track.opening(new OpeningBeat(420, timing)).orElseThrow().sample());
+        assertTrue(track.opening(new OpeningBeat(1839, timing)).isEmpty());
+        assertEquals(SLAM, track.opening(new OpeningBeat(1840, timing)).orElseThrow().sample());
+        assertTrue(track.opening(new OpeningBeat(1899, timing)).isEmpty());
     }
 
     @Test

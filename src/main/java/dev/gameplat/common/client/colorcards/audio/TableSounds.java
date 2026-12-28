@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.colorcards.audio;
 
+import dev.gameplat.common.client.animation.DealEvents;
 import dev.gameplat.common.client.colorcards.tabletop.animation.CardMotion;
 import dev.gameplat.common.client.colorcards.tabletop.animation.ClearAnimation;
 import dev.gameplat.common.client.colorcards.tabletop.animation.PlaybackFrame;
@@ -37,7 +38,8 @@ final class TableSounds {
     static final int ONSET_WINDOW_MS = 150;
     private final DealSounds deals = new DealSounds();
     private final WheelSounds spinner = new WheelSounds();
-    private int opening;
+    private final DealEvents opening = new DealEvents();
+    private boolean revealed;
     private PlaybackFrame.Batch batch;
     private int action;
     private int lastEvent;
@@ -59,15 +61,13 @@ final class TableSounds {
     }
 
     Optional<Tone> opening(OpeningBeat beat) {
-        if (opening > beat.total()) return Optional.empty();
+        if (revealed) return Optional.empty();
         if (beat.elapsedMillis() >= beat.revealAtMillis() + TurnPacing.PLAY * CardMotion.TOUCH) {
-            opening = beat.total() + 1;
+            revealed = true;
             return Optional.of(new Tone(CardCue.SLAM, 1, CardCue.pitch(variation++)));
         }
-        if (beat.launched() <= opening) return Optional.empty();
-        opening = beat.launched();
-        // 末张已经飞出且正在等翻牌时，不追补上一串轻拨。
-        if (beat.elapsedMillis() >= beat.revealAtMillis() - TurnPacing.drawFlight(1) + 50) return Optional.empty();
+        // 保留末张起飞后不足一刻的轻拨窗口。
+        if (!opening.poll(beat.timing(), beat.elapsedMillis(), 49)) return Optional.empty();
         return Optional.of(new Tone(CardCue.DEAL, .78f, CardCue.pitch(variation++)));
     }
 

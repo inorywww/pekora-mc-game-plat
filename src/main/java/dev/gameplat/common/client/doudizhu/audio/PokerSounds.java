@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.doudizhu.audio;
 
+import dev.gameplat.common.client.animation.DealEvents;
 import dev.gameplat.common.client.doudizhu.PokerMotion;
 import dev.gameplat.common.client.doudizhu.PokerTabletop;
 import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
@@ -17,6 +18,8 @@ import static dev.gameplat.common.client.doudizhu.audio.PokerCue.*;
 final class PokerSounds {
     private record Beat(int offset, PokerCue sound) {}
 
+    private final DealEvents deal = new DealEvents();
+    private boolean ended;
     private final ArrayDeque<Beat> beats = new ArrayDeque<>();
     private final PokerMotion.Kind kind;
     private final int seat;
@@ -29,11 +32,6 @@ final class PokerSounds {
         started = motion.started();
         duration = motion.duration();
         switch (kind) {
-            case DEAL -> {
-                for (int i = 0; i < TableAnimation.DEAL.batches(); i++) {
-                    beats.add(new Beat(TableAnimation.DEAL.launch(i), DRAW));
-                }
-            }
             case PLAY -> PlayRules.classify(motion.cards()).ifPresent(pattern -> {
                 Beat play = switch (pattern.kind()) {
                     case AIRPLANE, AIRPLANE_SINGLES, AIRPLANE_PAIRS -> new Beat(duration * 21 / 100, AIRPLANE);
@@ -53,13 +51,23 @@ final class PokerSounds {
         }
     }
 
-    boolean sameMotion(PokerMotion motion) {
-        return started == motion.started() && kind == motion.kind() && seat == motion.seat();
+    /** 已发声的尾音可以自然结束，但切段后不再消费旧动画的拍点。 */
+    boolean continueWith(@Nullable PokerMotion motion) {
+        if (motion == null) {
+            ended = true;
+            return true;
+        }
+        return !ended && started == motion.started() && kind == motion.kind() && seat == motion.seat();
     }
 
     /** 跳帧丢弃过时的拍点。静音或资源缺失时也消费掉，不在下一刻补播。 */
     Optional<PokerCue> poll(long now) {
+        if (ended) return Optional.empty();
         long elapsed = now - started;
+        if (kind == PokerMotion.Kind.DEAL) {
+            return deal.poll(TableAnimation.DEAL, elapsed, 180) && elapsed < duration
+                    ? Optional.of(DRAW) : Optional.empty();
+        }
         while (!beats.isEmpty() && beats.peek().offset() <= elapsed) {
             var beat = beats.remove();
             if (elapsed < duration && elapsed - beat.offset() <= 180) return Optional.of(beat.sound());

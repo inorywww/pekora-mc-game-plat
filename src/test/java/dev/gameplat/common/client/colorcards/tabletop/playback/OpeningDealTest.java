@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.playback;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.gameplat.common.client.animation.DealTiming;
 import dev.gameplat.common.client.colorcards.tabletop.animation.CardMotion;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
@@ -58,7 +59,7 @@ public class OpeningDealTest {
                 var view = view(mask, first, Phase.PLAYING);
                 var opening = new OpeningDeal(view, START);
                 var beat = opening.beat(START);
-                assertEquals(7 * seats, beat.total());
+                assertEquals(7 * seats, beat.timing().batches());
                 assertTrue(beat.revealAtMillis() + 300 <= 1900);
                 var seen = new int[seats];
                 for (long now = START; now < START + beat.revealAtMillis(); now += 10) {
@@ -93,8 +94,9 @@ public class OpeningDealTest {
         var playback = new TabletopPlayback();
         var view = view(15, 2, Phase.PLAYING);
         playback.receive(view, List.of(), START, true);
-        assertEquals(new OpeningBeat(0, 1, 28, 1600), playback.openingBeat(START).orElseThrow());
-        assertEquals(28, playback.openingBeat(START + 1350).orElseThrow().launched());
+        assertEquals(new OpeningBeat(0, new DealTiming(28, 0, 50, 250)), playback.openingBeat(START).orElseThrow());
+        var beat = playback.openingBeat(START + 1350).orElseThrow();
+        assertEquals(28, beat.timing().launched(beat.elapsedMillis()));
         assertEquals(0, playback.impact(START + 1840).ageMillis());
         assertTrue(playback.openingBeat(START + 1900).isEmpty());
         assertEquals(60, playback.impact(START + 1900).ageMillis());

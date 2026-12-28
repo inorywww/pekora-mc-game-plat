@@ -45,6 +45,28 @@ public class ClientTabletopPlaybackTest {
     }
 
     @Test
+    public void identicalOpeningRefreshKeepsOriginalFlightAndGapCancelsIt() {
+        var base = view(1, 7, Phase.PLAYING);
+        var opening = new ColorCardsTabletop(base.tableId(), base.roundId(), Phase.PLAYING,
+                base.piles(), base.hands(), Optional.of(new PublicTurn(20, true, true, 0, Optional.empty())));
+        var key = key(A, opening);
+        ClientTabletops.receive(connection, WORLD,
+                new TabletopUpdate(1, key, Optional.of(opening), List.of(), true), 100);
+        var baseline = ClientTabletops.landings(WORLD, A).orElseThrow();
+        for (int sequence = 2; sequence <= 3; sequence++) {
+            ClientTabletops.receive(connection, WORLD,
+                    new TabletopUpdate(sequence, key, Optional.of(opening), List.of(), sequence == 3), 250);
+            var scene = ClientTabletops.sceneAt(WORLD, A, 300).orElseThrow();
+            assertEquals(5, scene.flights().size());
+            assertEquals(.8f, scene.flights().get(0).progress(), 0);
+            assertSame(baseline, ClientTabletops.landings(WORLD, A).orElseThrow());
+        }
+        ClientTabletops.receive(connection, WORLD, new TabletopUpdate(5, key, Optional.of(opening)), 310);
+        assertTrue(ClientTabletops.sceneAt(WORLD, A, 320).orElseThrow().flights().isEmpty());
+        assertTrue(baseline.interrupted());
+    }
+
+    @Test
     public void openingRequiresFreshOrderedPacketAndDoesNotRestartOnDuplicateOrReconnect() {
         var base = view(1, 7, Phase.PLAYING);
         var opening = new ColorCardsTabletop(base.tableId(), base.roundId(), Phase.PLAYING,

@@ -39,7 +39,7 @@ public class PokerSoundsTest {
     public void dealSoundsOncePerBatchAndNeverCatchesUpSkippedBatches() {
         var deal = new PokerMotion(Kind.DEAL, -1, List.of(), Spring.NONE, START, RoundTiming.DEAL_MS);
         var timeline = new PokerSounds(deal);
-        assertTrue(timeline.sameMotion(deal));
+        assertTrue(timeline.continueWith(deal));
         int[] offsets = {400, 760, 1120, 1480};
         assertEquals(offsets.length, TableAnimation.DEAL.batches());
         for (int i = 0; i < offsets.length; i++) {
@@ -51,6 +51,13 @@ public class PokerSoundsTest {
             assertTrue(timeline.poll(at + 1).isEmpty());
         }
         assertTrue(timeline.poll(START + deal.duration()).isEmpty());
+        var interrupted = new PokerSounds(deal);
+        assertEquals(DRAW, interrupted.poll(START + 400).orElseThrow());
+        assertTrue(interrupted.continueWith(deal));
+        assertTrue(interrupted.poll(START + 401).isEmpty());
+        assertTrue(interrupted.continueWith(null));
+        assertTrue(interrupted.poll(START + 760).isEmpty());
+        assertFalse(interrupted.continueWith(deal));
         var stalled = new PokerSounds(deal);
         assertEquals(DRAW, stalled.poll(START + 1520).orElseThrow());
         assertTrue(stalled.poll(START + 1521).isEmpty());

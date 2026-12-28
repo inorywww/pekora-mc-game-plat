@@ -38,7 +38,7 @@ final class OpeningDeal {
 
     OpeningBeat beat(long now) {
         int elapsed = (int) Math.min(Integer.MAX_VALUE, Math.max(0, now - start));
-        return new OpeningBeat(elapsed, timing.launched(elapsed), timing.batches(), timing.lastArrival());
+        return new OpeningBeat(elapsed, timing);
     }
 
     Optional<TabletopScene> sample(PublicPiles piles, long now) {

@@ -59,9 +59,8 @@ public final class ClientTabletops {
         var before = POKER.get(key);
         var scene = new PokerTabletop(before, board, update.newDeal(), update.spring(), Util.getMillis());
         POKER.put(key, scene);
-        // 同一个动画对象随刷新沿用，声音只交给播放层一次。
-        var motion = scene.motion().orElse(null);
-        PokerAudio.table(board, before != null && motion == before.motion().orElse(null) ? null : motion);
+        // 重复刷新由声轨识别同一事件。空动画表示阶段已切换或中断，不能再触发上一段的拍点。
+        PokerAudio.table(board, scene.motion().orElse(null));
     }
 
     public static void unloadPoker(ResourceLocation dimension) {

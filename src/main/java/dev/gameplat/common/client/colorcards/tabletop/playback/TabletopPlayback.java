@@ -188,6 +188,8 @@ public final class TabletopPlayback {
         var before = latest;
         boolean sameRound = before != null && before.roundId().equals(view.roundId())
                 && before.tableId().equals(view.tableId());
+        // 同内容也可能带新序号。发牌刷新沿用原时钟和声轨，缺包中断时 opening 已清除。
+        if (opening != null && !lateDraw && actions.isEmpty() && view.equals(before)) return;
         opening = newDeal && !sameRound ? new OpeningDeal(view, now) : null;
         latest = view;
         var prior = sameRound ? penalty : PenaltyChain.EMPTY;

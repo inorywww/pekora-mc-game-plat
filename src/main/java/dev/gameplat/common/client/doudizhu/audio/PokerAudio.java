@@ -37,7 +37,7 @@ public final class PokerAudio {
         var previous = TABLES.get(key);
         if (previous != null) {
             if (!board.paused() && previous.table().equals(board.tableId()) && previous.round().equals(board.roundId())
-                    && (motion == null || previous.sounds().sameMotion(motion))) return;
+                    && previous.sounds().continueWith(motion)) return;
             remove(key.dimension(), key.center());
         }
         if (!board.paused() && motion != null) {
