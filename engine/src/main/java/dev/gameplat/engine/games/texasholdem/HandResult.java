@@ -11,8 +11,9 @@ import java.util.Map;
 
 /** 原始投入包含未被跟注的部分。退款已在下注结束时入账，只参与净变化计算。 */
 public record HandResult(List<Pool> pools, Map<Integer, Change> changes, int readingMillis) {
-    public static final int PAYOUT_MILLIS = 850;
-    public static final int PANEL_MILLIS = 300;
+    public static final int PAYOUT_MILLIS = 1_050;
+    public static final int HOLD_MILLIS = 140;
+    public static final int PANEL_MILLIS = 940;
 
     public record Change(int invested, int refund, int won, int net, int balance) {}
 
@@ -51,12 +52,14 @@ public record HandResult(List<Pool> pools, Map<Integer, Change> changes, int rea
 
     /** 主池下标为零。亮牌、逐池分配、面板展开均先于阅读倒计时。 */
     public int payoutStartMillis(int pool) {
-        int first = pools.get(0).pot().eligible().size() == 1 ? 1_050 : 3_500;
+        int first = pools.get(0).pot().eligible().size() == 1 ? 1_610 : 4_080;
         return first + pool * 1_600;
     }
 
     public long displayMillis() {
-        return payoutStartMillis(pools.size() - 1) + PAYOUT_MILLIS + PANEL_MILLIS + (long) readingMillis;
+        long paid = payoutStartMillis(pools.size() - 1) + PAYOUT_MILLIS + HOLD_MILLIS;
+        // 末把等服务端发出正式成绩才展开，之后不限时阅读，不能在发包前再空等一次展开。
+        return readingMillis == 0 ? paid : paid + PANEL_MILLIS + readingMillis;
     }
 
     static HandResult resolve(HoldemSeats seats, HoldemHand hand, BettingEnd end) {

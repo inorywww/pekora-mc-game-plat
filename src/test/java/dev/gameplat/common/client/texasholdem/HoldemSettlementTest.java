@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.texasholdem.showdown.ShowdownCards;
 import dev.gameplat.common.game.texasholdem.network.HoldemDrivers;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.network.HoldemReady;
@@ -111,6 +112,56 @@ public class HoldemSettlementTest {
     }
 
     @Test
+    public void representativeFiveUseOnlyOneWinnerAndMoveFromTheCorrectSide() {
+        var result = new HandResult(List.of(pool(400, List.of(2, 4), Map.of(2, 200, 4, 200))), Map.of(
+                1, new Change(60, 0, 0, -60, 940), 2, new Change(160, 0, 200, 40, 1040),
+                3, new Change(20, 0, 0, -20, 980), 4, new Change(160, 0, 200, 40, 1040)));
+        var view = view(BOARD, SPLIT, result, null);
+        for (int me : List.of(1, 2, 4)) {
+            var plan = info(view, me).cards;
+            assertEquals(me == 1 ? 2 : me, plan.winner());
+            assertEquals(6, plan.lit().size());
+            assertFalse(plan.lit().contains(BOARD.get(4)));
+            assertEquals(5, plan.moves().size());
+            for (int i = 0; i < 5; i++) {
+                var move = plan.moves().get(i);
+                assertEquals(i == 4 ? SPLIT.get(plan.winner()).get(0) : BOARD.get(i), move.card());
+                assertEquals(i == 4, move.path().hole());
+                assertEquals(i == 4 ? 154 : 256 + 32 * i, move.path().x(0), 0);
+                assertEquals(398 + 26 * i, move.path().x(1), 0);
+                assertEquals(46, move.path().y(1), 0);
+                assertEquals(24, move.path().size(1), 0);
+            }
+            assertTrue(plan.moves().get(4).path().y(.5f) > 110);
+        }
+    }
+
+    @Test
+    public void compactShowdownFitsEightAndKeepsEveryExposedSeat() {
+        var deck = HoldemCard.deck();
+        var exposed = new HashMap<Integer, List<HoldemCard>>();
+        var changes = new HashMap<Integer, Change>();
+        for (int n = 1; n <= 8; n++) {
+            exposed.put(n, deck.subList(2 * n, 2 * n + 2));
+            changes.put(n, new Change(20, 0, 0, -20, 980));
+            if (n < 2) continue;
+            var pot = pool(20 * n, List.copyOf(changes.keySet()), Map.of(1, 20 * n));
+            var view = view(deck.subList(30, 35), exposed, new HandResult(List.of(pot), changes), null);
+            var sides = ShowdownCards.sides(view, n);
+            assertEquals(n, sides.size());
+            assertEquals(n, sides.get(0).seat());
+            assertEquals(n, sides.stream().map(ShowdownCards.Side::seat).distinct().count());
+            for (var side : sides) {
+                assertTrue(side.y() - side.width() * .75 >= 47);
+                assertTrue(side.y() + side.width() * .75 <= 133);
+                for (var other : sides) if (side != other && side.x() == other.x()) {
+                    assertTrue(Math.abs(side.y() - other.y()) >= side.width() * 1.5 + 2);
+                }
+            }
+        }
+    }
+
+    @Test
     public void splitIdentifiesUnusedCardsAndSeparatesAwardFromNetAndNextBlinds() {
         var result = new HandResult(List.of(pool(400, List.of(2, 4), Map.of(2, 200, 4, 200))), Map.of(
                 1, new Change(60, 0, 0, -60, 940), 2, new Change(160, 0, 200, 40, 1040),
@@ -148,6 +199,7 @@ public class HoldemSettlementTest {
                 Set.of(6, 7), Set.of(7));
         var info = info(view, 8, drivers, HoldemReady.NONE);
         assertTrue(info.fold());
+        assertTrue(info.cards.moves().isEmpty());
         assertEquals("0/1", info.readyCount());
         assertEquals(t("auto", 12L), info.countdown(12200));
         assertEquals(t("fold_win", t("you")), info.title());
@@ -172,13 +224,20 @@ public class HoldemSettlementTest {
             assertEquals(t("broke", t("beats", t("you"), t("type", text("best.one_pair"), "A"),
                     Component.literal("丙"), t("type", text("best.one_pair"), "K")), Component.literal("丙")), info.reason());
             var state = info.state;
+            var publicView = new HoldemView(hands, 8, 1, 2, 3, 0, state.view().seats(),
+                    LOW, List.of(), Map.of(), Optional.empty(), Optional.empty());
+            var board = new HoldemState(state.dimension(), state.center(), state.tableId(), state.roundId(),
+                    publicView, state.names(), -1, -1, 0, false, false, false, 0, 0,
+                    Optional.empty(), false, HoldemMotion.still(5));
+            assertSame(state, HoldemFelt.forTable(board, state));
+            assertSame(board, HoldemFelt.forTable(board, null));
             var restored = new HoldemState(state.dimension(), state.center(), state.tableId(), state.roundId(),
                     state.view(), state.names(), 2, -1, 0, true, false, false, 10, 0,
                     Optional.empty(), false, HoldemMotion.still(5));
             var sample = new HoldemFrame.Sample(HoldemTime.ZERO, 0);
             assertEquals(1, sample.at(restored, 0).panelProgress(restored), 0);
             assertEquals(0, sample.at(state, 0).panelProgress(state), 0);
-            assertEquals(1, sample.at(state, 300).panelProgress(state), 0);
+            assertEquals(1, sample.at(state, 940).panelProgress(state), 0);
             assertEquals(40, info.mine.net());
             assertEquals(-80, info.ranks.get(2).net());
         }
@@ -191,6 +250,11 @@ public class HoldemSettlementTest {
                 1, new Change(40, 0, 80, 40, 1040), 2, new Change(40, 0, 0, -40, 960)), 0);
         var score = new MatchScore(4, MatchScore.Reason.HAND_LIMIT, Map.of(1, 1040, 2, 960), Map.of(1, 40, 2, -40));
         var info = info(view(LOW, shown, result, score), 2);
+        assertEquals(1, info.cards.winner());
+        assertTrue(info.cards.moves(HoldemCard.fromId("hearts_9")));
+        assertFalse(info.cards.moves(HoldemCard.fromId("diamonds_7")));
+        var nine = info.cards.moves().stream().filter(move -> move.card().id().equals("hearts_9")).findFirst().orElseThrow();
+        assertEquals(486, nine.path().x(0), 0);
         assertEquals(t("hand", 4, 4, t("limit")), info.header());
         assertEquals(t("finish", t("lose", Component.literal("甲")), 2), info.title());
         assertEquals(t("difference", text("best.two_pair"), Component.literal("甲"), "9", t("you"), "7"), info.reason());

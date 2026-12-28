@@ -35,6 +35,10 @@ public final class HoldemTableView {
         boolean cross = VanillaGuiOverlay.CROSSHAIR.id().equals(id);
         if (!cross && !VanillaGuiOverlay.HOTBAR.id().equals(id)) return;
         var mc = Minecraft.getInstance();
+        if (!cross && HoldemClient.leavingDecision(mc)) {
+            event.setCanceled(true);
+            return;
+        }
         if (!HoldemClient.lookingAtTable(mc)) return;
         if (!cross) {
             for (int i = 0; i < 9; i++) {

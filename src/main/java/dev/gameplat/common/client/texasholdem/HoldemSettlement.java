@@ -54,39 +54,43 @@ final class HoldemSettlement {
     static void draw(GuiGraphics g, Font font, HoldemState state, HoldemLayout layout, HoldemFrame frame,
                      int mouseX, int mouseY, boolean pending) {
         var place = place(layout);
-        float progress = frame.panelProgress(state);
-        float p = 1 - (float) Math.pow(1 - progress, 3);
-        g.fill(0, 0, layout.width(), layout.bottom(), ((int) (132 * p) << 24) | 0x031412);
+        var motion = frame.timeline(state);
+        g.fill(0, 0, layout.width(), layout.bottom(), ((int) (132 * motion.height()) << 24) | 0x031412);
         var pose = g.pose();
         pose.pushPose();
         pose.translate(place.x(), place.y(), 0);
         pose.scale(place.scale(), place.scale(), 1);
-        pose.translate(210, 150 + 10 * (1 - p), 0);
-        float zoom = .94f + .06f * p;
-        pose.scale(zoom, zoom, 1);
-        pose.translate(-320, -166, 0);
-        panel(g, 110, 16, WIDTH, HEIGHT);
+        pose.translate(-110, -16, 0);
         var hud = new HoldemSettlement(g, font, state);
-        hud.heading();
-        hud.summary();
-        hud.rows();
-        hud.controls(frame.remainingMillis(), progress >= 1 && hit(layout, mouseX, mouseY), pending);
+        new HoldemShowdown(g, font, state, frame, layout).draw();
+        layer(g, motion.handNumber(), 3 * (1 - motion.handNumber()), hud::handNumber);
+        layer(g, motion.title(), 5 * (1 - motion.title()), hud::heading);
+        if (!hud.info.fold()) layer(g, motion.handCaption(), 0, () ->
+                hud.center(hud.info.winningType(), 450, hud.dense ? 72 : 75, 122, 1.12f, GOLD));
+        layer(g, motion.summary(), 6 * (1 - motion.summary()), hud::summary);
+        layer(g, motion.rows(), 7 * (1 - motion.rows()), hud::rows);
+        layer(g, motion.buttons(), 4 * (1 - motion.buttons()), () ->
+                hud.controls(frame.remainingMillis(), frame.panelProgress(state) >= 1 && hit(layout, mouseX, mouseY), pending));
         pose.popPose();
+        if (hud.info.multiple() && frame.pool() >= 0) {
+            int top = Math.round(place.y() + 126 * place.scale());
+            layer(g, motion.clear(), 0, () -> HoldemAwards.draw(g, font, state, frame, 0, top, layout.bottom()));
+        }
     }
 
-    private void heading() {
+    private void handNumber() {
         int y = dense ? 32 : 34;
         for (int i = -2; i <= 2; i++) {
             int d = 2 - Math.abs(i);
             g.fill(130 - d, y + i, 131 + d, y + i + 1, GOLD);
         }
         left(info.header(), 140, y, 235, 1.15f, GOLD);
+    }
+
+    private void heading() {
         left(info.title(), 125, dense ? 51 : 55, 251, 1.75f, CREAM);
         left(info.reason(), 125, dense ? 69 : 75, 251, 1.12f, CREAM);
-        if (!info.fold()) {
-            cards(info.view.board(), 450, 46, 24);
-            center(t("board"), 450, dense ? 72 : 75, 122, 1.12f, DIM);
-        } else {
+        if (info.fold()) {
             chips(454, 67, 5);
             chips(480, 72, 3);
             chips(435, 76, 2);

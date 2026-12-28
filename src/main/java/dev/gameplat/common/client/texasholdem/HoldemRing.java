@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.texasholdem;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.gameplat.common.client.PlayerPortrait;
 import dev.gameplat.common.client.computer.ComputerPortrait;
 import dev.gameplat.common.client.computer.MaidPortrait;
@@ -143,7 +144,9 @@ final class HoldemRing {
         int seat = row.seatId(), left = x - size / 2, top = y - size / 2;
         var computer = s.drivers().computers().get(seat);
         if (computer != null) {
+            RenderSystem.enableBlend();
             ComputerPortrait.draw(g, computer.publicName(), left, top, size);
+            RenderSystem.disableBlend();
         } else if (s.drivers().maids().contains(seat)) {
             var maid = s.drivers().maidId(seat);
             if (maid.isPresent()) MaidPortrait.draw(g, font, s.center(), maid.get(), left, top, size);

@@ -1,10 +1,18 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static dev.gameplat.common.client.texasholdem.HoldemHud.text;
+import static dev.gameplat.common.client.texasholdem.HoldemStyle.ButtonStyle.*;
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
 
 /** 沿用 T1 的绒面、金线和切角木框。所有位置由实际操作布局提供。 */
 final class HoldemStyle {
@@ -22,6 +30,19 @@ final class HoldemStyle {
 
     private HoldemStyle() {}
 
+    static void layer(GuiGraphics g, float alpha, float dy, Runnable draw) {
+        if (alpha <= 0) return;
+        g.pose().pushPose();
+        try {
+            g.pose().translate(0, dy, 0);
+            if (alpha < 1) g.setColor(1, 1, 1, alpha);
+            draw.run();
+        } finally {
+            if (alpha < 1) g.setColor(1, 1, 1, 1);
+            g.pose().popPose();
+        }
+    }
+
     static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x + 2, y + 2, x + w + 2, y + h + 2, 0x6608110D);
         g.fill(x + 2, y, x + w - 2, y + h, WOOD);
@@ -29,6 +50,30 @@ final class HoldemStyle {
         g.renderOutline(x + 2, y + 2, w - 4, h - 4, TRIM);
         g.fill(x + 3, y + 3, x + w - 3, y + h - 3, FELT);
         g.fill(x + 4, y + 4, x + w - 4, y + 5, JADE);
+    }
+
+    record ActionFace(int x, BetDecision.Action action, Component label, ButtonStyle style) {}
+
+    static List<ActionFace> actionFaces(HoldemLayout layout, BetDecision decision) {
+        var slots = HoldemInput.slots(decision);
+        var faces = new ArrayList<ActionFace>(3);
+        if (slots.left() != null) faces.add(new ActionFace(layout.actionX(0, slots), FOLD, text("fold"), SECONDARY));
+        boolean all = slots.middle() == ALL_IN;
+        Component label = slots.middle() == CHECK ? text("check")
+                : text(all ? "all_in_call" : "call", decision.amounts().callCost());
+        faces.add(new ActionFace(layout.actionX(1, slots), slots.middle(), label, all ? DANGER : PRIMARY));
+        if (slots.right() != null) {
+            all = slots.right() == ALL_IN;
+            label = all ? text("all_in", decision.amounts().allInTo()) : text(slots.right() == BET ? "bet" : "raise");
+            faces.add(new ActionFace(layout.actionX(2, slots), slots.right(), label, all ? DANGER : PRIMARY));
+        }
+        return faces;
+    }
+
+    static void leavingActions(GuiGraphics g, Font font, HoldemLayout layout, BetDecision decision) {
+        for (var face : actionFaces(layout, decision)) {
+            face.style().draw(g, font, face.label(), face.x(), layout.actionY(), HoldemLayout.ACTION_WIDTH, true, false);
+        }
     }
 
     enum ButtonStyle {

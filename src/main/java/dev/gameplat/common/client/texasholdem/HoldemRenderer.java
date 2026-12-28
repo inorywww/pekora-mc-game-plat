@@ -49,7 +49,7 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         pose.mulPose(Axis.YP.rotationDegrees(rotation));
         var labels = new ArrayList<Label>();
         stakes(new HoldemChips(pose.last(), buffers, light, overlay), state, frame, labels);
-        cards(pose, buffers, light, overlay, state.view(), frame);
+        cards(pose, buffers, light, overlay, state, frame);
         for (var label : labels) label(mc, pose, buffers, label, rotation);
         pose.popPose();
     }
@@ -64,12 +64,8 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         int outside = 0;
         for (var seat : view.seats()) outside += inFront(seat, frame);
         var chips = HoldemFelt.Chips.at(view, frame.pool(), frame.payout(), outside);
-        if (chips.center() > 0) {
-            int count = chips.center() > 300 ? 3 : chips.center() > 100 ? 2 : 1;
-            for (int i = 0; i < count; i++) {
-                var at = new Point((i - (count - 1) * .5) * .16, POT.z());
-                mesh.pile(at, 0, chips.center() / count, true);
-            }
+        for (var pile : chips.piles(state, frame)) {
+            mesh.pile(pile.at(), arc(pile.travel()), pile.amount(), true);
         }
         for (var seat : view.seats()) {
             int id = seat.seatId();
@@ -104,11 +100,8 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
                 labels.add(new Label(returning, .39, "↩" + refund, 0xff99e6ff));
             }
             int won = chips.awards().getOrDefault(id, 0);
-            if (won > 0) {
-                if (frame.payout() > 0 && frame.payout() < 1) {
-                    mesh.pile(POT.toward(reserve, frame.payout()), arc(frame.payout()), won, true);
-                }
-                labels.add(new Label(reserve, id == state.self() ? .19 : .26, "+" + won, 0xff90ffbd));
+            if (won > 0 && frame.payout() >= .94f && frame.timeline(state).opening() < 0) {
+                labels.add(new Label(reserve, id == state.self() ? .174 : .26, "+" + won, 0xff90ffbd));
             }
         }
     }
@@ -118,7 +111,8 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
     }
 
     private static void cards(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
-                              HoldemView view, HoldemFrame frame) {
+                              HoldemState state, HoldemFrame frame) {
+        var view = state.view();
         for (int i = 0; i < view.board().size(); i++) {
             float t = frame.flip(i);
             if (t < 0) continue;
@@ -130,13 +124,13 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         for (var seat : view.seats()) {
             if (seat.folded()) continue;
             var place = HoldemFelt.place(seat.chairIndex());
-            var shown = view.showdown().get(seat.seatId());
             for (int pass = 0; pass < 2; pass++) {
                 float t = HoldemFelt.deal(view, frame.dealt(), seat.seatId(), pass);
                 if (t <= 0) continue;
                 var at = CENTER.toward(place.local(pass == 0 ? -.109 : .109, 0), t);
-                String id = shown != null && shown.size() == 2 && t == 1 ? shown.get(pass).id() : "back";
-                card(pose, buffers, light, overlay, id, at, .23 * Math.sin(t * Math.PI), .196f, place.yaw() * t, 0);
+                var hole = HoldemFelt.Hole.at(state, frame, seat.seatId(), pass, t);
+                card(pose, buffers, light, overlay, hole.texture(), at, .23 * Math.sin(t * Math.PI) + hole.lift(),
+                        .196f, place.yaw() * t, hole.roll());
             }
         }
     }

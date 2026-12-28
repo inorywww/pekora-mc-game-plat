@@ -85,7 +85,7 @@ public class HoldemSessionTest {
         assertFalse(session.submit(A, session.token(), RAISE, 160));
         assertFalse(session.tick());
         assertEquals(21, session.match().bettingEnd().orElseThrow().soleWinner().orElseThrow());
-        assertEquals(14_200, session.match().resultRemainingMillis());
+        assertEquals(15_740, session.match().resultRemainingMillis());
     }
 
     @Test
@@ -158,7 +158,8 @@ public class HoldemSessionTest {
         }
         // 洗牌不固定，短码可能出局、平分或赢回筹码。
         var result = session.match().viewFor(A).result().orElseThrow();
-        assertEquals(4_650L + result.readingMillis(), session.match().resultRemainingMillis());
+        long expected = result.readingMillis() == 0 ? 5_270L : 6_210L + result.readingMillis();
+        assertEquals(expected, session.match().resultRemainingMillis());
         assertEquals(session.match().finalScore().isPresent(), result.readingMillis() == 0);
     }
 }

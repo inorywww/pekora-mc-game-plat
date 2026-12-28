@@ -2,6 +2,7 @@ package dev.gameplat.common.client.texasholdem;
 
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.TableInput;
+import dev.gameplat.common.client.texasholdem.showdown.ShowdownMotion;
 import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiIcon;
@@ -48,6 +49,7 @@ public final class HoldemScreen extends TableScreen {
     private int mouseX, mouseY;
     private HoldemLayout layout;
     private boolean settlementButton;
+    private long returning = -1;
 
     public HoldemScreen(Consumer<HoldemRequest> send, ToIntFunction<Minecraft> hudHeight) {
         super(Component.translatable("game.pekora_game_plat.texas_holdem"));
@@ -65,6 +67,7 @@ public final class HoldemScreen extends TableScreen {
     @Override
     protected void interrupted() {
         buttons.clear();
+        returning = -1;
         input.sync(null);
         look.releaseCursor(minecraft);
     }
@@ -78,6 +81,14 @@ public final class HoldemScreen extends TableScreen {
     @Override
     public void tick() {
         if (foreground()) look.tick(minecraft);
+        if (returning >= 0 && Util.getMillis() - returning >= 450) {
+            var state = live();
+            returning = -1;
+            if (state != null && state.view().score().isPresent()) {
+                ClientRoom.returnToTable(state.tableId());
+                dismiss(state);
+            }
+        }
     }
 
     @Override
@@ -118,6 +129,7 @@ public final class HoldemScreen extends TableScreen {
         settlementButton = false;
         if (!foreground()) return;
         var s = HoldemClient.visible(minecraft).filter(HoldemClient::pointer).orElse(null);
+        if (!input.matches(s)) returning = -1;
         input.sync(s);
         if (s == null) return;
         mouseX = look.looking() ? -1 : x;
@@ -127,6 +139,12 @@ public final class HoldemScreen extends TableScreen {
         boolean settlement = s.ready().total() > 0 || s.view().score().isPresent();
         if (settlement) {
             var frame = HoldemFrame.of(s);
+            if (returning >= 0) {
+                float leave = ShowdownMotion.ease((int) (Util.getMillis() - returning), 450);
+                layer(g, 1 - leave, -11 * leave, () ->
+                        HoldemSettlement.draw(g, font, s, layout, frame, -1, -1, false));
+                return;
+            }
             settlementButton = !dialog && !input.menu() && frame.panelProgress(s) >= 1;
             HoldemSettlement.draw(g, font, s, layout, frame, settlementButton ? mouseX : -1,
                     settlementButton ? mouseY : -1, input.submitted());
@@ -208,24 +226,13 @@ public final class HoldemScreen extends TableScreen {
             editor(g, decision.amounts());
             return;
         }
-        var slots = HoldemInput.slots(decision);
-        int y = layout.actionY();
-        if (slots.left() != null) {
-            button(g, layout.actionX(0, slots), y, HoldemLayout.ACTION_WIDTH, text("fold"), SECONDARY, () -> bet(FOLD, 0));
-        }
-        if (slots.middle() == ALL_IN) {
-            button(g, layout.actionX(1, slots), y, HoldemLayout.ACTION_WIDTH, text("all_in_call", decision.amounts().callCost()),
-                    DANGER, input::confirmAllIn);
-        } else {
-            var label = slots.middle() == CHECK ? text("check") : text("call", decision.amounts().callCost());
-            button(g, layout.actionX(1, slots), y, HoldemLayout.ACTION_WIDTH, label, PRIMARY, () -> bet(slots.middle(), 0));
-        }
-        if (slots.right() == ALL_IN) {
-            button(g, layout.actionX(2, slots), y, HoldemLayout.ACTION_WIDTH, text("all_in", decision.amounts().allInTo()),
-                    DANGER, input::confirmAllIn);
-        } else if (slots.right() != null) {
-            button(g, layout.actionX(2, slots), y, HoldemLayout.ACTION_WIDTH, text(slots.right() == BET ? "bet" : "raise"),
-                    PRIMARY, () -> input.edit(slots.right()));
+        for (var face : actionFaces(layout, decision)) {
+            Runnable click = switch (face.action()) {
+                case ALL_IN -> input::confirmAllIn;
+                case RAISE, BET -> () -> input.edit(face.action());
+                default -> () -> bet(face.action(), 0);
+            };
+            button(g, face.x(), layout.actionY(), HoldemLayout.ACTION_WIDTH, face.label(), face.style(), click);
         }
     }
 
@@ -306,7 +313,12 @@ public final class HoldemScreen extends TableScreen {
     }
 
     private void close(HoldemState s) {
-        if (s.view().score().isPresent()) ClientRoom.returnToTable(s.tableId());
+        if (s.view().score().isPresent()) {
+            if (returning < 0) returning = Util.getMillis();
+        } else dismiss(s);
+    }
+
+    private void dismiss(HoldemState s) {
         send.accept(HoldemRequest.manage(s, CLOSE));
         if (!s.managementDialog()) HoldemClient.fold();
     }
@@ -320,7 +332,9 @@ public final class HoldemScreen extends TableScreen {
             if (menuOpen(s)) dismissMenu(s);
             else if (HoldemClient.inspecting()) HoldemClient.stopInspect();
             else if (input.back()) input.guardClick(Util.getMillis());
-            else if (s.self() < 0 || s.managementDialog() || s.view().score().isPresent()) close(s);
+            else if (s.view().score().isPresent()) {
+                if (HoldemFrame.of(s).panelProgress(s) >= 1) close(s);
+            } else if (s.self() < 0 || s.managementDialog()) close(s);
             else if (s.ready().total() == 0) HoldemClient.fold();
             return true;
         }

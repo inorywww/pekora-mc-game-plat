@@ -46,7 +46,7 @@ public class HoldemCompanionNbtTest {
             var s = open(roster);
             assertTrue(s.submit(A, s.token(), FOLD, 0));
             assertTrue(s.submit(B, s.token(), FOLD, 0));
-            clock.addAndGet(2_200);
+            clock.addAndGet(3_740);
             assertTrue(s.ready(A, s.token()));
             var tag = HoldemNbt.write(s);
             var loaded = load(tag);

@@ -50,25 +50,25 @@ public class HoldemFrameTest {
     @Test
     public void riverPrecedesWinnerAndLateArrivalJumpsDirectlyToCurrentPool() {
         var state = river(false);
-        var sample = new HoldemFrame.Sample(new HoldemTime(0, 32_250), 500);
+        var sample = new HoldemFrame.Sample(new HoldemTime(0, 33_810), 500);
         var early = sample.at(state, 510);
         assertEquals(4, early.visibleCards());
         assertEquals(-1, early.pool());
         assertEquals(0, early.payout(), 0);
-        assertEquals(-1, sample.at(state, 3999).pool());
-        var main = sample.at(state, 4000);
+        assertEquals(-1, sample.at(state, 4579).pool());
+        var main = sample.at(state, 4580);
         assertEquals(5, main.visibleCards());
         assertEquals(0, main.pool());
-        assertEquals(0, sample.at(state, 5599).pool());
-        assertEquals(1, sample.at(state, 5600).pool());
-        assertEquals(0, sample.at(state, 5600).payout(), 0);
-        assertEquals(1, sample.at(state, 6450).payout(), 0);
-        assertEquals(0, sample.at(state, 6450).panelProgress(state), 0);
-        assertEquals(.5f, sample.at(state, 6600).panelProgress(state), 0);
-        assertEquals(1, sample.at(state, 6750).panelProgress(state), 0);
-        var late = new HoldemFrame.Sample(new HoldemTime(31_450, 800), 31_950);
-        assertEquals(sample.at(state, 32_150), late.at(state, 32_150));
-        assertEquals(1, late.at(state, 32_150).pool());
+        assertEquals(0, sample.at(state, 6179).pool());
+        assertEquals(1, sample.at(state, 6180).pool());
+        assertEquals(0, sample.at(state, 6180).payout(), 0);
+        assertEquals(1, sample.at(state, 7370).payout(), 0);
+        assertEquals(0, sample.at(state, 7370).panelProgress(state), 0);
+        assertEquals(.5f, sample.at(state, 7840).panelProgress(state), 0);
+        assertEquals(1, sample.at(state, 8310).panelProgress(state), 0);
+        var late = new HoldemFrame.Sample(new HoldemTime(33_010, 800), 33_510);
+        assertEquals(sample.at(state, 33_710), late.at(state, 33_710));
+        assertEquals(1, late.at(state, 33_710).pool());
         assertEquals(800, late.at(river(true), 90_000).remainingMillis());
         assertEquals(0, late.at(state, 90_000).remainingMillis());
         assertEquals(1, late.at(state, 90_000).payout(), 0);

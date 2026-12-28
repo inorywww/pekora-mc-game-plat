@@ -30,6 +30,8 @@ public final class HoldemClient {
     private record Location(ResourceLocation dimension, BlockPos center) {}
     private record Board(HoldemState state, HoldemFrame.Sample sample) {}
     private static HoldemFrame.Sample personal;
+    private static HoldemHud.Exit exit;
+    private static HoldemLayout lastLayout;
     private static HoldemSettlementText settlement;
     private static Integer inspectKey;
     private static final TableRecenter AIM = new TableRecenter();
@@ -44,9 +46,12 @@ public final class HoldemClient {
 
     public static void receive(HoldemUpdate update) {
         var before = current.orElse(null);
+        var now = Util.getMillis();
+        exit = HoldemHud.Exit.between(before, update.state().orElse(null), personal, now, exit, lastLayout);
+        if (before == null || update.state().isEmpty() || exit != null) lastLayout = null;
         current = update.state();
         settlement = null;
-        personal = new HoldemFrame.Sample(update.time(), Util.getMillis());
+        personal = new HoldemFrame.Sample(update.time(), now);
         var s = current.orElse(null);
         if (s == null || s.self() < 0 || s.decision().isEmpty() && !s.canResume()) {
             FOLD.clear();
@@ -79,6 +84,15 @@ public final class HoldemClient {
     static HoldemSettlementText settlement(HoldemState state) {
         if (settlement == null || settlement.state != state) settlement = new HoldemSettlementText(state);
         return settlement;
+    }
+
+    static void rememberLayout(HoldemLayout layout) {
+        lastLayout = layout;
+    }
+
+    static HoldemHud.Exit exit(HoldemState state) {
+        if (exit != null && exit.age(Util.getMillis()) >= 450) exit = null;
+        return current.orElse(null) == state ? exit : null;
     }
 
     static HoldemFrame.Sample sample(HoldemState state) {
@@ -198,6 +212,14 @@ public final class HoldemClient {
         }
         var state = current.orElseThrow();
         AIM.update(mc, state.tableId(), state.roundId(), () -> center(state));
+    }
+
+    // 最后一次操作结束后指针立即释放，原版快捷栏等旧手牌淡出再恢复。
+    public static boolean leavingDecision(Minecraft mc) {
+        if (exit == null || exit.next() || exit.last() == null || !exit.last().expanded()
+                || exit.old().decision().isEmpty() || exit.age(Util.getMillis()) >= HoldemHud.Exit.HAND_FADE
+                || mc.getOverlay() != null || mc.screen != null && !(mc.screen instanceof HoldemScreen)) return false;
+        return visible(mc).isPresent();
     }
 
     public static TablePresentation presentation(Minecraft mc) {

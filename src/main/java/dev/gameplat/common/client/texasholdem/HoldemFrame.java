@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.texasholdem;
 
 import dev.gameplat.common.client.effect.EffectFrame;
+import dev.gameplat.common.client.texasholdem.showdown.ShowdownMotion;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTime;
@@ -42,16 +43,36 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
         return Math.max(0f, Math.min(1f, (float) elapsed / duration));
     }
 
+    ShowdownMotion timeline(HoldemState state) {
+        var result = state.view().result().orElseThrow();
+        int shown = (int) (result.displayMillis() - remainingMillis);
+        // 末把到账后停在亮牌框，等服务端发出正式成绩；已结束的暂停存档直接显示。
+        int open = state.view().score().isPresent()
+                ? state.paused() ? PANEL_MILLIS : (int) Math.min(PANEL_MILLIS, elapsed)
+                : result.readingMillis() == 0 ? (int) Math.min(-1, -remainingMillis)
+                : (int) (result.readingMillis() + PANEL_MILLIS - remainingMillis);
+        return new ShowdownMotion.At(shown, open, state.view().showdown().isEmpty());
+    }
+
     float panelProgress(HoldemState state) {
-        var result = state.view().result().orElse(null);
-        if (result == null) return 0;
-        // 末把由正式成绩包打开，始终等服务端确认结束。普通把在完整展开后才允许准备。
-        if (state.view().score().isPresent()) {
-            // 已结束的存档不会再走恢复计时，直接显示可点的完整成绩。
-            return state.paused() ? 1 : progress(elapsed, PANEL_MILLIS);
+        return state.view().result().isEmpty() ? 0 : progress(timeline(state).opening(), PANEL_MILLIS);
+    }
+
+    float showdownFlip(HoldemState state, int seatId, int pass) {
+        if (!state.view().showdown().containsKey(seatId)) return 0;
+        // 全下补牌前已摊开，河牌派发及成绩包均不得重翻。
+        if (state.view().score().isPresent()) return 1;
+        if (state.view().result().isEmpty() || motion.fromBoard() < boardSize) {
+            if (!swept()) return 1;
+            return ShowdownMotion.ease((int) Math.min(1000, elapsed) - 370 - pass * 45
+                    - (seatId == state.self() ? 0 : 65), 360);
         }
-        if (result.readingMillis() == 0) return 0;
-        return progress(result.readingMillis() + PANEL_MILLIS - remainingMillis, PANEL_MILLIS);
+        return timeline(state).turn(seatId == state.self(), pass);
+    }
+
+    float separation(HoldemState state, int poolIndex) {
+        var result = state.view().result().orElseThrow();
+        return ShowdownMotion.ease(timeline(state).afterBet() - result.payoutStartMillis(poolIndex) + 640, 640);
     }
 
     float dealt() { return motion.dealing() ? progress(elapsed, 800) : 1; }

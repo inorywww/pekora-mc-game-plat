@@ -57,12 +57,12 @@ public class HoldemNbtTest {
         assertTrue(session.updatePresence(A, Presence.OFFLINE));
         assertTrue(session.paused());
         var restored = load(HoldemNbt.write(session));
-        assertEquals(14_200, restored.match().resultRemainingMillis());
+        assertEquals(15_740, restored.match().resultRemainingMillis());
         clock.addAndGet(60_000);
         seatBoth(restored);
         assertFalse(restored.tick());
         assertEquals(session.match().viewFor(A).result(), restored.match().viewFor(A).result());
-        clock.addAndGet(14_200);
+        clock.addAndGet(15_740);
         assertTrue(restored.tick());
         assertEquals(2, restored.match().snapshot().hand());
         assertEquals(30, restored.match().viewFor(null).pot());
@@ -73,7 +73,7 @@ public class HoldemNbtTest {
         clock.addAndGet(950);
         assertTrue(session.tick());
         assertTrue(session.submit(A, session.token(), FOLD, 0));
-        clock.addAndGet(5_200);
+        clock.addAndGet(6_740);
         assertTrue(session.ready(A, session.token()));
         var tag = HoldemNbt.write(session);
         assertArrayEquals(new int[]{5}, tag.getIntArray("ReadySeats"));
@@ -89,6 +89,26 @@ public class HoldemNbtTest {
         assertTrue(loaded.ready(B, loaded.token()));
         assertEquals(2, loaded.match().snapshot().hand());
         assertFalse(HoldemNbt.write(loaded).contains("ReadySeats"));
+    }
+
+    @Test
+    public void previousPanelSnapshotKeepsRemainingMillisAndOpensReadingOnce() throws Exception {
+        clock.addAndGet(950);
+        assertTrue(session.tick());
+        assertTrue(session.submit(A, session.token(), FOLD, 0));
+        var saved = HoldemNbt.write(session);
+        // 上一版已经保存 ReadySeats，展开中还剩 150 毫秒，升级不能重置阅读时间。
+        saved.putLong("RemainingMs", 12_150);
+        var restored = load(saved);
+        assertEquals(saved, HoldemNbt.write(restored));
+        clock.addAndGet(60_000);
+        seatBoth(restored);
+        clock.addAndGet(149);
+        assertFalse(restored.ready(A, restored.token()));
+        clock.incrementAndGet();
+        assertTrue(restored.ready(A, restored.token()));
+        assertEquals(12_000, restored.match().resultRemainingMillis());
+        assertFalse(restored.ready(A, restored.token()));
     }
 
     @Test
@@ -118,12 +138,12 @@ public class HoldemNbtTest {
         tag.remove("ReadySeats");
         tag.putLong("RemainingMs", 5_000);
         var loaded = load(tag);
-        assertEquals(1_200, loaded.match().resultRemainingMillis());
+        assertEquals(1_800, loaded.match().resultRemainingMillis());
         var again = load(HoldemNbt.write(loaded));
-        assertEquals(1_200, again.match().resultRemainingMillis());
+        assertEquals(1_800, again.match().resultRemainingMillis());
         seatBoth(again);
         assertFalse(again.ready(A, again.token()));
-        clock.addAndGet(1_200);
+        clock.addAndGet(1_800);
         assertTrue(again.tick());
         assertTrue(again.match().finished());
         assertEquals(session.match().finalScore(), again.match().finalScore());
@@ -137,7 +157,7 @@ public class HoldemNbtTest {
         assertTrue(session.tick());
         assertTrue(session.submit(A, session.token(), FOLD, 0));
         invalid(tag -> tag.putIntArray("ReadySeats", new int[]{5}));
-        clock.addAndGet(2_200);
+        clock.addAndGet(3_740);
         assertFalse(session.tick());
         invalid(tag -> tag.putString("ReadySeats", "5"));
         invalid(tag -> tag.putIntArray("ReadySeats", new int[]{5, 5}));
@@ -208,8 +228,8 @@ public class HoldemNbtTest {
         clock.addAndGet(90_000);
         assertTrue(loaded.updatePresence(B, Presence.SEATED));
         assertTrue(loaded.resume(B));
-        assertEquals(1_200, loaded.match().resultRemainingMillis());
-        clock.addAndGet(1_200);
+        assertEquals(1_800, loaded.match().resultRemainingMillis());
+        clock.addAndGet(1_800);
         assertTrue(loaded.tick());
         assertFalse(loaded.tick());
         assertFalse(loaded.isActive());

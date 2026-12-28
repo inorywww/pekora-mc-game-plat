@@ -19,55 +19,6 @@ final class HoldemAwards {
 
     private HoldemAwards() {}
 
-    /** 单池亮牌只使用服务端摊开的牌。弃牌收池时连本人的底牌也不展示。 */
-    static void show(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, HoldemLayout layout) {
-        var info = HoldemClient.settlement(s);
-        var view = s.view();
-        int center = layout.width() / 2;
-        var pot = info.result.pools().get(0).pot();
-        if (info.fold()) {
-            panel(g, center - 109, 16, 218, 43);
-            label(g, font, s.paused() ? text("paused") : info.title(), center, 24, 206, GOLD);
-            var caption = HoldemSettlementText.t("pot", HoldemSettlementText.num(pot.amount())).copy();
-            info.result.changes().values().stream().filter(c -> c.refund() > 0).findFirst()
-                    .ifPresent(c -> caption.append("   ·   ").append(text("refund")).append(" " + c.refund()));
-            label(g, font, caption, center, 41, 206, CREAM);
-            return;
-        }
-        panel(g, center - 102, 8, 204, 78);
-        var title = HoldemSettlementText.t("board").copy().append("   ·   ").append(HoldemSettlementText.t("pot", HoldemSettlementText.num(pot.amount())));
-        label(g, font, s.paused() ? text("paused") : title, center, 16, 190, GOLD);
-        for (int i = 0; i < view.board().size(); i++) {
-            if (frame.flip(i) >= .5f) card(g, view.board().get(i), center - 89 + 36 * i, 27, 34);
-        }
-        long shown = info.result.displayMillis() - frame.remainingMillis();
-        if (shown < 350 || frame.visibleCards() < 5) return;
-        int count = view.showdown().size();
-        int columns = Math.min(count, 4), rows = (count + columns - 1) / columns;
-        float scale = Math.min(1, Math.min((layout.width() - 8f) / (columns * 140),
-                (layout.bottom() - 96f) / (rows * 76)));
-        int y = layout.bottom() - 4 + Math.round(9 * Math.max(0, 1 - (shown - 350) / 230f));
-        int i = 0;
-        for (var row : view.seats()) {
-            int id = row.seatId();
-            var pair = view.showdown().get(id);
-            if (pair == null) continue;
-            int col = i % columns, line = i / columns;
-            int n = Math.min(columns, count - line * columns);
-            g.pose().pushPose();
-            g.pose().translate(center + (col * 140 + 70 - n * 70) * scale, y - ((rows - line) * 76 - 38) * scale, 0);
-            g.pose().scale(scale, scale, 1);
-            panel(g, -67, -35, 134, 70);
-            card(g, pair.get(0), -64, -26, 34);
-            card(g, pair.get(1), -28, -26, 34);
-            var name = id == s.self() ? HoldemSettlementText.t("you") : Component.literal(HoldemRing.scoreName(s, id));
-            label(g, font, name, 35, -14, 54, CREAM);
-            label(g, font, info.handType(id), 35, 6, 54, GOLD);
-            g.pose().popPose();
-            i++;
-        }
-    }
-
     static int ringLimit(int width) {
         // 窄窗口保留席位环，结果表等比缩放，左右留白始终相等。
         return Math.max(72, (width - WIDTH) / 2 - 6);
@@ -100,10 +51,6 @@ final class HoldemAwards {
 
     static void draw(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int left, int top, int bottom) {
         var view = s.view();
-        if (frame.pool() < 0) {
-            reveal(g, font, view, left, top);
-            return;
-        }
         int height = 40 + 14 * view.seats().size() + 10 * view.showdown().size();
         var panel = placement(g.guiWidth(), g.guiHeight(), left, top, bottom, height);
         var result = view.result().orElseThrow();
@@ -164,24 +111,5 @@ final class HoldemAwards {
         if (change.refund() > 0) g.drawCenteredString(font, Integer.toString(change.refund()), 278, y, CREAM);
         int net = change.net();
         g.drawCenteredString(font, (net > 0 ? "+" : "") + net, 310, y, net > 0 ? MINT : net < 0 ? 0xFFFFA48B : DIM);
-    }
-
-    private static void reveal(GuiGraphics g, Font font, HoldemView view, int left, int top) {
-        int width = view.showdown().size() * 56;
-        float scale = Math.min(1, (g.guiWidth() - left - 8f) / width);
-        float x = Math.max(left + 3, (g.guiWidth() - scale * width) / 2);
-        g.pose().pushPose();
-        g.pose().translate(x, top + 4, 0);
-        g.pose().scale(scale, scale, 1);
-        for (var row : view.seats()) {
-            var pair = view.showdown().get(row.seatId());
-            if (pair == null) continue;
-            panel(g, 0, 0, 56, 33);
-            g.drawCenteredString(font, Integer.toString(row.chairIndex() + 1), 10, 12, CREAM);
-            card(g, pair.get(0), 17, 4, 16);
-            card(g, pair.get(1), 35, 4, 16);
-            g.pose().translate(56, 0, 0);
-        }
-        g.pose().popPose();
     }
 }

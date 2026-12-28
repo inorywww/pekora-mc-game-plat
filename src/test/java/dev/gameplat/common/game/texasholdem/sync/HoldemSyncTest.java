@@ -54,7 +54,7 @@ public class HoldemSyncTest {
         assertFalse(HoldemSync.accepts(betting, HoldemRequest.ready(betting)));
         assertTrue(game.submit(a, betting.token(), FOLD, 0));
         assertEquals(0, personal(game, a).token());
-        clock.addAndGet(2200);
+        clock.addAndGet(3740);
         game.tick();
         var reading = personal(game, a);
         var request = HoldemRequest.ready(reading);

@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.texasholdem.showdown.ShowdownCards;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.BestFive;
 import dev.gameplat.engine.games.texasholdem.HandResult;
@@ -23,6 +24,7 @@ final class HoldemSettlementText {
     final HoldemView view;
     final HandResult result;
     final HandResult.Change mine;
+    final ShowdownCards cards;
     final List<HoldemScores.Row> ranks;
     private final Map<Integer, BestFive> hands = new HashMap<>();
 
@@ -34,6 +36,7 @@ final class HoldemSettlementText {
         ranks = last() ? HoldemScores.rows(state) : List.of();
         view.showdown().forEach((id, cards) -> hands.put(id,
                 BestFive.evaluate(Stream.concat(view.board().stream(), cards.stream()).toList())));
+        cards = ShowdownCards.of(view, state.self(), hands);
     }
 
     boolean last() { return view.score().isPresent(); }
@@ -59,11 +62,31 @@ final class HoldemSettlementText {
     static String signed(int value) { return (value > 0 ? "+" : "") + num(value); }
     static Component t(String key, Object... args) { return text("settle." + key, args); }
 
-    private Component who(int id) {
+    Component who(int id) {
         if (id == state.self()) return t("you");
         String name = HoldemRing.scoreName(state, id);
         if (name.codePointCount(0, name.length()) > 8) name = name.substring(0, name.offsetByCodePoints(0, 7)) + "…";
         return Component.literal(name);
+    }
+
+    Component winningType() {
+        var type = handType(cards.winner());
+        if (multiple()) return t("main_type", type);
+        int count = result.pools().get(0).pot().awards().size();
+        return count == 1 ? type : t(count == 2 ? "same_type" : "shared_type", type);
+    }
+
+    Component comparison() {
+        var awards = result.pools().get(0).pot().awards();
+        if (multiple()) return outcome();
+        if (awards.size() > 1) return t("split_type", winningType());
+        int winner = cards.winner();
+        int other = opponent(winner);
+        if (hands.get(winner).category() == hands.get(other).category()
+                && hands.get(winner).cards().get(0).rank() == hands.get(other).cards().get(0).rank()) {
+            return outcome();
+        }
+        return t("compared", handType(winner), handType(other), who(winner));
     }
 
     Component header() {
@@ -105,6 +128,12 @@ final class HoldemSettlementText {
         return broke.size() == 1 ? t("broke", outcome, who(broke.get(0).seat().seatId())) : t("broke_many", outcome, broke.size());
     }
 
+    private int opponent(int winner) {
+        return hands.containsKey(state.self()) && winner != state.self() ? state.self()
+                : hands.keySet().stream().filter(id -> id != winner)
+                        .max(Comparator.<Integer, BestFive>comparing(hands::get).thenComparingInt(i -> i)).orElseThrow();
+    }
+
     private Component outcome() {
         if (fold()) {
             if (mine.refund() > 0) return t("unmatched", num(mine.invested()), num(mine.refund()));
@@ -113,7 +142,7 @@ final class HoldemSettlementText {
         }
         var first = result.pools().get(0);
         var winners = first.pot().awards();
-        int winner = winners.containsKey(state.self()) ? state.self() : winners.keySet().iterator().next();
+        int winner = cards.winner();
         var best = hands.get(winner);
         if (multiple()) {
             return t(winners.size() > 1 ? "main_split" : "main_win", who(winner), type(best), result.pools().size() - 1);
@@ -130,9 +159,7 @@ final class HoldemSettlementText {
             return t("equal", type(best));
         }
         // 本人输牌时比较自己的牌，赢家或弃牌者则比较最强对手。
-        int other = hands.containsKey(state.self()) && winner != state.self() ? state.self()
-                : hands.keySet().stream().filter(id -> id != winner)
-                        .max(Comparator.<Integer, BestFive>comparing(hands::get).thenComparingInt(i -> i)).orElseThrow();
+        int other = opponent(winner);
         var second = hands.get(other);
         if (best.category() == second.category()) {
             for (int i = 0; i < 5; i++) {

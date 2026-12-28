@@ -20,8 +20,8 @@ public class HoldemResultTimingTest {
         assertEquals(1, sameCategory.pools().get(0).pot().awards().size());
         assertEquals(18_000, ordinary.readingMillis());
         assertEquals(20_000, sameCategory.readingMillis());
-        assertEquals(22_650, ordinary.displayMillis());
-        assertEquals(24_650, sameCategory.displayMillis());
+        assertEquals(24_210, ordinary.displayMillis());
+        assertEquals(26_210, sameCategory.displayMillis());
     }
 
     private static HandResult showdown(String flop) {
@@ -53,8 +53,8 @@ public class HoldemResultTimingTest {
             clock.millis++;
             assertTrue(match.tick());
         }
-        assertEquals(39_850, match.resultRemainingMillis());
-        clock.millis += 7_849;
+        assertEquals(41_410, match.resultRemainingMillis());
+        clock.millis += 9_409;
         assertFalse(match.readingResult());
         clock.millis++;
         assertTrue(match.readingResult());
@@ -67,7 +67,7 @@ public class HoldemResultTimingTest {
         var match = headsUp(clock);
         assertFalse(match.advanceReady(1));
         play(match, 0, FOLD);
-        clock.millis = 2_199;
+        clock.millis = 3_739;
         assertFalse(match.readingResult());
         assertFalse(match.advanceReady(1));
         clock.millis++;
@@ -87,7 +87,7 @@ public class HoldemResultTimingTest {
         assertEquals(1000, row(restored, 1).balance());
         assertFalse(restored.advanceReady(1));
         play(restored, 1, FOLD);
-        clock.millis += 2_200;
+        clock.millis += 3_740;
         assertFalse(restored.advanceReady(1));
         clock.millis += 12_000;
         assertFalse(restored.readingResult());
@@ -110,7 +110,7 @@ public class HoldemResultTimingTest {
             assertTrue(match.tick());
             play(match, hand % 2, FOLD);
         }
-        assertEquals(1_200, legacy(match, clock, 5_000).resultRemainingMillis());
+        assertEquals(1_800, legacy(match, clock, 5_000).resultRemainingMillis());
         var last = legacy(match, clock, 1_000);
         assertEquals(0, last.resultRemainingMillis());
         assertFalse(last.readingResult());

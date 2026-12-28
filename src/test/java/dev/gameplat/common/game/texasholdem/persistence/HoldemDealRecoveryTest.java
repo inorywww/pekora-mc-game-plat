@@ -96,14 +96,14 @@ public class HoldemDealRecoveryTest {
         assertEquals(1_000, result.changes().get(1).balance());
         assertEquals(500, result.changes().get(2).balance());
         assertEquals(26_000, result.readingMillis());
-        assertEquals(32_250, s.match().resultRemainingMillis());
+        assertEquals(33_810, s.match().resultRemainingMillis());
         clock.addAndGet(2_000);
         for (var member : PLAYERS) assertTrue(s.updatePresence(member.playerId(), Presence.AWAY));
         assertTrue(s.paused());
         clock.addAndGet(60_000);
         s = restart(s);
-        assertEquals(30_250, s.match().resultRemainingMillis());
-        clock.addAndGet(4_249);
+        assertEquals(31_810, s.match().resultRemainingMillis());
+        clock.addAndGet(5_809);
         assertFalse(s.ready(A, s.token()));
         clock.incrementAndGet();
         assertTrue(s.ready(A, s.token()));

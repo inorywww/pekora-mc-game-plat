@@ -1,6 +1,9 @@
 package dev.gameplat.common.client.texasholdem;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.gameplat.common.client.ring.DecisionBar;
+import dev.gameplat.common.client.texasholdem.showdown.ShowdownMotion;
+import net.minecraft.Util;
 import dev.gameplat.common.client.ui.TableHud;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
@@ -31,30 +34,74 @@ final class HoldemHud {
         if (s.self() < 0) return;
         int w = g.guiWidth(), bottom = layout.bottom();
         var frame = HoldemFrame.of(s);
-        if (frame.panelProgress(s) > 0 || s.view().score().isPresent()) {
+        var exit = HoldemClient.exit(s);
+        if (exit != null && exit.draw(g, font, layout)) return;
+        if (s.view().result().isPresent()) {
             HoldemSettlement.draw(g, font, s, layout, frame, -1, -1, false);
             return;
         }
-        if (s.view().result().filter(r -> r.pools().size() == 1).isPresent()) {
-            HoldemAwards.show(g, font, s, frame, layout);
+        if (!s.view().showdown().isEmpty()) {
+            HoldemShowdown.runout(g, font, s, frame, layout);
             return;
         }
+        HoldemClient.rememberLayout(layout);
         var self = seat(s.view(), s.self());
         // 规则层已经一次派完全部池。与世界共用未送达金额，收池期间不再叠加席前投入。
         var chips = HoldemFelt.Chips.at(s.view(), frame.pool(), frame.payout(), 0);
         int balance = balance(self, chips, frame);
         int handTop = hand(g, font, s, self, balance, frame.dealt(), layout, folded);
         int limit = layout.ringLimit(handTop, editing);
-        if (frame.pool() >= 0) limit = Math.min(limit, HoldemAwards.ringLimit(w));
         var ring = HoldemRing.layout(s.view(), s.self(), w, limit);
-        int boardBottom = board(g, font, s, frame, chips.center(), layout, ring.right());
+        board(g, font, s, frame, chips.center(), layout, ring.right());
         if (s.decision().isPresent()) {
             new DecisionBar(false, frame.remainingMillis(), fraction(frame.remainingMillis())).draw(g, bottom, handTop);
         }
-        if (!s.view().showdown().isEmpty() || frame.pool() >= 0) {
-            HoldemAwards.draw(g, font, s, frame, ring.right(), boardBottom, handTop);
-        }
         HoldemRing.draw(g, font, s, ring, frame, chips, mouseX, mouseY);
+    }
+
+    /** 仅绘制同桌、同局、同一人刚离开的界面，不参与输入，也不向新一把传递操作。 */
+    record Exit(HoldemState old, HoldemFrame frame, long start, boolean next, HoldemLayout last) {
+        static final int HAND_FADE = 410;
+
+        int age(long now) { return (int) Math.min(Integer.MAX_VALUE, Math.max(0, now - start)); }
+
+        static Exit between(HoldemState before, HoldemState s, HoldemFrame.Sample sample, long now, Exit previous, HoldemLayout last) {
+            if (before == null || s == null || s.self() < 0 || before.self() != s.self()
+                    || !before.tableId().equals(s.tableId()) || !before.roundId().equals(s.roundId())
+                    || !before.dimension().equals(s.dimension()) || !before.center().equals(s.center())
+                    || before.paused() || s.paused() || s.managementDialog() || s.decision().isPresent()) return null;
+            int delta = s.view().handNumber() - before.view().handNumber();
+            boolean next = delta == 1 && before.view().result().isPresent() && s.motion().dealing();
+            boolean entering = delta == 0 && before.view().result().isEmpty() && before.view().showdown().isEmpty()
+                    && (s.view().result().isPresent() || !s.view().showdown().isEmpty());
+            if (entering || next) return new Exit(before, sample.at(before, now), now, next, last);
+            return delta == 0 && previous != null && previous.age(now) < 450 ? previous : null;
+        }
+
+        boolean draw(GuiGraphics g, Font font, HoldemLayout layout) {
+            int age = age(Util.getMillis());
+            if (next) {
+                float leave = ShowdownMotion.ease(age, 450);
+                layer(g, 1 - leave, -11 * leave, () ->
+                        HoldemSettlement.draw(g, font, old, layout, frame, -1, -1, false));
+                return leave < 1;
+            }
+            float hide = ShowdownMotion.ease(age, HAND_FADE);
+            var previous = last != null && last.width() == layout.width() && last.height() == layout.height()
+                    ? last : layout;
+            boolean action = old.decision().isPresent() && previous.expanded();
+            var self = seat(old.view(), old.self());
+            layer(g, 1 - hide, 18 * hide, () -> {
+                hand(g, font, old, self, self.balance(), 1, previous, false);
+                if (action) leavingActions(g, font, previous, old.decision().orElseThrow());
+            });
+            float fade = ShowdownMotion.ease(age, 230);
+            layer(g, 1 - fade, -6 * fade, () -> {
+                var ring = HoldemRing.layout(old.view(), old.self(), layout.width(), previous.ringLimit(previous.handY() - 18, false));
+                HoldemRing.draw(g, font, old, ring, frame, HoldemFelt.Chips.at(old.view(), -1, 0, 0), -1, -1);
+            });
+            return false;
+        }
     }
 
     static HoldemView.Seat seat(HoldemView view, int id) {
@@ -79,7 +126,7 @@ final class HoldemHud {
         };
     }
 
-    private static int board(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int total,
+    private static void board(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int total,
                              HoldemLayout layout, int left) {
         var v = s.view();
         int width = layout.boardWidth(left), x = layout.boardLeft(left);
@@ -104,11 +151,10 @@ final class HoldemHud {
             caption = text("turn", name, (frame.remainingMillis() + 999) / 1000);
         } else if (frame.refundAmount() > 0 && frame.pool() < 0) {
             caption = text("refund_to", seat(v, frame.refundSeat()).chairIndex() + 1, frame.refundAmount());
-        } else return bottom;
+        } else return;
         int span = Math.min(width, Math.max(80, Math.round(font.width(caption) * HEADER_SCALE) + 16));
         panel(g, x + (width - span) / 2, bottom, span, HoldemLayout.CAPTION_HEIGHT);
         header(g, font, caption, x + width / 2, bottom + 6, span - 10, CREAM);
-        return bottom + HoldemLayout.CAPTION_HEIGHT;
     }
 
     private static int hand(GuiGraphics g, Font font, HoldemState s, HoldemView.Seat self,
@@ -148,8 +194,15 @@ final class HoldemHud {
     }
 
     static void card(GuiGraphics g, HoldemCard card, int x, int y, int size) {
+        face(g, card.id(), x, y, size);
+    }
+
+    static void face(GuiGraphics g, String id, int x, int y, int size) {
         int h = size * 3 / 2;
         g.fill(x + 1, y + 2, x + size + 1, y + h + 2, 0x8D0C1511);
-        g.blit(HoldemRenderer.texture(card.id()), x, y, size, h, 0, 0, 64, 96, 64, 96);
+        // 画完阴影后必须重新开启混合，牌面才会与框体一起淡入淡出。
+        RenderSystem.enableBlend();
+        g.blit(HoldemRenderer.texture(id), x, y, size, h, 0, 0, 64, 96, 64, 96);
+        RenderSystem.disableBlend();
     }
 }

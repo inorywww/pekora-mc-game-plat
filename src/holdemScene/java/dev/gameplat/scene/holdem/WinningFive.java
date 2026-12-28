@@ -1,5 +1,6 @@
 package dev.gameplat.scene.holdem;
 
+import dev.gameplat.common.client.texasholdem.showdown.CardFlight;
 import dev.gameplat.engine.games.texasholdem.BestFive;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
 
@@ -22,7 +23,8 @@ record WinningFive(List<Flight> flights) {
             int index = board.indexOf(id);
             boolean privateCard = index < 0;
             int x = privateCard ? holeX(170, hole.indexOf(id)) : Math.round(boardX(index, 30));
-            return new Flight(id, privateCard, x, 450 + (slot - 2) * 26);
+            int lane = privateCard ? (slot > 2 ? 1 : 0) : (398 + slot * 26 - x < 100 ? -1 : 0);
+            return new Flight(id, CardFlight.straight(x, 90, 30, slot, privateCard, lane));
         }).toList());
     }
 
@@ -34,18 +36,9 @@ record WinningFive(List<Flight> flights) {
         return false;
     }
 
-    record Flight(String id, boolean hole, int from, int to) {
-        // 10 从最左移到最右，河牌 J 则要越过 9 和 7。让换序的牌从下方绕行。
-        private boolean crossing() { return hole ? to > 450 : to - from < 100; }
-
-        float x(float p) {
-            float curve = crossing() ? (hole ? 64 : -46) * 4 * p * (1 - p) : 0;
-            return from + (to - from) * p + curve;
-        }
-
-        float y(float p) {
-            float arc = 4 * p * (1 - p);
-            return 90 - 44 * p + (crossing() ? 58 * arc * (2 - arc) : (hole ? 2 : -8) * arc);
-        }
+    record Flight(String id, CardFlight path) {
+        boolean hole() { return path.hole(); }
+        float x(float p) { return path.x(p); }
+        float y(float p) { return path.y(p); }
     }
 }

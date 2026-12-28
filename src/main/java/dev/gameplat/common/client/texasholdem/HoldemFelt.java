@@ -6,7 +6,10 @@ import dev.gameplat.engine.games.texasholdem.HoldemView;
 import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import net.minecraft.core.Direction;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** 桌心为原点，+X 向东，+Z 向南。旋转整桌时沿用原实椅号，资金归属始终按逻辑席位。 */
@@ -59,12 +62,27 @@ final class HoldemFelt {
 
     static HoldemState forTable(HoldemState board, HoldemState personal) {
         // 私人通道可能晚到一帧，不能把上一手的摊牌贴到下一手或同坐标重放的桌子上。
-        if (personal == null || personal.self() < 0 || personal.view().score().isPresent()
+        if (personal == null || personal.self() < 0
                 || !personal.dimension().equals(board.dimension()) || !personal.center().equals(board.center())
                 || !personal.tableId().equals(board.tableId()) || !personal.roundId().equals(board.roundId())
                 || personal.view().handNumber() != board.view().handNumber()) return board;
         return personal;
     }
+
+    /** 世界牌只从可亮牌列表取牌面，发牌时和摊牌翻转的前半程都只画牌背。 */
+    record Hole(String texture, float roll, double lift) {
+        static Hole at(HoldemState state, HoldemFrame frame, int seat, int pass, float dealt) {
+            var view = state.view();
+            var shown = view.showdown().get(seat);
+            if (shown == null || shown.size() != 2 || dealt < 1) return new Hole("back", 0, 0);
+            // 梭哈补牌期间已公开的牌保持正面，普通摊牌与 HUD 在同一帧换面。
+            float t = frame.showdownFlip(state, seat, pass);
+            return new Hole(t < .5f ? "back" : shown.get(pass).id(),
+                    (t < .5f ? t : t - 1) * 180, .102 * Math.sin(Math.PI * t));
+        }
+    }
+
+    record Pile(Point at, int amount, float travel) {}
 
     /** 规则已经入账。桌心减去还在席前的投入，余额减去尚未送达的奖金和退款。 */
     record Chips(int center, Map<Integer, Integer> awards, Map<Integer, Integer> pending) {
@@ -82,6 +100,49 @@ final class HoldemFelt {
             }
             Map<Integer, Integer> awards = pool < 0 || pool >= pools.size() ? Map.of() : pools.get(pool).pot().awards();
             return new Chips(Math.max(0, center - inFront), awards, pending);
+        }
+
+        List<Pile> piles(HoldemState state, HoldemFrame frame) {
+            var result = state.view().result().orElse(null);
+            int index = frame.pool() < 0 ? 0 : frame.pool() + (frame.payout() == 1 ? 1 : 0);
+            if (result == null || index >= result.pools().size()) return ordinaryPiles();
+            float separation = frame.separation(state, index);
+            // 分筹前按金额画堆，不提前透露有多少赢家。
+            if (separation == 0) return ordinaryPiles();
+            var pot = result.pools().get(index).pot();
+            float travel = frame.pool() == index ? frame.payout() : 0;
+            // 在途筹码已从 center 扣除，起步那一帧则仍在 center 内。
+            int later = center - (travel == 0 ? pot.amount() : 0);
+            var recipients = new ArrayList<Pile>();
+            for (var seat : state.view().seats()) {
+                int won = pot.awards().getOrDefault(seat.seatId(), 0);
+                if (won > 0) recipients.add(new Pile(place(seat.chairIndex()).local(.36, .07), won, travel));
+            }
+            // 按实椅的余额堆朝向分左右，避免两堆逆向交叉。金额及余数始终按逻辑席取。
+            recipients.sort(Comparator.comparingDouble(pile -> pile.at().x()));
+            var piles = new ArrayList<Pile>();
+            if (later > 0) piles.add(new Pile(POT, later, 0));
+            int count = recipients.size(), left = count / 2;
+            if (count % 2 == 1 && recipients.get(left).at().x() < 0) left++;
+            for (int i = 0; i < count; i++) {
+                var destination = recipients.get(i);
+                // 有后续池时让出正中间的一格。
+                double slot = later == 0 ? i - (count - 1) * .5 : i - left + (i >= left ? 1 : 0);
+                var source = new Point(slot * (.16 + .16 * separation), POT.z());
+                piles.add(new Pile(source.toward(destination.at(), travel), destination.amount(), travel));
+            }
+            return piles;
+        }
+
+        private List<Pile> ordinaryPiles() {
+            if (center == 0) return List.of();
+            int count = center > 500 ? 3 : center > 100 ? 2 : 1;
+            var piles = new ArrayList<Pile>(count);
+            for (int i = 0; i < count; i++) {
+                var at = new Point((i - (count - 1) * .5) * .16, POT.z());
+                piles.add(new Pile(at, center / count + (i < center % count ? 1 : 0), 0));
+            }
+            return piles;
         }
     }
 }

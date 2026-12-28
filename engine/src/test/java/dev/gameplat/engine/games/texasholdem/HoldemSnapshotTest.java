@@ -53,7 +53,7 @@ public class HoldemSnapshotTest {
         assertEquals(1000, result.changes().get(3).refund());
         clock.millis += 2000;
         var restored = restore(match, clock);
-        assertEquals(4_250, restored.resultRemainingMillis());
+        assertEquals(4_870, restored.resultRemainingMillis());
         assertEquals(result, restored.viewFor(member(0, 0).playerId()).result().orElseThrow());
     }
 

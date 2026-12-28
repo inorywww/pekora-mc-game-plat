@@ -2,6 +2,7 @@ package dev.gameplat.common.client.texasholdem;
 
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
+import dev.gameplat.common.game.texasholdem.network.HoldemTime;
 import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
@@ -118,6 +119,83 @@ public class HoldemFeltTest {
         assertEquals(Map.of(12, 120), second.awards());
         assertEquals(second.awards(), second.pending());
         assertTrue(Chips.at(shown, 1, 1, 0).pending().isEmpty());
+    }
+
+    @Test
+    public void showdownUsesOnlyDisclosedCardsAndTurnsAtTheSameInstantAsTheHud() {
+        var round = UUID.randomUUID();
+        var result = new HandResult(List.of(new HandResult.Pool(
+                new Pot(240, List.of(34, 12, 18), Map.of(12, 240)), Map.of())), Map.of());
+        var participant = state(view(1, true, result), round, 12);
+        var board = state(view(1, false, null), round, -1);
+        var allIn = state(view(1, true, null), round, 12);
+        var sample = sample(result);
+        for (int ms = 0; ms <= 1800; ms += 10) {
+            var frame = sample.at(participant, ms);
+            for (var seat : SEATS) {
+                int id = seat.seatId();
+                for (int i = 0; i < 2; i++) {
+                    String face = participant.view().showdown().get(id).get(i).id();
+                    assertEquals("back", Hole.at(board, frame, id, i, 1).texture());
+                    assertEquals("back", Hole.at(participant, frame, id, i, .99f).texture());
+                    assertEquals(face, Hole.at(allIn, frame, id, i, 1).texture());
+                    var card = Hole.at(participant, frame, id, i, 1);
+                    assertEquals(frame.showdownFlip(participant, id, i) >= .5f ? face : "back", card.texture());
+                    assertTrue(card.lift() + .009 >= .098 * Math.abs(Math.sin(Math.toRadians(card.roll()))));
+                }
+            }
+        }
+        var sweep = new HoldemMotion(false, 0, 12, 20, Map.of(12, 20), -1, 0);
+        assertEquals(0, new HoldemFrame(sweep, 3, 300, 0, -1, 0).showdownFlip(allIn, 12, 0), 0);
+        assertEquals(.5, new HoldemFrame(sweep, 3, 550, 0, -1, 0).showdownFlip(allIn, 12, 0), .001);
+        assertEquals(1, new HoldemFrame(sweep, 3, 850, 0, -1, 0).showdownFlip(allIn, 18, 1), 0);
+        assertEquals(1, new HoldemFrame(HoldemMotion.still(3), 4, 0, 0, -1, 0).showdownFlip(allIn, 18, 1), 0);
+        var half = Hole.at(participant, sample.at(participant, 1100), 12, 0, 1);
+        assertEquals(-90, half.roll(), .001);
+        assertEquals(.102, half.lift(), .001);
+    }
+
+    @Test
+    public void splitStartsFromSeparatedStacksAndFollowsTheRecipientsActualChairs() {
+        var result = new HandResult(List.of(new HandResult.Pool(
+                new Pot(401, List.of(12, 34), Map.of(12, 201, 34, 200)), Map.of())), Map.of());
+        var s = state(view(1, true, result), UUID.randomUUID(), 34);
+        int start = result.payoutStartMillis(0);
+        var before = piles(s, start - 640);
+        var ready = piles(s, start);
+        assertEquals(-.08, before.get(0).at().x(), 1e-6);
+        assertEquals(-.16, ready.get(0).at().x(), 1e-6);
+        assertEquals(.16, ready.get(1).at().x(), 1e-6);
+        var mid = piles(s, start + HandResult.PAYOUT_MILLIS / 2);
+        assertEquals(ready.get(0).at().toward(place(1).local(.36, .07), .5f), mid.get(0).at());
+        assertEquals(ready.get(1).at().toward(place(3).local(.36, .07), .5f), mid.get(1).at());
+        assertEquals(200, mid.get(0).amount());
+        assertEquals(201, mid.get(1).amount());
+        assertTrue(piles(s, start + HandResult.PAYOUT_MILLIS).isEmpty());
+    }
+
+    @Test
+    public void remainingSidePotIsNeitherDistributedWithMainNorDuplicated() {
+        var result = new HandResult(List.of(
+                new HandResult.Pool(new Pot(120, List.of(34, 12, 18), Map.of(34, 60, 12, 60)), Map.of()),
+                new HandResult.Pool(new Pot(120, List.of(12, 18), Map.of(12, 120)), Map.of())), Map.of());
+        var s = state(view(1, true, result), UUID.randomUUID(), 12);
+        int first = result.payoutStartMillis(0), second = result.payoutStartMillis(1);
+        int paid = first + HandResult.PAYOUT_MILLIS, done = second + HandResult.PAYOUT_MILLIS;
+        for (int ms : List.of(first - 1, first, first + 1, paid - 1, paid, second - 1, second, second + 1, done)) {
+            var stacks = piles(s, ms);
+            assertEquals(ms < paid ? 240 : ms < done ? 120 : 0, stacks.stream().mapToInt(Pile::amount).sum());
+            if (ms <= second) assertTrue(stacks.contains(new Pile(POT, 120, 0)));
+        }
+    }
+
+    private static HoldemFrame.Sample sample(HandResult result) {
+        return new HoldemFrame.Sample(new HoldemTime(0, Math.toIntExact(result.displayMillis())), 0);
+    }
+
+    private static List<Pile> piles(HoldemState state, int ms) {
+        var frame = sample(state.view().result().orElseThrow()).at(state, ms);
+        return Chips.at(state.view(), frame.pool(), frame.payout(), 0).piles(state, frame);
     }
 
     private static HoldemView view(int hand, boolean personal, HandResult result) {
