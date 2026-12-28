@@ -89,9 +89,13 @@ public class HoldemSessionTest {
     }
 
     @Test
-    public void rejectComputersAndForeignNamesBeforeOpening() {
+    public void rejectMissingHumansUnknownComputersAndForeignNamesBeforeOpening() {
         assertThrows(IllegalArgumentException.class, () -> HoldemSession.start(UUID.randomUUID(), PLAYERS,
-                Map.of(), new ComputerRoster(Map.of(21, ComputerAppearance.values()[0])), 1, () -> {}, () -> {}));
+                Map.of(), new ComputerRoster(Map.of(21, ComputerAppearance.CAT), Map.of(42, A)), 1, () -> {}, () -> {}));
+        assertThrows(IllegalArgumentException.class, () -> HoldemSession.start(UUID.randomUUID(), PLAYERS,
+                Map.of(), new ComputerRoster(Map.of(72, ComputerAppearance.CAT)), 1, () -> {}, () -> {}));
+        assertThrows(IllegalArgumentException.class, () -> HoldemSession.start(UUID.randomUUID(), PLAYERS,
+                Map.of(), new ComputerRoster(Map.of(), Map.of(21, A)), 1, () -> {}, () -> {}));
         assertThrows(IllegalArgumentException.class, () -> HoldemSession.start(UUID.randomUUID(), PLAYERS,
                 Map.of(OTHER, "丙"), ComputerRoster.EMPTY, 1, () -> {}, () -> {}));
     }

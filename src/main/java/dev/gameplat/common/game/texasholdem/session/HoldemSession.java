@@ -9,9 +9,13 @@ import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.control.SeatControls;
-import dev.gameplat.engine.control.TurnWindow;
+import dev.gameplat.engine.control.SeatControl.ComputerRole;
+import dev.gameplat.engine.control.SeatControl.Driver;
 import dev.gameplat.engine.games.texasholdem.HoldemMatch;
 import dev.gameplat.engine.games.texasholdem.HoldemSnapshot;
+import dev.gameplat.engine.games.texasholdem.ai.HoldemStrategy;
+import dev.gameplat.engine.games.texasholdem.ai.HoldemStrategy.Input;
+import dev.gameplat.engine.games.texasholdem.ai.HoldemStrategy.Intent;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action;
 import dev.gameplat.engine.room.GameRoom.Member;
 
@@ -21,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -32,9 +37,10 @@ public final class HoldemSession implements SeatSession {
     private final UUID tableId;
     private final UUID roundId;
     private final List<Member> members;
-    private final Map<UUID, String> names;
+    private Map<UUID, String> names;
+    private ComputerRoster computers;
     private final Map<Integer, Presence> presence = new HashMap<>();
-    private final SeatControls<Void, Void> controls;
+    private final SeatControls<Input, Intent> controls;
     private final DisconnectTracker disconnects;
     private final HoldemMatch match;
     private final HandPresentation presentation;
@@ -60,25 +66,35 @@ public final class HoldemSession implements SeatSession {
     public static HoldemSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
                                       ComputerRoster computers, long seed, LongSupplier clock,
                                       Runnable settled, Runnable dirty) {
-        if (!computers.ranked()) throw new IllegalArgumentException("Expected human players");
-        return new HoldemSession(tableId, UUID.randomUUID(), members, names, seed, null, false, clock, settled, dirty);
+        return new HoldemSession(tableId, UUID.randomUUID(), members, names, computers, seed, null, false,
+                clock, settled, dirty);
     }
 
     public static HoldemSession restore(UUID tableId, UUID roundId, List<Member> members, Map<UUID, String> names,
                                         HoldemSnapshot state, boolean notified, LongSupplier clock,
                                         Runnable settled, Runnable dirty) {
-        return new HoldemSession(tableId, roundId, members, names, 0, Objects.requireNonNull(state),
+        return restore(tableId, roundId, members, names, ComputerRoster.EMPTY, state, notified, clock, settled, dirty);
+    }
+
+    public static HoldemSession restore(UUID tableId, UUID roundId, List<Member> members, Map<UUID, String> names,
+                                        ComputerRoster computers, HoldemSnapshot state, boolean notified,
+                                        LongSupplier clock, Runnable settled, Runnable dirty) {
+        return new HoldemSession(tableId, roundId, members, names, computers, 0, Objects.requireNonNull(state),
                 notified, clock, settled, dirty);
     }
 
-    private HoldemSession(UUID tableId, UUID roundId, List<Member> members, Map<UUID, String> names, long seed,
-                          HoldemSnapshot state, boolean notified, LongSupplier clock, Runnable settled, Runnable dirty) {
+    private HoldemSession(UUID tableId, UUID roundId, List<Member> members, Map<UUID, String> names,
+                          ComputerRoster computers, long seed, HoldemSnapshot state, boolean notified,
+                          LongSupplier clock, Runnable settled, Runnable dirty) {
+        this.computers = Objects.requireNonNull(computers);
         this.tableId = Objects.requireNonNull(tableId);
         this.roundId = Objects.requireNonNull(roundId);
         this.members = List.copyOf(members);
         var labels = new HashMap<>(names);
         for (var member : this.members) {
-            labels.putIfAbsent(member.playerId(), member.playerId().toString().substring(0, 8));
+            var appearance = computers.bySeat().get(member.seatId());
+            if (appearance != null) labels.put(member.playerId(), appearance.publicName());
+            else labels.putIfAbsent(member.playerId(), member.playerId().toString().substring(0, 8));
         }
         this.names = Map.copyOf(labels);
         if (this.names.values().stream().anyMatch(name -> name.length() > 64)
@@ -96,8 +112,14 @@ public final class HoldemSession implements SeatSession {
         presentation = new HandPresentation(match, lastTick, state != null);
         this.notified = notified;
         renewToken();
-        for (var m : members) presence.put(m.seatId(), state == null ? Presence.SEATED : Presence.OFFLINE);
-        controls = new SeatControls<>(tableId, roundId, new HumanSeats());
+        for (var m : members) {
+            int seat = m.seatId();
+            var initial = state == null || computers.bySeat().containsKey(seat) ? Presence.SEATED : Presence.OFFLINE;
+            if (state != null && computers.maids().containsKey(seat)) initial = Presence.AWAY;
+            presence.put(seat, initial);
+        }
+        controls = new SeatControls<>(tableId, roundId, new HoldemControlPort(this));
+        SeatSession.bindComputers(this, members.size());
         if (match.finalScore().isPresent()) controls.close();
         disconnects = new DisconnectTracker(() -> lastTick);
         disconnects.reconcile(this);
@@ -115,8 +137,8 @@ public final class HoldemSession implements SeatSession {
     public boolean resultNotified() { return notified; }
     public boolean paused() { return match.paused(); }
     public boolean isActive() { return !match.finished() && (!controls.closed() || match.finalScore().isPresent()); }
-    public SeatControls<Void, Void> controls() { return controls; }
-    public ComputerRoster computers() { return ComputerRoster.EMPTY; }
+    public SeatControls<Input, Intent> controls() { return controls; }
+    public ComputerRoster computers() { return computers; }
     public DisconnectTracker disconnects() { return disconnects; }
     public Set<Integer> seatIds() { return Set.copyOf(presence.keySet()); }
     public Optional<Presence> presence(int seat) { return Optional.ofNullable(presence.get(seat)); }
@@ -150,13 +172,24 @@ public final class HoldemSession implements SeatSession {
 
     public boolean submit(UUID player, long expected, Action action, long target) {
         int seat = seatOf(player).orElse(-1);
-        if (action == null || expected != token || paused() || controls.closed()
-                || presence.get(seat) != Presence.SEATED || !controls.allowsPlayer(seat, player)
-                || match.decisionFor(seat).isEmpty()) return false;
-        // 到期动作优先。超时后即使下一次仍轮到本人，也不能复用过期请求。
+        if (expected != token || !canSubmit(seat, player, Driver.PLAYER)) return false;
+        return submit(seat, player, expected, action, target, Driver.PLAYER);
+    }
+
+    boolean canSubmit(int seat, UUID player, Driver driver) {
+        if (paused() || controls.closed()) return false;
+        if (presence.get(seat) != Presence.SEATED && !(driver == Driver.COMPUTER && isManaged(seat))) return false;
+        return controls.current(seat).filter(c -> c.driver() == driver && c.participant().equals(player)).isPresent();
+    }
+
+    boolean submit(int seat, UUID player, long expected, Action action, long target, Driver driver) {
+        if (action == null || match.decisionFor(seat).isEmpty()) return false;
+        // 到期动作优先。策略计算和网络传输不能延长本席时限。
         tick();
-        if (expected != token) return false;
-        var decision = match.decisionFor(seat).orElseThrow();
+        var decision = match.decisionFor(seat).orElse(null);
+        if (decision == null || !canSubmit(seat, player, driver)
+                || expected != (driver == Driver.PLAYER ? token : decision.id())) return false;
+        if (isManaged(seat) && action != Action.CHECK && action != Action.FOLD) return false;
         if (!match.submit(seat, decision.id(), action, target)) return false;
         changed();
         return true;
@@ -204,18 +237,24 @@ public final class HoldemSession implements SeatSession {
 
     public boolean updatePresence(UUID player, Presence state) {
         int seat = seatOf(player).orElse(-1);
-        if (seat < 0 || state == null || presence.get(seat) == state || !isActive()) return false;
+        return seat >= 0 && !computers.isComputer(seat) && changePresence(seat, state);
+    }
+
+    public boolean updateComputerPresence(int seat, boolean seated) {
+        return computers.isComputer(seat) && changePresence(seat, seated ? Presence.SEATED : Presence.AWAY);
+    }
+
+    private boolean changePresence(int seat, Presence state) {
+        if (state == null || presence.get(seat) == state || !isActive()) return false;
         tick();
         if (!isActive()) return false;
         presence.put(seat, state);
-        if (!presence.containsValue(Presence.SEATED)) match.pause();
-        else if (paused() && presence.values().stream().allMatch(p -> p == Presence.SEATED)) resumeClock();
         return changedSeats();
     }
 
     public boolean resume(UUID player) {
         int seat = seatOf(player).orElse(-1);
-        if (!isActive() || !paused() || presence.get(seat) != Presence.SEATED
+        if (!isActive() || !paused() || needsMaidReplacement() || presence.get(seat) != Presence.SEATED
                 || !controls.allowsPlayer(seat, player)) return false;
         resumeClock();
         return changedSeats();
@@ -229,6 +268,12 @@ public final class HoldemSession implements SeatSession {
     }
 
     private boolean changedSeats() {
+        // 在桌的是电脑或女仆时仍应冻结发牌、结果、思考时间和离线计时。
+        if (presence.keySet().stream().noneMatch(id -> !computers.isComputer(id) && presence.get(id) == Presence.SEATED)) {
+            match.pause();
+        } else if (paused() && presence.values().stream().allMatch(p -> p == Presence.SEATED)) {
+            resumeClock();
+        }
         renewToken();
         revision++;
         disconnects.reconcile(this);
@@ -236,19 +281,34 @@ public final class HoldemSession implements SeatSession {
         return true;
     }
 
-    // 目前只有真人席。断线保留本人，未归位时仍走正常的超时过牌或弃牌。
-    public boolean assignComputer(int seat, SeatControl control, SeatControl.ComputerRole role, long seed) { return false; }
-    public boolean replaceMaid(int seat, ComputerAppearance appearance) { return false; }
-    public boolean updateComputerPresence(int seat, boolean seated) { return false; }
-    public void maidAvailabilityChanged() {}
-    public void managedChanged(int seat, boolean active) {}
-
-    private final class HumanSeats implements SeatControls.Port<Void, Void> {
-        public Optional<UUID> participant(int seat) {
-            return members.stream().filter(m -> m.seatId() == seat).map(Member::playerId).findFirst();
+    public boolean assignComputer(int seat, SeatControl control, ComputerRole role, long seed) {
+        if (role == ComputerRole.DISCONNECTED_PLAYER) {
+            return !computers.isComputer(seat) && controls.assign(seat, control, HoldemStrategy::protect);
         }
-        public Optional<TurnWindow> window(int seat, UUID player) { return Optional.empty(); }
-        public Optional<Void> input(int seat, UUID player) { return Optional.empty(); }
-        public boolean submit(int seat, UUID player, long number, Void intent) { return false; }
+        var random = new Random(seed);
+        return computers.isComputer(seat) && controls.assign(seat, control, input -> HoldemStrategy.choose(input, random));
+    }
+
+    public boolean replaceMaid(int seat, ComputerAppearance appearance) {
+        tick();
+        var next = SeatSession.replaceMaidDriver(this, seat, appearance);
+        if (next.isEmpty()) return false;
+        // 只换操作者与公开名。原参赛 UUID、行动窗口、底牌和各层底池均保持不变。
+        var labels = new HashMap<>(names);
+        labels.put(computers.maids().get(seat), appearance.publicName());
+        names = Map.copyOf(labels);
+        computers = next.get();
+        presence.put(seat, Presence.SEATED);
+        return changedSeats();
+    }
+
+    public void maidAvailabilityChanged() {
+        revision++;
+        onDirty.run();
+    }
+
+    public void managedChanged(int seat, boolean active) {
+        revision++;
+        onDirty.run();
     }
 }

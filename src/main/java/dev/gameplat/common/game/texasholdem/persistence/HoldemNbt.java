@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.texasholdem.persistence;
 
+import dev.gameplat.common.game.ComputerNbt;
 import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.common.game.texasholdem.session.HoldemSession;
 import dev.gameplat.engine.SnapshotException.Reason;
@@ -23,7 +24,8 @@ import java.util.function.LongSupplier;
 
 /** 桌心私有存档。整副牌仅在此读写，客户端同步不复用存档格式。 */
 public final class HoldemNbt {
-    private static final int VERSION = 1;
+    private static final int HUMAN_VERSION = 1;
+    private static final ComputerNbt COMPUTERS = new ComputerNbt(2, 3);
 
     private HoldemNbt() {}
 
@@ -31,7 +33,7 @@ public final class HoldemNbt {
         var tag = new CompoundTag();
         var state = session.match().snapshot();
         tag.putString("GameId", TexasHoldem.GAME.id().value());
-        tag.putInt("FormatVersion", VERSION);
+        COMPUTERS.write(tag, session, HUMAN_VERSION);
         tag.putUUID("TableId", session.tableId());
         tag.putUUID("RoundId", session.roundId());
         tag.putInt("Hand", state.hand());
@@ -77,13 +79,11 @@ public final class HoldemNbt {
     public static HoldemSession read(UUID tableId, CompoundTag tag, LongSupplier clock, Runnable settled, Runnable dirty)
             throws SnapshotException {
         if (!TexasHoldem.GAME.id().value().equals(tag.getString("GameId"))) throw invalid("GameId");
-        if (integer(tag, "FormatVersion") != VERSION) {
+        int version = integer(tag, "FormatVersion");
+        if (version != HUMAN_VERSION && !COMPUTERS.mixed(version)) {
             throw new SnapshotException(Reason.UNSUPPORTED_VERSION, "Unsupported Texas Hold'em snapshot");
         }
         if (!tableId.equals(uuid(tag, "TableId"))) throw invalid("TableId");
-        if (tag.contains("Computers") || tag.contains("ComputerCount") || tag.contains("MaidCount")) {
-            throw invalid("Computers");
-        }
         var cards = tag.getList("Deck", Tag.TAG_STRING);
         var seats = tag.getList("Seats", Tag.TAG_COMPOUND);
         if (cards.size() != 52 || seats.size() < 2 || seats.size() > 8) throw invalid("Deck or Seats");
@@ -91,12 +91,14 @@ public final class HoldemNbt {
         try {
             var members = new ArrayList<Member>();
             var names = new HashMap<UUID, String>();
+            var participants = new HashMap<Integer, UUID>();
             var stakes = new HashMap<Integer, Stake>();
             for (var entry : seats) {
                 var row = (CompoundTag) entry;
                 int id = integer(row, "Seat");
                 UUID player = uuid(row, "Player");
                 members.add(new Member(player, integer(row, "Chair"), id));
+                participants.put(id, player);
                 if (row.contains("Name")) {
                     if (!row.contains("Name", Tag.TAG_STRING)) throw invalid("Name");
                     names.put(player, row.getString("Name"));
@@ -110,7 +112,8 @@ public final class HoldemNbt {
             var deck = cards.stream().map(c -> HoldemCard.fromId(c.getAsString())).toList();
             var state = new HoldemSnapshot(integer(tag, "Hand"), integer(tag, "FirstDealer"), deck, round,
                     integer(tag, "BoardSize"), Phase.valueOf(tag.getString("Phase")), tag.getLong("RemainingMs"));
-            return HoldemSession.restore(tableId, uuid(tag, "RoundId"), members, names, state,
+            var roster = COMPUTERS.read(tag, version, members.size(), participants);
+            return HoldemSession.restore(tableId, uuid(tag, "RoundId"), members, names, roster, state,
                     bool(tag, "ResultNotified"), clock, settled, dirty);
         } catch (IllegalArgumentException | IllegalStateException ex) {
             throw invalid(ex.getMessage());
