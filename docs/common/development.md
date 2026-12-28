@@ -222,6 +222,10 @@ python3 -B scripts/playtest/holdem.py player01 --play
 
 **T2 玩家试玩**　四端再加 `-PtrioHoldemPlay`，用新名称按 server、B、C、A 启动。只显示 A，B、C 为脚本操作的联机客户端。A 自己点开始、操作、返回房间。第二场等 C 入座再开局。若中途退出，检查其余进程并正常停服。试玩不自动截图，不接触常驻存档。
 
+**第七组陪玩联调和 T3**　在 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem` 上加 `-PtrioHoldemCompanions`，每轮独立取名，不加 `-PtrioHoldemUi`。先启动 server、A，脚本补齐七个电脑。退出后向服端输入 `stop`，等待保存。另取新名称，server、A、B 均加 `-PwithMaid`。等真实女仆入座后普通开局。B 到决定时断线，A 看到托管后 B 重连归座，随后一名女仆换工作。两名真人均起身至少 5.5 秒再归座。比对 `[T3]` 记录、`PASS`、客户端截图和原始尺寸，再正常停服。
+
+玩家 T3 在上述两轮分别加 `-PtrioHoldemPlay`，混合局按 server、B、A 启动。只有 A 可见，由玩家点「补齐并开局」，混合局等 B 准备后改点普通开局。A 自行下注，断线、女仆换工作和短暂离席由测试驱动安排。手动模式不自动截图或退出，结束后让 A 退出并在该次测试服控制台正常停服。
+
 #### 三端自动回归
 
 给上述四条命令都加上同一个 `-PtrioTest=smoke1`。每轮完整测试换一个新名字，重启续局时使用同一名字。名字限 1～32 个英文字母、数字、下划线或连字符，仅写 `-PtrioTest` 时默认 `default`。专用目录为 `run/trio/<角色>/automation-smoke1`，四份日志各在 `logs/latest.log`。只接受脚本新建并标记的测试世界，保留原有手动试玩世界。驱动在 `src/pair/trioTest/java`，只有该模式编译，发行 JAR 排除 `dev/gameplat/devpair/`。第五组起 TableA 先重载资源并核对 54 张牌面，三端在首次进入本人领出、有牌可跟和结算时向各自的 `screenshots/` 写入 LEAD、FOLLOW 或 SETTLED 画面。没有出现的决策不取图。20 张首次领出时，测试驱动会向操作界面发送一次拖选与回拖并截图，随后仍按本人收包显式选择操作。真实按键和鼠标手感仍需人工试玩。

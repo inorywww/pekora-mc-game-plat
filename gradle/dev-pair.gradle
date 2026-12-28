@@ -6,7 +6,12 @@ def automated = project.hasProperty('trioTest')
 def holdem = project.hasProperty('trioHoldem')
 def holdemUi = project.hasProperty('trioHoldemUi')
 def holdemPlay = project.hasProperty('trioHoldemPlay')
-if (holdemUi && !holdem || holdemPlay && !holdemUi) {
+def companions = project.hasProperty('trioHoldemCompanions')
+def mixed = companions && project.hasProperty('withMaid')
+if (companions && (!holdem || holdemUi || !(project.findProperty('pair') in (mixed ? ['server', 'a', 'b'] : ['server', 'a'])))) {
+    throw new GradleException('德州 T3 单独使用 -PtrioHoldem -PtrioHoldemCompanions。混合局两端加 -PwithMaid。')
+}
+if (holdemUi && !holdem || holdemPlay && !holdemUi && !companions) {
     throw new GradleException('德州 T2 需要 -PtrioHoldem -PtrioHoldemUi，真人操作另加 -PtrioHoldemPlay。')
 }
 def colorPair = project.hasProperty('trioColors')
@@ -67,6 +72,8 @@ if (automated) {
             !entry.directory && entry.file.path.contains('/src/pair/trioTest/') && entry.name != 'TrioRun.java'
         }
         sourceSets.main.java.srcDir('src/pair/holdemTest/java')
+        launch.property 'pekora.holdem.companions', companions.toString()
+        launch.property 'pekora.holdem.mixed', mixed.toString()
         launch.property 'pekora.holdem.ui', holdemUi.toString()
         launch.property 'pekora.holdem.play', holdemPlay.toString()
         if (!server) launch.args '--width', '1920', '--height', '1080'
@@ -107,7 +114,7 @@ maxFps:30
 mipmapLevels:0
 pauseOnLostFocus:false
 '''
-                    if (holdemUi) settings += 'guiScale:3\noverrideWidth:1920\noverrideHeight:1080\n'
+                    if (holdemUi || companions) settings += 'guiScale:3\noverrideWidth:1920\noverrideHeight:1080\n'
                     options.setText(settings, 'UTF-8')
                 } else {
                     def old = options.getText('UTF-8')
@@ -150,7 +157,7 @@ tasks.matching { it.name == 'runServer' }.configureEach {
             if (automated) defaults.putAll([
                     'level-type': 'minecraft:flat', 'generate-structures': 'false',
                     'generator-settings': '{"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1}]}',
-                    'spawn-animals': 'false', 'spawn-npcs': 'false'])
+                    'spawn-animals': mixed.toString(), 'spawn-npcs': 'false'])
             config.withOutputStream { defaults.store(it, 'Local development only') }
         }
         // 离线开发身份不得对外开放。已有配置仅校验，不覆盖。

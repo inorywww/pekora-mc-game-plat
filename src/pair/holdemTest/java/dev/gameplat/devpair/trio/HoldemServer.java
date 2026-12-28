@@ -44,7 +44,7 @@ public final class HoldemServer {
         mark("started", true);
         var level = server.overworld();
         table = HoldemPlacement.place(level, CENTER, TexasHoldem.GAME, Direction.NORTH);
-        if (!HoldemUiServer.UI) HoldemChecks.prepare(level);
+        if (!HoldemUiServer.UI && !HoldemCompanions.ENABLED) HoldemChecks.prepare(level);
     }
 
     @SubscribeEvent
@@ -62,6 +62,10 @@ public final class HoldemServer {
         if (event.phase != TickEvent.Phase.END || table == null || stage < 0) return;
         var level = event.getServer().overworld();
         try {
+            if (HoldemCompanions.ENABLED) {
+                HoldemCompanions.tick(table, event.getServer());
+                return;
+            }
             if (!HoldemUiServer.UI && !loaded) loaded = reloaded(level);
             var players = event.getServer().getPlayerList();
             var a = players.getPlayerByName("TableA");
