@@ -38,13 +38,17 @@ public final class HoldemServer {
     public static void start(ServerStartedEvent event) {
         verify();
         var server = event.getServer();
+        if (HoldemRestart.STEP >= 0) {
+            HoldemRestart.start(server);
+            return;
+        }
         check(ROLE.equals("server") && server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().equals(WORLD)
                 && "127.0.0.1".equals(server.getLocalIp()) && server.getPort() == 25566
                 && !has("started") && !has("complete") && !has("aborted"), "test world only");
         mark("started", true);
         var level = server.overworld();
         table = HoldemPlacement.place(level, CENTER, TexasHoldem.GAME, Direction.NORTH);
-        if (!HoldemUiServer.UI && !HoldemCompanions.ENABLED) HoldemChecks.prepare(level);
+        if (!HoldemUiServer.UI && !HoldemCompanions.ENABLED && !HoldemResults.ENABLED) HoldemChecks.prepare(level);
     }
 
     @SubscribeEvent
@@ -59,9 +63,18 @@ public final class HoldemServer {
 
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || table == null || stage < 0) return;
+        if (event.phase != TickEvent.Phase.END) return;
+        if (HoldemRestart.STEP >= 0) {
+            HoldemRestart.tick();
+            return;
+        }
+        if (table == null || stage < 0) return;
         var level = event.getServer().overworld();
         try {
+            if (HoldemResults.ENABLED) {
+                HoldemResults.tick(table, event.getServer());
+                return;
+            }
             if (HoldemCompanions.ENABLED) {
                 HoldemCompanions.tick(table, event.getServer());
                 return;

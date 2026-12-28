@@ -51,7 +51,7 @@ public final class HoldemProbe {
                 return;
             }
             check(++ticks < 7200 || HoldemUiServer.MANUAL, "timeout");
-            if (HoldemCompanions.ENABLED && HoldemCompanionClient.reconnecting(mc)) return;
+            if ((HoldemCompanions.ENABLED || HoldemResults.ENABLED) && HoldemCompanionClient.reconnecting(mc)) return;
             if (mc.getConnection() == null || mc.player == null || mc.level == null || mc.getOverlay() != null) return;
             var connection = mc.getConnection().getConnection();
             check(connection.getRemoteAddress() instanceof InetSocketAddress peer && peer.getAddress().isLoopbackAddress()
@@ -71,6 +71,10 @@ public final class HoldemProbe {
                 if (HoldemUiServer.UI && !HoldemUi.ready(mc)) return;
                 mark("online-" + ROLE, true);
                 LogUtils.getLogger().info("[H5] ONLINE {} {}x{}", ROLE, w.getWidth(), w.getHeight());
+            }
+            if (HoldemResults.ENABLED) {
+                HoldemResultsClient.tick(mc);
+                return;
             }
             if (HoldemCompanions.ENABLED) {
                 HoldemCompanionClient.tick(mc);

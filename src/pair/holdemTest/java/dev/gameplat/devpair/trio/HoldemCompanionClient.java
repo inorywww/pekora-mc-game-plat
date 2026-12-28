@@ -26,6 +26,12 @@ final class HoldemCompanionClient {
     private static int wait, roomDelay, managedTicks, replacedTicks;
     private static long sent;
 
+    static void disconnect(Minecraft mc, int seat) {
+        left = true;
+        mark("dropped", seat);
+        mc.getConnection().getConnection().disconnect(Component.literal("Holdem"));
+    }
+
     static boolean reconnecting(Minecraft mc) {
         if (!left || !(mc.screen instanceof DisconnectedScreen)) return false;
         if (has("managed-a")) {
@@ -78,9 +84,7 @@ final class HoldemCompanionClient {
                     mark("replace-a", true);
                 }
             } else if (!left && s.decision().isPresent()) {
-                left = true;
-                mark("dropped", s.self());
-                mc.getConnection().getConnection().disconnect(Component.literal("T3"));
+                disconnect(mc, s.self());
                 return;
             } else if (left && has("returned") && !has("back-b")) {
                 check(s.self() == Integer.parseInt(read("dropped")) && drivers.managed().isEmpty(), "return control");

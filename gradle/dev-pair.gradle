@@ -14,6 +14,15 @@ if (companions && (!holdem || holdemUi || !(project.findProperty('pair') in (mix
 if (holdemUi && !holdem || holdemPlay && !holdemUi && !companions) {
     throw new GradleException('德州 T2 需要 -PtrioHoldem -PtrioHoldemUi，真人操作另加 -PtrioHoldemPlay。')
 }
+def restart = project.findProperty('trioHoldemRestart')
+def results = project.hasProperty('trioHoldemResults')
+if (restart != null && (!holdem || companions || holdemUi || results || project.findProperty('pair') != 'server'
+        || !(restart ==~ /[0-5]/))) {
+    throw new GradleException('德州重启专项只允许隔离服按顺序指定 -PtrioHoldemRestart=0 至 5。')
+}
+if (results && (!project.hasProperty('withMaid') || !holdem || companions || holdemUi || !(project.findProperty('pair') in ['server', 'a', 'b']))) {
+    throw new GradleException('德州成绩单专项仅使用独立的 -PtrioHoldem -PwithMaid 双端。')
+}
 def colorPair = project.hasProperty('trioColors')
 def practice = project.hasProperty('trioPractice')
 if (practice && !colorPair) throw new GradleException('-PtrioPractice 仅用于 -PtrioColors 的双人转盘陪练。')
@@ -74,6 +83,8 @@ if (automated) {
         sourceSets.main.java.srcDir('src/pair/holdemTest/java')
         launch.property 'pekora.holdem.companions', companions.toString()
         launch.property 'pekora.holdem.mixed', mixed.toString()
+        launch.property 'pekora.holdem.restart', restart ?: '-1'
+        launch.property 'pekora.holdem.results', results.toString()
         launch.property 'pekora.holdem.ui', holdemUi.toString()
         launch.property 'pekora.holdem.play', holdemPlay.toString()
         if (!server) launch.args '--width', '1920', '--height', '1080'
@@ -89,6 +100,7 @@ if (automated) {
 }
 tasks.named('jar') {
     exclude 'dev/gameplat/devpair/**'
+    exclude 'dev/gameplat/engine/games/texasholdem/HoldemReference*.class'
     exclude 'dev/gameplat/forge/network/TrioCardProbe*.class'
 }
 
@@ -114,7 +126,7 @@ maxFps:30
 mipmapLevels:0
 pauseOnLostFocus:false
 '''
-                    if (holdemUi || companions) settings += 'guiScale:3\noverrideWidth:1920\noverrideHeight:1080\n'
+                    if (holdemUi || companions || results) settings += 'guiScale:3\noverrideWidth:1920\noverrideHeight:1080\n'
                     options.setText(settings, 'UTF-8')
                 } else {
                     def old = options.getText('UTF-8')
@@ -157,7 +169,7 @@ tasks.matching { it.name == 'runServer' }.configureEach {
             if (automated) defaults.putAll([
                     'level-type': 'minecraft:flat', 'generate-structures': 'false',
                     'generator-settings': '{"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1}]}',
-                    'spawn-animals': mixed.toString(), 'spawn-npcs': 'false'])
+                    'spawn-animals': (mixed || results).toString(), 'spawn-npcs': 'false'])
             config.withOutputStream { defaults.store(it, 'Local development only') }
         }
         // 离线开发身份不得对外开放。已有配置仅校验，不覆盖。
@@ -169,6 +181,10 @@ tasks.matching { it.name == 'runServer' }.configureEach {
         }
         def world = new File(dir, 'world')
         if (trio && world.canonicalFile != world.absoluteFile) throw new GradleException("测试世界不能使用符号链接：$world")
+        if (restart != null && ((restart == '0' && world.exists()) || (restart != '0' &&
+                (!world.isDirectory() || !new File(dir, "saved-$restart").isFile())))) {
+            throw new GradleException('重启专项第 0 步需要全新目录，后续步骤需要上一步存档。')
+        }
         if (automated) {
             def marker = new File(world, '.pekora-trio-test')
             if (!world.exists()) {
