@@ -56,3 +56,31 @@
 - 主 Agent 按 Bugbot 技能在本地复核相对 `2d8ca1e` 的代码、测试与文档，修正后未发现其他缺陷。引擎 JAR 未含德州测试类。`python3 -B scripts/docs/check.py --compare 6e6cdb7` 通过。未改旧游戏、公共协议或存档。四色牌和斗地主保留原无解自动动作，德州可选择时始终按 20 秒处理，无选择时直接结束下注。
 - [HoldemMatch](../../../engine/src/main/java/dev/gameplat/engine/games/texasholdem/HoldemMatch.java) 的 `finishDeal(handNumber, boardSize)` 由服务端在展示完毕时调用，无展示可立即放行。由服务端串行调用 `tick()`、`submit(...)`、`pause()`、`resume()`。尚未实现客户端确认弹窗、判定真人是否全部离席或实际收包。
 - [BettingEnd](../../../engine/src/main/java/dev/gameplat/engine/games/texasholdem/betting/BettingEnd.java) 固定原始整手投入、未弃牌席、退款与匹配底池。仅剩一席时已确定收池人和金额，牌堆关闭。多人提前全下时保留牌堆，第三组先亮牌再发完，统一计算分池和实际入账。未运行 MC、生成发布包或获得玩家反馈。
+
+## 第三组 比牌与整场
+
+2026-12-28 · Mac Apple Silicon，JDK 17、Gradle 8.8，基线 `f953bb6`。最佳五张 `83ced9f`、分池 `a4cf53f`、摊牌和整场 `0fb8ece`。[11.2.1～5](plan.md#第三组-比牌与整场) 自动通过，[11.2](../roadmap.md#阶段-11--德州扑克) 完成。
+
+### 比牌、分池与时间
+
+| 任务 | 实测与后续复用 |
+| --- | --- |
+| 11.2.1 | [七张选五](../../../engine/src/test/java/dev/gameplat/engine/games/texasholdem/BestFiveTest.java)覆盖九种牌型、A 高低顺、绕接无效、双三条、三对、踢脚牌及使用零至两张底牌。种子 1121 的 5,000 组牌，各用[独立五张算法](../../../engine/src/test/java/dev/gameplat/engine/games/texasholdem/FiveCardOracle.java)枚举 21 种取法。实际五张、牌型与相邻样本强弱均通过。花色和第六张不破同分 |
+| 11.2.2 | [整手测试](../../../engine/src/test/java/dev/gameplat/engine/games/texasholdem/HoldemSettlementTest.java)覆盖无人跟注时退 40、收 50，不补牌也不展示牌型。普通河牌最后一人过牌后同时亮牌。提前全下且无人能再选择时先亮牌，再按 3、1、1 补发。弃牌者能看摊牌，自己底牌仍保密。局外视图无底牌、摊牌、分池结果或成绩单 |
+| 11.2.3 | [分池测试](../../../engine/src/test/java/dev/gameplat/engine/games/texasholdem/settlement/PotDivisionTest.java)覆盖弃牌投入跨层、单席独得、不同赢家、多个余数和每池重新从庄左发余数。[四人余数例](rules.md#四人示例--主池平分边池独赢)主池 343 分为甲 172、乙 171，乙另得边池 200。净变化依次 +71、+170、−201、−40。转牌和河牌仍能争边池时甲不提前亮牌 |
+| 11.2.4 | [四人完整例](README.md#一手完整牌例)底池 30 → 200 → 400。乙丁各收 200，余额 940、1,040、980、1,040。第 2,999 毫秒仍是甲庄，3,000 毫秒乙坐庄，丙丁扣盲后余 970、1,020。[三人全下](rules.md#三人全下示例)丙退 900，甲四条得 900，乙葫芦得 1,200，无人出局。展示 4 秒，暂停冻结。另测两个边池展示 5 秒。分完归零或两圈结束时只开成绩单，不再扣盲 |
+
+**退款复查**　只查手后余额会漏掉亮牌时的错误底池。补测先复现三人全下 3,000（应为 2,100）和翻牌加注后只剩一席争边池 480（应为 420）。改为下注结束时退回差额，同步扣减本轮及整手投入，`BettingEnd` 保留原始投入。最终只加分池所得，净变化仍含退款。两例及小盲 10 对大盲 8 自动退 2 均已复验。
+
+### 11.2.5 整场模拟
+
+[固定种子测试](../../../engine/src/test/java/dev/gameplat/engine/games/texasholdem/HoldemSimulationTest.java)每档 50 场，发牌种子为 `1_125_000 + 100 × N + i`，i 为 0～49，动作种子为其按位取反。每五场第一场优先过牌或跟注，其余按固定枚举顺序随机挑选合法动作与金额。2～8 人依次为 185、193、155、158、169、183、200 手，合计 350 场、1,243 手。254 场分完后有人归零，另 96 场满两圈。若两项同时满足，结束原因记为余额归零。
+
+逐步核对各区共 52 张且无重牌、余额非负、总筹码守恒、单手与整场净变化合计为零、场长不超过 2N 手。每场上限 2,048 步，超限或断言失败报告人数、种子、手号和首个失败步骤。本轮没有失败或超限。
+
+### 组末证据与第四组交接
+
+- 定向命令 `./scripts/gradle17 --offline --console=plain :engine:test --tests 'dev.gameplat.engine.games.texasholdem.*'`。新增 24 项，合计 70 项通过。`.local/checks/holdem-g3-f953bb6/` 保留 `refund-before-showdown-repro.log`、`refund-before-showdown-fixed.log` 和 `final-rules.log`。
+- `python3 -B scripts/maintenance/verify.py engine` 实际执行 475 项，德州 70、四色牌 270、斗地主 89、其余 46，见 `.local/checks/20261228-190855-3e76fd4e/`。`python3 -B scripts/maintenance/verify.py test` 实际执行根工程 1,152 项，复用引擎结果，见 `.local/checks/20261228-190941-4f4eb15d/`。两次均无失败或跳过，保留 `gradle.log` 和 `result.json`。引擎 JAR 未混入德州测试类。
+- 主 Agent 按 Bugbot 流程本地复查相对 `f953bb6` 的代码、测试和文档，退款修正后未发现其他缺陷。`python3 -B scripts/docs/check.py --compare 6e6cdb7` 通过。四色牌和斗地主按单局判胜，德州跨手结转。两款旧游戏的结算逻辑保持不变。
+- [HoldemMatch](../../../engine/src/main/java/dev/gameplat/engine/games/texasholdem/HoldemMatch.java) 在无人可选时每次时间前进的 `tick()` 最多补一轮牌。原型应先取摊牌视图，再按演示节奏推进。手间用 `resultRemainingMillis()`，末手入账时可读取 `finalScore()`，展示结束后参赛者视图才含成绩单。尚未接入 MC 或实测发包、存档和榜单。下一项为[第四组长桌动态原型](plan.md#第四组-长桌动态原型)，T1 未验收。
