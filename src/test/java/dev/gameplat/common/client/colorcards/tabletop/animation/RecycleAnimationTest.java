@@ -8,7 +8,7 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.Lightn
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
-import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.common.world.table.TableRenderBounds;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect.PenaltyAccepted;
@@ -83,7 +83,7 @@ public class RecycleAnimationTest {
             assertTrue("起点应处于翻面前倒扣态", sampleNormalY(motion, 0f) < -0.95f);
             assertTrue("终点应翻回牌背朝上落入摸牌堆", sampleNormalY(motion, 1f) > 0.95f);
 
-            var bounds = TableBlockEntity.tabletopBounds(BlockPos.ZERO);
+            var bounds = TableRenderBounds.tabletop(BlockPos.ZERO);
             for (float p : new float[]{0f, 0.25f, 0.5f, 0.75f, 1f}) {
                 for (float x : new float[]{-hw, hw}) {
                     for (float y : new float[]{-hh, hh}) {

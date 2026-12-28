@@ -121,6 +121,7 @@ public final class TrioServer {
             return;
         }
         if (RECOVERY) {
+            DoudizhuRecovery.check(event.getServer().overworld(), restoring);
             finished = WheelRecovery.tick(event.getServer().overworld(), table);
             return;
         }

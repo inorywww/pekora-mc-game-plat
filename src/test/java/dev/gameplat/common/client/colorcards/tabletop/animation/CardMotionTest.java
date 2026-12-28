@@ -5,7 +5,7 @@ import dev.gameplat.common.client.colorcards.tabletop.layout.HandFan;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
-import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.common.world.table.TableRenderBounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import org.joml.Matrix4f;
@@ -53,7 +53,7 @@ public class CardMotionTest {
 
     @Test
     public void arcsClearTableAndFitRenderBoundsIncludingTiltedCorners() {
-        var bounds = TableBlockEntity.tabletopBounds(BlockPos.ZERO);
+        var bounds = TableRenderBounds.tabletop(BlockPos.ZERO);
         for (var front : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(front);
             for (int chair = 0; chair < 8; chair++) {
@@ -103,7 +103,7 @@ public class CardMotionTest {
 
     @Test
     public void clearingBacksSpiralInFromEverySeatWithNoEndpointDriftOrOutOfBoundsCorners() {
-        var bounds = TableBlockEntity.tabletopBounds(BlockPos.ZERO);
+        var bounds = TableRenderBounds.tabletop(BlockPos.ZERO);
         for (var front : Direction.Plane.HORIZONTAL) {
             var layout = TabletopLayout.forFacing(front);
             for (int seat = 0; seat < 8; seat++) {

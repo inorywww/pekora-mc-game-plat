@@ -1,6 +1,5 @@
 package dev.gameplat.common.world.table;
 
-import dev.gameplat.common.game.SessionType;
 import dev.gameplat.common.game.colorcards.session.ColorCardsSession;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.engine.GameId;

@@ -2,18 +2,17 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · P1 游戏注册与公共逻辑解耦进行中。** [D5 已归档](docs/common/documentation_plan.md#d5-核对记录)。
+2026-12-28 · **平台优化 · [P1 游戏注册与公共逻辑解耦](docs/common/verification.md#p1-游戏注册与公共逻辑解耦) 3/3 项通过。** 下一组 P2 尚未开发。
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，P1 从干净的 `b83c531` 开始 |
-| 授权范围 | 仅 [P1](DEVELOPMENT_PLAN.md#平台优化专项)，主 Agent 负责接口、接线和回归。按[已确认策略](DISCUSSIONS.md#平台优化决定)做可回退的本地提交，不推送、合并、发布或改正式服 |
-| 分项 | P1.1 游戏定义、专属桌注册和开局资格。P1.2 会话开局、存取、结算与旧档保护。P1.3 桌面渲染分派、范围及组末回归 |
-| 已验证 | P1.1 注册与房间测试 15 项。P1.2 共用类型迁移后全量 1525 项，会话分派定向 103 项，三端驱动编译、`p1recovery` 独立服原地重读、旧局重开与重启去重均通过，已正常停服 |
-| 首个待办 | P1.3 按 ID 分派桌面渲染与可见范围，组末全量回归及审查。两款游戏的座次、规则、存档格式与协议保持不变 |
-| 阻塞 | 无。综合实机联调与人工验收在 P7 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，P1 从干净的 `b83c531` 开始。按 `git log --oneline b83c531..HEAD` 核对本地提交 |
+| 授权范围 | 本轮仅 P1，主 Agent 完成开发、验证与审查。按[已确认策略](DISCUSSIONS.md#平台优化决定)本地提交，未推送、合并、发布或改正式服 |
+| 已验证 | [注册与接线](docs/common/architecture.md#2-注册与新增游戏)、干净构建 1529 项、双桌独立服 `p1both` 重启和结算去重通过，已停服。实机表现与玩家综合验收留在 P7 |
+| 首个待办 | 获授权后进行 [P2 桌型与座位布局](DEVELOPMENT_PLAN.md#平台优化专项)。先核对 `TableSeats.capacity`、`RoomUpdate`、`RoomRows`、`ChairOrder` 与两款游戏的逻辑席位，保留[四色牌旧椅号](docs/games/color_cards/implementation.md)和[斗地主四向选三席](docs/games/doudizhu/interaction.md#8-e1-桌面与跟牌目标) |
+| 阻塞 | 无。P6 [文档整理](docs/common/documentation_plan.md#d5-核对记录)已完成，构建和临时文件管理仍待做 |
 
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。用 `git diff --stat b83c531` 对照改动，`./scripts/gradle17 --offline build` 回归，日志保留在 `.local/p1/`。
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。可用 `git diff --stat b83c531 HEAD` 对照 P1，`./scripts/gradle17 --offline build` 回归。日志在 `.local/p1/`，重新联调另取新用例名。
 
 ## 独立待反馈与暂缓事项
 

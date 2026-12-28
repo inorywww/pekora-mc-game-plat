@@ -2,7 +2,6 @@ package dev.gameplat.common.world.table;
 
 import dev.gameplat.common.game.DisconnectNbt;
 import dev.gameplat.common.game.SeatSession;
-import dev.gameplat.common.game.SessionType;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.SnapshotException.Reason;

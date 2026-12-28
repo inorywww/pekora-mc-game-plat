@@ -1,11 +1,13 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.DoudizhuSeats;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
 
@@ -19,14 +21,25 @@ public class TableSeatsTest {
     @Test
     public void renderingCoversCloudsOverAllEightSeatsWithoutExpandingFurniture() {
         var pos = new BlockPos(-53, 72, 321);
-        var cloud = TableBlockEntity.stormBounds(pos);
-        var base = TableBlockEntity.tabletopBounds(pos);
+        var cloud = TableRenderBounds.forGame(ColorCards.GAME.id(), pos);
+        var base = TableRenderBounds.tabletop(pos);
         for (var seat : TableSeats.positions(pos, NORTH, ColorCards.GAME)) {
             var high = Vec3.atCenterOf(seat.chair()).relative(seat.facing().getOpposite(), 3.5).add(0, 7.2, 0);
             if (seat.diagonal()) high = high.relative(seat.facing().getCounterClockWise(), 3.5);
             assertTrue(cloud.contains(high));
             assertFalse(base.contains(high));
         }
+    }
+
+    @Test
+    public void renderingKeepsSeparateBoundsForEachTableAndNoUnknownGameEffects() {
+        var pos = new BlockPos(12, 63, -78);
+        var block = new AABB(pos);
+        assertEquals(block.inflate(5.5, 0, 5.5).expandTowards(0, 7, 0),
+                TableRenderBounds.forGame(ColorCards.GAME.id(), pos));
+        assertEquals(block.inflate(2.25, 0, 2.25).expandTowards(0, 1.5, 0),
+                TableRenderBounds.forGame(Doudizhu.GAME.id(), pos));
+        assertEquals(block, TableRenderBounds.forGame(new GameId("unknown"), pos));
     }
 
     private static final BlockPos CENTER = new BlockPos(11, 64, -7);

@@ -3,7 +3,7 @@ package dev.gameplat.common.client.colorcards.tabletop.layout;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.common.world.table.TableRenderBounds;
 import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,7 +28,7 @@ public class TabletopLayoutTest {
     @Test
     public void fullPilesFitRenderBoundsAndClearAllHandStrips() {
         var center = new BlockPos(-17, 71, 32);
-        var bounds = TableBlockEntity.tabletopBounds(center);
+        var bounds = TableRenderBounds.tabletop(center);
         for (var side : SIDES) {
             var layout = forFacing(side);
             for (var pile : List.of(layout.stock(), layout.discard())) {

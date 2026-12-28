@@ -28,7 +28,16 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 ## 2. 注册与新增游戏
 
-用稳定标识关联专属桌、规则与客户端表现。显示名交给语言文件，存档不用翻译文本或枚举序号。目前部分代码仍直接判断游戏类型，统一选择实现属于[平台优化 P1](../../DEVELOPMENT_PLAN.md#平台优化专项)。未来同一麻将桌可选川麻与日麻。
+[BuiltInGames](../../engine/src/main/java/dev/gameplat/engine/registry/BuiltInGames.java) 是内置游戏定义的唯一清单。每款游戏有稳定的 `GameId` 和人数范围。显示名交给语言文件，存档不用翻译文本或枚举序号。各层用 [GameRegistry.bind](../../engine/src/main/java/dev/gameplat/engine/registry/GameRegistry.java) 将定义映射为按 ID 查询的只读表。重复 ID、漏项、多项和人数冲突在建表时拒绝。没有开放外部注册。
+
+| 接入位置 | 选择方式 |
+| --- | --- |
+| [专属桌](../../src/main/java/dev/gameplat/forge/registry/FurnitureRegistry.java) | 当前每款游戏按声明顺序注册一张 `<游戏 ID>_table`，方块、物品、共用方块实体和创造栏使用同一列表。未来同一麻将桌可选多种规则时再分离桌型与玩法。 |
+| [会话类型](../../src/main/java/dev/gameplat/common/world/table/SessionType.java) | 桌心决定会话工厂、快照读写和记账。读档器校验快照中的游戏 ID，不能借此切换桌型。未知或异常快照原样保留并阻止开局。原地重读和区块挂载都接回结果通知，每次会话只接一次。 |
+| [房间通知](../../src/main/java/dev/gameplat/common/world/room/GamePanels.java) | 四色牌开局显式展开，斗地主由首份视图展开。归位和局外管理分别走原通道。同步按会话类型取值，终局可继续展示，只有活跃会话接收操作。 |
+| [渲染范围](../../src/main/java/dev/gameplat/common/world/table/TableRenderBounds.java) 与 [客户端注册](../../src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) | 公共层只算空间范围，客户端在每次资源重载时创建渲染器。先画共用电脑，再画对应桌面，未知 ID 不绘制游戏内容。 |
+
+两款游戏仍按各自时机记账。四色牌终局时先记账再重建房间。斗地主末手定胜负即记账，读回终局展示中的快照时重新提交，账本按结算 ID 去重。存档版本与回退见[兼容性指南](../compatibility/README.md#四色牌存档与回退)。
 
 新增游戏时依次补齐以下内容。
 

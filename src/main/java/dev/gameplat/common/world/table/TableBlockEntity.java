@@ -2,11 +2,10 @@ package dev.gameplat.common.world.table;
 
 import com.mojang.logging.LogUtils;
 import dev.gameplat.common.game.SeatSession;
-import dev.gameplat.engine.control.ComputerAppearance;
-import dev.gameplat.engine.Presence;
-import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.Presence;
+import dev.gameplat.engine.SnapshotException;
+import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.room.ChairOrder;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
@@ -56,20 +55,7 @@ public final class TableBlockEntity extends BlockEntity {
 
     @Override
     public AABB getRenderBoundingBox() {
-        // 覆盖八席的放大雷云，给传递弧线、云尾和视野补偿留出空间。
-        if (ColorCards.GAME.equals(game)) return stormBounds(worldPosition);
-        // 斗地主保留席前标记和牌桌周围的动画范围。
-        return tabletopBounds(worldPosition).inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0);
-    }
-
-    static AABB stormBounds(BlockPos center) {
-        return new AABB(center).inflate(5.5, 0, 5.5).expandTowards(0, 7.0, 0);
-    }
-
-    public static AABB tabletopBounds(BlockPos center) {
-        // 额外覆盖桌面和飞牌。最高牌心约 1.40 格，翻面时再预留放大后半对角线约 0.31 格。
-        int radius = TableSpaceBlock.RADIUS;
-        return new AABB(center).inflate(radius, 0, radius).expandTowards(0, 0.75, 0);
+        return TableRenderBounds.forGame(game.id(), worldPosition);
     }
 
     // 准备房间只在服务端按需创建，不写入桌子存档。

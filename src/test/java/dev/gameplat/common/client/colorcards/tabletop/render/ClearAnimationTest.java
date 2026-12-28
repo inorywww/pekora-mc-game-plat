@@ -9,7 +9,7 @@ import dev.gameplat.common.client.colorcards.tabletop.playback.TabletopPlayback;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Phase;
-import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.common.world.table.TableRenderBounds;
 import dev.gameplat.engine.games.colorcards.TurnPacing;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
@@ -60,7 +60,7 @@ public class ClearAnimationTest {
         assertEquals(duration, playback.sample(0).orElseThrow().durationMillis());
 
         var layout = TabletopLayout.forFacing(Direction.NORTH);
-        var bounds = TableBlockEntity.tabletopBounds(BlockPos.ZERO);
+        var bounds = TableRenderBounds.tabletop(BlockPos.ZERO);
         boolean sawBackFlight = false;
         boolean sawClearFlight = false;
 
