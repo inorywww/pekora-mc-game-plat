@@ -71,6 +71,9 @@ final class HoldemCompanionClient {
             if (!HoldemUi.PLAYER && ++fullTicks >= 240 && mc.level.getBlockEntity(CENTER) instanceof TableBlockEntity table
                     && table.computerChairs().size() == 7 && s.actor() != -1) {
                 HoldemUi.image(mc, "full");
+                if (drivers.computers().containsKey(s.actor()) && s.seconds() == 19) {
+                    HoldemUi.image(mc, "computer-turn");
+                }
                 // 尽量核对翻牌后的布局。若连续提前收池，不把随机牌序当作测试失败。
                 if (!s.view().board().isEmpty()) HoldemUi.image(mc, "full-board");
                 if ((!s.view().board().isEmpty() || fullTicks >= 800) && !has("full-a")) mark("full-a", true);

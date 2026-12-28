@@ -53,8 +53,9 @@ public final class HoldemClient {
         if (!same || s.decision().isPresent() || s.canResume() || s.managementDialog() || s.view().score().isPresent()) {
             stopInspect();
         }
+        // 在座右键的 open 只恢复本人的操作区。等待时只有主动点齿轮才保留管理指针。
         managing = s != null && s.self() >= 0 && s.canClear() && !s.canResume() && s.decision().isEmpty()
-                && s.view().score().isEmpty() && (update.open() || s.managementDialog() || managing && same);
+                && s.view().score().isEmpty() && (s.managementDialog() || managing && same);
     }
 
     public static void table(HoldemTableUpdate update) {

@@ -6,6 +6,7 @@ import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import dev.gameplat.engine.games.texasholdem.HoldemView.Seat;
 import dev.gameplat.engine.games.texasholdem.settlement.Pot;
+import dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 
@@ -91,10 +92,19 @@ public class HoldemHudTest {
             for (int height : List.of(240, 269, 300, 360, 540)) {
                 var l = new HoldemLayout(width, height);
                 assertTrue(l.cardWidth(true) > l.cardWidth(false));
-                assertEquals(width / 2, l.actionX(1) + 39);
-                assertEquals(82, l.actionX(2) - l.actionX(1));
-                assertEquals(82, l.actionX(1) - l.actionX(0));
-                assertTrue(l.actionX(0) >= 0 && l.actionX(2) + 78 <= width);
+                for (var slots : List.of(new HoldemInput.Slots(Action.FOLD, Action.CALL, Action.RAISE),
+                        new HoldemInput.Slots(Action.FOLD, Action.ALL_IN, null),
+                        new HoldemInput.Slots(null, Action.CHECK, Action.RAISE),
+                        new HoldemInput.Slots(null, Action.CHECK, null))) {
+                    int first = slots.left() == null ? 1 : 0;
+                    int last = slots.right() == null ? 1 : 2;
+                    int left = l.actionX(first, slots), right = l.actionX(last, slots) + 78;
+                    assertEquals(width / 2 * 2, left + right);
+                    assertTrue(left >= 0 && right <= width);
+                    for (int i = first; i < last; i++) {
+                        assertEquals(82, l.actionX(i + 1, slots) - l.actionX(i, slots));
+                    }
+                }
                 assertTrue(l.actionY() + 20 <= l.handY(0) - 18);
                 assertTrue(l.handY(0) + l.cardWidth(true) * 3 / 2 <= height - 8);
                 assertTrue(l.handY(42) + l.cardWidth(false) * 3 / 2 <= height - 50);

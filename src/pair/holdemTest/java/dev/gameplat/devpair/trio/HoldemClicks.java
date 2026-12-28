@@ -52,8 +52,9 @@ final class HoldemClicks {
         // 联调独立核对 1K、GUI 3 的实际命中位置，不从被测界面取按钮。
         check(w == 640 && bottom == 360, "expected 640x360 GUI");
         int span = 312;
-        middle = w / 2;
-        end = middle + span / 2;
+        // 脚本按下注条件独立计算可见行的中心，金额栏固定以窗口为基准。
+        middle = w / 2 + (a.callCost() > 0 ? 41 : 0) - (a.canRaise() ? 41 : 0);
+        end = (w + span) / 2;
         right = middle + 82;
         actionY = 262;
         int top = actionY;
@@ -83,7 +84,10 @@ final class HoldemClicks {
         } else if (action == ALL_IN) {
             boolean call = a.balance() == a.callCost();
             var legal = decision.actions();
-            steps.add(() -> click(mc, call ? middle : right, top));
+            steps.add(() -> {
+                if (call) HoldemUi.image(mc, "call-pair");
+                click(mc, call ? middle : right, top);
+            });
             if (legal.contains(BET) || legal.contains(RAISE)) {
                 steps.add(() -> click(mc, end - 16, actionY - 48));
                 steps.add(() -> click(mc, right, top));
@@ -95,7 +99,10 @@ final class HoldemClicks {
             steps.add(() -> click(mc, w / 2 + 60, bottom / 2 + 12));
         } else {
             int x = action == FOLD ? middle - 82 : middle;
-            steps.add(() -> click(mc, x, top));
+            steps.add(() -> {
+                if (x == w / 2 - 41) HoldemUi.image(mc, "check-pair");
+                click(mc, x, top);
+            });
         }
     }
 
@@ -168,14 +175,18 @@ final class HoldemClicks {
             check(mc.screen == null, "Esc did not collapse");
             HoldemUi.image(mc, "collapsed");
             check(!HoldemClient.startInspect(mc, GLFW_KEY_LEFT_ALT), "inspect restored decision");
-            var hit = new BlockHitResult(Vec3.atBottomCenterOf(CENTER).add(0, 1, 0), Direction.UP, CENTER, false);
-            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+            rightClickTable(mc);
         });
         steps.add(() -> {
             var current = HoldemClient.current().orElseThrow();
             check(mc.screen instanceof HoldemScreen && current.seconds() < seconds && token == current.token(), "restore");
             LogUtils.getLogger().info("[H6] RESTORE {} -> {} same token, input checks passed", seconds, current.seconds());
         });
+    }
+
+    static void rightClickTable(Minecraft mc) {
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(CENTER).add(0, 1, 0), Direction.UP, CENTER, false);
+        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
     }
 
     static void click(Minecraft mc, int x, int y) {

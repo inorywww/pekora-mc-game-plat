@@ -58,13 +58,18 @@ public class HoldemInputTest {
     }
 
     @Test
-    public void scoreboardReliesOnPortraitWhileTurnBannerNamesComputer() {
+    public void turnBannerAndScoreOmitComputerPrefixButSeatTooltipKeepsIt() {
         var drivers = new HoldemDrivers(Map.of(23, ComputerAppearance.CAT), Set.of(), Map.of(), Set.of(),
                 Set.of(), Set.of());
         var table = new HoldemState(WORLD, BlockPos.ZERO, TABLE, ROUND, state(12, 20, 53).view(), NAMES,
                 12, -1, 0, false, false, false, 0, 0, Optional.empty(), false,
                 HoldemMotion.still(0), drivers, false, false);
         assertEquals("CPU " + HoldemRing.scoreName(table, 23), HoldemRing.name(table, 23));
+        assertEquals(HoldemRing.scoreName(table, 23), HoldemRing.turnName(table, 23));
+        assertFalse(HoldemRing.turnName(table, 23).startsWith("CPU "));
+        assertEquals("甲", HoldemRing.turnName(table, 12));
+        var maid = paused(false, false);
+        assertEquals(HoldemRing.name(maid, 23), HoldemRing.turnName(maid, 23));
         assertEquals("甲", HoldemRing.scoreName(table, 12));
         assertEquals("乙", HoldemRing.scoreName(paused(false, false), 23));
     }
@@ -238,14 +243,13 @@ public class HoldemInputTest {
     }
 
     @Test
-    public void waitingAndFoldedHandsDoNotStealWorldInputAndTimersDoNotCloseExplicitMenus() {
+    public void rightClickOnlyRestoresOwnDecisionAndNeverOpensWaitingMenu() {
         var waiting = state(23, 20, 0);
         HoldemClient.receive(new HoldemUpdate(Optional.of(waiting), false));
         assertFalse(HoldemClient.pointer(waiting));
         HoldemClient.receive(new HoldemUpdate(Optional.of(waiting), true));
+        assertFalse(HoldemClient.pointer(waiting));
         HoldemClient.receive(new HoldemUpdate(Optional.of(state(23, 19, 0)), false));
-        assertTrue(HoldemClient.pointer(waiting));
-        HoldemClient.fold();
         assertFalse(HoldemClient.pointer(waiting));
         var active = state(12, 20, 53);
         HoldemClient.receive(new HoldemUpdate(Optional.of(active), false));

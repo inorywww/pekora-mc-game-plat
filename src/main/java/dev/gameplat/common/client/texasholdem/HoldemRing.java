@@ -130,6 +130,10 @@ final class HoldemRing {
         return s.drivers().maids().contains(seat) ? MaidPortrait.label(name) : name;
     }
 
+    static String turnName(HoldemState state, int seat) {
+        return state.drivers().computers().containsKey(seat) ? scoreName(state, seat) : name(state, seat);
+    }
+
     // 成绩单已有头像，与四色牌、斗地主一样省略电脑前缀，女仆保留原名。
     static String scoreName(HoldemState state, int seat) {
         var computer = state.drivers().computers().get(seat);

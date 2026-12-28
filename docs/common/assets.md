@@ -181,7 +181,7 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 - 正式长桌沿用上面的中央模型、端盖、物品和配套游戏椅。[HoldemFelt](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFelt.java) 按 T1 桌心和实椅换算坐标，公共牌宽 0.273 格，底牌宽 0.196 格，复用 `textures/gui/doudizhu/cards/` 的 52 张 64×96 正牌与 `back.png`。仅参赛者在摊牌时看到未弃牌者正面。斗地主仍用全 54 张。
 - [HoldemChips](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemChips.java) 引用原版白色混凝土纹理着色。十二边形庄牌半径 0.105 格，筹码半径 0.071 格，每堆上限 7 层，蓝、红、紫区分金额，金色表示收池。金额和庄位用随相机转向的原版文本。
-- [个人界面](../../src/main/java/dev/gameplat/common/client/texasholdem) 以 640×360 GUI 为复拍基准。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 居中排列底牌、操作行和金额栏。信息栏与摊牌分池表使用共用可可色边框，头像框、计时、按钮和右上角 20×20 齿轮复用项目素材，缺图时显示「牌局管理」。金额滑条、输入框和确认层由德州界面绘制。项目原创绘制，沿用项目授权。牌面、原版材质与中英文本可按路径覆盖或撤下后 F3 + T，替换共享牌面时一起查斗地主。几何、坐姿和交互回退按对应提交重建，两端须用同版协议。
+- [个人界面](../../src/main/java/dev/gameplat/common/client/texasholdem) 以 640×360 GUI 为复拍基准。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 居中排列底牌、可见操作按钮和金额栏。按钮宽 78，间距 4，隐藏项不占位。信息栏与摊牌分池表使用共用可可色边框，头像框、计时、按钮和右上角 20×20 齿轮复用项目素材，缺图时显示「牌局管理」。金额滑条、输入框和确认层由德州界面绘制。项目原创绘制，沿用项目授权。牌面、原版材质与中英文本可按路径覆盖或撤下后 F3 + T，替换共享牌面时一起查斗地主。几何、坐姿和交互回退按对应提交重建，两端须用同版协议。
 
 ### 德州第七组席位标记
 

@@ -97,7 +97,7 @@ final class HoldemHud {
         Component caption;
         if (s.paused()) caption = text("paused");
         else if (s.actor() >= 0) {
-            var name = UiText.fit(font, HoldemRing.name(s, s.actor()), width - 56);
+            var name = UiText.fit(font, HoldemRing.turnName(s, s.actor()), width - 56);
             caption = text("turn", name, (frame.remainingMillis() + 999) / 1000);
         } else if (frame.refundAmount() > 0 && frame.pool() < 0) {
             caption = text("refund_to", seat(v, frame.refundSeat()).chairIndex() + 1, frame.refundAmount());

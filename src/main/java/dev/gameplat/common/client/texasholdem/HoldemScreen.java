@@ -196,20 +196,20 @@ public final class HoldemScreen extends TableScreen {
         var slots = HoldemInput.slots(decision);
         int y = layout.actionY();
         if (slots.left() != null) {
-            button(g, layout.actionX(0), y, 78, text("fold"), SECONDARY, () -> bet(FOLD, 0));
+            button(g, layout.actionX(0, slots), y, HoldemLayout.ACTION_WIDTH, text("fold"), SECONDARY, () -> bet(FOLD, 0));
         }
         if (slots.middle() == ALL_IN) {
-            button(g, layout.actionX(1), y, 78, text("all_in_call", decision.amounts().callCost()),
+            button(g, layout.actionX(1, slots), y, HoldemLayout.ACTION_WIDTH, text("all_in_call", decision.amounts().callCost()),
                     DANGER, input::confirmAllIn);
         } else {
             var label = slots.middle() == CHECK ? text("check") : text("call", decision.amounts().callCost());
-            button(g, layout.actionX(1), y, 78, label, PRIMARY, () -> bet(slots.middle(), 0));
+            button(g, layout.actionX(1, slots), y, HoldemLayout.ACTION_WIDTH, label, PRIMARY, () -> bet(slots.middle(), 0));
         }
         if (slots.right() == ALL_IN) {
-            button(g, layout.actionX(2), y, 78, text("all_in", decision.amounts().allInTo()),
+            button(g, layout.actionX(2, slots), y, HoldemLayout.ACTION_WIDTH, text("all_in", decision.amounts().allInTo()),
                     DANGER, input::confirmAllIn);
         } else if (slots.right() != null) {
-            button(g, layout.actionX(2), y, 78, text(slots.right() == BET ? "bet" : "raise"),
+            button(g, layout.actionX(2, slots), y, HoldemLayout.ACTION_WIDTH, text(slots.right() == BET ? "bet" : "raise"),
                     PRIMARY, () -> input.edit(slots.right()));
         }
     }

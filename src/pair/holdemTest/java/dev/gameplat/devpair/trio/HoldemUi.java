@@ -32,7 +32,7 @@ final class HoldemUi {
     private static CompletableFuture<Void> reload;
     private static final Set<String> shots = new HashSet<>();
     private static int returned, seated, lastSize = -1;
-    private static long scoreAt, revealAt, inspection;
+    private static long scoreAt, revealAt, inspection, waitingClick;
 
     static boolean ready(Minecraft mc) {
         if (!MANUAL && ROLE.equals("a")) {
@@ -134,7 +134,12 @@ final class HoldemUi {
     }
 
     private static void inspect(Minecraft mc) {
-        if (inspection == 0 && mc.screen == null) {
+        if (inspection == 0 && waitingClick == 0 && mc.screen == null) {
+            HoldemClicks.rightClickTable(mc);
+            waitingClick = Util.getMillis();
+        } else if (inspection == 0 && waitingClick > 0 && Util.getMillis() - waitingClick > 750) {
+            check(mc.screen == null, "right-click opened a menu while waiting");
+            image(mc, "waiting-right-click");
             check(CardShortcut.keyboard(GLFW_KEY_LEFT_ALT, 0) == CardShortcut.INSPECT, "inspect binding");
             // 隐藏窗口没有物理按键。核对真实绑定后，按扫描码模式显式发送按下与松开。
             check(HoldemClient.startInspect(mc, GLFW_KEY_UNKNOWN), "inspect on");
