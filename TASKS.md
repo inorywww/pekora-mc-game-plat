@@ -2,20 +2,20 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **阶段 11 德州扑克恢复设计讨论。** [11-A、11-B 已确认](docs/games/texas_holdem/rules.md) · [11-C 比牌与结算讨论稿](docs/games/texas_holdem/README.md#11-c-比牌与结算)
+2026-12-28 · **阶段 11 德州扑克设计讨论。** [11-A～11-C 已确认](docs/games/texas_holdem/rules.md) · [11-D 牌桌与操作](docs/games/texas_holdem/README.md#后续讨论)
 
 | 接手项 | 现场 |
 | --- | --- |
 | 分支与基线 | 原 `feature/texas-holdem` 从 `55ef1b8` 快进 32 个提交至 `525d476`。同步时本地和远端 `main` 均在此处，已含[平台优化七组](docs/common/verification.md#p7-综合回归与最终验收) |
-| 草稿 | 已用 `git stash apply e2924e3` 无冲突取回 11-C，应用后核对补丁一致。原 stash 保留，无需再次应用 |
+| 本轮起点 | 从 `1312e2c` 续接，玩家已确认 [11-C 五项](docs/games/texas_holdem/README.md#11-c-比牌与结算)，普通河牌采用方案 A。原稿 `e2924e3` 已取回并保留，无需再次应用 |
 | 授权与分工 | 主 Agent 仅讨论、维护文档，按[小批本地提交策略](DISCUSSIONS.md#平台优化决定)提交。不开发功能、不推送、不发布、不改正式服。清理前先列范围并取得确认 |
-| 下一步 | 11-C 共 5 项待确认，从 11-C.1 最佳五张起，结合牌例确认亮牌、分池、余数和结果展示。确认后再更新规则页 |
+| 下一步 | 11-D 讨论桌面、席位与下注操作。沿用 11-B 已定的金额、全下确认和真人 20 秒时限 |
 
 **恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区，运行 `git log --oneline 525d476..HEAD` 和 `python3 -B scripts/docs/check.py --compare 525d476`。本轮只检查文档与牌例，未做游戏验收。
 
 ## 独立待反馈与暂缓事项
 
-- 德州 11-D～11-F 仍按[原顺序](docs/games/texas_holdem/README.md#后续讨论)待讨论。平台优化已完成，原试玩世界继续保留车万女仆。
+- 德州 11-E、11-F 仍按[原顺序](docs/games/texas_holdem/README.md#后续讨论)待讨论。平台优化已完成，原试玩世界继续保留车万女仆。
 
 ## 旧看板索引
 
