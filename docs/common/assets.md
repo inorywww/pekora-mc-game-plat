@@ -187,6 +187,10 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 [HoldemRing](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRing.java) 在座次环和成绩单复用 14×14 GUI 单位的玩家、[电脑和女仆头像](../../src/main/java/dev/gameplat/common/client/computer)，实体暂不可见时回退到文字。桌边使用共用的七种原版生物坐姿。原版与女仆素材由运行环境提供，不另行打包。托管、暂离和缺椅状态沿用项目字体与按钮风格，项目原创排版。中英文本覆盖 `lang/zh_cn.json`、`lang/en_us.json` 后按 F3 + T，回退时撤下覆盖，程序绘制与协议一起按提交重建。
 
+### 德州第八组成绩单与榜单
+
+[HoldemScores](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemScores.java) 用 286 GUI 单位宽的面板、18 单位行高和上面的头像组件绘制整场成绩单。本人金色标记，正、负、零收益分别用薄荷绿、珊瑚红、灰色。[LeaderboardPanel](../../src/main/java/dev/gameplat/common/client/room/LeaderboardPanel.java) 复用房间榜框、奖牌和字体，德州两列为累计净收益与场数。均为项目原创程序排版，无新增外部素材。可用语言资源包覆盖中英文后 F3 + T，撤掉覆盖恢复文本，排版按对应代码和通道版本一起回退重建。
+
 ## 替换验收清单
 
 阶段 4～5 原型已验证单张覆盖与双端不同外观。下列为复验模板，历史结果见[阶段 6](../games/color_cards/history/stage-6.md)。

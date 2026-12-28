@@ -226,6 +226,10 @@ python3 -B scripts/playtest/holdem.py player01 --play
 
 玩家 T3 在上述两轮分别加 `-PtrioHoldemPlay`，混合局按 server、B、A 启动。只有 A 可见，由玩家点「补齐并开局」，混合局等 B 准备后改点普通开局。A 自行下注，断线、女仆换工作和短暂离席由测试驱动安排。手动模式不自动截图或退出，结束后让 A 退出并在该次测试服控制台正常停服。
 
+**第八组重启**　只启动独立服，使用已接受 EULA 的环境。命令为 `./scripts/gradle17 --offline -Ptrio -PtrioHoldem -PtrioTest=新用例名 -PtrioHoldemRestart=0 -Ppair=server runServer`。等日志出现 `[H8] READY` 后输入 `stop` 并等保存完成。保持同一用例名，把步骤依次换为 1、2、3、4、5，每次先等上一步停服，最后一次等 `[H8] PASS` 再停。用例目录保留每站的 `before-N.dat`、`after-N.dat` 和实际世界，读档只取实际世界，旁证文件用于比对。失败保留现场，另取新名重跑。
+
+**第八组成绩单与查榜**　另取新名，用 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemResults -PwithMaid` 依次启动 server、A、B。脚本在专用世界加入 22 个榜单测试身份，B 中途断线再归位，A 用按钮、B 用 Esc 回房。核对两端 `ranked.png`、`mixed.png` 及 A 的 `board.png`。服端出现 `[H8] PASS` 后确认两端退出并输入 `stop`。这两个专项不加玩家试玩参数。
+
 #### 三端自动回归
 
 给上述四条命令都加上同一个 `-PtrioTest=smoke1`。每轮完整测试换一个新名字，重启续局时使用同一名字。名字限 1～32 个英文字母、数字、下划线或连字符，仅写 `-PtrioTest` 时默认 `default`。专用目录为 `run/trio/<角色>/automation-smoke1`，四份日志各在 `logs/latest.log`。只接受脚本新建并标记的测试世界，保留原有手动试玩世界。驱动在 `src/pair/trioTest/java`，只有该模式编译，发行 JAR 排除 `dev/gameplat/devpair/`。第五组起 TableA 先重载资源并核对 54 张牌面，三端在首次进入本人领出、有牌可跟和结算时向各自的 `screenshots/` 写入 LEAD、FOLLOW 或 SETTLED 画面。没有出现的决策不取图。20 张首次领出时，测试驱动会向操作界面发送一次拖选与回拖并截图，随后仍按本人收包显式选择操作。真实按键和鼠标手感仍需人工试玩。

@@ -159,11 +159,13 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 [HoldemSync](../../src/main/java/dev/gameplat/common/game/texasholdem/sync/HoldemSync.java) 从实际乘坐、原椅和本人绑定生成私人视图。每次决定换用独立凭据，换席状态、暂停、恢复与读档都会使旧凭据失效。只有行动席能提交本轮目标额。附近玩家只收公开字段，已弃牌者仍按参赛者接收摊牌。局外管理检查距离和当前授权，清空另需绑定本连接、场次和管理版本的一次性确认，200 游戏刻后过期。
 
-[HandPresentation](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HandPresentation.java) 根据前后公开投入和锁定的退款计算动画。德州通道从 v2 起在有状态变更时附上阶段已过和时钟剩余的毫秒数，去重仍按状态和整秒。开手与换轮由服务端放行后再开始 20 秒，普通推注不阻塞操作。全下补牌每次只推进一轮。[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 从最近采样插值，暂停时冻结，归位不补播历史。公开和私人通道使用同一套时间基准，只有本人视图能提供摊牌和分池明细。读档直接按已保存牌面和剩余时限继续，不序列化动画。
+[HandPresentation](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HandPresentation.java) 根据前后公开投入和锁定的退款计算动画。德州通道从 v2 起在有状态变更时附上阶段已过和时钟剩余的毫秒数，去重仍按状态和整秒。开手与换轮由服务端放行后再开始 20 秒，普通推注不阻塞操作。全下补牌每次只推进一轮。[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 从最近采样插值，暂停时冻结，归位不补播历史。公开和私人通道使用同一套时间基准，只有本人视图能提供摊牌和分池明细。发牌、收池换轮和全下补牌时，桌档的可选 `Presentation` 保存公开筹码移动、已翻牌数及已过毫秒。旧档无此字段时保持原静态牌面。
 
-[HoldemControlPort](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HoldemControlPort.java) 在决定到达 2 秒目标时按本席取可见牌和合法操作。电脑和女仆使用各自随机源，连续离线 5 秒的真人仅过牌或弃牌，归座由原绑定收回控制权。两类动作和真人共用规则校验。v3 公开包给出席位标记，女仆头像的实体标识仅随在座者个人包发送。提前恢复需要替补时另发确认凭据，与清空分开。
+[HoldemControlPort](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HoldemControlPort.java) 在决定到达 2 秒目标时按本席取可见牌和合法操作。电脑和女仆使用各自随机源，连续离线 5 秒的真人仅过牌或弃牌，归座由原绑定收回控制权。两类动作和真人共用规则校验。从 v3 起公开包给出席位标记，女仆头像的实体标识仅随在座者个人包发送。提前恢复需要替补时另发确认凭据，与清空分开。
 
-[HoldemNbt](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java) 只在服务端保存本手牌序、席位、筹码、上次行动、加注幅度、展示阶段与剩余时间。读回从退款前投入重建决定或分池，先暂停，逐人确认原椅后恢复。末手结果通知与展示结束回房分开。`ResultNotified` 只表示已发出通知，永久战绩、失败补记及整场去重待第八组。
+[HoldemNbt](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java) 只在服务端保存本手牌序、席位、筹码、上次行动、加注幅度、展示阶段与剩余时间。读回从退款前投入重建决定或分池，先暂停，逐人确认原椅后恢复。末手结果通知与展示结束回房分开。`ResultNotified` 只表示发过通知。重载终局重新核账，未结束的桌档在挂入世界时查主账和待补，有同号结算或无法核实时保留原档并拦截。
+
+[HoldemAccounting](../../src/main/java/dev/gameplat/common/game/texasholdem/stats/HoldemAccounting.java) 在末手分池后按全真人开局的原绑定提交各席净收益。主世界 `data/pekora_game_plat_texas_holdem_stats.dat` 只存每场 ID 与各玩家净额、累计额、场数和名称。写入失败另存同目录 `pekora_game_plat_texas_holdem_stats_pending.dat`，启动补记后确认主账落盘再移除待补。德州通道 v4 新增查榜请求和回包，只给前十行和请求者本人的汇总。
 
 ### 斗地主联机边界
 
@@ -182,7 +184,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 - **保存**　保留局号、规则版本、绑定、阶段、牌堆顺序或后续随机状态、分数、待处理响应及剩余时间。保存已发生的随机结果，恢复不重抽、不重发牌。
 - **恢复**　校验版本与合法性。解析失败保留原数据并阻止覆盖。重载先暂停，按[实际归位](gameplay.md#4-离开让座与恢复)重建绑定，暂停和停服时间不计入倒计时。
 - **清空与拆除**　清空需二次确认和权限复核。拆桌删除该桌对局，掉落物不携带进度。区块卸载不等于拆桌。已结算战绩独立保存在世界数据中。
-- **正式结算**　[四色牌](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/view/Settlement.java)和[斗地主](../../src/main/java/dev/gameplat/common/game/doudizhu/stats/DoudizhuAccounting.java)均以 `roundId` 作为结算 ID，按[资格与归属](gameplay.md#5-积分与战绩)冻结结果。[MatchLedger](../../engine/src/main/java/dev/gameplat/engine/stats/MatchLedger.java)按游戏隔离，同号同结果去重，同号异结果报冲突。补记仍用原 ID。重复加载与写入中断分开验证，恢复以最近成功保存的数据为限。
+- **正式结算**　[四色牌](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/view/Settlement.java)、[斗地主](../../src/main/java/dev/gameplat/common/game/doudizhu/stats/DoudizhuAccounting.java)和[德州](../../src/main/java/dev/gameplat/common/game/texasholdem/stats/HoldemAccounting.java)均以 `roundId` 作为结算 ID，按[资格与归属](gameplay.md#5-积分与战绩)冻结结果。[MatchLedger](../../engine/src/main/java/dev/gameplat/engine/stats/MatchLedger.java)按游戏隔离，同号同结果去重，同号异结果报冲突。补记仍用原 ID。重复加载与写入中断分开验证，恢复以最近成功保存的数据为限。
 
 ## 6. 客户端与外部联动
 
