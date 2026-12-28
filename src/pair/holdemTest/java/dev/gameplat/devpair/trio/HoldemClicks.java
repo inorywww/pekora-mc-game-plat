@@ -208,6 +208,11 @@ final class HoldemClicks {
         mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
     }
 
+    static void settlement(Minecraft mc) {
+        check(mc.screen instanceof HoldemScreen, "missing settlement screen");
+        click(mc, mc.screen.width / 2, (int) (mc.screen.height * .77));
+    }
+
     static void click(Minecraft mc, int x, int y) {
         check(mc.screen instanceof HoldemScreen, "missing table screen for click");
         mc.screen.mouseClicked(x, y, 0);

@@ -50,7 +50,7 @@ public final class HoldemServer {
         mark("started", true);
         var level = server.overworld();
         table = HoldemPlacement.place(level, CENTER, TexasHoldem.GAME, Direction.NORTH);
-        if (HoldemFilmSet.ENABLED) {
+        if (HoldemFilmSet.ENABLED || SettlementFixture.ENABLED) {
             HoldemFilmSet.build(level);
             return;
         }
@@ -64,7 +64,7 @@ public final class HoldemServer {
         // 正中席保留有物品的快捷栏，防止空栏隐藏掩盖查看、等待和回房时的遮挡。
         boolean companionsFilm = HoldemFilmSet.ENABLED && HoldemCompanions.ENABLED;
         if (companionsFilm) p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        if (companionsFilm || (HoldemFilmSet.ENABLED || HoldemUiServer.UI && !HoldemUiServer.MANUAL)
+        if (companionsFilm || SettlementFixture.ENABLED || (HoldemFilmSet.ENABLED || HoldemUiServer.UI && !HoldemUiServer.MANUAL)
                 && p.getGameProfile().getName().equals("TableB")) {
             p.getInventory().setItem(3, new ItemStack(Items.APPLE, 3));
             p.getInventory().setItem(4, new ItemStack(Items.EMERALD, 8));
@@ -87,6 +87,10 @@ public final class HoldemServer {
         if (table == null || stage < 0) return;
         var level = event.getServer().overworld();
         try {
+            if (SettlementFixture.ENABLED) {
+                SettlementFixture.tick(table, event.getServer());
+                return;
+            }
             if (HoldemResults.ENABLED) {
                 HoldemResults.tick(table, event.getServer());
                 return;

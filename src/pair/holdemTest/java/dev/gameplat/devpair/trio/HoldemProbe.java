@@ -64,13 +64,18 @@ public final class HoldemProbe {
                     || !table.game().equals(TexasHoldem.GAME)) return;
             if (!HoldemUi.PLAYER) mc.setWindowActive(true);
             if (!has("online-" + ROLE)) {
-                if (!windowReady(mc) || (HoldemUiServer.UI || HoldemFilmSet.ENABLED) && !HoldemUi.ready(mc)) return;
+                if (!windowReady(mc) || (HoldemUiServer.UI || HoldemFilmSet.ENABLED || SettlementFixture.ENABLED)
+                        && !HoldemUi.ready(mc)) return;
                 var w = mc.getWindow();
                 var target = mc.getMainRenderTarget();
                 mark("online-" + ROLE, true);
                 LogUtils.getLogger().info("[H5] ONLINE {} {}x{} window={}x{} render={}x{} gui={} fov={} lang={}",
                         ROLE, w.getWidth(), w.getHeight(), w.getScreenWidth(), w.getScreenHeight(),
                         target.width, target.height, w.getGuiScale(), mc.options.fov().get(), mc.options.languageCode);
+            }
+            if (SettlementFixture.ENABLED) {
+                SettlementFilm.tick(mc);
+                return;
             }
             if (HoldemResults.ENABLED) {
                 HoldemResultsClient.tick(mc);

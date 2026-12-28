@@ -1,0 +1,151 @@
+package dev.gameplat.devpair.trio;
+
+import com.mojang.logging.LogUtils;
+import dev.gameplat.common.game.SeatSession;
+import dev.gameplat.common.game.texasholdem.persistence.HoldemNbt;
+import dev.gameplat.common.game.texasholdem.session.HoldemSession;
+import dev.gameplat.common.world.room.RoomViews;
+import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.common.world.table.TableMatchStorage;
+import dev.gameplat.common.world.table.TableSeats;
+import dev.gameplat.engine.control.ComputerAppearance;
+import dev.gameplat.engine.control.ComputerRoster;
+import dev.gameplat.engine.games.texasholdem.HoldemCard;
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot;
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.Stake;
+import dev.gameplat.engine.room.GameRoom.Member;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static dev.gameplat.devpair.trio.HoldemChecks.check;
+import static dev.gameplat.devpair.trio.TrioRun.*;
+import static dev.gameplat.engine.control.ComputerAppearance.*;
+
+/** 只在已校验的新世界读入最后一次决定前的牌桌。下注、收池、分配、续手与返回房间均由正式客户端驱动。 */
+final class SettlementFixture {
+    static final boolean ENABLED = Boolean.getBoolean("pekora.holdem.settlement");
+    static final List<String> SCENES = List.of("split", "fold", "final");
+    private static final Map<Integer, ComputerAppearance> BOTS = Map.of(
+            0, WOLF, 2, CAT, 4, ZOMBIE, 5, VILLAGER, 6, PIGLIN, 7, SKELETON);
+    private static int ticks, scene;
+    private static List<Member> lineup;
+
+    static void tick(TableBlockEntity table, MinecraftServer server) {
+        if (has("complete") || has("aborted")) return;
+        var a = server.getPlayerList().getPlayerByName("TableA");
+        var b = server.getPlayerList().getPlayerByName("TableB");
+        if (a == null || b == null || !has("online-a") || !has("online-b")) return;
+        check(++ticks < 3600, "settlement timeout " + scene);
+        if (ticks == 220) {
+            var seats = TableSeats.at(a.level(), CENTER);
+            RoomViews.sit(a, seats.get(1).chair());
+            RoomViews.sit(b, seats.get(3).chair());
+            check(RoomViews.current(a).orElseThrow().members().size() == 2, "film seats");
+        }
+        // 等待原版入服、下坐骑提示自行消失。每段结束都等两个客户端观察到后继状态。
+        if (ticks < 300) return;
+        if (scene > 0) {
+            String previous = SCENES.get(scene - 1);
+            if (!has(previous + "-a") || !has(previous + "-b")) return;
+        }
+        if (scene == SCENES.size()) {
+            check(!table.hasActiveMatch() && table.room().members().size() == 2, "back to room");
+            LogUtils.getLogger().info("[SETTLE] PASS split, fold, final");
+            mark("complete", true);
+            return;
+        }
+        var names = Map.of(a.getUUID(), "TableA", b.getUUID(), "TableB");
+        if (lineup == null) {
+            table.startMatch(names, 42, 255, true);
+            lineup = table.activeSession(HoldemSession.class).orElseThrow().members();
+        }
+        load(table, a, b, names, SCENES.get(scene++));
+    }
+
+    private static void load(TableBlockEntity table, ServerPlayer a, ServerPlayer b, Map<UUID, String> names,
+                             String name) {
+        int count = name.equals("fold") ? 8 : 4;
+        var members = lineup.stream().filter(m -> m.chairIndex() < count).toList();
+        var seats = new int[count];
+        var bots = new HashMap<Integer, ComputerAppearance>();
+        for (var member : members) {
+            seats[member.chairIndex()] = member.seatId();
+            var bot = BOTS.get(member.chairIndex());
+            if (bot != null) bots.put(member.seatId(), bot);
+        }
+        check(members.size() == count && bots.size() == count - 2, "lineup");
+        var snapshot = snapshot(name, seats);
+        var fixture = HoldemSession.restore(table.tableId(), UUID.randomUUID(), members, names,
+                new ComputerRoster(bots), snapshot, false, SeatSession.MILLIS, () -> {}, () -> {});
+        var nbt = table.saveWithFullMetadata();
+        nbt.put(TableMatchStorage.KEY_MATCH_SNAPSHOT, HoldemNbt.write(fixture));
+        fixture.controls().close();
+        table.load(nbt);
+        RoomViews.inspect(a, table);
+        RoomViews.inspect(b, table);
+        var active = table.activeSession(HoldemSession.class).orElseThrow();
+        check(!active.paused() && active.match().actor().orElseThrow() == snapshot.round().actor(), "resume");
+        LogUtils.getLogger().info("[SETTLE] {} round={} chairs={}", name, active.roundId(), count);
+        mark(name, active.roundId());
+    }
+
+    // 物理椅号 1 为 TableA、3 为 TableB。逻辑席号由开房顺序决定，不能拿椅号替代。
+    private static HoldemSnapshot snapshot(String name, int[] seat) {
+        var stakes = new HashMap<Integer, Stake>();
+        var deck = new ArrayList<>(HoldemCard.deck());
+        int hand = 1, firstDealer = 0, board = 0, after = 1, actor = 3, increment;
+        switch (name) {
+            case "split" -> {
+                // 翻牌前 B 加到 60，庄跟，A 加到 120，大盲弃，B 跟，庄弃。河牌 A 下 40。
+                board = 5;
+                increment = 40;
+                stakes.put(seat[0], new Stake(1000, 60, 0, true, false));
+                stakes.put(seat[1], new Stake(1000, 160, 40, false, true));
+                stakes.put(seat[2], new Stake(1000, 20, 0, true, false));
+                stakes.put(seat[3], new Stake(1000, 120, 0, false, false));
+                cards(deck, 2, "hearts_10", "diamonds_3", "spades_10", "diamonds_8",
+                        "clubs_a", "diamonds_k", "spades_q", "hearts_j", "clubs_2");
+            }
+            case "fold" -> {
+                firstDealer = 1;
+                increment = 60;
+                after = 2;
+                for (int id : seat) stakes.put(id, new Stake(1000, 0, 0, true, true));
+                stakes.put(seat[1], new Stake(1000, 80, 80, false, true));
+                stakes.put(seat[2], new Stake(1000, 10, 10, true, true));
+                stakes.put(seat[3], new Stake(1000, 20, 20, false, false));
+            }
+            case "final" -> {
+                hand = 3;
+                firstDealer = 2;
+                after = 2;
+                actor = 1;
+                increment = 20;
+                stakes.put(seat[0], new Stake(1680, 0, 0, true, true));
+                stakes.put(seat[1], new Stake(880, 20, 20, false, true));
+                stakes.put(seat[2], new Stake(40, 40, 40, false, true));
+                stakes.put(seat[3], new Stake(1400, 0, 0, true, true));
+                cards(deck, 1, "hearts_a", "spades_a", "diamonds_k", "hearts_k",
+                        "clubs_9", "spades_7", "diamonds_4", "clubs_2", "spades_j");
+            }
+            default -> throw new IllegalArgumentException(name);
+        }
+        var round = new HoldemSnapshot.Round(board, seat[after], seat[actor], increment, stakes);
+        return new HoldemSnapshot(hand, seat[firstDealer], deck, round, board, HoldemSnapshot.Phase.DECISION, 20_000);
+    }
+
+    private static void cards(List<HoldemCard> deck, int opponent, String... ids) {
+        // 两轮各四张底牌，公共牌跳过三张烧牌。
+        int[] slots = {0, 4, opponent, opponent + 4, 9, 10, 11, 13, 15};
+        for (int i = 0; i < ids.length; i++) {
+            Collections.swap(deck, slots[i], deck.indexOf(HoldemCard.fromId(ids[i])));
+        }
+    }
+}

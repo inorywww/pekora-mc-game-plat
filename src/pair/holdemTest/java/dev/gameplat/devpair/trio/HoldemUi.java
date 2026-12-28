@@ -111,9 +111,9 @@ final class HoldemUi {
                 returned = count;
                 LogUtils.getLogger().info("[H6] SCORE {} seats={} {}", ROLE, count, view.score().get());
             }
-            if (!PLAYER && Util.getMillis() - scoreAt > 900 && mc.screen instanceof HoldemScreen screen) {
+            if (!PLAYER && Util.getMillis() - scoreAt > 900 && mc.screen instanceof HoldemScreen) {
                 image(mc, "score-" + count);
-                HoldemClicks.click(mc, screen.width / 2, screen.height - 48);
+                HoldemClicks.settlement(mc);
             }
             return;
         }
