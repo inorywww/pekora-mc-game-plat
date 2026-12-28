@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
@@ -33,7 +34,8 @@ public class HoldemInputTest {
                 List.of(), self == -1 ? List.of() : HoldemCard.deck().subList(0, 2), Map.of(),
                 Optional.empty(), Optional.empty());
         return new HoldemState(WORLD, BlockPos.ZERO, TABLE, ROUND, view, NAMES, self, 12, seconds, false,
-                false, self >= 0, self >= 0 ? 34 : 0, token, self == 12 ? Optional.of(DECISION) : Optional.empty(), false);
+                false, self >= 0, self >= 0 ? 34 : 0, token, self == 12 ? Optional.of(DECISION) : Optional.empty(), false,
+                HoldemMotion.still(view.board().size()));
     }
 
     @After

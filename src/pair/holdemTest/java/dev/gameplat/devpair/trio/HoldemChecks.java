@@ -53,7 +53,7 @@ final class HoldemChecks {
         remote.room().join(second, 4);
         remote.startMatch(Map.of(first, "First", second, "Second"), 42, 255, false);
         var session = remote.activeSession(HoldemSession.class).orElseThrow();
-        session.tick();
+        check(session.match().finishDeal(1, 0), "remote table deal");
         var actor = session.match().actor().orElseThrow();
         var player = session.members().stream().filter(m -> m.seatId() == actor).findFirst().orElseThrow().playerId();
         check(session.submit(player, session.token(),

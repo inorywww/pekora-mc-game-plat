@@ -1,6 +1,8 @@
 package dev.gameplat.common.game.texasholdem.session;
 
 import dev.gameplat.common.game.DisconnectTracker;
+import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
+import dev.gameplat.common.game.texasholdem.network.HoldemTime;
 import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.control.ComputerAppearance;
@@ -35,6 +37,7 @@ public final class HoldemSession implements SeatSession {
     private final SeatControls<Void, Void> controls;
     private final DisconnectTracker disconnects;
     private final HoldemMatch match;
+    private final HandPresentation presentation;
     private final LongSupplier clock;
     private final Runnable onSettled;
     private final Runnable onDirty;
@@ -90,6 +93,7 @@ public final class HoldemSession implements SeatSession {
         match = state == null ? new HoldemMatch(this.members, seed, () -> lastTick)
                 : new HoldemMatch(this.members, state, () -> lastTick);
         if (notified && match.finalScore().isEmpty()) throw new IllegalArgumentException("Premature result");
+        presentation = new HandPresentation(match, lastTick, state != null);
         this.notified = notified;
         renewToken();
         for (var m : members) presence.put(m.seatId(), state == null ? Presence.SEATED : Presence.OFFLINE);
@@ -104,6 +108,8 @@ public final class HoldemSession implements SeatSession {
     public List<Member> members() { return members; }
     public Map<UUID, String> names() { return names; }
     public HoldemMatch match() { return match; }
+    public HoldemMotion motion() { return presentation.motion(); }
+    public HoldemTime time() { return new HoldemTime(presentation.elapsed(lastTick), (int) remaining()); }
     public long token() { return token; }
     public long revision() { return revision; }
     public boolean resultNotified() { return notified; }
@@ -161,6 +167,9 @@ public final class HoldemSession implements SeatSession {
         long before = remaining();
         lastTick = Math.max(lastTick, clock.getAsLong());
         boolean advanced;
+        // 只在发牌或全下补牌时阻塞。普通推注与下一席并行，客户端不参与放行。
+        if ((match.showingDeal() || match.bettingEnd().isPresent() && before == 0 && motion().fromBoard() < 5)
+                && !presentation.ready(lastTick)) return false;
         if (match.showingDeal()) {
             var view = match.viewFor(null);
             advanced = match.finishDeal(view.handNumber(), view.board().size());
@@ -183,6 +192,7 @@ public final class HoldemSession implements SeatSession {
     }
 
     private void changed() {
+        presentation.advance(match, lastTick);
         renewToken();
         publishResult();
         if (match.finished()) onSettled.run();
@@ -213,7 +223,9 @@ public final class HoldemSession implements SeatSession {
     }
 
     private void resumeClock() {
-        lastTick = clock.getAsLong();
+        long now = Math.max(lastTick, clock.getAsLong());
+        presentation.shift(now - lastTick);
+        lastTick = now;
         match.resume();
     }
 

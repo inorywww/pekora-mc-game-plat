@@ -17,12 +17,13 @@ import static org.junit.Assert.*;
 public class HoldemSessionTest {
     private static final UUID A = UUID.randomUUID(), B = UUID.randomUUID(), OTHER = UUID.randomUUID();
     private static final List<Member> PLAYERS = List.of(new Member(B, 7, 21), new Member(A, 3, 42));
-    private final AtomicLong clock = new AtomicLong();
+    private final AtomicLong clock = new AtomicLong(-950);
     private final HoldemSession session = HoldemSession.start(UUID.randomUUID(), PLAYERS, Map.of(A, "甲"),
             ComputerRoster.EMPTY, 4096, clock::get, () -> fail("Unexpected settlement"), () -> {});
 
     @Test
     public void onlyBoundSeatedActorCanCommitOnce() {
+        clock.set(0);
         assertTrue(session.tick());
         long token = session.token();
         assertEquals(42, session.match().actor().orElseThrow());
@@ -45,6 +46,7 @@ public class HoldemSessionTest {
 
     @Test
     public void originalSeatsSurviveOfflinePauseAndEarlyResumeWithoutReset() {
+        clock.set(0);
         session.tick();
         long initial = session.token();
         long revision = session.revision();
@@ -77,6 +79,7 @@ public class HoldemSessionTest {
 
     @Test
     public void deadlineBeatsLateRaiseAndTimeoutIsNotReapplied() {
+        clock.set(0);
         session.tick();
         clock.set(20_000);
         assertFalse(session.submit(A, session.token(), RAISE, 160));
@@ -91,5 +94,64 @@ public class HoldemSessionTest {
                 Map.of(), new ComputerRoster(Map.of(21, ComputerAppearance.values()[0])), 1, () -> {}, () -> {}));
         assertThrows(IllegalArgumentException.class, () -> HoldemSession.start(UUID.randomUUID(), PLAYERS,
                 Map.of(OTHER, "丙"), ComputerRoster.EMPTY, 1, () -> {}, () -> {}));
+    }
+
+    @Test
+    public void blockedDealFreezesAndEveryStreetStartsWithFullClock() {
+        assertTrue(session.motion().dealing());
+        clock.set(-100);
+        assertFalse(session.tick());
+        assertEquals(850, session.time().elapsed());
+        session.updatePresence(A, Presence.AWAY);
+        session.updatePresence(B, Presence.AWAY);
+        clock.set(50_000);
+        session.updatePresence(A, Presence.SEATED);
+        session.updatePresence(B, Presence.SEATED);
+        assertFalse(session.tick());
+        clock.addAndGet(100);
+        assertTrue(session.tick());
+        assertEquals(20_000, session.time().remaining());
+        assertTrue(session.submit(A, session.token(), CALL, 0));
+        assertEquals(10, session.motion().added());
+        assertEquals(42, session.motion().pusher());
+        assertTrue(session.submit(B, session.token(), CHECK, 0));
+        assertEquals(Map.of(42, 20, 21, 20), session.motion().collecting());
+        assertEquals(40, session.match().viewFor(null).pot());
+        assertFalse(session.tick());
+        assertTrue(session.match().actor().isEmpty());
+        clock.addAndGet(8_000);
+        assertTrue(session.tick());
+        assertEquals(20_000, session.match().remainingMillis());
+        assertEquals(3, session.motion().fromBoard());
+        assertEquals(40, session.match().viewFor(null).pot());
+    }
+
+    @Test
+    public void showdownSweepsMatchedBetsOnlyAndRevealsOneStreetPerAdvance() {
+        clock.set(0);
+        assertTrue(session.tick());
+        assertTrue(session.submit(A, session.token(), RAISE, 160));
+        assertTrue(session.submit(B, session.token(), FOLD, 0));
+        assertEquals(140, session.motion().refundAmount());
+        assertEquals(42, session.motion().refundSeat());
+        assertEquals(Map.of(42, 20, 21, 20), session.motion().collecting());
+        clock.addAndGet(3_000);
+        assertTrue(session.tick());
+        clock.addAndGet(950);
+        assertTrue(session.tick());
+        assertTrue(session.submit(B, session.token(), RAISE, 960));
+        assertTrue(session.submit(A, session.token(), ALL_IN, 1020));
+        assertTrue(session.submit(B, session.token(), ALL_IN, 980));
+        assertEquals(40, session.motion().refundAmount());
+        assertEquals(1960, session.match().viewFor(null).pot());
+        for (int size : List.of(3, 4, 5)) {
+            clock.incrementAndGet();
+            assertFalse(session.tick());
+            clock.addAndGet(2_000);
+            assertTrue(session.tick());
+            assertEquals(size, session.match().viewFor(null).board().size());
+            assertEquals(0, session.motion().refundAmount());
+        }
+        assertEquals(3000, session.match().resultRemainingMillis());
     }
 }

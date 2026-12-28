@@ -34,10 +34,11 @@ public class HoldemNbtTest {
         var opening = load(HoldemNbt.write(session));
         seatBoth(opening);
         assertTrue(opening.match().showingDeal());
+        clock.addAndGet(1000);
         opening.tick();
         assertTrue(opening.submit(A, opening.token(), RAISE, 160));
         long old = opening.token();
-        clock.set(12_345);
+        clock.addAndGet(12_345);
         opening.tick();
         var saved = HoldemNbt.write(opening);
         var loaded = load(saved);
@@ -55,6 +56,7 @@ public class HoldemNbtTest {
             assertEquals(180, current.match().viewFor(null).pot());
             assertTrue(current.submit(B, current.token(), CALL, 0));
             for (int size : List.of(3, 4, 5)) {
+                clock.addAndGet(1_500);
                 assertTrue(current.tick());
                 assertEquals(size, current.match().viewFor(null).board().size());
                 assertTrue(current.submit(B, current.token(), CHECK, 0));
@@ -112,6 +114,7 @@ public class HoldemNbtTest {
 
     private void playToFinalResult() {
         for (int hand = 1; hand <= 4; hand++) {
+            clock.addAndGet(1000);
             assertTrue(session.tick());
             assertTrue(session.submit(hand % 2 == 1 ? A : B, session.token(), FOLD, 0));
             if (hand == 4) break;

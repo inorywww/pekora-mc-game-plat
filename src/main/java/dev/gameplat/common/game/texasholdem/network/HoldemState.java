@@ -14,7 +14,7 @@ import java.util.UUID;
 public record HoldemState(ResourceLocation dimension, BlockPos center, UUID tableId, UUID roundId,
                           HoldemView view, Map<Integer, String> names, int self, int actor, int seconds,
                           boolean paused, boolean canResume, boolean canClear, long revision, long token,
-                          Optional<BetDecision> decision, boolean confirming) {
+                          Optional<BetDecision> decision, boolean confirming, HoldemMotion motion) {
     public HoldemState {
         center = center.immutable();
         names = Map.copyOf(names);
@@ -30,6 +30,11 @@ public record HoldemState(ResourceLocation dimension, BlockPos center, UUID tabl
                 || actor != -1 && !seats.contains(actor) || decision.isPresent() && (paused || actor != self
                 || decision.get().seat() != self)) {
             throw new IllegalArgumentException("Invalid seat or decision");
+        }
+        if (motion.fromBoard() > view.board().size() || !seats.containsAll(motion.collecting().keySet())
+                || motion.pusher() != -1 && !seats.contains(motion.pusher())
+                || motion.refundSeat() != -1 && !seats.contains(motion.refundSeat())) {
+            throw new IllegalArgumentException("Invalid chip movement");
         }
         if (self == -1 && (!view.ownCards().isEmpty() || !view.showdown().isEmpty() || view.result().isPresent()
                 || view.score().isPresent() || decision.isPresent())) {

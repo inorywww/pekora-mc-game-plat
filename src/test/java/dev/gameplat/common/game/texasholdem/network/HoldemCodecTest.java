@@ -44,7 +44,8 @@ public class HoldemCodecTest {
 
     private HoldemState state(int self, boolean personal, HoldemView view) {
         return new HoldemState(WORLD, CENTER, TABLE, ROUND, view, NAMES, self, -1, 0, false,
-                false, personal, personal ? 982 : 0, 0, Optional.empty(), personal);
+                false, personal, personal ? 982 : 0, 0, Optional.empty(), personal,
+                new HoldemMotion(false, Math.min(4, view.board().size()), 13, 80, Map.of(13, 100, 29, 100, 77, 20), 29, 20));
     }
 
     private HoldemView board() {
@@ -70,13 +71,13 @@ public class HoldemCodecTest {
     @Test
     public void tableAndAuthorizedManagerReceiveOnlyPublicCardsAndUseDifferentChannels() {
         var publicState = state(-1, false, board());
-        var table = new HoldemTableUpdate(WORLD, CENTER, Optional.of(publicState));
+        var table = new HoldemTableUpdate(WORLD, CENTER, Optional.of(publicState), new HoldemTime(412, 1900));
         table.encode(buf);
         onlyCards(BOARD);
         assertEquals(table, HoldemTableUpdate.decode(buf));
         assertEquals(0, buf.readableBytes());
         var manager = state(-1, true, board());
-        personal(new HoldemUpdate(Optional.of(manager), true), BOARD);
+        personal(new HoldemUpdate(Optional.of(manager), true, new HoldemTime(412, 1900)), BOARD);
         assertThrows(IllegalArgumentException.class, () -> new HoldemTableUpdate(WORLD, CENTER, Optional.of(manager)));
         assertThrows(IllegalArgumentException.class, () -> new HoldemTableUpdate(WORLD, CENTER.above(), Optional.of(publicState)));
         var empty = new HoldemTableUpdate(WORLD, CENTER, Optional.empty());
@@ -130,7 +131,7 @@ public class HoldemCodecTest {
                 Optional.empty(), Optional.empty());
         var decision = new BetDecision(4_294_967_297L, 13, new BetOptions(10, 990, 60, 40, 150, true));
         var s = new HoldemState(WORLD, CENTER, TABLE, ROUND, view, NAMES, 13, 13, 20, false,
-                false, true, 871, Long.MIN_VALUE, Optional.of(decision), false);
+                false, true, 871, Long.MIN_VALUE, Optional.of(decision), false, HoldemMotion.still(0));
         personal(new HoldemUpdate(Optional.of(s), false), FIRST);
         for (var action : BetDecision.Action.values()) {
             for (long target : new long[]{Long.MIN_VALUE, -1, 0, 100, 160, 260, 1_000, Long.MAX_VALUE}) {
@@ -165,6 +166,9 @@ public class HoldemCodecTest {
         buf.writeVarInt(-1);
         buf.writeVarInt(0);
         buf.writeBoolean(false);
+        buf.writeBoolean(false);
+        buf.writeByte(0);
+        for (int value : List.of(-1, 0, 0, -1, 0)) buf.writeVarInt(value);
         for (int i = 0; i < 6; i++) buf.writeVarInt(i);
         buf.writeVarInt(Integer.MAX_VALUE);
         assertThrows(IllegalArgumentException.class, () -> HoldemCodec.readBoard(buf, WORLD, CENTER));

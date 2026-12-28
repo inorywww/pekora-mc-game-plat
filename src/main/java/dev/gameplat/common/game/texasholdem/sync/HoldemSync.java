@@ -36,7 +36,7 @@ public final class HoldemSync {
                 names, self, actor, (int) ((millis + 999) / 1000), session.paused(),
                 self >= 0 && session.paused(), personal && session.isActive() && match.finalScore().isEmpty(),
                 personal ? confirmation.orElse(session.revision()) : 0,
-                decision.isPresent() ? session.token() : 0, decision, confirmation.isPresent());
+                decision.isPresent() ? session.token() : 0, decision, confirmation.isPresent(), session.motion());
     }
 
     private static Optional<HoldemState> project(ServerPlayer player, TableBlockEntity table, HoldemSession session) {
@@ -55,10 +55,14 @@ public final class HoldemSync {
     }
 
     public static HoldemUpdate current(ServerPlayer player) {
-        var state = HoldemPanels.current(player).flatMap(table ->
-                project(player, table, table.latestSession(HoldemSession.class).orElseThrow()));
-        if (state.isEmpty()) HoldemPanels.forget(player);
-        return new HoldemUpdate(state, state.isPresent() && HoldemPanels.consumeOpen(player, state.get().roundId()));
+        var table = HoldemPanels.current(player).orElse(null);
+        var session = table == null ? null : table.latestSession(HoldemSession.class).orElseThrow();
+        var state = session == null ? Optional.<HoldemState>empty() : project(player, table, session);
+        if (state.isEmpty()) {
+            HoldemPanels.forget(player);
+            return new HoldemUpdate(state, false);
+        }
+        return new HoldemUpdate(state, HoldemPanels.consumeOpen(player, session.roundId()), session.time());
     }
 
     static boolean accepts(HoldemState view, HoldemRequest request) {

@@ -36,7 +36,7 @@ public class HoldemSyncTest {
 
     @Test
     public void onlyActualDecisionCanCommitAtOriginalTable() {
-        session.tick();
+        assertTrue(session.match().finishDeal(1, 0));
         var view = personal(session, a);
         var bet = HoldemRequest.bet(view, RAISE, 100);
         assertTrue(HoldemSync.accepts(view, bet));
@@ -63,7 +63,7 @@ public class HoldemSyncTest {
 
     @Test
     public void managementConfirmationIsSeparateFromOrdinaryRevisionAndPublicView() {
-        session.tick();
+        assertTrue(session.match().finishDeal(1, 0));
         var publicView = HoldemSync.board(WORLD, POS, session);
         var outside = personal(session, null);
         assertEquals(publicView.view(), outside.view());
@@ -78,7 +78,7 @@ public class HoldemSyncTest {
 
     @Test
     public void liveReloadPreservesCardsAndNextDecisionButInvalidatesPackets() {
-        session.tick();
+        assertTrue(session.match().finishDeal(1, 0));
         assertTrue(session.submit(a, session.token(), RAISE, 125));
         var old = personal(session, b);
         var tag = new CompoundTag();

@@ -29,6 +29,14 @@ final class HoldemCodec {
         out.writeVarInt(state.actor());
         out.writeVarInt(state.seconds());
         out.writeBoolean(state.paused());
+        var motion = state.motion();
+        out.writeBoolean(motion.dealing());
+        out.writeByte(motion.fromBoard());
+        out.writeVarInt(motion.pusher());
+        out.writeVarInt(motion.added());
+        out.writeMap(motion.collecting(), FriendlyByteBuf::writeVarInt, FriendlyByteBuf::writeVarInt);
+        out.writeVarInt(motion.refundSeat());
+        out.writeVarInt(motion.refundAmount());
         var v = state.view();
         out.writeVarInt(v.handNumber());
         out.writeVarInt(v.handLimit());
@@ -54,6 +62,8 @@ final class HoldemCodec {
         var round = in.readUUID();
         int actor = in.readVarInt(), seconds = in.readVarInt();
         boolean paused = in.readBoolean();
+        var motion = new HoldemMotion(in.readBoolean(), in.readByte(), in.readVarInt(), in.readVarInt(),
+                bySeat(in, in::readVarInt), in.readVarInt(), in.readVarInt());
         int hand = in.readVarInt(), limit = in.readVarInt(), dealer = in.readVarInt();
         int small = in.readVarInt(), big = in.readVarInt(), pot = in.readVarInt();
         var board = cards(in, 5);
@@ -68,7 +78,7 @@ final class HoldemCodec {
         var view = new HoldemView(hand, limit, dealer, small, big, pot, seats, board, List.of(), Map.of(),
                 Optional.empty(), Optional.empty());
         return new HoldemState(dimension, center, table, round, view, names, -1, actor, seconds, paused,
-                false, false, 0, 0, Optional.empty(), false);
+                false, false, 0, 0, Optional.empty(), false, motion);
     }
 
     static void writePersonal(FriendlyByteBuf out, HoldemState s) {
@@ -110,7 +120,7 @@ final class HoldemCodec {
         var view = new HoldemView(v.handNumber(), v.handLimit(), v.dealer(), v.smallBlind(), v.bigBlind(),
                 v.pot(), v.seats(), v.board(), own, shown, result, score);
         return new HoldemState(s.dimension(), s.center(), s.tableId(), s.roundId(), view, s.names(), self,
-                s.actor(), s.seconds(), s.paused(), resume, clear, revision, token, decision, confirming);
+                s.actor(), s.seconds(), s.paused(), resume, clear, revision, token, decision, confirming, s.motion());
     }
 
     private static void writeDecision(FriendlyByteBuf out, BetDecision decision) {

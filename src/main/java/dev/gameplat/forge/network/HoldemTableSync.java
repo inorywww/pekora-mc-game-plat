@@ -42,7 +42,7 @@ final class HoldemTableSync {
                         key.dimension(), key.center())) continue;
                 if (board == null) {
                     board = HoldemSync.board(key.dimension(), key.center(), session);
-                    updates.put(key, new HoldemTableUpdate(key.dimension(), key.center(), Optional.of(board)));
+                    updates.put(key, new HoldemTableUpdate(key.dimension(), key.center(), Optional.of(board), session.time()));
                 }
                 visible.computeIfAbsent(player, ignored -> new HashMap<>()).put(key, board);
             }
