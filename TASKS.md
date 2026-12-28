@@ -2,18 +2,16 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · P7 综合回归与最终验收**。[专项计划](DEVELOPMENT_PLAN.md#平台优化专项)已完成 6/7 组。
+2026-12-28 · **平台优化专项已归档，7/7 组通过。** [分组计划](DEVELOPMENT_PLAN.md#平台优化专项) · [P7 验收记录](docs/common/verification.md#p7-综合回归与最终验收) · [项目时间线](docs/history/project.md#更新记录)
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由干净的 `5224e4b` 起步。专项与 main 的共同基线为 `b540912` |
-| 授权范围 | P7，主 Agent 统筹分组、共享构建、测试服、审查及交接。按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交，不推送、合并、发布或操作正式服。之前的清理授权已用完，任何新清理先列范围并确认 |
-| 分组与次序 | P7.1 全量构建、工具与固定机位。P7.2 新世界独立服重启及多客户端联调。P7.3 专项分支差异审查、修复与复测。P7.4 玩家最终体验，收到反馈后单独记录 |
-| 已核实 | [P7 验收记录](docs/common/verification.md#p7-综合回归与最终验收) 3/4 项通过。P7.1 构建、工具与固定场景，P7.2 双桌重启及三轮一服三端，P7.3 按 Bugbot 流程就地审查。测试服与自动化客户端均已退出 |
-| 首个待办 | P7.4 收集玩家在两款游戏中的实体键鼠、切焦、发牌音画反馈。未收到确认前不勾 P7 或整组。若反馈涉及共用操作，先核查另一款游戏 |
-| 边界 | 不自动操作或关闭玩家世界。原试玩必须保留车万女仆，启动前核查是否已运行。自动化静音与模拟前台不能替代玩家体验 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，共同基线 `b540912`。本轮收尾从干净的 `786fcfe` 开始 |
+| 本轮结论 | 玩家确认[两款游戏 P7.4 验收通过](docs/common/verification.md#p74-玩家最终体验)。原世界已保存退出。后续启动原试玩仍保留车万女仆 |
+| 授权范围 | 主 Agent 完成本地归档，沿用[小批本地提交策略](DISCUSSIONS.md#平台优化决定)。未推送、合并、发布或操作正式服。本轮未清理，后续清理须先列范围并取得确认 |
+| 下一步 | 平台优化无未验收项。等待新指令，德州讨论保持暂停，未切换分支或应用草稿 |
 
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区。用 `git log --oneline 5224e4b..HEAD` 核对本轮提交。按[玩家最终体验](docs/common/verification.md#p74-玩家最终体验)执行，启动命令为 `./scripts/gradle17 --offline -PwithMaid -Pplay runClient`。已有证据可用 `python3 -B scripts/playtest/scenes.py both p701 --deal --check` 和 `python3 -B scripts/playtest/recovery.py p7both01 --check` 只读复查。重跑自动化必须另取新用例名。
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区。用 `git log --oneline b540912..HEAD` 查看专项提交，`python3 -B scripts/docs/check.py --compare 786fcfe` 核对归档前后的文档入口。若后续授权推送，先完整复审届时拟推送的全部差异。
 
 ## 独立待反馈与暂缓事项
 

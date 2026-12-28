@@ -38,7 +38,7 @@
 - [x] [P4 固定场景、实机截图与独立服联调工具](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具)。两款游戏固定机位、原图校验与独立服重启复验，3/3 项。
 - [x] [P5 动画时序、事件与可复用特效](docs/common/verification.md#p5-动画时序事件与可复用特效)。发牌时钟、事件去重、飞牌与报单复用，3/3 项。
 - [x] P6 [文档整理](docs/common/documentation_plan.md#d5-核对记录)、[构建流程与临时文件管理](docs/common/verification.md#p6-构建流程与临时文件管理)。三项分别验收，3/3 项。
-- [ ] P7 [综合回归、独立服联调、审查与最终人工验收](docs/common/verification.md#p7-综合回归与最终验收)。3/4 项通过，待玩家验收。
+- [x] P7 [综合回归、独立服联调、审查与最终人工验收](docs/common/verification.md#p7-综合回归与最终验收)。两款游戏均通过[玩家验收](docs/common/verification.md#p74-玩家最终体验)，4/4 项。
 
 ## 两款游戏报单与四色牌雷暴
 

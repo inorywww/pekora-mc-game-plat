@@ -4,11 +4,7 @@
 
 ## 现在到哪了
 
-2026-12-28 · **阶段 1～9 已验收，平台优化已完成 P1～P6。** 四色牌与斗地主可玩。德州扑克暂缓在 11-C，尚未开发。
-
-| 当前事项 | 状态 | 核对入口 |
-| --- | --- | --- |
-| [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 6/7 组 | [P1 注册](docs/common/verification.md#p1-游戏注册与公共逻辑解耦)、[P2 布局](docs/common/verification.md#p2-桌型与座位布局)、[P3 公共界面与输入](docs/common/verification.md#p3-公共界面输入与跨游戏交互规范)、[P4 验证工具](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具)、[P5 动画与事件](docs/common/verification.md#p5-动画时序事件与可复用特效)和 [P6 文档、构建与临时文件](docs/common/verification.md#p6-构建流程与临时文件管理)各 3/3 项通过。[P7](docs/common/verification.md#p7-综合回归与最终验收) 综合回归、独立服联调与审查通过，3/4 项，待玩家最终验收 |
+2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。德州扑克暂缓在 11-C，尚未开发。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
@@ -22,10 +18,11 @@
 | 四色牌实服反馈与两款读条 CF | 5/5 组，20/20 项 | [CF5.4 玩家验收](docs/games/color_cards/plans/live-feedback.md#cf54-玩家最终验收)与 [CF5.2 Windows 光影复测](docs/games/color_cards/plans/live-feedback.md#cf52-windows-光影复测)通过 |
 | 两款游戏报单与四色牌雷暴 CR | 3/3 组，14/14 项 | [CR3.1～3.3 回归与审查](docs/games/color_cards/plans/last-card-storm.md#cr3-综合回归与审查)与[CR3.4 玩家试玩](docs/games/color_cards/plans/last-card-storm.md#cr34-玩家试玩)均已通过 |
 | 两款游戏入座视角 | 已单独复验 | [入座与换座、双端转盘接闪电、交付包](docs/games/color_cards/plans/last-card-storm.md#两款游戏入座视角) |
+| [平台优化](DEVELOPMENT_PLAN.md#平台优化专项) | 7/7 组，22/22 项 | P1～P6 各 3/3 项，[P7 综合回归、联调与审查](docs/common/verification.md#p7-综合回归与最终验收)和[两款游戏人工验收](docs/common/verification.md#p74-玩家最终体验)共 4/4 项通过 |
 
 ## 整体路线 · 框架优先
 
-[核心设计 7/7 已确认](DISCUSSIONS.md#第一轮--沿用原讨论编号)。先完成平台优化，再按[后续路线](docs/games/roadmap.md#第四部分--扩展游戏类型)推进新游戏。保留阶段编号，日麻与川麻的先后待定。
+[核心设计 7/7 已确认](DISCUSSIONS.md#第一轮--沿用原讨论编号)。[后续路线](docs/games/roadmap.md#第四部分--扩展游戏类型)以阶段 11 德州扑克为下一款游戏。保留阶段编号，日麻与川麻的先后待定。
 
 ## 首款游戏里程碑
 
