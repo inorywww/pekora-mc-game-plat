@@ -1,7 +1,6 @@
 package dev.gameplat.common.network;
 
 import dev.gameplat.engine.GameId;
-import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 
@@ -34,7 +33,7 @@ public record RoomView(ResourceLocation dimension, BlockPos center, UUID tableId
     }
 
     public boolean canFill() {
-        return !game.equals(TexasHoldem.GAME.id()) && (action == Action.START || action == Action.FILL_ONLY)
+        return (action == Action.START || action == Action.FILL_ONLY)
                 && members.size() < Math.min(capacity, Integer.bitCount(chairMask));
     }
 }

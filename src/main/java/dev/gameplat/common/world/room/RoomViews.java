@@ -200,9 +200,6 @@ public final class RoomViews {
             case NOT_HOST, WAITING_FOR_PLAYERS -> RoomView.Action.NONE;
             case INVALID_PLAYER_COUNT -> RoomView.Action.NEED_CHAIRS;
             case ALLOWED -> {
-                if (game.equals(TexasHoldem.GAME) && !game.supportsPlayerCount(room.members().size())) {
-                    yield RoomView.Action.NONE;
-                }
                 if (room.startAccepted()) yield RoomView.Action.START_ACCEPTED;
                 yield room.checkStart(player) == GameRoom.StartCheck.ALLOWED
                         ? RoomView.Action.START : RoomView.Action.FILL_ONLY;

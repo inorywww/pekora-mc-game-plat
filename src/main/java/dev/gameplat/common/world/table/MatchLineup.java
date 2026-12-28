@@ -3,7 +3,6 @@ package dev.gameplat.common.world.table;
 import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
-import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.engine.room.GameRoom.Member;
 
@@ -27,9 +26,6 @@ record MatchLineup(List<Member> members, Map<UUID, String> names, ComputerRoster
 
     static MatchLineup create(GameDefinition game, List<Member> players, Map<UUID, String> names,
                               int chairMask, boolean fill, RandomGenerator appearances, Set<UUID> maids) {
-        if (game.equals(TexasHoldem.GAME) && (fill || !maids.isEmpty())) {
-            throw new IllegalArgumentException("Holdem currently requires human players");
-        }
         var seats = new BitSet();
         var participants = new HashSet<UUID>();
         var maidSeats = new HashMap<Integer, UUID>();

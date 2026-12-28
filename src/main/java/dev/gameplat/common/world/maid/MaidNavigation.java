@@ -5,7 +5,6 @@ import dev.gameplat.common.world.table.ActiveMatches;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableMaids;
 import dev.gameplat.common.world.table.TableSeats;
-import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
@@ -67,7 +66,6 @@ final class MaidNavigation {
     }
 
     private static void add(List<Candidate> options, TableBlockEntity table, Mob mob) {
-        if (table.game().equals(TexasHoldem.GAME)) return;
         var center = table.getBlockPos();
         if (center.distToCenterSqr(mob.position()) > RANGE * RANGE) return;
         var chairs = TableMaids.chairs(mob.level(), center);
