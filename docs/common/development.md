@@ -2,6 +2,8 @@
 
 [返回目录](README.md)
 
+> **仅源仓库**　Mac 自动化验证工具在 `scripts/playtest/`，Windows 试玩副本无需运行。
+
 ## 本地开发
 
 ### 本地文档检查
@@ -112,6 +114,19 @@ python3 -B scripts/lan/candidate/publish.py
 按玩家日常全屏习惯，默认以 1K（1920×1080、16:9）验证游戏界面、桌面布局和特效。启动测试客户端前显式指定窗口尺寸，入场后核对实际窗口、渲染分辨率和截图原图尺寸，记录 FOV 和 GUI 缩放。优先使用 1080p 全屏或同尺寸游戏窗口。多客户端分开核对各自的采样窗口。
 
 Mac 的 Retina 缩放可能让窗口和原图像素不同。应分别注明两者，不能仅凭导出图宽 1920 就认定是 1K 窗口。默认小窗口截图、裁切或放大的图片不代替基准验证。若受屏幕限制未达到基准，报告实际尺寸和未验项。其他分辨率、宽高比及视野作为额外覆盖，保留玩家日常配置。
+
+#### 两款游戏固定场景
+
+Mac 源仓库用 Python 3 和项目 JDK 17。先在 `-Pautomation` 环境创建并正常退出一个名为 `Automation` 的单人主世界，保留 `level.dat` 和 `session.lock`。模板在 `run/automation/saves/Automation`，需留出桌心 (8, 108, 8) 附近的摆放空间。不要指向试玩存档。以下用例名换成 1～32 个英文字母、数字、下划线或连字符。共享 Gradle 输出，串行执行。
+
+```sh
+python3 -B scripts/playtest/scenes.py both sample01
+python3 -B scripts/playtest/scenes.py both sample01 --check
+```
+
+- [场景工具](../../scripts/playtest/scenes.py) 的 `both` 也可换成 `color_cards` 或 `doudizhu`。底层命令如 `./scripts/gradle17 --offline -Pautomation -Pscene=color_cards-sample01 runClient`，直接运行只采图，不生成校验清单。新运行必须换名。[启动配置](../../gradle/dev-scene.gradle) 持有模板只读共享锁，拒绝链接，跳过锁文件，将世界复制到 `run/automation/scenes/<游戏 ID>-<用例名>/saves/Automation`，只为新副本设置简中、静音、GUI 3 与 1920×1080。启动时窗口可能短暂显示，随后隐藏。
+- [集成服驱动](../../src/automation/java/dev/gameplat/common/client/room/SceneTable.java) 核对目录、世界和标记，摆三椅，南侧入座。四色牌带角椅，斗地主只用正位。服务端按种子 20 补齐开局，电脑外观仍随机。[客户端驱动](../../src/automation/java/dev/gameplat/common/client/room/SceneClient.java) 模拟焦点、点击和按键，查榜、按住 Esc 关榜、打开背包、返回牌局、收起、等待刷新、恢复同一次决策。此用例不验证随机开局按钮、真实按键或右键射线。
+- 查看同级 `<游戏 ID>-<用例名>.log`、副本内的 `screenshots/` 和 `captures.json`。五张原图按 room、board、decision、folded、restored 留存。工具检查实测窗口、主渲染目标、FOV 70、语言、缩放、PNG 完整性与原始尺寸，以及驱动通过、保存退出和构建结果。第二条命令只读复查含 SHA-256 的清单。画面内容另行查看，留意榜单类型、出牌或叫牌按钮、收起后的小手牌及恢复状态。失败时保留日志和副本，换新名复测。
 
 ### 本机双人联机测试
 
