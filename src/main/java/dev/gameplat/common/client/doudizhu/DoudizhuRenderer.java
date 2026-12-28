@@ -59,7 +59,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         var front = table.getBlockState().getValue(TableBlock.FACING);
         var view = DoudizhuClient.visible(Minecraft.getInstance());
         int self = viewerSeat(board, view);
-        long now = Util.getMillis();
+        long now = EffectFrame.time(Util.getMillis());
         var frame = TableAnimation.sample(scene.motion(), now);
         var back = PokerSurfaces.back();
         var hidden = PokerSurfaces.hidden();
@@ -108,7 +108,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
             }
             pose.mulPose(Axis.XP.rotationDegrees(-90));
             if (frame.kind() == Kind.DEAL) {
-                for (int batch = 0; batch < TableAnimation.BATCHES; batch++) {
+                for (int batch = 0; batch < TableAnimation.DEAL.batches(); batch++) {
                     float t = frame.batch(batch);
                     if (t <= 0 || t >= 1) continue;
                     for (int i = 0; i < 3; i++) {
@@ -131,7 +131,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
             centerRow(pose, buffers, surface, light, overlay, scene, frame, viewer);
         }
         pose.popPose();
-        if (self >= 0) PokerLastCards.draw(table, front, scene, view.orElseThrow(), EffectFrame.time(now), pose, buffers);
+        if (self >= 0) PokerLastCards.draw(table, front, scene, view.orElseThrow(), now, pose, buffers);
     }
 
     private void centerRow(PoseStack pose, MultiBufferSource buffers, Function<ResourceLocation, VertexConsumer> surface,

@@ -16,7 +16,6 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.forge.GamePlat;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,12 +37,12 @@ final class SeatRing {
     private SeatRing() {}
 
     static void draw(GuiGraphics g, Font font, DoudizhuView view, SeatDisplay display,
-                     int mouseX, int mouseY, float pulse) {
+                     int mouseX, int mouseY, float pulse, long now) {
         var board = display.board();
         int self = display.seats().get(0).id();
         var layout = display.layout();
         layout.draw(g, () -> {
-            var step = FLOW.sample(board.roundId(), false, board.paused(), Util.getMillis());
+            var step = FLOW.sample(board.roundId(), false, board.paused(), now);
             RingTrack.draw(g, layout, step.arrows(), false);
             for (int i = 0; i < display.seats().size(); i++) {
                 drawSeat(g, font, view, display, display.seats().get(i), layout.slots().get(i));

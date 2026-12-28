@@ -28,9 +28,9 @@ public final class TurnRing {
     private void drawRing(GuiGraphics g, Font font, ColorCardsSnapshot snapshot, HandSelection.Preview play,
                           RingSeats seats, int index, RingLayout layout) {
         var table = snapshot.table().orElseThrow();
-        long now = Util.getMillis();
+        long now = EffectFrame.time(Util.getMillis());
         // 最新私人快照可能已经换向。桌面和头像在同一帧翻面，倒计时仍由服务端决定。
-        var scene = ClientTabletops.alignedScene(snapshot, EffectFrame.time(now));
+        var scene = ClientTabletops.alignedScene(snapshot, now);
         boolean clockwise = scene.map(TabletopScene::visualClockwise).orElse(table.clockwise());
         int stamped = scene.map(TabletopScene::stampedSeat).orElse(-1);
         var frame = motion.sample(snapshot.roundId(), index, layout.slots().size(),

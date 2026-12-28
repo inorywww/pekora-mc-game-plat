@@ -38,7 +38,7 @@ public class TableAnimationTest {
         assertTrue(center(left).x < -.1 && center(right).x > .1);
         assertEquals(0, shuffle.arrived(10));
         int[] visible = {3, 5, 8, 10};
-        for (int i = 0; i < TableAnimation.BATCHES; i++) {
+        for (int i = 0; i < TableAnimation.DEAL.batches(); i++) {
             int start = 400 + 360 * i;
             var flying = frame(Kind.DEAL, start + 150, RoundTiming.DEAL_MS, List.of());
             assertEquals(.5f, flying.batch(i), 1e-5f);

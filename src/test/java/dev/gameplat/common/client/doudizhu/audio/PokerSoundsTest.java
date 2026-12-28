@@ -41,7 +41,7 @@ public class PokerSoundsTest {
         var timeline = new PokerSounds(deal);
         assertTrue(timeline.sameMotion(deal));
         int[] offsets = {400, 760, 1120, 1480};
-        assertEquals(offsets.length, TableAnimation.BATCHES);
+        assertEquals(offsets.length, TableAnimation.DEAL.batches());
         for (int i = 0; i < offsets.length; i++) {
             long at = START + offsets[i];
             assertTrue(timeline.poll(at - 1).isEmpty());

@@ -220,12 +220,7 @@ public final class ClientTabletops {
     }
 
     public static Optional<float[]> openingDealAlphas(ResourceLocation dimension, BlockPos center,
-                                                      UUID tableId, UUID roundId, int seat) {
-        return openingDealAlphas(dimension, center, tableId, roundId, seat, Util.getMillis());
-    }
-
-    static Optional<float[]> openingDealAlphas(ResourceLocation dimension, BlockPos center,
-                                               UUID tableId, UUID roundId, int seat, long now) {
+                                                      UUID tableId, UUID roundId, int seat, long now) {
         var playback = TABLES.get(new Location(dimension, center));
         return playback == null ? Optional.empty() : playback.openingDealAlphas(tableId, roundId, seat, now);
     }

@@ -2,6 +2,7 @@ package dev.gameplat.common.client.doudizhu.animation;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.gameplat.common.client.animation.DealTiming;
 import dev.gameplat.common.client.doudizhu.PokerMotion;
 import dev.gameplat.common.client.doudizhu.PokerMotion.Kind;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
@@ -20,9 +21,10 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
                              List<PokerCard> gathered, Spring spring) {
     private static final TableAnimation STILL = new TableAnimation(null, -1, 1, 1, null, List.of(), Spring.NONE);
     public static final float CARD_SCALE = 1.45f;
-    public static final int BATCHES = 4;
+    // 前 20% 留给洗牌，随后每 18% 发一批，每批飞行 15%。
+    public static final DealTiming DEAL = new DealTiming(4, RoundTiming.DEAL_MS * 20 / 100,
+            RoundTiming.DEAL_MS * 18 / 100, RoundTiming.DEAL_MS * 15 / 100);
     public static final int PLAY_ARRIVAL_MS = 200;
-    private static final int BATCH_FLIGHT_MS = RoundTiming.DEAL_MS * 15 / 100;
     private static final int REVEAL_FLIGHT_MS = 2_100;
     private static final int REVEAL_ARRIVAL_MS = 2_700;
     private static final int FLIP_GAP_MS = 300;
@@ -55,28 +57,24 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
         return 4 * t * (1 - t);
     }
 
-    /** 发牌的前 20% 留给洗牌，飞牌和每批纸声共用同一组起点。 */
-    public static int batchStartMillis(int i, int durationMillis) {
-        return durationMillis * (20 + 18 * i) / 100;
+    private int dealMillis() {
+        // 还原到整数毫秒，避免落地时浮点误差导致手牌晚一帧出现。
+        return Math.round(time * RoundTiming.DEAL_MS);
     }
 
     public float batch(int i) {
-        // 还原到整数毫秒，避免落地时浮点误差导致手牌晚一帧出现。
-        int elapsed = Math.round(time * RoundTiming.DEAL_MS);
-        return unit((elapsed - batchStartMillis(i, RoundTiming.DEAL_MS)) / (float) BATCH_FLIGHT_MS);
+        return DEAL.progress(i, dealMillis());
     }
 
     public int arrived(int count) {
         if (kind != Kind.DEAL) return count;
-        int batches = 0;
-        while (batches < BATCHES && batch(batches) >= 1) batches++;
-        return Math.round((float) count * batches / BATCHES);
+        return Math.round((float) count * DEAL.landed(dealMillis()) / DEAL.batches());
     }
 
     public void shuffle(PoseStack pose, int i) {
         // 两叠错开、合拢。每层的高度固定，交叠时两组牌不会共面。
         int side = i % 2 == 0 ? -1 : 1;
-        float split = arc(time * RoundTiming.DEAL_MS / batchStartMillis(0, RoundTiming.DEAL_MS));
+        float split = arc(time * RoundTiming.DEAL_MS / DEAL.launch(0));
         pose.translate(side * .16 * split, .012 * (i - 3) * split, .014 + .004 * i);
         pose.mulPose(Axis.ZP.rotationDegrees(side * (8 + i) * split));
     }

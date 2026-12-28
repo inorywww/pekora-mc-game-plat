@@ -59,7 +59,7 @@ final class MatchHud {
         var motion = scene
                 .filter(s -> PokerTabletop.sameRound(board, s.board()) && s.board().phase().equals(board.phase())
                         && !board.paused()).flatMap(PokerTabletop::motion);
-        long now = Util.getMillis();
+        long now = EffectFrame.time(Util.getMillis());
         var frame = TableAnimation.sample(motion, now);
         float pulse = pulse(frame);
         var display = SeatDisplay.arrange(board, view.self(), layout.width(), layout.height());
@@ -84,7 +84,7 @@ final class MatchHud {
                 g.drawCenteredString(font, phase, layout.width() / 2, y, UiText.HONEY);
             }
         }
-        SeatRing.draw(g, font, view, display, mouseX, mouseY, pulse);
+        SeatRing.draw(g, font, view, display, mouseX, mouseY, pulse, now);
         if (layout.waiting()) {
             var hint = input.folded() ? Component.translatable("gui.pekora_game_plat.card.restore")
                     : input.canInspect(view) ? text(input.canPreselect(view) ? "preselect" : "inspect",
@@ -100,7 +100,7 @@ final class MatchHud {
         if (!input.menu() && scene.isPresent()) {
             int safe = layout.waiting() ? layout.handTop() - DecisionBar.CLEARANCE : layout.action(1, 0).y() - 18;
             PokerLastCards.notices(g, font, view, scene.get(), safe,
-                    new LastCardNotice.TopCards(topRight, topBottom), EffectFrame.time(now));
+                    new LastCardNotice.TopCards(topRight, topBottom), now);
         }
         personalBar(view, DoudizhuClient.secondStartedAt(), now)
                 .ifPresent(bar -> bar.draw(g, layout.usableBottom(), layout.handTop()));

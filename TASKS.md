@@ -2,17 +2,17 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · [P4 固定场景、实机截图与独立服联调工具](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具) 3/3 项自动验证通过。** [专项计划](DEVELOPMENT_PLAN.md#平台优化专项)已完成 4/7 组。
+2026-12-28 · **平台优化 · P5 动画时序、事件与可复用特效**。[专项计划](DEVELOPMENT_PLAN.md#平台优化专项)已完成 4/7 组。
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，P4 从干净的 `3b7d328` 开始。下轮核对本地 HEAD |
-| 授权范围 | 仅 P4，主 Agent 顺序完成驱动、校验、联调与组末回归。按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交，未推送、合并、发布或改正式服 |
-| 当前结果 | 干净构建 1545 项、工具测试 11 项通过。[固定场景](docs/common/development.md#两款游戏固定场景) 两款游戏各五张原图，独立服两次正常保存停服。日志和未测范围见 [P4 记录](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具) |
-| 首个待办 | P5 动画时序、事件与可复用特效，尚未开始。获授权后先对照两款游戏的时序、事件和效果入口，再按实际复用范围分项，重要视觉改动先做最小动态原型 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由干净的 `39d0764` 开始。[P4 验证工具](docs/common/verification.md#p4-固定场景实机截图与独立服联调工具)已通过 |
+| 授权范围 | 仅 P5，主 Agent 按依赖顺序完成两款游戏共用实现、测试和回归。按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交，不推送、合并、发布或改正式服 |
+| 分工与次序 | P5.1 帧内时钟与分批发牌，P5.2 公开事件的延续、去重与中断，P5.3 复用飞牌与报单效果并进行固定机位对照 |
+| 首个待办 | P5.1 帧内采样与发牌时序 97 项通过，日志 `.local/p5/timing.log`。下一项 P5.2 复用发牌事件消费逻辑，验证重复刷新、中断和跨局边界 |
 | 验收边界 | 综合联调和玩家验收在 P7。保留原试玩世界及车万女仆，不复用已完成的测试目录，不清理旧证据 |
 
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。用 `git log --oneline 3b7d328..HEAD` 核对 P4 本地提交，`./scripts/gradle17 --offline build` 回归。只读复查用 `python3 -B scripts/playtest/scenes.py both p403 --check` 和 `python3 -B scripts/playtest/recovery.py p4both01 --check`。重新运行必须使用新用例名。
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。用 `git log --oneline 39d0764..HEAD` 核对 P5 本地提交，`./scripts/gradle17 --offline build` 回归。参考[固定场景](docs/common/development.md#两款游戏固定场景)，P4 对照用例为 `p403`。
 
 ## 独立待反馈与暂缓事项
 

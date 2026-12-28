@@ -30,8 +30,8 @@ final class PokerSounds {
         duration = motion.duration();
         switch (kind) {
             case DEAL -> {
-                for (int i = 0; i < TableAnimation.BATCHES; i++) {
-                    beats.add(new Beat(TableAnimation.batchStartMillis(i, duration), DRAW));
+                for (int i = 0; i < TableAnimation.DEAL.batches(); i++) {
+                    beats.add(new Beat(TableAnimation.DEAL.launch(i), DRAW));
                 }
             }
             case PLAY -> PlayRules.classify(motion.cards()).ifPresent(pattern -> {

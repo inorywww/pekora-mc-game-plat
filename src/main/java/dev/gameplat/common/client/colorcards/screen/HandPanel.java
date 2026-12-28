@@ -3,6 +3,7 @@ package dev.gameplat.common.client.colorcards.screen;
 import com.mojang.math.Axis;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.colorcards.audio.CardAudio;
 import dev.gameplat.common.client.colorcards.audio.CardCue;
 import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
@@ -71,7 +72,7 @@ final class HandPanel {
                   double mouseX, double mouseY, boolean blocked, boolean compact, int handBottom) {
         var table = snapshot.table().orElseThrow();
         var personal = snapshot.personal().orElseThrow();
-        long now = Util.getMillis();
+        long now = EffectFrame.time(Util.getMillis());
         var handContext = handContext(snapshot, personal, width, height);
         if (!handContext.equals(pageContext)) {
             reset();
@@ -273,7 +274,7 @@ final class HandPanel {
         Optional<float[]> dealAlphas = (HandArrival.needsHandNow(personal) || table.paused())
                 ? Optional.empty()
                 : ClientTabletops.openingDealAlphas(snapshot.dimension(), snapshot.center(),
-                snapshot.tableId(), snapshot.roundId(), personal.seat());
+                snapshot.tableId(), snapshot.roundId(), personal.seat(), now);
         return ClientColorCards.handArrival().apply(reordered, dealAlphas, now);
     }
 }
