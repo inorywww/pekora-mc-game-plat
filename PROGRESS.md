@@ -4,7 +4,7 @@
 
 ## 现在到哪了
 
-2026-12-29 · **阶段 1～9、平台优化专项和阶段 11 德州扑克均已验收。** 德州扑克已完成 9/9 组、50/50 项、[T1～T4 玩家验收](docs/games/texas_holdem/stage11.md#玩家最终验收)。[德州新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)已定稿，独立计数。设计 5/5 组，开发完成 1/5 组、9/58 项，综合试玩 0/4 轮。[第 1 组已正式验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)。当前从 [2.1 准备房快速入门和牌型图鉴](docs/games/texas_holdem/experience.md#第-2-组让第一次操作看得懂) 开始，第二组静态稿待确认。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
+2026-12-29 · **阶段 1～9、平台优化专项和阶段 11 德州扑克均已验收。** 德州扑克已完成 9/9 组、50/50 项、[T1～T4 玩家验收](docs/games/texas_holdem/stage11.md#玩家最终验收)。[德州新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)已定稿，独立计数。设计 5/5 组，开发完成 1/5 组、9/58 项，综合试玩 0/4 轮。[第 1 组已正式验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)。当前从 [2.1 准备房快速入门和牌型图鉴](docs/games/texas_holdem/experience.md#第-2-组让第一次操作看得懂) 开始，第二组仅第 11 张修订稿待确认。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
