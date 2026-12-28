@@ -36,8 +36,11 @@ public final class PokerAudio {
         var key = new Location(board.dimension(), board.center().immutable());
         var previous = TABLES.get(key);
         if (previous != null) {
-            if (!board.paused() && previous.table().equals(board.tableId()) && previous.round().equals(board.roundId())
-                    && previous.sounds().continueWith(motion)) return;
+            if (motion == null && !board.paused() && previous.table().equals(board.tableId())
+                    && previous.round().equals(board.roundId())) {
+                previous.sounds().end();
+                return;
+            }
             remove(key.dimension(), key.center());
         }
         if (!board.paused() && motion != null) {

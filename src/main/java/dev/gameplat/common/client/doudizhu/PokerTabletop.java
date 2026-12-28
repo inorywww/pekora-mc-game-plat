@@ -41,7 +41,7 @@ public final class PokerTabletop {
         motion = PokerMotion.next(same ? before : null, board, center, newDeal, spring, now);
         boolean continuing = same && !board.paused() && !before.board.paused();
         if (continuing) trackLastCards(before);
-        previousCandidate = !continuing ? -1 : motion.isPresent() && motion.get() == before.motion.orElse(null)
+        previousCandidate = !continuing ? -1 : continuesMotionOf(before)
                 ? before.previousCandidate : before.board.candidate();
         for (var seat : board.seats()) {
             if (!continuing || !seat.cards().isEmpty()) continue;
@@ -123,6 +123,11 @@ public final class PokerTabletop {
     }
 
     public Optional<PokerMotion> motion() { return motion; }
+
+    /** 同一动画对象仅更新快照。两边都没有动画时仍需通知声轨中断。 */
+    public boolean continuesMotionOf(@Nullable PokerTabletop before) {
+        return before != null && motion.isPresent() && motion.get() == before.motion.orElse(null);
+    }
 
     int previousCandidate() { return previousCandidate; }
 

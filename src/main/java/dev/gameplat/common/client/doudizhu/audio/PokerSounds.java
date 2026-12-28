@@ -22,13 +22,11 @@ final class PokerSounds {
     private boolean ended;
     private final ArrayDeque<Beat> beats = new ArrayDeque<>();
     private final PokerMotion.Kind kind;
-    private final int seat;
     private final long started;
     private final int duration;
 
     PokerSounds(PokerMotion motion) {
         kind = motion.kind();
-        seat = motion.seat();
         started = motion.started();
         duration = motion.duration();
         switch (kind) {
@@ -52,12 +50,8 @@ final class PokerSounds {
     }
 
     /** 已发声的尾音可以自然结束，但切段后不再消费旧动画的拍点。 */
-    boolean continueWith(@Nullable PokerMotion motion) {
-        if (motion == null) {
-            ended = true;
-            return true;
-        }
-        return !ended && started == motion.started() && kind == motion.kind() && seat == motion.seat();
+    void end() {
+        ended = true;
     }
 
     /** 跳帧丢弃过时的拍点。静音或资源缺失时也消费掉，不在下一刻补播。 */

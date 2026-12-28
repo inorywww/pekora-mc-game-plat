@@ -71,6 +71,10 @@ public class PokerMotionTest {
         assertEquals(DEAL, fresh.motion().orElseThrow().kind());
         var refresh = new PokerTabletop(fresh, board, true, Spring.NONE, 400);
         assertSame(fresh.motion().get(), refresh.motion().orElseThrow());
+        assertFalse(fresh.continuesMotionOf(null));
+        assertTrue(refresh.continuesMotionOf(fresh));
+        assertFalse(next(refresh, "CALL", 1101).continuesMotionOf(refresh));
+        assertFalse(next(refresh, "DEAL", 2200).continuesMotionOf(refresh));
         assertTrue(MatchHud.visibleCards(view(board), TableAnimation.sample(fresh.motion(), 300)).isEmpty());
         var partial = MatchHud.visibleCards(view(board), TableAnimation.sample(refresh.motion(), 1100));
         assertFalse(partial.isEmpty());
