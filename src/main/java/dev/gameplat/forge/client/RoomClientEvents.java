@@ -51,6 +51,7 @@ public final class RoomClientEvents {
             ClientTabletops.unload(dimension);
             ClientColorCards.unload(dimension);
             DoudizhuClient.unload(dimension);
+            HoldemClient.unload(dimension);
             if (ClientRoom.current().filter(room -> room.dimension().equals(dimension)).isPresent()) {
                 ClientRoom.replace(Optional.empty(), RoomUpdate.Panel.CLOSE);
             }
@@ -89,6 +90,7 @@ public final class RoomClientEvents {
         CardAudio.tick(mc, Util.getMillis());
         PokerAudio.tick(mc, Util.getMillis());
         DoudizhuClient.checkFocus(mc);
+        HoldemClient.checkFocus(mc);
         OutsideManagementScreen.sync(mc, ColorCardsNetwork::sendManage);
         // 背包和聊天只接管输入，不中断已有请求的状态核对。
         if (mc.level != null && mc.player != null && mc.getConnection() != null) {

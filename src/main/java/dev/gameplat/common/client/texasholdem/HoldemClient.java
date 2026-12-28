@@ -1,6 +1,8 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.ClientTableSeat;
+import dev.gameplat.common.client.input.TableRecenter;
 import dev.gameplat.common.client.input.DecisionFold;
 import dev.gameplat.common.client.input.TablePresentation;
 import dev.gameplat.common.client.ring.DecisionBar;
@@ -8,7 +10,9 @@ import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
 import dev.gameplat.engine.games.texasholdem.TexasHoldem;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -19,7 +23,11 @@ import java.util.Optional;
 
 public final class HoldemClient {
     private record Location(ResourceLocation dimension, BlockPos center) {}
-    private static final Map<Location, HoldemState> TABLES = new HashMap<>();
+    private record Board(HoldemState state, HoldemFrame.Sample sample) {}
+    private static HoldemFrame.Sample personal;
+    private static Integer inspectKey;
+    private static final TableRecenter AIM = new TableRecenter();
+    private static final Map<Location, Board> TABLES = new HashMap<>();
     private static final DecisionFold FOLD = new DecisionFold();
     private static Optional<HoldemState> current = Optional.empty();
     private static boolean managing;
@@ -31,6 +39,7 @@ public final class HoldemClient {
     public static void receive(HoldemUpdate update) {
         var before = current.orElse(null);
         current = update.state();
+        personal = new HoldemFrame.Sample(update.time(), Util.getMillis());
         var s = current.orElse(null);
         if (s == null || s.self() < 0 || s.decision().isEmpty() && !s.canResume()) {
             FOLD.clear();
@@ -41,20 +50,38 @@ public final class HoldemClient {
         boolean same = before != null && s != null && before.self() == s.self()
                 && before.tableId().equals(s.tableId()) && before.roundId().equals(s.roundId())
                 && before.revision() == s.revision() && before.view().handNumber() == s.view().handNumber();
+        if (!same || s.decision().isPresent() || s.canResume() || s.confirming() || s.view().score().isPresent()) {
+            stopInspect();
+        }
         managing = s != null && s.self() >= 0 && s.canClear() && !s.canResume() && s.decision().isEmpty()
                 && s.view().score().isEmpty() && (update.open() || s.confirming() || managing && same);
     }
 
     public static void table(HoldemTableUpdate update) {
         var key = new Location(update.dimension(), update.center().immutable());
-        update.state().ifPresentOrElse(s -> TABLES.put(key, s), () -> TABLES.remove(key));
+        update.state().ifPresentOrElse(s -> TABLES.put(key, new Board(s,
+                new HoldemFrame.Sample(update.time(), Util.getMillis()))), () -> TABLES.remove(key));
     }
 
     public static Optional<HoldemState> publicAt(ResourceLocation dimension, BlockPos center) {
-        return Optional.ofNullable(TABLES.get(new Location(dimension, center)));
+        return Optional.ofNullable(TABLES.get(new Location(dimension, center))).map(Board::state);
+    }
+
+    static HoldemFrame.Sample sample(HoldemState state) {
+        if (current.orElse(null) == state) return personal;
+        return TABLES.get(new Location(state.dimension(), state.center())).sample();
+    }
+
+    public static void unload(ResourceLocation dimension) {
+        TABLES.keySet().removeIf(key -> key.dimension().equals(dimension));
+        if (current.filter(s -> s.dimension().equals(dimension)).isPresent()) {
+            receive(new HoldemUpdate(Optional.empty(), false));
+        }
+        AIM.cancel();
     }
 
     public static void clear() {
+        AIM.cancel();
         TABLES.clear();
         receive(new HoldemUpdate(Optional.empty(), false));
     }
@@ -72,7 +99,7 @@ public final class HoldemClient {
 
     static boolean pointer(HoldemState s) {
         if (s.self() < 0) return s.canClear();
-        return s.confirming() || managing || s.view().score().isPresent()
+        return inspecting() || s.confirming() || managing || s.view().score().isPresent()
                 || !FOLD.folded() && (s.canResume() || s.decision().isPresent());
     }
 
@@ -81,9 +108,59 @@ public final class HoldemClient {
         FOLD.fold();
     }
 
+    private static boolean playing(HoldemState state) {
+        return state.self() >= 0 && !managing && !state.confirming() && state.view().score().isEmpty();
+    }
+
+    static boolean inspecting() { return inspectKey != null; }
+    static void stopInspect() { inspectKey = null; }
+
+    public static boolean startInspect(Minecraft mc, int code) {
+        if (mc.screen != null || mc.getOverlay() != null || !mc.isWindowActive() || FOLD.folded()
+                || visible(mc).filter(HoldemClient::playing).filter(s -> !pointer(s)).isEmpty()) return false;
+        inspectKey = code;
+        return true;
+    }
+
+    public static void releaseInspect(int code) {
+        if (inspectKey != null && inspectKey == code) stopInspect();
+    }
+
+    private static boolean focused(Minecraft mc) {
+        return (mc.screen == null || mc.screen instanceof HoldemScreen) && mc.getOverlay() == null
+                && mc.isWindowActive() && visible(mc).filter(HoldemClient::playing).isPresent();
+    }
+
+    public static void checkFocus(Minecraft mc) {
+        if (inspecting() && (!focused(mc) || !CardShortcut.stillHeld(mc.getWindow().getWindow(), inspectKey))) {
+            stopInspect();
+        }
+    }
+
+    private static Optional<Vec3> center(HoldemState state) {
+        return Optional.of(Vec3.atBottomCenterOf(state.center()).add(0, 1.005, 0));
+    }
+
+    public static boolean recenter(Minecraft mc) {
+        if (!focused(mc)) return false;
+        var state = current.orElseThrow();
+        AIM.start(mc, state.tableId(), state.roundId(), () -> center(state));
+        return true;
+    }
+
+    public static void updateAim(Minecraft mc) {
+        if (!AIM.active()) return;
+        if (!focused(mc)) {
+            AIM.cancel();
+            return;
+        }
+        var state = current.orElseThrow();
+        AIM.update(mc, state.tableId(), state.roundId(), () -> center(state));
+    }
+
     public static TablePresentation presentation(Minecraft mc) {
         return visible(mc).map(s -> TablePresentation.match(TexasHoldem.GAME.id(), pointer(s),
-                false, s.decision().isPresent())).orElse(TablePresentation.WORLD);
+                playing(s), s.decision().isPresent())).orElse(TablePresentation.WORLD);
     }
 
     public static void drawWaiting(Minecraft mc, GuiGraphics g, int hudHeight) {

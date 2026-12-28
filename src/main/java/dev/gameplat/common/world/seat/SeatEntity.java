@@ -4,6 +4,7 @@ import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableMount;
 import dev.gameplat.common.world.maid.MaidWork;
 import dev.gameplat.common.world.table.TableSeats;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -182,7 +183,12 @@ public final class SeatEntity extends Entity implements TableMount {
 
     private void faceChair(Player player) {
         player.setYRot(getYRot());
-        player.setXRot(table == null ? 0 : TABLE_PITCH);
+        float pitch = table == null ? 0 : TABLE_PITCH;
+        if (table != null && TexasHoldem.GAME.equals(table.game())) {
+            // T1 长边中位离桌心两格，端位与斜角稍远。只用距离便可兼容四种朝向。
+            pitch = chairPosition().distManhattan(table.getBlockPos()) == 2 ? 18 : 16;
+        }
+        player.setXRot(pitch);
         player.setYHeadRot(getYRot());
         player.setYBodyRot(getYRot());
     }

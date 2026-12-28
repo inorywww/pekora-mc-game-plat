@@ -1,0 +1,83 @@
+package dev.gameplat.common.client.texasholdem;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.gameplat.common.client.texasholdem.HoldemFelt.Point;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+
+/** 共用一批顶点绘制庄牌和筹码。每堆至多七层，仅最上层需要顶面。 */
+final class HoldemChips {
+    private static final ResourceLocation WHITE = ResourceLocation.tryParse("minecraft:textures/block/white_concrete.png");
+    private static final int SIDES = 12;
+    private static final float[] X = new float[SIDES + 1], Z = new float[SIDES + 1];
+
+    static {
+        for (int i = 0; i <= SIDES; i++) {
+            X[i] = (float) Math.cos(i * Math.PI / 6);
+            Z[i] = (float) Math.sin(i * Math.PI / 6);
+        }
+    }
+
+    private final PoseStack.Pose frame;
+    private final VertexConsumer out;
+    private final int light;
+    private final int overlay;
+
+    HoldemChips(PoseStack.Pose frame, MultiBufferSource buffers, int light, int overlay) {
+        this.frame = frame;
+        this.out = buffers.getBuffer(RenderType.entityCutout(WHITE));
+        this.light = light;
+        this.overlay = overlay;
+    }
+
+    void dealer(Point at) {
+        cylinder(at, .002, .105, .024, 0x79502c, 0xffb744, false);
+        cylinder(at, .026, .087, .003, 0x4a3828, 0xffedaf, false);
+    }
+
+    static int layers(int amount) {
+        return amount <= 0 ? 0 : Math.min(7, 1 + amount / 50);
+    }
+
+    void pile(Point at, double lift, int amount, boolean gold) {
+        if (amount <= 0) return;
+        int count = layers(amount);
+        int color = gold ? 0xffb63b : amount >= 500 ? 0x997cf2 : amount >= 100 ? 0xff544e : 0x439bff;
+        double y = lift + .003;
+        for (int i = 0; i < count; i++) {
+            cylinder(at, y, .071, .004, 0x332137, 0, false);
+            cylinder(at, y + .004, .071, .017, color, i == count - 1 ? color : 0, true);
+            y += .021;
+        }
+        cylinder(at, y, .050, .002, 0xfff1d1, 0xfff1d1, false);
+        cylinder(at, y + .002, .037, .002, color, color, false);
+    }
+
+    private void cylinder(Point at, double y, double radius, double height, int wall, int lid, boolean striped) {
+        for (int i = 0; i < SIDES; i++) {
+            double x1 = at.x() + X[i] * radius, z1 = at.z() + Z[i] * radius;
+            double x2 = at.x() + X[i + 1] * radius, z2 = at.z() + Z[i + 1] * radius;
+            boolean stripe = striped && i % 3 == 0;
+            int edge = stripe ? 0xffebc1 : wall;
+            vertex(x1, y, z1, edge, i);
+            vertex(x1, y + height, z1, edge, i);
+            vertex(x2, y + height, z2, edge, i + 1);
+            vertex(x2, y, z2, edge, i + 1);
+            if (lid == 0) continue;
+            int top = stripe ? 0xffebc1 : lid;
+            vertex(x2, y + height, z2, top, -1);
+            vertex(x1, y + height, z1, top, -1);
+            vertex(at.x(), y + height, at.z(), top, -1);
+            vertex(at.x(), y + height, at.z(), top, -1);
+        }
+    }
+
+    private void vertex(double x, double y, double z, int rgb, int side) {
+        out.vertex(frame.pose(), (float) x, (float) y, (float) z).color(0xff000000 | rgb)
+                .uv(.5f, .5f).overlayCoords(overlay).uv2(light)
+                .normal(frame.normal(), side < 0 ? 0 : X[side], side < 0 ? 1 : 0, side < 0 ? 0 : Z[side])
+                .endVertex();
+    }
+}

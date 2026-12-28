@@ -1,0 +1,81 @@
+package dev.gameplat.common.client.texasholdem;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
+import dev.gameplat.engine.games.texasholdem.HoldemCard;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
+import org.junit.Test;
+
+import javax.imageio.ImageIO;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static dev.gameplat.forge.GamePlat.MOD_ID;
+import static org.junit.Assert.*;
+
+public class HoldemResourcesTest {
+    private static final String ASSETS = "/assets/" + MOD_ID + "/";
+
+    @Test
+    public void sharedPokerDeckExcludesOnlyTheTwoJokersAndUsesOneFixedBack() throws IOException {
+        var ids = new HashSet<String>();
+        for (var card : PokerCard.deck()) {
+            assertTrue(ids.add(card.id()));
+            checkCard(card.id());
+        }
+        assertEquals(54, ids.size());
+        for (var card : HoldemCard.deck()) assertTrue(ids.remove(card.id()));
+        assertEquals(Set.of("small_joker", "big_joker"), ids);
+        checkCard("back");
+    }
+
+    private void checkCard(String id) throws IOException {
+        var location = HoldemRenderer.texture(id);
+        assertEquals(MOD_ID, location.getNamespace());
+        assertEquals("textures/gui/doudizhu/cards/" + id + ".png", location.getPath());
+        try (var in = getClass().getResourceAsStream(ASSETS + location.getPath())) {
+            assertNotNull(id, in);
+            var image = ImageIO.read(in);
+            assertEquals(id, 64, image.getWidth());
+            assertEquals(id, 96, image.getHeight());
+        }
+    }
+
+    @Test
+    public void scaledLongTableAndSharedChairHaveInventoryModelsAndLocalizedNames() throws IOException {
+        String game = TexasHoldem.GAME.id().value();
+        var item = json("models/item/" + game + "_table");
+        var block = json("models/block/" + game + "_table");
+        assertEquals(block.get("textures"), item.get("textures"));
+        var display = item.getAsJsonObject("display");
+        for (var mode : List.of("gui", "firstperson_righthand", "thirdperson_righthand", "ground")) {
+            var scale = display.getAsJsonObject(mode).getAsJsonArray("scale");
+            assertEquals(3, scale.size());
+            for (var axis : scale) {
+                assertTrue(axis.getAsFloat() > 0 && axis.getAsFloat() < .5f);
+                assertEquals(scale.get(0), axis);
+            }
+        }
+        assertEquals(MOD_ID + ":block/game_chair", json("models/item/game_chair").get("parent").getAsString());
+        assertTrue(json("models/block/game_chair").getAsJsonArray("elements").size() > 0);
+        for (String locale : List.of("zh_cn", "en_us")) {
+            var lang = json("lang/" + locale);
+            for (String name : List.of("block." + MOD_ID + "." + game + "_table", "block." + MOD_ID + ".game_chair",
+                    "game." + MOD_ID + "." + game, "gui." + MOD_ID + "." + game + ".dealer")) {
+                assertTrue(locale + " " + name, lang.has(name) && !lang.get(name).getAsString().isBlank());
+            }
+        }
+    }
+
+    private JsonObject json(String path) throws IOException {
+        try (var in = getClass().getResourceAsStream(ASSETS + path + ".json")) {
+            assertNotNull(path, in);
+            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+    }
+}

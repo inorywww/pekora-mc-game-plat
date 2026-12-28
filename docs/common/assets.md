@@ -174,8 +174,14 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 ### 德州第五组基础资源
 
 - [中央模型](../../src/main/resources/assets/pekora_game_plat/models/block/texas_holdem_table.json)和[两侧端盖](../../src/main/resources/assets/pekora_game_plat/models/block/texas_holdem_table_end.json)合成 80×48 模型单位的阶梯弧边长桌。毡面高 16，扶手高 17。用[桌心方块状态](../../src/main/resources/assets/pekora_game_plat/blockstates/texas_holdem_table.json)与[外围状态](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json)旋转，另有缩小的[物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/texas_holdem_table.json)。几何由项目自制，材质按资源标识引用原版去皮诡异菌柄、云杉木、深色橡木与金块。替换时保持坐标和朝向，变更轮廓须同步[碰撞](../../src/main/java/dev/gameplat/common/world/table/LongTableShape.java)及逐格测试。
-- [世界渲染](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRenderer.java)只画牌背与公开牌。[基础界面](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemHud.java)和[操作面板](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemScreen.java)使用项目自制绘制逻辑、共用面板和按钮、原版字体与[斗地主牌面](../games/doudizhu/assets.md#8-f2-扑克牌)中的 52 张 64×96 牌和牌背。替换共用牌面须回测斗地主。文字在同命名空间的 `lang/zh_cn.json` 和 `lang/en_us.json`。
-- 沿用项目资源授权，未加入外部贴图或声音。资源包换肤按原路径覆盖，撤下覆盖包并按 F3 + T 恢复。程序绘制与碰撞回退需恢复对应版本并重建。筹码、庄位与完整表现留给第六组。
+- 第五组[世界渲染](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRenderer.java)只画牌背与公开牌。[基础界面](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemHud.java)和[操作面板](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemScreen.java)使用项目自制绘制逻辑、共用面板和按钮、原版字体与[斗地主牌面](../games/doudizhu/assets.md#8-f2-扑克牌)中的 52 张 64×96 牌和牌背。替换共用牌面须回测斗地主。文字在同命名空间的 `lang/zh_cn.json` 和 `lang/en_us.json`。
+- 沿用项目资源授权，未加入外部贴图或声音。资源包换肤按原路径覆盖，撤下覆盖包并按 F3 + T 恢复。程序绘制与碰撞回退需恢复对应版本并重建。
+
+### 德州第六组桌面与操作
+
+- 正式长桌沿用上面的中央模型、端盖、物品和配套游戏椅。[HoldemFelt](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFelt.java) 按 T1 桌心和实椅换算坐标，公共牌宽 0.273 格，底牌宽 0.196 格，复用 `textures/gui/doudizhu/cards/` 的 52 张 64×96 正牌与 `back.png`。仅参赛者在摊牌时看到未弃牌者正面。斗地主仍用全 54 张。
+- [HoldemChips](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemChips.java) 引用原版白色混凝土纹理着色。十二边形庄牌半径 0.105 格，筹码半径 0.071 格，每堆上限 7 层，蓝、红、紫区分金额，金色表示收池。金额和庄位用随相机转向的原版文本。
+- [个人界面](../../src/main/java/dev/gameplat/common/client/texasholdem) 以 640×360 GUI 为复拍基准。使用项目原有头像、计时和按钮，新增墨绿金边信息栏、摊牌与分池表、金额滑条、输入框和确认层。项目原创绘制，沿用项目授权。牌面、原版材质与中英文本可按路径覆盖或撤下后 F3 + T，替换共享牌面时一起查斗地主。几何、坐姿和交互回退按对应提交重建，两端须用同版协议。
 
 ## 替换验收清单
 

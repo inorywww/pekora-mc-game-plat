@@ -1,0 +1,62 @@
+package dev.gameplat.common.client.texasholdem;
+
+import dev.gameplat.common.client.effect.EffectFrame;
+import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
+import dev.gameplat.common.game.texasholdem.network.HoldemState;
+import dev.gameplat.common.game.texasholdem.network.HoldemTime;
+import net.minecraft.Util;
+
+import java.util.Map;
+
+/** 每次按最近一次服务端采样定位，不累加帧差，也不排队重播落后的阶段。 */
+record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remainingMillis,
+                   int pool, float payout) {
+    record Sample(HoldemTime time, long received) {
+        HoldemFrame at(HoldemState state, long now) {
+            long delta = state.paused() ? 0 : Math.max(0, now - received);
+            long remaining = Math.max(0, time.remaining() - delta);
+            var result = state.view().result().orElse(null);
+            long shown = result == null ? 0 : result.displayMillis() - remaining;
+            // 第一池留给退款与亮牌两秒缓冲，其余每池一秒。
+            int size = state.view().board().size();
+            boolean pending = time.elapsed() + delta < state.motion().displayMillis(size)
+                    && (state.motion().fromBoard() < size || state.motion().sweepEnd() > 0);
+            int index = result == null || pending ? -1 : Math.min(result.pools().size() - 1,
+                    (int) Math.max(0, shown - 2_000) / 1_000);
+            return new HoldemFrame(state.motion(), size, time.elapsed() + delta,
+                    remaining, index, index < 0 ? 0 : progress(shown - (index == 0 ? 1_500 : 2_000 + index * 1_000), 650));
+        }
+    }
+
+    static HoldemFrame of(HoldemState state) {
+        return HoldemClient.sample(state).at(state, EffectFrame.time(Util.getMillis()));
+    }
+
+    private static float progress(long elapsed, int duration) {
+        return Math.max(0f, Math.min(1f, (float) elapsed / duration));
+    }
+
+    float dealt() { return motion.dealing() ? progress(elapsed, 800) : 1; }
+    int pusher() { return motion.pusher(); }
+    int added() { return motion.added(); }
+    float pushed() { return added() == 0 ? 1 : progress(elapsed, motion.pushEnd()); }
+    int refundSeat() { return motion.refundSeat(); }
+    int refundAmount() { return motion.refundAmount(); }
+    float refunded() { return refundAmount() == 0 ? 1 : progress(elapsed - motion.pushEnd(), 260); }
+    Map<Integer, Integer> collecting() { return motion.collecting(); }
+    boolean swept() { return !collecting().isEmpty(); }
+    float collected() { return swept() ? progress(elapsed - motion.refundEnd(), 330) : 1; }
+
+    float flip(int index) {
+        if (index >= boardSize) return -1;
+        if (index < motion.fromBoard()) return 1;
+        long offset = elapsed - motion.flipStart(index);
+        return offset < 0 ? -1 : progress(offset, 300);
+    }
+
+    int visibleCards() {
+        int count = motion.fromBoard();
+        while (count < boardSize && flip(count) >= .5f) count++;
+        return count;
+    }
+}

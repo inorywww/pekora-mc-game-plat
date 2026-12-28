@@ -67,7 +67,11 @@ final class CardScreens {
                         case NONE -> false;
                     }, DoudizhuNetwork::requestLeaderboard),
             TexasHoldem.GAME, new Binding(HoldemScreen.class, () -> new HoldemScreen(HoldemNetwork::send),
-                    HoldemClient::presentation, HoldemClient::drawWaiting, (mc, shortcut, code) -> false,
+                    HoldemClient::presentation, HoldemClient::drawWaiting, (mc, shortcut, code) -> switch (shortcut) {
+                        case RECENTER -> HoldemClient.recenter(mc);
+                        case INSPECT -> HoldemClient.startInspect(mc, code);
+                        case NONE -> false;
+                    },
                     request -> {})));
 
     static ColorCardsScreen colors(Integer inspectKey) {

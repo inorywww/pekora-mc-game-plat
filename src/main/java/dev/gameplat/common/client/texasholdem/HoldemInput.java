@@ -1,18 +1,39 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.input.ScreenPresses;
+import dev.gameplat.common.game.texasholdem.network.HoldemRequest;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
+import dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action;
+
+import java.util.Optional;
+
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
 
 /** 每次决定重新选择金额。整秒倒数刷新不撤销编辑，换席、换决定和管理授权变化会撤销。 */
 final class HoldemInput {
+    record Slots(Action left, Action middle, Action right) {}
+
+    static Slots slots(BetDecision decision) {
+        var legal = decision.actions();
+        // 只够跟注时的全下占跟注位，短码主动加注的全下占加注位。
+        Action middle = legal.contains(CHECK) ? CHECK : legal.contains(CALL) ? CALL : ALL_IN;
+        Action right = legal.contains(BET) ? BET : legal.contains(RAISE) ? RAISE
+                : middle != ALL_IN && legal.contains(ALL_IN) ? ALL_IN : null;
+        return new Slots(legal.contains(FOLD) ? FOLD : null, middle, right);
+    }
+
     private HoldemState shown;
-    private BetDecision.Action raise;
-    private int target;
+    private Action raise;
+    private HoldemAmount amount;
     private boolean allIn;
+    private boolean submitted;
+    private long blockUntil;
 
     boolean matches(HoldemState next) {
         if (shown == null || next == null) return false;
         return shown.self() == next.self() && shown.tableId().equals(next.tableId())
+                && shown.dimension().equals(next.dimension()) && shown.center().equals(next.center())
                 && shown.roundId().equals(next.roundId()) && shown.token() == next.token()
                 && shown.revision() == next.revision() && shown.confirming() == next.confirming()
                 && shown.canClear() == next.canClear() && shown.canResume() == next.canResume()
@@ -22,31 +43,56 @@ final class HoldemInput {
     void sync(HoldemState next) {
         if (!matches(next)) {
             raise = null;
-            target = 0;
+            amount = null;
             allIn = false;
+            submitted = false;
         }
         shown = next;
     }
 
-    void edit(BetDecision.Action action) {
+    void edit(Action action) {
+        var decision = shown.decision().orElseThrow();
+        if ((action != BET && action != RAISE) || !decision.actions().contains(action)) return;
         raise = action;
-        target = shown.decision().orElseThrow().amounts().minRaiseTo();
+        amount = new HoldemAmount(decision.amounts());
     }
 
-    BetDecision.Action raise() { return raise; }
+    Action raise() { return raise; }
     boolean allIn() { return allIn; }
-    int target() { return target; }
+    HoldemAmount amount() { return amount; }
+    int target() { return amount == null ? 0 : amount.target(); }
 
     void select(int value) {
-        if (shown.decision().orElseThrow().accepts(raise, value)) target = value;
+        if (shown.decision().orElseThrow().accepts(raise, value)) amount.pick(value);
     }
 
-    void confirmAllIn() { allIn = true; }
+    void confirmAllIn() {
+        if (shown.decision().orElseThrow().actions().contains(ALL_IN)) allIn = true;
+    }
 
     boolean back() {
         if (allIn) allIn = false;
-        else if (raise != null) raise = null;
-        else return false;
+        else if (raise != null) {
+            raise = null;
+            amount = null;
+        } else return false;
         return true;
+    }
+
+    void guardClick(long now) { blockUntil = now + ScreenPresses.DOUBLE_CLICK_MS; }
+    boolean acceptsClick(long now) { return !submitted && now >= blockUntil; }
+
+    Optional<HoldemRequest> submit(HoldemState live, Action action, int target, long now) {
+        if (!acceptsClick(now) || !matches(live) || live.confirming() || live.decision().isEmpty()
+                || allIn != (action == ALL_IN) || !live.decision().orElseThrow().accepts(action, target)) {
+            return Optional.empty();
+        }
+        if (amount != null && target != amount.target()) return Optional.empty();
+        if (!allIn && (raise != null || action == BET || action == RAISE) && action != raise) {
+            return Optional.empty();
+        }
+        submitted = true;
+        guardClick(now);
+        return Optional.of(HoldemRequest.bet(live, action, target));
     }
 }

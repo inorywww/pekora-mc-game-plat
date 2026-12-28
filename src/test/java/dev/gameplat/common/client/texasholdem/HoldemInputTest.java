@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
 import static org.junit.Assert.*;
 
 public class HoldemInputTest {
@@ -28,13 +29,17 @@ public class HoldemInputTest {
     private static final BetDecision DECISION = new BetDecision(784, 12, new BetOptions(10, 990, 60, 40, 150, true));
 
     private HoldemState state(int self, int seconds, long token) {
+        return state(self, seconds, token, DECISION);
+    }
+
+    private HoldemState state(int self, int seconds, long token, BetDecision decision) {
         var view = new HoldemView(1, 4, 12, 12, 23, 150, List.of(
                 new HoldemView.Seat(12, 0, 990, 10, 10, false),
                 new HoldemView.Seat(23, 7, 940, 60, 60, false)),
                 List.of(), self == -1 ? List.of() : HoldemCard.deck().subList(0, 2), Map.of(),
                 Optional.empty(), Optional.empty());
         return new HoldemState(WORLD, BlockPos.ZERO, TABLE, ROUND, view, NAMES, self, 12, seconds, false,
-                false, self >= 0, self >= 0 ? 34 : 0, token, self == 12 ? Optional.of(DECISION) : Optional.empty(), false,
+                false, self >= 0, self >= 0 ? 34 : 0, token, self == 12 ? Optional.of(decision) : Optional.empty(), false,
                 HoldemMotion.still(view.board().size()));
     }
 
@@ -65,6 +70,103 @@ public class HoldemInputTest {
         assertFalse(input.matches(state(12, 19, 54)));
         input.sync(state(12, 19, 54));
         assertFalse(input.allIn());
+    }
+
+    @Test
+    public void legalActionsStayInTheirOwnSlotsEvenWithNoRaiseRightOrOnlyShortAllIn() {
+        assertEquals(new HoldemInput.Slots(FOLD, CALL, RAISE), HoldemInput.slots(DECISION));
+        assertEquals(new HoldemInput.Slots(null, CHECK, RAISE), slots(20, 980, 20, true));
+        assertEquals(new HoldemInput.Slots(null, CHECK, BET), slots(0, 970, 0, true));
+        assertEquals(new HoldemInput.Slots(null, CHECK, null), slots(20, 980, 20, false));
+        assertEquals(new HoldemInput.Slots(FOLD, CALL, null), slots(10, 990, 60, false));
+        assertEquals(new HoldemInput.Slots(FOLD, CALL, ALL_IN), slots(10, 75, 60, true));
+        assertEquals(new HoldemInput.Slots(FOLD, ALL_IN, null), slots(10, 35, 60, false));
+        assertEquals(new HoldemInput.Slots(FOLD, ALL_IN, null), slots(10, 50, 60, true));
+    }
+
+    private HoldemInput.Slots slots(int paid, int balance, int toMatch, boolean right) {
+        return HoldemInput.slots(new BetDecision(1, 12, new BetOptions(paid, balance, toMatch, 40, 150, right)));
+    }
+
+    @Test
+    public void invalidInputCannotReuseThePreviousAmountAndOnlyTheDisplayedTargetCanBeSentOnce() {
+        var input = new HoldemInput();
+        var live = state(12, 20, 53);
+        input.sync(live);
+        input.edit(RAISE);
+        var editor = input.amount();
+        editor.focus();
+        for (String raw : List.of("", "-1", "99", "160.0", "1001", "10000000000000", "160 x")) {
+            editor.replace(raw);
+            assertTrue(editor.preview().isEmpty());
+            assertTrue(input.submit(live, RAISE, 100, 500).isEmpty());
+        }
+        editor.focus();
+        editor.digit(1);
+        editor.digit(6);
+        editor.digit(1);
+        editor.erase();
+        editor.digit(0);
+        assertEquals(new BetOptions.Payment(160, 150, 840), editor.preview().orElseThrow());
+        assertTrue(input.submit(live, RAISE, 100, 500).isEmpty());
+        assertTrue(input.submit(live, CALL, 0, 500).isEmpty());
+        assertEquals(160, input.submit(live, RAISE, 160, 500).orElseThrow().target());
+        input.sync(state(12, 19, 53));
+        assertTrue(input.submit(live, RAISE, 160, 1_000).isEmpty());
+    }
+
+    @Test
+    public void draggingClampsAtBothEndsAndAllInShortcutOnlyChangesThePreview() {
+        var input = new HoldemInput();
+        var live = state(12, 20, 53);
+        input.sync(live);
+        input.edit(RAISE);
+        var amount = input.amount();
+        amount.slide(-0.5);
+        assertEquals(100, amount.target());
+        amount.slide(0.5);
+        assertEquals(550, amount.target());
+        assertEquals(0.5, amount.fraction(), 0);
+        amount.slide(1.5);
+        assertEquals(1_000, amount.target());
+        assertTrue(amount.dragging());
+        amount.blur();
+        assertFalse(amount.dragging());
+        amount.pick(amount.target() - 1);
+        assertEquals(new BetOptions.Payment(999, 989, 1), amount.preview().orElseThrow());
+        amount.pick(amount.target() + 1);
+        assertEquals(new BetOptions.Payment(1_000, 990, 0), amount.preview().orElseThrow());
+        for (var shortcut : DECISION.amounts().shortcuts()) {
+            amount.pick(shortcut.target());
+            assertEquals(shortcut.target(), input.target());
+            assertFalse(input.allIn());
+        }
+        assertTrue(input.submit(live, RAISE, 1_000, 500).isEmpty());
+        assertTrue(input.submit(live, ALL_IN, 1_000, 500).isEmpty());
+        input.confirmAllIn();
+        input.guardClick(500);
+        assertTrue(input.submit(live, ALL_IN, 1_000, 749).isEmpty());
+        assertTrue(input.submit(state(12, 20, 54), ALL_IN, 1_000, 750).isEmpty());
+        assertTrue(input.submit(live, ALL_IN, 1_000, 750).isPresent());
+        assertTrue(input.submit(live, ALL_IN, 1_000, 1_200).isEmpty());
+    }
+
+    @Test
+    public void shortAllInCallAlsoRequiresSeparateConfirmationAndCannotBecomeANormalCall() {
+        var input = new HoldemInput();
+        var decision = new BetDecision(785, 12, new BetOptions(10, 35, 60, 40, 150, false));
+        var live = state(12, 20, 54, decision);
+        input.sync(live);
+        assertEquals(new BetOptions.Payment(45, 35, 0), decision.amounts().previewCall());
+        assertTrue(input.submit(live, ALL_IN, 45, 10).isEmpty());
+        input.confirmAllIn();
+        assertTrue(input.back());
+        assertFalse(input.back());
+        assertTrue(input.submit(live, ALL_IN, 45, 500).isEmpty());
+        input.confirmAllIn();
+        assertTrue(input.submit(live, CALL, 0, 900).isEmpty());
+        assertTrue(input.submit(live, ALL_IN, 35, 900).isEmpty());
+        assertTrue(input.submit(live, ALL_IN, 45, 900).isPresent());
     }
 
     @Test
