@@ -6,7 +6,8 @@ import dev.gameplat.common.client.colorcards.audio.CardCue;
 import dev.gameplat.common.client.colorcards.hand.HandSelection;
 import dev.gameplat.common.client.colorcards.hand.LocalThrow;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
-import dev.gameplat.common.client.colorcards.input.EscapeAction;
+import dev.gameplat.common.client.input.EscapeAction;
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.colorcards.ring.TurnRing;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
@@ -19,7 +20,6 @@ import dev.gameplat.engine.games.colorcards.view.ColorCardsView.Table;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  * 保留世界视角不暂停游戏；等待时自由环顾，操作时按住右键环顾、Esc 逐层退回原版菜单、
  * 背包/聊天优先让位，所有动作均通过服务端确认后再更新手牌。
  */
-public final class ColorCardsScreen extends Screen {
+public final class ColorCardsScreen extends TableScreen {
     private final Consumer<ColorCardsActionRequest> sendAction;
     private final ButtonMotion buttons = new ButtonMotion();
     private final CloverMotion clover = ClientColorCards.display().clover;
@@ -51,8 +51,9 @@ public final class ColorCardsScreen extends Screen {
         this.controls = new CardControls(this, manage, inspectKey);
     }
 
-    public long lastLeftClick() {
-        return controls.lastLeftClick();
+    @Override
+    protected void interrupted() {
+        controls.release();
     }
 
     public boolean managing() {
@@ -65,13 +66,9 @@ public final class ColorCardsScreen extends Screen {
 
     @Override
     protected void init() {
+        super.init();
         controls.init(minecraft);
         hand.dismissDescription();
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 
     @Override
@@ -135,7 +132,7 @@ public final class ColorCardsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    protected boolean onClick(double mouseX, double mouseY, int button) {
         if (!controls.allowMouse(mouseX, mouseY, button)) return true;
         hand.dismissDescription();
         var snapshot = ClientColorCards.current().orElseThrow();
@@ -246,18 +243,13 @@ public final class ColorCardsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        // 展开时吞掉滚轮，收起后由原版自行处理。
-        return true;
-    }
-
-    @Override
     public void mouseMoved(double x, double y) {
         controls.mouseMoved(x, y);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        super.mouseReleased(mouseX, mouseY, button);
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) buttons.release(Util.getMillis());
         controls.mouseReleased(mouseX, mouseY, button);
         selection.sync(ClientColorCards.current().orElse(null));
@@ -265,8 +257,8 @@ public final class ColorCardsScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scan, int modifiers) {
-        if (!controls.allowKey(key)) return true;
+    protected boolean onKey(int key, int scan) {
+        if (!controls.syncInput()) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             var snapshot = ClientColorCards.current();
             selection.sync(snapshot.orElse(null));
@@ -277,7 +269,7 @@ public final class ColorCardsScreen extends Screen {
                     controls.selectionCleared(false);
                     controls.syncInput();
                 }
-                case CLOSE_SETTLEMENT -> closeSettlement();
+                case CLOSE_VIEW -> closeSettlement();
                 case CLEAR_SELECTION -> {
                     selection.clear();
                     CardAudio.gesture(CardCue.DESELECT);
@@ -291,7 +283,7 @@ public final class ColorCardsScreen extends Screen {
             }
             return true;
         }
-        return controls.keyPressed(key, scan) || super.keyPressed(key, scan, modifiers);
+        return controls.keyPressed(key, scan);
     }
 
     @Override

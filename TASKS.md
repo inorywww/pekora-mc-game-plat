@@ -2,17 +2,18 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · [P2 桌型与座位布局](docs/common/verification.md#p2-桌型与座位布局) 3/3 项自动验证通过。** [专项计划](DEVELOPMENT_PLAN.md#平台优化专项)已完成 2/7 组。
+2026-12-28 · **平台优化 · [P3 公共界面、输入与跨游戏交互规范](DEVELOPMENT_PLAN.md#平台优化专项)进行中。** [P2 验证](docs/common/verification.md#p2-桌型与座位布局)已通过，1539 项。
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，P2 从干净的 `cb53ed3` 开始。下轮先核对本地 HEAD |
-| 授权范围 | 本轮仅 P2，主 Agent 顺序完成引擎、世界、同步、回归和审查。按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交，未推送、合并、发布或改正式服 |
-| 当前结果 | [P1 注册](docs/common/verification.md#p1-游戏注册与公共逻辑解耦)与 [P2 布局](docs/common/architecture.md#桌型与座位布局)已接入两款游戏。干净构建 1539 项通过，双桌恢复服已停。未做客户端和玩家验收 |
-| 首个待办 | P3 公共界面、输入与跨游戏交互规范，尚未开始。获授权后先对照两款游戏现状和[公共玩法](docs/common/gameplay.md)，划分组内任务 |
-| 阻塞 | 无。综合联调与玩家验收在 P7，原试玩世界保留车万女仆 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，开始前干净，基线 `6ed2b99` |
+| 授权范围 | 仅 P3，主 Agent 顺序接入共用客户端和两款游戏并验证。按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交，不推送、合并、发布或改正式服 |
+| 分项 | P3.1 焦点、按键与分层退出。P3.2 房间和两款牌局的界面、HUD 与快捷键优先级。P3.3 公共面板与榜单隔离、跨游戏规范及回归 |
+| 已验证 | P3.1 四个界面共用焦点与按键保护，两款游戏共用 Esc 优先级。定向 96 项通过（focus3.log） |
+| 首个待办 | P3.2 统一选择桌游界面、HUD 与快捷键作用范围 |
+| 验收边界 | 保留两款游戏不同的选牌、回正目标与结算行为。综合联调和玩家验收在 P7 |
 
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。用 `git log --oneline cb53ed3..HEAD` 核对 P2 本地提交，`./scripts/gradle17 --offline build` 回归。日志在 `.local/p2/`。复验双桌另起测试名，见[P2 记录](docs/common/verification.md#p2-桌型与座位布局)。
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。用 `git diff --stat 6ed2b99` 对照 P3，`./scripts/gradle17 --offline build` 回归。日志在 `.local/p3/`。
 
 ## 独立待反馈与暂缓事项
 

@@ -1,7 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
-import dev.gameplat.common.client.colorcards.input.CardPressGuard;
+import dev.gameplat.common.client.input.ScreenPresses;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
@@ -59,12 +59,12 @@ final class OutsideMenu {
         return pending;
     }
 
-    void presented() {
-        presented = true;
+    void invalidate() {
+        presented = false;
     }
 
-    long lastClick() {
-        return lastClick;
+    void presented() {
+        presented = true;
     }
 
     void back() {
@@ -74,7 +74,7 @@ final class OutsideMenu {
 
     Optional<ColorCardsManageRequest> click(int width, int height, double x, double y, long now) {
         // 两层按钮可能重合，须实际展示确认框，且不能由同一次双击直接确认。
-        if (!presented || now < lastClick + CardPressGuard.DOUBLE_CLICK_MS) return Optional.empty();
+        if (!presented || now < lastClick + ScreenPresses.DOUBLE_CLICK_MS) return Optional.empty();
         lastClick = now;
         if (pending == null) {
             var box = layout(width, height);

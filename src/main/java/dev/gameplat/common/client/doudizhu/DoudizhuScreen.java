@@ -1,10 +1,11 @@
 package dev.gameplat.common.client.doudizhu;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.client.doudizhu.MatchLayout.Box;
 import dev.gameplat.common.client.input.CardShortcut;
+import dev.gameplat.common.client.input.ScreenPresses;
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiText;
@@ -15,7 +16,6 @@ import dev.gameplat.engine.games.doudizhu.round.Action;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -26,7 +26,7 @@ import static dev.gameplat.common.client.doudizhu.MatchHud.text;
 import static dev.gameplat.common.game.doudizhu.network.Management.*;
 
 /** 仅在有决策、手动管理或结算时接管输入。所有实际牌局变更等待服务端回包。 */
-public final class DoudizhuScreen extends Screen {
+public final class DoudizhuScreen extends TableScreen {
     @FunctionalInterface
     public interface SendAction { void send(DoudizhuView view, Action action, List<PokerCard> cards); }
     @FunctionalInterface
@@ -40,7 +40,6 @@ public final class DoudizhuScreen extends Screen {
     }
 
     private final TableInput input = new TableInput();
-    private final PokerFocus focus = new PokerFocus();
     private final ScoreSheet scores = new ScoreSheet();
     private final MatchInput match = DoudizhuClient.INPUT;
     private final SendAction action;
@@ -58,23 +57,16 @@ public final class DoudizhuScreen extends Screen {
         this.manage = manage;
     }
 
-    public long lastLeftClick() { return lastClick; }
-    @Override public boolean isPauseScreen() { return false; }
     @Override
     public void tick() {
         if (foreground()) input.tick(minecraft);
     }
 
-    private boolean foreground() {
-        if (minecraft.screen != this || !minecraft.isWindowActive() || minecraft.getOverlay() != null) {
-            focus.interrupt();
-            shown = null;
-            match.cancelDrag();
-            input.releaseCursor(minecraft);
-            return false;
-        }
-        focus.resume(Util.getMillis());
-        return true;
+    @Override
+    protected void interrupted() {
+        shown = null;
+        match.cancelDrag();
+        input.releaseCursor(minecraft);
     }
 
     @Override public void mouseMoved(double x, double y) {
@@ -92,6 +84,7 @@ public final class DoudizhuScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
+        super.mouseReleased(x, y, button);
         input.release(minecraft, button);
         DoudizhuClient.releaseInspect(~button);
         if (foreground() && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -105,10 +98,10 @@ public final class DoudizhuScreen extends Screen {
 
     @Override
     protected void init() {
+        super.init();
         shown = null;
         match.cancelDrag();
         input.init(minecraft);
-        focus.escapeHeld(InputConstants.isKeyDown(minecraft.getWindow().getWindow(), GLFW.GLFW_KEY_ESCAPE));
     }
 
     @Override
@@ -256,27 +249,18 @@ public final class DoudizhuScreen extends Screen {
     }
 
     @Override
-    public boolean keyReleased(int key, int scan, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE) focus.escapeHeld(false);
-        return super.keyReleased(key, scan, modifiers);
-    }
-
-    @Override
-    public boolean keyPressed(int key, int scan, int modifiers) {
-        if (!foreground()) return true;
+    protected boolean onKey(int key, int scan) {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            if (focus.pressEscape()) DoudizhuClient.visible(minecraft).ifPresent(this::back);
+            DoudizhuClient.visible(minecraft).ifPresent(this::back);
             shown = null;
             return true;
         }
         return input.openVanillaScreen(minecraft, key, scan)
-                || CardShortcut.keyboard(key, scan) == CardShortcut.RECENTER && DoudizhuClient.recenter(minecraft)
-                || super.keyPressed(key, scan, modifiers);
+                || CardShortcut.keyboard(key, scan) == CardShortcut.RECENTER && DoudizhuClient.recenter(minecraft);
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int button) {
-        if (!foreground() || !focus.acceptClick(Util.getMillis())) return true;
+    protected boolean onClick(double x, double y, int button) {
         if (CardShortcut.mouse(button) == CardShortcut.RECENTER && DoudizhuClient.recenter(minecraft)) return true;
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) match.cancelDrag();
         if (input.consume(minecraft, x, y, button)) return true;
@@ -287,7 +271,8 @@ public final class DoudizhuScreen extends Screen {
         }
         shown = null;
         long now = Util.getMillis();
-        boolean repeated = now < lastClick + 250 && Math.abs(x - lastX) <= 4 && Math.abs(y - lastY) <= 4;
+        boolean repeated = now < lastClick + ScreenPresses.DOUBLE_CLICK_MS
+                && Math.abs(x - lastX) <= 4 && Math.abs(y - lastY) <= 4;
         lastClick = now;
         lastX = x;
         lastY = y;

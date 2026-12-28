@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.ClientTabletops;
-import dev.gameplat.common.client.colorcards.input.CardPressGuard;
+import dev.gameplat.common.client.input.ScreenPresses;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout;
 import dev.gameplat.common.client.colorcards.screen.OutsideManagementScreen;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
@@ -138,7 +138,7 @@ final class ManagementClient {
     /** 每次点击都要等实际画面渲染，避免同一帧或双击穿过确认框。 */
     private static boolean clickMenu(Minecraft mc, ManagementStep step) {
         if (!(mc.screen instanceof OutsideManagementScreen screen) || screen != presented
-                || Util.getMillis() < screen.lastLeftClick() + CardPressGuard.DOUBLE_CLICK_MS) return false;
+                || Util.getMillis() < screen.lastLeftClick() + ScreenPresses.DOUBLE_CLICK_MS) return false;
         presented = null;
         if (step == ManagementStep.LEAVE) return true;
         String name = "GF1_" + step + "_" + clicks + ".png";

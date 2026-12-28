@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.colorcards.network.request.ColorCardsManageRequest;
@@ -9,14 +10,13 @@ import dev.gameplat.common.game.colorcards.network.update.OutsideManagement;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
 
 /** 局外操作只接收授权按钮，既不挂载对局 HUD，也不接管桌游快捷键。 */
-public final class OutsideManagementScreen extends Screen {
+public final class OutsideManagementScreen extends TableScreen {
     private final OutsideManagement view;
     private final OutsideMenu menu;
     private final Consumer<ColorCardsManageRequest> send;
@@ -52,17 +52,19 @@ public final class OutsideManagementScreen extends Screen {
     }
 
     private boolean active() {
-        return minecraft.screen == this && minecraft.isWindowActive() && minecraft.getOverlay() == null
+        return foreground()
                 && ClientColorCards.management().filter(view::equals).isPresent() && reachable(minecraft, view);
     }
 
-    public long lastLeftClick() {
-        return menu.lastClick();
+    @Override
+    protected void interrupted() {
+        menu.invalidate();
     }
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
+    protected void init() {
+        super.init();
+        menu.invalidate();
     }
 
     @Override
@@ -92,7 +94,7 @@ public final class OutsideManagementScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int button) {
+    protected boolean onClick(double x, double y, int button) {
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && active()) {
             menu.click(width, height, x, y, Util.getMillis()).ifPresent(request -> {
                 send.accept(request);

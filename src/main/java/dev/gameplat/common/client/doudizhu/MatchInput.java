@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.doudizhu;
 
 import dev.gameplat.common.client.input.DecisionFold;
+import dev.gameplat.common.client.input.EscapeAction;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.game.doudizhu.network.Management;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
@@ -91,13 +92,26 @@ final class MatchInput {
     boolean folded() { return fold.folded(); }
 
     Back back(DoudizhuView view) {
-        if (confirmation != null) cancel();
-        else if (!view.points().isEmpty() || view.self() < 0) return Back.DISMISS;
-        else if (menu) closeMenu();
-        else if (drag != null) cancelDrag();
-        else if (!selected.isEmpty()) clear();
-        else if (inspecting) inspect(false);
-        else if (!fold.fold()) return Back.VANILLA;
+        boolean dismissible = !view.points().isEmpty() || view.self() < 0;
+        boolean managing = confirmation != null || menu && !dismissible;
+        switch (EscapeAction.resolve(managing, dismissible, drag != null || !selected.isEmpty(), needsAction(view))) {
+            case CANCEL_MANAGE -> {
+                if (confirmation != null) cancel();
+                else closeMenu();
+            }
+            case CLOSE_VIEW -> { return Back.DISMISS; }
+            case CLEAR_SELECTION -> {
+                if (drag != null) cancelDrag();
+                else clear();
+            }
+            case FOLD_DECISION -> {
+                if (!fold.fold()) return Back.VANILLA;
+            }
+            case OPEN_MENU -> {
+                if (!inspecting) return Back.VANILLA;
+                inspect(false);
+            }
+        }
         return Back.HANDLED;
     }
 

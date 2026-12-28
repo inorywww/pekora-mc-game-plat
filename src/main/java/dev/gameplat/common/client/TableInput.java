@@ -78,7 +78,10 @@ public final class TableInput {
     }
 
     public void tick(Minecraft minecraft) {
-        if (!minecraft.isWindowActive()) releaseCursor(minecraft);
+        if (!minecraft.isWindowActive() || minecraft.getOverlay() != null) {
+            releaseCursor(minecraft);
+            return;
+        }
         if (waitingForRelease && GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(),
                 GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_RELEASE) {
             waitingForRelease = false;
@@ -91,6 +94,7 @@ public final class TableInput {
     }
 
     public void releaseCursor(Minecraft minecraft) {
+        pendingChat = null;
         setLook(minecraft, TableLook.OFF);
     }
 }

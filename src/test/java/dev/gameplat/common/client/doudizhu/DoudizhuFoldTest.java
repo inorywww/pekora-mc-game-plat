@@ -164,21 +164,4 @@ public class DoudizhuFoldTest {
         assertTrue(input.pointer(result));
         assertEquals(MatchInput.Back.DISMISS, input.back(result));
     }
-
-    @Test
-    public void focusGuardRequiresEscapeReleaseAndIgnoresTheActivationClick() {
-        var focus = new PokerFocus();
-        focus.escapeHeld(true);
-        assertFalse(focus.pressEscape());
-        focus.escapeHeld(false);
-        assertTrue(focus.pressEscape());
-        assertFalse(focus.pressEscape());
-        focus.interrupt();
-        assertFalse(focus.acceptClick(1000));
-        assertFalse(focus.pressEscape());
-        focus.resume(1000);
-        assertFalse(focus.acceptClick(1149));
-        focus.resume(1130);
-        assertTrue(focus.acceptClick(1150));
-    }
 }

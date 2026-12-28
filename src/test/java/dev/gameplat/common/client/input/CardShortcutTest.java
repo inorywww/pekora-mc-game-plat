@@ -1,6 +1,5 @@
 package dev.gameplat.common.client.input;
 
-import dev.gameplat.common.client.colorcards.input.CardPressGuard;
 import org.junit.Test;
 
 import static dev.gameplat.common.client.input.CardShortcut.*;
@@ -19,7 +18,7 @@ public class CardShortcutTest {
 
     @Test
     public void reboundKeysUseTheirOwnPressAndRelease() {
-        var guard = new CardPressGuard();
+        var guard = new ScreenPresses();
         assertTrue(guard.pressKey(75));
         assertFalse(guard.pressKey(75));
         assertTrue(guard.pressKey(76));

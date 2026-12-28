@@ -1,4 +1,4 @@
-package dev.gameplat.common.client.colorcards.input;
+package dev.gameplat.common.client.input;
 
 import org.junit.Test;
 
@@ -9,7 +9,7 @@ public class EscapeActionTest {
     public void cancelManagementBeforeLeavingOrClearingCards() {
         assertEquals(EscapeAction.CANCEL_MANAGE, EscapeAction.resolve(true, false, true, true));
         assertEquals(EscapeAction.CANCEL_MANAGE, EscapeAction.resolve(true, false, false, false));
-        assertEquals(EscapeAction.CLOSE_SETTLEMENT, EscapeAction.resolve(false, true, false, true));
+        assertEquals(EscapeAction.CLOSE_VIEW, EscapeAction.resolve(false, true, false, true));
     }
 
     @Test

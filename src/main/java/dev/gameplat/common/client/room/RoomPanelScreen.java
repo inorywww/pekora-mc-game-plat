@@ -3,13 +3,13 @@ package dev.gameplat.common.client.room;
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.TableInput;
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.SeatEntity;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -18,7 +18,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** 只占用前台输入，不暂停世界。主动收起和被其他界面替换是两种不同操作。 */
-public final class RoomPanelScreen extends Screen {
+public final class RoomPanelScreen extends TableScreen {
     private final BiConsumer<RoomView, Boolean> sendAction;
     private final Runnable stopWatching;
     private java.util.UUID rankingTable;
@@ -42,17 +42,14 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     protected void init() {
+        super.init();
         presented = Optional.empty();
         input.init(minecraft);
     }
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (!foreground()) return;
         float progress = UiMotion.progress(openedAt, Util.getMillis());
         if (rankingTable != null) UiMotion.fade(graphics, progress, 0, () -> LeaderboardPanel.draw(graphics, mouseX, mouseY));
         else presented = ClientRoom.current().flatMap(view -> RoomPanel.draw(graphics, view,
@@ -79,12 +76,12 @@ public final class RoomPanelScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scan, int modifiers) {
-        return input.openVanillaScreen(minecraft, key, scan) || super.keyPressed(key, scan, modifiers);
+    protected boolean onKey(int key, int scan) {
+        return input.openVanillaScreen(minecraft, key, scan);
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int button) {
+    protected boolean onClick(double x, double y, int button) {
         if (rankingTable != null) {
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && LeaderboardLayout.fit(width, height).onBack(x, y)) {
                 onClose();
@@ -113,11 +110,12 @@ public final class RoomPanelScreen extends Screen {
 
     @Override
     public void mouseMoved(double x, double y) {
-        input.move(minecraft, width, height, x, y);
+        if (foreground()) input.move(minecraft, width, height, x, y);
     }
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
+        super.mouseReleased(x, y, button);
         input.release(minecraft, button);
         return true;
     }
@@ -129,7 +127,13 @@ public final class RoomPanelScreen extends Screen {
                 && RoomPanel.isPoker(room) == ClientLeaderboard.poker()).isEmpty()) {
             onClose();
         }
-        input.tick(minecraft);
+        if (foreground()) input.tick(minecraft);
+    }
+
+    @Override
+    protected void interrupted() {
+        presented = Optional.empty();
+        input.releaseCursor(minecraft);
     }
 
     @Override

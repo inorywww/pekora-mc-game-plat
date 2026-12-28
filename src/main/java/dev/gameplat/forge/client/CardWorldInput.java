@@ -4,15 +4,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.colorcards.input.CardInputMode.Surface;
-import dev.gameplat.common.client.colorcards.input.CardPressGuard;
+import dev.gameplat.common.client.input.ScreenPresses;
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.colorcards.input.DiscardAim;
-import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
-import dev.gameplat.common.client.colorcards.screen.OutsideManagementScreen;
 import dev.gameplat.common.client.doudizhu.DoudizhuClient;
-import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
 import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.TableRecenter;
-import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
@@ -90,10 +87,8 @@ public final class CardWorldInput {
 
     @SubscribeEvent
     public static void closing(ScreenEvent.Closing event) {
-        if (event.getScreen() instanceof ColorCardsScreen screen) HANDOFF.lastClick = screen.lastLeftClick();
-        else if (event.getScreen() instanceof OutsideManagementScreen outside) HANDOFF.lastClick = outside.lastLeftClick();
-        else if (event.getScreen() instanceof DoudizhuScreen poker) HANDOFF.lastClick = poker.lastLeftClick();
-        else if (!(event.getScreen() instanceof RoomPanelScreen)) return;
+        if (!(event.getScreen() instanceof TableScreen screen)) return;
+        HANDOFF.lastClick = screen.lastLeftClick();
         // 原版重新抓取鼠标时可能按物理键恢复键盘绑定的攻击/使用，持续拦至松开。
         var mc = Minecraft.getInstance();
         remember(mc, mc.options.keyAttack);
@@ -116,7 +111,11 @@ public final class CardWorldInput {
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
         var mc = Minecraft.getInstance();
-        if (event.phase == TickEvent.Phase.START && mc.screen == null) suppressHeld(mc);
+        if (event.phase == TickEvent.Phase.START) {
+            if (mc.screen == null) suppressHeld(mc);
+            // 资源重载可能跳过 Screen.tick 和 render，仍需撤销旧命中区域和环顾。
+            else if (mc.screen instanceof TableScreen screen) screen.foreground();
+        }
         if (!waiting(mc)) AIM.cancel();
     }
 
@@ -153,7 +152,7 @@ public final class CardWorldInput {
         long lastClick = Long.MIN_VALUE;
 
         boolean repeated(int button, long now) {
-            return button == GLFW.GLFW_MOUSE_BUTTON_LEFT && now < lastClick + CardPressGuard.DOUBLE_CLICK_MS;
+            return button == GLFW.GLFW_MOUSE_BUTTON_LEFT && now < lastClick + ScreenPresses.DOUBLE_CLICK_MS;
         }
 
         void suppress(KeyMapping binding) {

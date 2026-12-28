@@ -5,7 +5,6 @@ import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.input.CardPressGuard;
 import dev.gameplat.common.client.colorcards.input.DiscardAim;
-import dev.gameplat.common.client.colorcards.input.HeldInputs;
 import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.TableRecenter;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
@@ -18,17 +17,12 @@ final class CardControls {
     private final ColorCardsScreen screen;
     private final ManagePanel manage;
     private Minecraft minecraft;
-    private boolean interrupted;
     private final CardPressGuard presses = new CardPressGuard();
     private CardInputMode mode = CardInputMode.VANILLA;
     private final DecisionPointer pointer = new DecisionPointer();
     private final TableRecenter recenter = new TableRecenter();
     private Integer inspectKey;
     private final TableInput input = new TableInput();
-
-    private long lastLeftClick = Long.MIN_VALUE;
-
-    long lastLeftClick() { return lastLeftClick; }
 
     CardControls(ColorCardsScreen screen, ManagePanel manage, Integer inspectKey) {
         this.inspectKey = inspectKey;
@@ -38,6 +32,7 @@ final class CardControls {
 
     void init(Minecraft mc) {
         minecraft = mc;
+        presses.reset();
         input.init(mc);
         syncInput();
     }
@@ -55,24 +50,16 @@ final class CardControls {
     boolean syncInput() {
         var snapshot = ClientColorCards.current().orElse(null);
         if (snapshot != null && manage.sync(snapshot)) presses.selectionCleared(false);
-        boolean foreground = minecraft.screen == screen && minecraft.isWindowActive()
-                && minecraft.getOverlay() == null && ClientColorCards.expanded() && !ClientColorCards.folded()
+        boolean foreground = screen.foreground() && ClientColorCards.expanded() && !ClientColorCards.folded()
                 && snapshot != null && minecraft.level != null && minecraft.player != null
                 && minecraft.player.isAlive() && snapshot.dimension().equals(minecraft.level.dimension().location())
                 && MatchDisplay.mountedHere(minecraft, snapshot);
-        var previous = mode;
         mode = minecraft.player == null ? CardInputMode.VANILLA
                 : CardInputMode.resolve(snapshot, minecraft.player.getUUID(), foreground, manage.open(), inspectKey != null);
         boolean place = pointer.update(mode);
         if (mode == CardInputMode.VANILLA) {
-            interrupted |= previous != CardInputMode.VANILLA || !minecraft.isWindowActive();
             release();
             return false;
-        }
-        if (previous == CardInputMode.VANILLA) {
-            HeldInputs.capture(minecraft, presses);
-            if (interrupted) presses.refocused(Util.getMillis());
-            interrupted = false;
         }
         // 刻末才卸下操作界面。中间帧不能重新捕获鼠标，也不能接受上一帧点击。
         if (mode == CardInputMode.FREE_LOOK) {
@@ -86,7 +73,7 @@ final class CardControls {
     }
 
     boolean allowMouse(double mouseX, double mouseY, int button) {
-        if (!syncInput() || !presses.pressButton(button, Util.getMillis())) return false;
+        if (!syncInput()) return false;
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && pointer.awaitingMove()) return false;
         if (shortcut(CardShortcut.mouse(button), ~button)) return false;
         boolean looking = input.looking();
@@ -103,7 +90,6 @@ final class CardControls {
         var snapshot = snapshotOpt.get();
         long now = Util.getMillis();
         if (!presses.allowClick(snapshot, mode, manage.confirming(), mouseX, mouseY, now)) return false;
-        lastLeftClick = now;
         return true;
     }
 
@@ -119,17 +105,12 @@ final class CardControls {
     void mouseReleased(double mouseX, double mouseY, int button) {
         syncInput();
         releaseInspect(~button);
-        presses.releaseButton(button);
         input.release(minecraft, button);
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && !input.looking()) {
             ClientColorCards.current().ifPresent(snapshot -> {
                 pointer.restore(minecraft.getWindow(), screen.width, screen.height, snapshot, manage.confirming());
             });
         }
-    }
-
-    boolean allowKey(int key) {
-        return syncInput() && presses.pressKey(key);
     }
 
     boolean keyPressed(int key, int scan) {
@@ -160,7 +141,6 @@ final class CardControls {
     }
 
     void keyReleased(int key) {
-        presses.releaseKey(key);
         releaseInspect(key);
     }
 
@@ -174,6 +154,7 @@ final class CardControls {
     }
 
     void release() {
+        presses.reset();
         manage.close();
         mode = CardInputMode.VANILLA;
         pointer.update(mode);
