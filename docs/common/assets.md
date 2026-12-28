@@ -159,6 +159,18 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 新增或替换素材时，更新对应条目，记录用途、临时或正式性质、实际文件、制作规格、替换步骤和回退行为。外部素材另记作者、来源链接、许可、署名要求与允许分发的范围。源工程、设计稿和原始大图放在运行资源目录之外。
 
+### 德州 T1 临时资源
+
+仅供 [长桌原型](../games/texas_holdem/interaction.md#t1-静态方案) 测量。以下程序绘制部分为本项目自制，使用项目内既有资源和游戏运行时可用的原版素材，不引入外部下载、额外授权或音轨。
+
+| 用途 | 规格、来源与替换位置 |
+| --- | --- |
+| 桌面、庄牌与筹码 | [FeltMesh](../../src/holdemScene/java/dev/gameplat/scene/holdem/FeltMesh.java) 以 5×3 格长圆面、木边、软包和双色绒面绘制。筹码半径 0.071 格，最多 7 层，颜色按金额分档，金色用于收池。改几何和配色后复查 [Felt](../../src/holdemScene/java/dev/gameplat/scene/holdem/Felt.java) 的定位与遮挡。原型采样检查墨绿桌布，换色时须同步更新检查 |
+| 牌面与 HUD | [Hud](../../src/holdemScene/java/dev/gameplat/scene/holdem/Hud.java) 与世界层复用[斗地主扑克牌](../games/doudizhu/assets.md#8-f2-扑克牌)的 52 张 64×96 牌面及背面，不含王。牌面按既有资源包路径替换。圆环复用共用轨道、头像与原版默认皮肤。面板、数字和按钮用 640×360 GUI 坐标和原版字体绘制，临时中文仅在原型使用 |
+| 机位和环境 | [Pavilion](../../src/holdemScene/java/dev/gameplat/scene/holdem/Pavilion.java) 在隔离世界摆放项目内游戏椅、原版木板、灯笼和树叶。世界内只放椅子与环境，桌面为客户端几何，没有新增注册或发布材质 |
+
+换回常规启动参数即可停用。需要回看旧版时用对应提交和新的场景名复现，保留原图和旧副本。
+
 ## 替换验收清单
 
 阶段 4～5 原型已验证单张覆盖与双端不同外观。下列为复验模板，历史结果见[阶段 6](../games/color_cards/history/stage-6.md)。

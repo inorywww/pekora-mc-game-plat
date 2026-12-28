@@ -3,8 +3,12 @@ import java.nio.file.Files
 import java.nio.file.StandardOpenOption
 
 def scene = project.property('scene')
-if (!(scene ==~ /(?:color_cards|doudizhu)-[a-zA-Z0-9_-]{1,32}/)) {
-    throw new GradleException('请使用 -Pscene=color_cards-新用例名 或 -Pscene=doudizhu-新用例名。')
+if (!(scene ==~ /(?:color_cards|doudizhu|holdem)-[a-zA-Z0-9_-]{1,32}/)) {
+    throw new GradleException('请使用 -Pscene=color_cards-新用例名、-Pscene=doudizhu-新用例名 或 -Pscene=holdem-新用例名。')
+}
+def holdem = scene.startsWith('holdem-')
+if ((holdem && project.hasProperty('sceneDeal')) || (!holdem && project.hasProperty('holdemPlay'))) {
+    throw new GradleException('德州 T1 使用独立分镜，-PholdemPlay 仅限该场景。')
 }
 def dir = file("run/automation/scenes/$scene")
 def template = file('run/automation/saves/Automation')
@@ -13,8 +17,13 @@ launch.workingDirectory(dir)
 launch.args '--width', '1920', '--height', '1080', '--quickPlaySingleplayer', 'Automation'
 launch.property 'pekora.scene', scene
 launch.property 'pekora.scene.deal', project.hasProperty('sceneDeal').toString()
-sourceSets.main.java.srcDir('src/automation/java')
+if (holdem) {
+    launch.property 'pekora.holdem.play', project.hasProperty('holdemPlay').toString()
+    sourceSets.test.java.srcDir('src/holdemScene/test')
+}
+sourceSets.main.java.srcDir(holdem ? 'src/holdemScene/java' : 'src/automation/java')
 tasks.named('jar') {
+    exclude 'dev/gameplat/scene/holdem/**'
     exclude 'dev/gameplat/common/client/room/SceneClient*.class'
     exclude 'dev/gameplat/common/client/room/SceneTable*.class'
 }
