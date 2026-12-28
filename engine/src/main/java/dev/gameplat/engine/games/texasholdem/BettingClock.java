@@ -1,0 +1,48 @@
+package dev.gameplat.engine.games.texasholdem;
+
+/** 发牌和翻牌展示由服务端显式放行。暂停期间冻结剩余时间，展示也不能提前开启决定。 */
+final class BettingClock {
+    private static final long DECISION_MS = 20_000;
+
+    private boolean paused;
+    private boolean showing;
+    private long started;
+    private long budget;
+
+    void waitForDeal() {
+        showing = true;
+        budget = 0;
+    }
+
+    boolean showing() {
+        return showing;
+    }
+
+    void start(long now) {
+        showing = false;
+        started = now;
+        budget = DECISION_MS;
+    }
+
+    long remaining(long now) {
+        if (paused || showing) return budget;
+        long elapsed = Math.max(0, now - started);
+        return Math.max(0, budget - elapsed);
+    }
+
+    boolean paused() {
+        return paused;
+    }
+
+    void pause(long now) {
+        if (paused) return;
+        budget = remaining(now);
+        paused = true;
+    }
+
+    void resume(long now) {
+        if (!paused) return;
+        started = now;
+        paused = false;
+    }
+}

@@ -44,6 +44,10 @@ final class HoldemBetting {
         return decision;
     }
 
+    void invalidateDecision() {
+        if (decision != null) decision = new BetDecision(decision.id() + 1, decision.seat(), decision.amounts());
+    }
+
     BettingEnd end() {
         return end;
     }
@@ -108,7 +112,7 @@ final class HoldemBetting {
             }
         }
 
-        if (hand.deal().board().size() == 5) {
+        if (hand.deal().boardSize() == 5) {
             finish();
             return;
         }
@@ -134,6 +138,6 @@ final class HoldemBetting {
         for (int seat : seats.clockwise()) invested.put(seat, hand.chips(seat).invested());
         end = new BettingEnd(contenders, invested);
         // 全下摊牌须先亮牌，留给结算层继续使用同一副牌。无人跟注时永不再翻牌。
-        if (end.soleWinner().isPresent() || hand.deal().board().size() == 5) hand.deal().close();
+        if (end.soleWinner().isPresent() || hand.deal().boardSize() == 5) hand.deal().close();
     }
 }

@@ -39,6 +39,10 @@ final class BettingScenario {
     }
 
     static BetDecision turn(HoldemMatch match, int seat) {
+        if (match.showingDeal()) {
+            var table = match.viewFor(null);
+            assertTrue(match.finishDeal(table.handNumber(), table.board().size()));
+        }
         assertEquals(seat, match.actor().orElseThrow());
         return match.decisionFor(seat).orElseThrow();
     }

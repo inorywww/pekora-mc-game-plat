@@ -62,6 +62,10 @@ final class HoldemDeal {
         return cards;
     }
 
+    int boardSize() {
+        return board.size();
+    }
+
     List<HoldemCard> board() {
         return List.copyOf(board);
     }

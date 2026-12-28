@@ -6,6 +6,7 @@ import org.junit.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static dev.gameplat.engine.games.texasholdem.BettingScenario.*;
 import static dev.gameplat.engine.games.texasholdem.HoldemScenario.*;
@@ -13,6 +14,53 @@ import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*
 import static org.junit.Assert.*;
 
 public class HoldemBettingTest {
+    @Test
+    public void eightPlayersWrapClockwiseAndBigBlindStillHasLastOption() {
+        var members = IntStream.range(0, 8).mapToObj(i -> member(80 - i, i)).toList();
+        var match = fixed(members, HoldemCard.deck(), () -> 0);
+        for (int seat : List.of(77, 76, 75, 74, 73, 80, 79)) {
+            play(match, seat, CALL);
+        }
+        assertTrue(match.viewFor(null).board().isEmpty());
+        play(match, 78, CHECK);
+        for (int count : List.of(3, 4, 5)) {
+            assertEquals(count, match.viewFor(null).board().size());
+            for (int seat : List.of(79, 78, 77, 76, 75, 74, 73, 80)) {
+                play(match, seat, CHECK);
+            }
+        }
+        var end = match.bettingEnd().orElseThrow();
+        assertEquals(8, end.contenders().size());
+        assertEquals(160, end.matchedPot());
+    }
+
+    @Test
+    public void foldedMoneyRemainsAndPlayersAboveShortStackCanStillContestSidePot() {
+        var match = carried(1000, 101, 1899, 1000);
+        play(match, 3, RAISE, 40);
+        play(match, 0, CALL);
+        play(match, 1, CALL);
+        play(match, 2, CALL);
+        play(match, 1, ALL_IN, 61);
+        play(match, 2, RAISE, 161);
+        play(match, 3, CALL);
+        play(match, 0, FOLD);
+        for (int n : List.of(4, 5)) {
+            assertTrue(match.bettingEnd().isEmpty());
+            assertEquals(n, match.viewFor(null).board().size());
+            assertTrue(match.viewFor(null).ownCards().isEmpty());
+            assertTrue(turn(match, 2).amounts().canRaise());
+            play(match, 2, CHECK);
+            play(match, 3, CHECK);
+        }
+        var end = match.bettingEnd().orElseThrow();
+        assertEquals(Map.of(0, 40, 1, 101, 2, 201, 3, 201), end.invested());
+        assertEquals(Set.of(1, 2, 3), end.contenders());
+        assertEquals(543, end.matchedPot());
+        assertEquals(Set.of(2, 3), end.contenders().stream()
+                .filter(seat -> end.invested().get(seat) > 101).collect(java.util.stream.Collectors.toSet()));
+    }
+
     @Test
     public void fourPlayerExampleRunsAllStreetsAndStopsBeforeSettlement() {
         var match = four();

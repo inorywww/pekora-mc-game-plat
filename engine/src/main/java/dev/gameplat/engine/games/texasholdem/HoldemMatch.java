@@ -24,6 +24,7 @@ public final class HoldemMatch {
     private final HoldemSeats seats;
     private final Supplier<List<HoldemCard>> decks;
     private final LongSupplier clockMillis;
+    private final BettingClock clock = new BettingClock();
     private HoldemHand hand;
     private HoldemBetting betting;
 
@@ -54,7 +55,7 @@ public final class HoldemMatch {
 
     /** 只接收刚结束的这一手分池后的余额。手号防止迟到的续手请求再次扣盲。 */
     void nextHand(int completedHand, Map<Integer, Integer> balances) {
-        if (hand.number() != completedHand || !hand.deal().closed() || completedHand >= seats.handLimit()) {
+        if (clock.paused() || hand.number() != completedHand || !hand.deal().closed() || completedHand >= seats.handLimit()) {
             throw new IllegalStateException("Cannot advance this hand");
         }
         openHand(completedHand + 1, balances);
@@ -66,20 +67,82 @@ public final class HoldemMatch {
         var round = new HoldemBetting(seats, next, ((long) number << 32) | 1L);
         hand = next;
         betting = round;
+        clock.waitForDeal();
+    }
+
+    public boolean showingDeal() {
+        return betting.decision() != null && clock.showing();
+    }
+
+    /** 仅服务端在本轮阻塞展示结束时调用。无展示时可立即放行，不等待客户端回执。 */
+    public boolean finishDeal(int handNumber, int boardSize) {
+        if (!showingDeal() || paused() || hand.number() != handNumber
+                || hand.deal().boardSize() != boardSize) return false;
+        clock.start(clockMillis.getAsLong());
+        return true;
+    }
+
+    public long remainingMillis() {
+        return betting.decision() == null ? 0 : clock.remaining(clockMillis.getAsLong());
+    }
+
+    public boolean paused() {
+        return clock.paused();
+    }
+
+    public void pause() {
+        if (paused()) return;
+        long now = clockMillis.getAsLong();
+        expire(now);
+        clock.pause(now);
+        betting.invalidateDecision();
+    }
+
+    public void resume() {
+        if (paused()) clock.resume(clockMillis.getAsLong());
+    }
+
+    private BetDecision currentDecision() {
+        return paused() || remainingMillis() == 0 ? null : betting.decision();
     }
 
     public OptionalInt actor() {
-        var current = betting.decision();
+        var current = currentDecision();
         return current == null ? OptionalInt.empty() : OptionalInt.of(current.seat());
     }
 
     /** 规则层入口使用已验证的逻辑席位，客户端不可代选席号。 */
     public Optional<BetDecision> decisionFor(int seat) {
-        return Optional.ofNullable(betting.decision()).filter(d -> d.seat() == seat);
+        return Optional.ofNullable(currentDecision()).filter(d -> d.seat() == seat);
     }
 
     public boolean submit(int seat, long id, BetDecision.Action action, long target) {
-        return betting.act(seat, id, action, target, clockMillis.getAsLong());
+        if (paused() || showingDeal() || betting.decision() == null) return false;
+        long now = clockMillis.getAsLong();
+        // 截止瞬间先处理原决定，不将迟到输入套在紧接着的新决定上。
+        if (expire(now)) return false;
+        return apply(seat, id, action, target, now);
+    }
+
+    public boolean tick() {
+        return expire(clockMillis.getAsLong());
+    }
+
+    private boolean expire(long now) {
+        var d = betting.decision();
+        if (d == null || paused() || clock.showing() || clock.remaining(now) > 0) return false;
+        var timeout = d.amounts().callCost() == 0 ? BetDecision.Action.CHECK : BetDecision.Action.FOLD;
+        return apply(d.seat(), d.id(), timeout, 0, now);
+    }
+
+    private boolean apply(int seat, long id, BetDecision.Action action, long target, long now) {
+        int before = hand.deal().boardSize();
+        if (!betting.act(seat, id, action, target, now)) return false;
+        if (betting.decision() != null) {
+            if (hand.deal().boardSize() != before) clock.waitForDeal();
+            else clock.start(now);
+        }
+        return true;
     }
 
     public Optional<BettingEnd> bettingEnd() {
