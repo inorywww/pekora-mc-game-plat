@@ -231,13 +231,15 @@ python3 -B scripts/playtest/holdem.py player01 --play
 
 A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试副本内模拟同队，短暂授予测试身份 C 管理权限后撤回。核对 `run/trio/<角色>/automation-<用例名>/logs/latest.log` 中的 `[H5]`、A/B 的 `screenshots/decision.png` 和服务端 `PASS pair+trio+reload+clear`。客户端自动退出，服务端控制台输入 `stop` 等待保存。出现 `aborted` 时查四端首个错误并保留现场。
 
-**正式德州三机位录制**　在上述四端使用同一全新名称和 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemFilm`，依次启动 server、A、B、C。不加其他专项参数。仅在隔离服固定凉亭日照并布置八把椅子。A 斜角⑦、B 长边⑥、C 端位④，三端同一手牌，由脚本点击正式操作界面。等服务端 `[FILM] PASS` 和客户端退出，再输入 `stop`。核对每端相机、帧数、语言和游戏画面。用 Mac 编码器按原始时间戳输出，例如将下方用例名替换为实际名称，输出文件须不存在。
+**正式德州三机位录制**　在上述四端使用同一全新名称和 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemFilm`，依次启动 server、A、B、C。不加其他专项参数。仅在隔离服固定凉亭日照并布置八把椅子。A 斜角⑦、B 长边⑥、C 端位④，三端同一手牌，由脚本点击正式操作界面。B 的快捷栏放置物品，在翻牌前等待时查看底牌，复核快捷栏、顶部留白和桌面公牌中线。等服务端 `[FILM] PASS` 和客户端退出，再输入 `stop`。核对每端相机、帧数、语言和游戏画面。用 Mac 编码器按原始时间戳输出，例如将下方用例名替换为实际名称，输出文件须不存在。
 
 ```sh
 swift scripts/playtest/holdem_clip.swift --live long.mp4 run/trio/b/automation-新用例名/screenshots/live-*.png
 swift scripts/playtest/holdem_clip.swift --live end.mp4 run/trio/c/automation-新用例名/screenshots/live-*.png
 swift scripts/playtest/holdem_clip.swift --live corner.mp4 run/trio/a/automation-新用例名/screenshots/live-*.png
 ```
+
+另取新名称，仅启动 server 和 A，使用 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemFilm -PtrioHoldemCompanions` 可录制生存模式下的七电脑分池。观察电脑名称、座位、手牌与物品栏。核对 `[FILM] awards` 与服务端 `[T3] PASS`，按上方 A 的命令换用对应路径与新输出名。测试物品仅放在隔离用例中。
 
 **第六组界面联调**　四端追加 `-PtrioHoldemUi`，另取新用例名。A 在发出就绪标记前重载资源。三端在 1920×1080、GUI 3 下通过已绘制的按钮操作。A、B 双人对局后各自点返回房间，C 从路过转为入座，三人完成下一场。核对 `[H6] RELOADED`、`RESTORE`、`BOARD`、`SCORE`、`RETURN`、服端 `PASS` 和三端截图。对照[第六组记录](../games/texas_holdem/stage11.md#第六组-操作与表现)。
 

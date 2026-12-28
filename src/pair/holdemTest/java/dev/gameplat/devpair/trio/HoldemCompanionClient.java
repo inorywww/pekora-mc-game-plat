@@ -81,7 +81,7 @@ final class HoldemCompanionClient {
             if (!HoldemUi.PLAYER && s.view().result().isPresent() && s.view().score().isEmpty()) {
                 long shown = s.view().result().orElseThrow().displayMillis() - s.seconds() * 1000L;
                 if (shown >= 2_000) HoldemUi.image(mc, "awards");
-                if (shown >= 5_000 && !has("awards-a")) {
+                if (HoldemFilm.recordAwards(shown) && shown >= 5_000 && !has("awards-a")) {
                     HoldemUi.image(mc, "awards-late");
                     mark("awards-a", true);
                 }

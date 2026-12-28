@@ -24,8 +24,8 @@ if (results && (!project.hasProperty('withMaid') || !holdem || companions || hol
     throw new GradleException('德州成绩单专项仅使用独立的 -PtrioHoldem -PwithMaid 双端。')
 }
 def film = project.hasProperty('trioHoldemFilm')
-if (film && (!holdem || holdemUi || holdemPlay || companions || results || restart != null)) {
-    throw new GradleException('正式桌录屏只与 -Ptrio -PtrioTest=新名称 -PtrioHoldem 一起使用。')
+if (film && (!holdem || holdemUi || holdemPlay || mixed || results || restart != null)) {
+    throw new GradleException('正式桌录屏需要 -Ptrio -PtrioTest=新名称 -PtrioHoldem，可另加 -PtrioHoldemCompanions 录七电脑结算。')
 }
 def colorPair = project.hasProperty('trioColors')
 def practice = project.hasProperty('trioPractice')

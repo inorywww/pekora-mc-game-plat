@@ -15,6 +15,8 @@ import dev.gameplat.forge.GamePlat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
@@ -57,7 +59,17 @@ public final class HoldemServer {
 
     @SubscribeEvent
     public static void join(PlayerEvent.PlayerLoggedInEvent event) {
-        if (table != null && event.getEntity() instanceof ServerPlayer p) park(p);
+        if (table == null || !(event.getEntity() instanceof ServerPlayer p)) return;
+        park(p);
+        // 正中席保留有物品的快捷栏，防止空栏隐藏掩盖查看、等待和回房时的遮挡。
+        boolean companionsFilm = HoldemFilmSet.ENABLED && HoldemCompanions.ENABLED;
+        if (companionsFilm) p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        if (companionsFilm || (HoldemFilmSet.ENABLED || HoldemUiServer.UI && !HoldemUiServer.MANUAL)
+                && p.getGameProfile().getName().equals("TableB")) {
+            p.getInventory().setItem(3, new ItemStack(Items.APPLE, 3));
+            p.getInventory().setItem(4, new ItemStack(Items.EMERALD, 8));
+            p.getInventory().setItem(5, new ItemStack(Items.BOOK));
+        }
     }
 
     private static void park(ServerPlayer player) {

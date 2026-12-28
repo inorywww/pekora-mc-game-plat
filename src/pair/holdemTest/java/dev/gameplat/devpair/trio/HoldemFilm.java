@@ -23,7 +23,7 @@ import static dev.gameplat.devpair.trio.TrioRun.*;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID, value = Dist.CLIENT)
 public final class HoldemFilm {
     private static final AtomicInteger pending = new AtomicInteger();
-    private static long readyAfter, start, next, score;
+    private static long readyAfter, start, next, score, inspect;
     private static int frames;
     private static boolean recording, showdown, done;
 
@@ -39,6 +39,17 @@ public final class HoldemFilm {
             return;
         }
         var view = state.view();
+        // 长边玩家在翻牌前等待时按住查看键，保留非空快捷栏。与界面联调一样走实际按键入口。
+        if (ROLE.equals("b") && view.board().isEmpty() && state.decision().isEmpty() && state.actor() >= 0) {
+            int key = org.lwjgl.glfw.GLFW.GLFW_KEY_UNKNOWN;
+            if (inspect == 0 && mc.screen == null && HoldemClient.startInspect(mc, key)) {
+                inspect = Util.getMillis();
+            } else if (inspect > 0 && Util.getMillis() - inspect >= 850) {
+                HoldemUi.image(mc, "inspect");
+                HoldemClient.releaseInspect(key);
+                inspect = -1;
+            }
+        }
         check(view.seats().size() == 3 && view.ownCards().size() == 2, "three seats");
         if (view.score().isPresent() || view.handNumber() > 1) {
             if (score == 0) score = Util.getMillis();
@@ -60,6 +71,16 @@ public final class HoldemFilm {
             }
         } else HoldemClicks.tick(mc, state);
         recording = true;
+    }
+
+    static boolean recordAwards(long shown) {
+        if (!HoldemFilmSet.ENABLED || done) return true;
+        recording = shown < 5000;
+        if (recording || pending.get() != 0) return false;
+        check(frames > 25, "incomplete awards film");
+        LogUtils.getLogger().info("[FILM] awards frames={}", frames);
+        done = true;
+        return true;
     }
 
     @SubscribeEvent
