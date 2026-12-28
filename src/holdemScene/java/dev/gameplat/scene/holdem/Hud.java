@@ -75,7 +75,7 @@ final class Hud {
         }
     }
 
-    private static void card(GuiGraphics g, String id, int x, int y, int w) {
+    static void card(GuiGraphics g, String id, int x, int y, int w) {
         var texture = ResourceLocation.tryBuild(GamePlat.MOD_ID, "textures/gui/doudizhu/cards/" + id + ".png");
         int h = w * 3 / 2;
         g.fill(x + 1, y + 2, x + w + 1, y + h + 2, 0x8D0C1511);

@@ -57,7 +57,14 @@ public final class HoldemClient {
                 begin(mc);
             } else if (!MANUAL && preview != null && preview.hudDrawn && preview.worldDrawn
                     && mc.screen == preview && mc.getOverlay() == null && stable >= 12) {
-                capture(mc);
+                if (SettlementPreview.ENABLED) {
+                    int chair = Pavilion.requested;
+                    if (SettlementPreview.record(mc)) {
+                        done = true;
+                        log("PASS");
+                        mc.stop();
+                    } else if (chair != Pavilion.requested) stable = 0;
+                } else capture(mc);
             }
         } catch (RuntimeException | AssertionError e) {
             log("FAILED " + e);
@@ -74,11 +81,12 @@ public final class HoldemClient {
             if (!MANUAL) {
                 GLFW.glfwHideWindow(win.getWindow());
                 GLFW.glfwSetWindowAttrib(win.getWindow(), GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
-                GLFW.glfwSetWindowSize(win.getWindow(), 1920, 1080);
+                if (!SettlementPreview.ENABLED) GLFW.glfwSetWindowSize(win.getWindow(), 1920, 1080);
             }
             window = true;
             return;
         }
+        if (!MANUAL && SettlementPreview.ENABLED && !SettlementPreview.resize(mc)) return;
         int chair = Pavilion.requested;
         if (mc.player == null || mc.level == null || mc.getOverlay() != null || Pavilion.seated != chair
                 || !(mc.player.getVehicle() instanceof SeatEntity seat)
@@ -105,7 +113,8 @@ public final class HoldemClient {
         mc.player.setYRot(LongTable.chair(chair).yaw());
         if (++stable == 12) log("SEATED chair=" + chair + " eye=" + mc.player.getEyePosition()
                 + " pitch=" + mc.player.getXRot() + " yaw=" + mc.player.getYRot());
-        if (MANUAL) preview.play();
+        if (SettlementPreview.ENABLED) SettlementPreview.tick(preview, stable >= 12);
+        else if (MANUAL) preview.play();
         else if (index < 2) preview.sample(2, index == 0 ? 3200 : 4800);
         else preview.sample(8, (index - 2) % FRAMES * 200);
     }

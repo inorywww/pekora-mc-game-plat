@@ -62,6 +62,7 @@ final class Felt {
     }
 
     private static void stakes(FeltMesh mesh, DemoFrame f, List<Label> labels) {
+        if (f.seats().isEmpty()) return;
         Point dealer = local(f.dealer(), -.36, .07);
         mesh.dealer(dealer.x(), dealer.z());
         labels.add(new Label(dealer, .105, "庄", 0xffffce68));

@@ -41,6 +41,14 @@ final class Preview extends Screen {
         g.pose().scale(width / 640f, height / 360f, 1);
         int x = mouseX * 640 / width;
         int y = mouseY * 360 / height;
+        if (SettlementPreview.ENABLED) {
+            boolean film = !HoldemClient.MANUAL;
+            new SettlementHud(g, SettlementPreview.play).draw(film ? SettlementPreview.mouseX : x,
+                    film ? SettlementPreview.mouseY : y, film);
+            g.pose().popPose();
+            hudDrawn = true;
+            return;
+        }
         if (!HoldemClient.MANUAL) {
             x = frame.ms() < 2000 ? 87 : -1;
             y = 149;
@@ -62,8 +70,24 @@ final class Preview extends Screen {
     }
 
     @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (!SettlementPreview.ENABLED) return super.mouseClicked(x, y, button);
+        return button == 0 && SettlementHud.inside(x * 640 / width, y * 360 / height)
+                && SettlementPreview.play.click();
+    }
+
+    @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (!HoldemClient.MANUAL) return true;
+        if (SettlementPreview.ENABLED) {
+            var play = SettlementPreview.play;
+            if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_3) SettlementPreview.select(key - GLFW.GLFW_KEY_1);
+            else if (key == GLFW.GLFW_KEY_R) SettlementPreview.select(play.scene.ordinal());
+            else if (key == GLFW.GLFW_KEY_ESCAPE) {
+                if (!play.escape()) minecraft.stop();
+            } else return false;
+            return true;
+        }
         switch (key) {
             case GLFW.GLFW_KEY_1 -> Pavilion.requested = 5;
             case GLFW.GLFW_KEY_2 -> Pavilion.requested = 3;

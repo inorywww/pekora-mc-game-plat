@@ -8,6 +8,8 @@ if (!(scene ==~ /(?:color_cards|doudizhu|holdem)-[a-zA-Z0-9_-]{1,32}/)) {
 }
 def holdem = scene.startsWith('holdem-')
 def manualWindow = project.hasProperty('holdemPlay')
+def settlement = project.hasProperty('holdemSettlement')
+if (settlement && !holdem) throw new GradleException('结算预览仅适用于德州场景。')
 if ((holdem && project.hasProperty('sceneDeal')) || (!holdem && manualWindow)) {
     throw new GradleException('德州 T1 使用独立分镜，-PholdemPlay 仅限该场景。')
 }
@@ -21,6 +23,7 @@ launch.property 'pekora.scene', scene
 launch.property 'pekora.scene.deal', project.hasProperty('sceneDeal').toString()
 if (holdem) {
     launch.property 'pekora.holdem.play', manualWindow.toString()
+    launch.property 'pekora.holdem.settlement', settlement.toString()
     sourceSets.test.java.srcDir('src/holdemScene/test')
 }
 sourceSets.main.java.srcDir(holdem ? 'src/holdemScene/java' : 'src/automation/java')

@@ -25,7 +25,7 @@ import java.nio.file.Path;
 final class Pavilion {
     static final String ID = System.getProperty("pekora.scene", "");
     static final BlockPos CENTER = new BlockPos(8, 108, 8);
-    static volatile int requested = 5;
+    static volatile int requested = SettlementPreview.ENABLED ? SettlementScene.SPLIT.viewer : 5;
     static volatile int seated = -1;
     private static int ticks;
 
@@ -36,8 +36,8 @@ final class Pavilion {
 
     static float pitch(int i) {
         return switch (i) {
-            case 5 -> 18;
-            case 3 -> 16;
+            case 1, 5 -> 18;
+            case 3, 7 -> 16;
             case 6 -> 16;
             default -> throw new IllegalArgumentException();
         };
