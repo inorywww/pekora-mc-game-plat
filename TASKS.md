@@ -5,9 +5,9 @@
 2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，完成 1/5 组、9/58 项，T5-A～T5-D 未执行。**第 1 组已正式验收，首个未完成项是 2.1。**
 
 - Mac `feature/texas-holdem`，第 1 组正式实现 `08d7f9a`，取证记录 `c53536b`。见[玩家验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)与[实录和测试](docs/games/texas_holdem/experience.md#第-1-组正式同框转场复验)。保留 `.local/holdem-experience/g1/live/clips05/`、原始证据和存档。
-- 本轮仅记录验收并整理计划。第 2 组尚未授权开发，未分派实现任务。按组执行，小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
+- 本轮授权第 2 组，基线 `b890c14`。主 Agent 独立制作 2.1～2.13 简中静态稿，等待玩家确认后才进入最小动态原型，原型确认后再正式实现。按组执行，小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
 - 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。核对[第 2 组 12 项清单](docs/games/texas_holdem/experience.md#第-2-组让第一次操作看得懂)、[四人牌例](docs/games/texas_holdem/experience.md#建议先试的一手牌)和[计时边界](docs/games/texas_holdem/experience.md#计时与衔接)。
-- 获得授权后先做 2.1 准备房快速入门与牌型图鉴入口的简中静态图，衔接 2.2 四页图解。按静态图确认、最小动态原型确认、正式实现与实机复验推进。保留第 1 组结算，后四组按[分组与依赖](docs/games/texas_holdem/experience.md#分组与依赖)依次执行。
+- [第二组 12 张静态图](docs/games/texas_holdem/experience.md#第-2-组静态效果图)已出，待玩家确认。查看 `.local/holdem-experience/g2/v1/overview.png`。确认后从 2.1～2.2 入口与四页翻页开始最小动态原型，覆盖图鉴、金额、梭哈与超时后再请玩家确认。保留第 1 组结算，后四组按[分组与依赖](docs/games/texas_holdem/experience.md#分组与依赖)依次执行。
 
 ## 独立待反馈与暂缓事项
 
