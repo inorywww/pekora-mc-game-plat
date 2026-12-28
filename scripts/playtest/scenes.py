@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCENES = ROOT / "run/automation/scenes"
 GAMES = ("color_cards", "doudizhu")
 SHOTS = ("room", "board", "decision", "folded", "restored")
+DEAL_SHOTS = ("deal-early", "deal-late")
 SETTINGS = "window=1920x1080 render=1920x1080 gui=3.0 fov=70 lang=zh_cn"
 
 
@@ -50,14 +51,39 @@ def original(path):
     raise ValueError(f"PNG 数据不完整 {path}")
 
 
-def evidence(folder, log):
+def deal_samples(events, scene):
+    samples = [event for event in events if event.startswith("DEAL ")]
+    if len(samples) != 2:
+        raise ValueError("缺少发牌采样")
+    result = {}
+    total, targets = (4, (0, 2)) if scene.startswith("doudizhu-") else (21, (6, 16))
+    last = -1
+    for name, target, sample in zip(DEAL_SHOTS, targets, samples):
+        match = re.fullmatch(rf"DEAL {name} elapsed=(\d+) launched=(\d+) landed=(\d+)", sample)
+        if not match:
+            raise ValueError(f"发牌记录不符 {sample}")
+        elapsed, launched, landed = map(int, match.groups())
+        if not (last < landed <= target < launched <= total):
+            raise ValueError(f"发牌进度异常 {sample}")
+        pos = events.index(sample)
+        if events[pos + 1:pos + 2] != [f"SHOT {name} {SETTINGS}"]:
+            raise ValueError(f"发牌记录与截图不对应 {sample}")
+        result[name] = {"elapsed": elapsed, "launched": launched, "landed": landed}
+        last = landed
+    if result["deal-early"]["elapsed"] >= result["deal-late"]["elapsed"]:
+        raise ValueError("发牌时钟倒退")
+    return result
+
+
+def evidence(folder, log, deal=False):
     scene = folder.name
     if (folder / ".pekora-scene").read_text() != scene:
         raise ValueError(f"场景标记错误 {folder}")
     prefix = f"[SCENE] {scene} "
     events = [line[len(prefix):] for line in log.splitlines() if line.startswith(prefix)]
     steps = [event for event in events if event.startswith(("SEATED", "SHOT", "START", "PASS", "FAILED"))]
-    expected = [f"SHOT {name} {SETTINGS}" for name in SHOTS]
+    shots = SHOTS[:2] + DEAL_SHOTS + SHOTS[2:] if deal else SHOTS
+    expected = [f"SHOT {name} {SETTINGS}" for name in shots]
     expected.insert(2, "START seed=20 chairs=3")
     if steps != ["SEATED chair=2", *expected, "PASS"]:
         raise ValueError(f"采样顺序、座位或显示配置异常 {steps}")
@@ -65,13 +91,16 @@ def evidence(folder, log):
     if "BUILD FAILED" in log or "BUILD SUCCESSFUL" not in after_pass.partition("All dimensions are saved")[2]:
         raise ValueError(f"未确认场景完成和正常保存 {scene}")
     images = folder / "screenshots"
-    if {p.stem for p in images.glob("*.png")} != set(SHOTS):
+    if {p.stem for p in images.glob("*.png")} != set(shots):
         raise ValueError(f"缺图或多图 {images}")
-    return {"scene": scene, "settings": SETTINGS, "seed": 20,
-            "images": {name: original(images / f"{name}.png") for name in SHOTS}}
+    result = {"scene": scene, "settings": SETTINGS, "seed": 20,
+              "images": {name: original(images / f"{name}.png") for name in shots}}
+    if deal:
+        result["deal"] = deal_samples(events, scene)
+    return result
 
 
-def run(game, name, check_only):
+def run(game, name, check_only, deal=False):
     if game not in GAMES or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", name):
         raise ValueError("请使用 1～32 个英文字母、数字、下划线或连字符作为用例名")
     scene = f"{game}-{name}"
@@ -85,11 +114,12 @@ def run(game, name, check_only):
             raise FileExistsError(f"请换新用例名 {scene}")
         SCENES.mkdir(parents=True, exist_ok=True)
         print(f"启动 {scene}，日志 {log}", flush=True)
+        options = ["-PsceneDeal"] if deal else []
         with log.open("x") as out:
             subprocess.run(["./scripts/gradle17", "--offline", "--console=plain", "-Pautomation",
-                            f"-Pscene={scene}", "runClient"], cwd=ROOT, stdout=out,
+                            f"-Pscene={scene}", *options, "runClient"], cwd=ROOT, stdout=out,
                            stderr=subprocess.STDOUT, check=True, timeout=300)
-    result = evidence(folder, log.read_text())
+    result = evidence(folder, log.read_text(), deal)
     if check_only:
         if result != json.loads(manifest.read_text()):
             raise ValueError(f"原图与记录不一致 {manifest}")
@@ -97,7 +127,7 @@ def run(game, name, check_only):
         with manifest.open("x") as out:
             json.dump(result, out, indent=2)
             out.write("\n")
-    print(f"PASS {scene}，{len(SHOTS)} 张 1920×1080 原图，{manifest}")
+    print(f"PASS {scene}，{len(result['images'])} 张 1920×1080 原图，{manifest}")
 
 
 if __name__ == "__main__":
@@ -105,9 +135,10 @@ if __name__ == "__main__":
     parser.add_argument("game", choices=(*GAMES, "both"))
     parser.add_argument("name")
     parser.add_argument("--check", action="store_true", help="只读复查，不启动客户端")
+    parser.add_argument("--deal", action="store_true", help="附加发牌前后两帧及批次计数")
     args = parser.parse_args()
     try:
         for game in GAMES if args.game == "both" else (args.game,):
-            run(game, args.name, args.check)
+            run(game, args.name, args.check, args.deal)
     except (ValueError, OSError, zlib.error, subprocess.SubprocessError) as error:
         parser.exit(1, f"验证失败，请检查场景日志。{error}\n")

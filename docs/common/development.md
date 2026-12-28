@@ -128,6 +128,11 @@ python3 -B scripts/playtest/scenes.py both sample01 --check
 - [集成服驱动](../../src/automation/java/dev/gameplat/common/client/room/SceneTable.java) 核对目录、世界和标记，摆三椅，南侧入座。四色牌带角椅，斗地主只用正位。服务端按种子 20 补齐开局，电脑外观仍随机。[客户端驱动](../../src/automation/java/dev/gameplat/common/client/room/SceneClient.java) 模拟焦点、点击和按键，查榜、按住 Esc 关榜、打开背包、返回牌局、收起、等待刷新、恢复同一次决策。此用例不验证随机开局按钮、真实按键或右键射线。
 - 查看同级 `<游戏 ID>-<用例名>.log`、副本内的 `screenshots/` 和 `captures.json`。五张原图按 room、board、decision、folded、restored 留存。工具检查实测窗口、主渲染目标、FOV 70、语言、缩放、PNG 完整性与原始尺寸，以及驱动通过、保存退出和构建结果。第二条命令只读复查含 SHA-256 的清单。画面内容另行查看，留意榜单类型、出牌或叫牌按钮、收起后的小手牌及恢复状态。失败时保留日志和副本，换新名复测。
 
+**发牌时序对照**　用新名称执行 `python3 -B scripts/playtest/scenes.py both sample02 --deal`，复查时保留 `--deal` 并追加 `--check`。底层增加 `-PsceneDeal`。每款游戏在榜单和本人决策之间多留 `deal-early`、`deal-late` 两张图。四色牌取第 7、17 张，斗地主取第 1、3 批，均取目标飞行进度达到 35% 且未到 95% 的一帧。错过窗口须换新名重测。
+
+- 日志和清单的 `elapsed` 为本次发牌经过的毫秒数，`launched`、`landed` 在四色牌按张、斗地主按批计数。逐图查看头像角标与桌面牌背。四色牌各席角标之和应等于已落地张数，首张无报单金框，本人手牌在落地前开始淡入。斗地主两帧各席应分别为 0 和 9 张，决策时为 17 张。
+- 该场景静音，音效触发时机另查自动测试。五图场景和已有清单仍用原命令复查。
+
 ### 本机双人联机测试
 
 先完成普通开发环境的依赖下载。在 Cursor 中依次运行「双人测试服（仅本机）」「双人测试客户端 A」「双人测试客户端 B」，或在三个终端分别运行：

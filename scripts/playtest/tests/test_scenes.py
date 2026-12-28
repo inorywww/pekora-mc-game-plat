@@ -47,6 +47,38 @@ class SceneTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             scenes.evidence(self.folder, self.log)
 
+    def test_extra_deal_frames_must_match_their_samples(self):
+        data = png()
+        for name in scenes.SHOTS + scenes.DEAL_SHOTS:
+            (self.images / f"{name}.png").write_bytes(data)
+        prefix = "[SCENE] color_cards-a "
+        before = prefix + "SHOT decision"
+        extra = (f"{prefix}DEAL deal-early elapsed=423 launched=9 landed=4\n"
+                 f"{prefix}SHOT deal-early {scenes.SETTINGS}\n"
+                 f"{prefix}DEAL deal-late elapsed=897 launched=18 landed=13\n"
+                 f"{prefix}SHOT deal-late {scenes.SETTINGS}\n")
+        log = self.log.replace(before, extra + before)
+        info = scenes.evidence(self.folder, log, deal=True)
+        self.assertEqual(7, len(info["images"]))
+        self.assertEqual(4, info["deal"]["deal-early"]["landed"])
+        with self.assertRaises(ValueError):
+            scenes.evidence(self.folder, log)
+        for old, new in (("DEAL deal-early", "missing"), ("launched=9", "launched=6"),
+                         ("landed=13", "landed=17"), ("elapsed=897", "elapsed=423"),
+                         ("SHOT deal-late", "STEP other\n" + prefix + "SHOT deal-late")):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, "发牌"):
+                scenes.evidence(self.folder, log.replace(old, new), deal=True)
+
+    def test_poker_records_batches_instead_of_individual_cards(self):
+        events = ["DEAL deal-early elapsed=508 launched=1 landed=0",
+                  f"SHOT deal-early {scenes.SETTINGS}",
+                  "DEAL deal-late elapsed=1255 launched=3 landed=2",
+                  f"SHOT deal-late {scenes.SETTINGS}"]
+        self.assertEqual(2, scenes.deal_samples(events, "doudizhu-a")["deal-late"]["landed"])
+        events[2] = "DEAL deal-late elapsed=1255 launched=5 landed=2"
+        with self.assertRaisesRegex(ValueError, "发牌进度"):
+            scenes.deal_samples(events, "doudizhu-a")
+
     def test_check_only_detects_replaced_image(self):
         data = png()
         for name in scenes.SHOTS:

@@ -12,6 +12,7 @@ def launch = minecraft.runs.getByName('client')
 launch.workingDirectory(dir)
 launch.args '--width', '1920', '--height', '1080', '--quickPlaySingleplayer', 'Automation'
 launch.property 'pekora.scene', scene
+launch.property 'pekora.scene.deal', project.hasProperty('sceneDeal').toString()
 sourceSets.main.java.srcDir('src/automation/java')
 tasks.named('jar') {
     exclude 'dev/gameplat/common/client/room/SceneClient*.class'

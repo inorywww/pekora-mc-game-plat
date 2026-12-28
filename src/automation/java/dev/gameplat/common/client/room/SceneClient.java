@@ -3,10 +3,15 @@ package dev.gameplat.common.client.room;
 import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
+import dev.gameplat.common.client.ClientTabletops;
+import dev.gameplat.common.client.animation.DealTiming;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
 import dev.gameplat.common.client.doudizhu.DoudizhuClient;
 import dev.gameplat.common.client.doudizhu.DoudizhuScreen;
+import dev.gameplat.common.client.doudizhu.PokerMotion;
+import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
+import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.Util;
@@ -15,6 +20,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
@@ -31,9 +37,18 @@ public final class SceneClient {
     private static boolean done;
     private static long window;
 
-    @SubscribeEvent
+    private static final boolean CAPTURE_DEAL = Boolean.getBoolean("pekora.scene.deal");
+    private static int dealShots;
+    private static long frameTime;
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(TickEvent.RenderTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || done) return;
+        if (done) return;
+        if (event.phase == TickEvent.Phase.START) {
+            // 帧尾拿到已绘制的画面时，正式渲染代码已经释放了帧时钟。
+            frameTime = EffectFrame.time(Util.getMillis());
+            return;
+        }
         var mc = Minecraft.getInstance();
         try {
             long now = Util.getMillis();
@@ -55,6 +70,7 @@ public final class SceneClient {
                 mc.resizeDisplay();
                 return;
             }
+            if (CAPTURE_DEAL && step == Step.WAIT_DECISION && dealShots < 2) deal(mc);
             if (now - since < (step == Step.RESTORE ? 1200 : 500)) return;
             switch (step) {
                 case ACTIVATE -> {
@@ -98,6 +114,36 @@ public final class SceneClient {
         }
     }
 
+    private static void deal(Minecraft mc) {
+        if (POKER) {
+            var view = DoudizhuClient.current().orElse(null);
+            if (view == null) return;
+            var board = view.board();
+            ClientTabletops.pokerAt(board.dimension(), board.center()).flatMap(scene -> scene.motion())
+                    .filter(m -> m.kind() == PokerMotion.Kind.DEAL && m.active(frameTime))
+                    .ifPresent(m -> captureDeal(mc, TableAnimation.DEAL, frameTime - m.started(), 0, 2));
+        } else {
+            var view = ClientColorCards.current().orElse(null);
+            if (view == null) return;
+            ClientTabletops.visitOpenings(view.dimension(), frameTime, (key, beat) -> {
+                if (key.tableId().equals(view.tableId()) && key.roundId().equals(view.roundId())) {
+                    captureDeal(mc, beat.timing(), beat.elapsedMillis(), 6, 16);
+                }
+            });
+        }
+    }
+
+    private static void captureDeal(Minecraft mc, DealTiming timing, long elapsed, int early, int late) {
+        // 只截目标批次确实在飞的帧。过慢错过窗口时判失败，不能拿下一批或静态桌面代替。
+        float progress = timing.progress(dealShots == 0 ? early : late, elapsed);
+        if (progress < .35f || progress >= .95f) return;
+        String name = dealShots == 0 ? "deal-early" : "deal-late";
+        log("DEAL " + name + " elapsed=" + elapsed + " launched=" + timing.launched(elapsed)
+                + " landed=" + timing.landed(elapsed));
+        shot(mc, name);
+        dealShots++;
+    }
+
     private static void room(Minecraft mc) {
         if (!(mc.screen instanceof RoomPanelScreen panel)) return;
         var view = ClientRoom.current().orElseThrow();
@@ -133,6 +179,7 @@ public final class SceneClient {
                 || !(POKER ? screen instanceof DoudizhuScreen : screen instanceof ColorCardsScreen)) return;
         if (step == Step.WAIT_DECISION) {
             // 等本人限时操作真正出现，再留出界面展开时间，避免截到发牌或上一手的过渡帧。
+            check(!CAPTURE_DEAL || dealShots == 2, "missed deal frames");
             window = decision(mc);
             advance(Step.DECISION);
         } else if (step == Step.DECISION) {
