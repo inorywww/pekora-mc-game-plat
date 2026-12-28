@@ -30,6 +30,44 @@ public class HoldemNbtTest {
             Map.of(A, "甲", B, "乙"), ComputerRoster.EMPTY, 4096, clock::get, settled::incrementAndGet, () -> {});
 
     @Test
+    public void pendingRaiseBeforeSubmissionResumesWithNoPaymentAndNoOldToken() throws Exception {
+        clock.set(950);
+        assertTrue(session.tick());
+        clock.addAndGet(4_567);
+        assertFalse(session.tick());
+        var tag = HoldemNbt.write(session);
+        var restored = load(tag);
+        assertEquals(session.match().snapshot(), restored.match().snapshot());
+        clock.addAndGet(90_000);
+        seatBoth(restored);
+        assertEquals(15_433, restored.match().remainingMillis());
+        assertFalse(restored.submit(A, session.token(), RAISE, 160));
+        assertEquals(30, restored.match().viewFor(null).pot());
+        assertTrue(restored.submit(A, restored.token(), RAISE, 160));
+        assertEquals(180, restored.match().viewFor(null).pot());
+    }
+
+    @Test
+    public void departureAtExactDecisionExpirySavesOnlyOneTimeout() throws Exception {
+        clock.set(950);
+        assertTrue(session.tick());
+        assertTrue(session.updatePresence(B, Presence.AWAY));
+        clock.addAndGet(20_000);
+        assertTrue(session.updatePresence(A, Presence.OFFLINE));
+        assertTrue(session.paused());
+        var restored = load(HoldemNbt.write(session));
+        assertEquals(3_000, restored.match().resultRemainingMillis());
+        clock.addAndGet(60_000);
+        seatBoth(restored);
+        assertFalse(restored.tick());
+        assertEquals(session.match().viewFor(A).result(), restored.match().viewFor(A).result());
+        clock.addAndGet(3_000);
+        assertTrue(restored.tick());
+        assertEquals(2, restored.match().snapshot().hand());
+        assertEquals(30, restored.match().viewFor(null).pot());
+    }
+
+    @Test
     public void roundTripDuringRaiseAndFollowSameCardsToRiver() throws Exception {
         var opening = load(HoldemNbt.write(session));
         seatBoth(opening);
@@ -69,7 +107,7 @@ public class HoldemNbtTest {
     }
 
     @Test
-    public void finalResultPublishedOnceEvenAcrossPausedReloadAndEarlyResume() throws Exception {
+    public void notifiedResultIsResubmittedOnceWithTheSameIdOnPausedReload() throws Exception {
         session.whenResultReady(s -> notices.incrementAndGet());
         playToFinalResult();
         assertEquals(1, notices.get());
@@ -82,8 +120,13 @@ public class HoldemNbtTest {
         var loaded = load(HoldemNbt.write(session));
         assertTrue(loaded.controls().closed());
         assertTrue(loaded.isActive());
-        loaded.whenResultReady(s -> notices.incrementAndGet());
-        assertEquals(1, notices.get());
+        assertFalse(loaded.resultNotified());
+        loaded.whenResultReady(s -> {
+            assertEquals(session.roundId(), s.roundId());
+            notices.incrementAndGet();
+        });
+        loaded.whenResultReady(s -> fail());
+        assertEquals(2, notices.get());
         assertEquals(session.match().finalScore(), loaded.match().finalScore());
         clock.addAndGet(90_000);
         assertTrue(loaded.updatePresence(B, Presence.SEATED));
@@ -93,7 +136,7 @@ public class HoldemNbtTest {
         assertTrue(loaded.tick());
         assertFalse(loaded.tick());
         assertFalse(loaded.isActive());
-        assertEquals(1, notices.get());
+        assertEquals(2, notices.get());
         assertEquals(1, settled.get());
     }
 
@@ -143,6 +186,11 @@ public class HoldemNbtTest {
         invalid(tag -> tag.putLong("RemainingMs", 1));
         invalid(tag -> tag.putBoolean("ResultNotified", true));
         invalid(tag -> tag.putInt("Actor", 9));
+        invalid(tag -> tag.putString("Presentation", "invalid"));
+        invalid(tag -> tag.getCompound("Presentation").putInt("ElapsedMs", -1));
+        invalid(tag -> tag.getCompound("Presentation").putInt("ElapsedMs", 950));
+        invalid(tag -> tag.getCompound("Presentation").putInt("FromBoard", 3));
+        invalid(tag -> tag.getCompound("Presentation").getCompound("Collecting").putInt("not-a-seat", 20));
         invalid(tag -> tag.putInt("BoardSize", 4));
         invalid(tag -> tag.putInt("After", 5));
         invalid(tag -> tag.putString("Phase", "RESULT"));

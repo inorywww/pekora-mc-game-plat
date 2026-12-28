@@ -2,6 +2,7 @@ package dev.gameplat.common.game.texasholdem.persistence;
 
 import dev.gameplat.common.game.ComputerNbt;
 import dev.gameplat.common.game.SeatSession;
+import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.session.HoldemSession;
 import dev.gameplat.engine.SnapshotException.Reason;
 import dev.gameplat.engine.SnapshotException;
@@ -42,6 +43,13 @@ public final class HoldemNbt {
         tag.putLong("RemainingMs", state.remainingMillis());
         tag.putBoolean("ResultNotified", session.resultNotified());
         tag.putInt("BoardSize", state.boardSize());
+        if (state.phase() == Phase.DEAL || state.phase() == Phase.SHOWDOWN) {
+            var motion = session.motion();
+            // 旧档没有当时的收池与翻牌过程，再次保存时也不虚构进度。
+            if (!motion.equals(HoldemMotion.still(state.boardSize()))) {
+                tag.put("Presentation", presentation(motion, session.time().elapsed()));
+            }
+        }
         var deck = new ListTag();
         for (var card : state.deck()) deck.add(StringTag.valueOf(card.id()));
         tag.put("Deck", deck);
@@ -113,11 +121,46 @@ public final class HoldemNbt {
             var state = new HoldemSnapshot(integer(tag, "Hand"), integer(tag, "FirstDealer"), deck, round,
                     integer(tag, "BoardSize"), Phase.valueOf(tag.getString("Phase")), tag.getLong("RemainingMs"));
             var roster = COMPUTERS.read(tag, version, members.size(), participants);
-            return HoldemSession.restore(tableId, uuid(tag, "RoundId"), members, names, roster, state,
-                    bool(tag, "ResultNotified"), clock, settled, dirty);
+            var id = uuid(tag, "RoundId");
+            boolean notified = bool(tag, "ResultNotified");
+            if (!tag.contains("Presentation")) {
+                return HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty);
+            }
+            var progress = tag.getCompound("Presentation");
+            return HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty,
+                    motion(progress), integer(progress, "ElapsedMs"));
         } catch (IllegalArgumentException | IllegalStateException ex) {
             throw invalid(ex.getMessage());
         }
+    }
+
+    private static CompoundTag presentation(HoldemMotion motion, int elapsed) {
+        var tag = new CompoundTag();
+        tag.putInt("ElapsedMs", elapsed);
+        tag.putBoolean("Dealing", motion.dealing());
+        tag.putInt("FromBoard", motion.fromBoard());
+        tag.putInt("Pusher", motion.pusher());
+        tag.putInt("Added", motion.added());
+        tag.putInt("RefundSeat", motion.refundSeat());
+        tag.putInt("Refund", motion.refundAmount());
+        var collecting = new CompoundTag();
+        motion.collecting().forEach((seat, amount) -> collecting.putInt(seat.toString(), amount));
+        tag.put("Collecting", collecting);
+        return tag;
+    }
+
+    private static HoldemMotion motion(CompoundTag tag) throws SnapshotException {
+        if (!tag.contains("Collecting", Tag.TAG_COMPOUND)) throw invalid("Collecting");
+        var entries = tag.getCompound("Collecting");
+        if (entries.size() > 8) throw invalid("Collecting");
+        var collecting = new HashMap<Integer, Integer>();
+        for (String key : entries.getAllKeys()) {
+            int seat = Integer.parseInt(key);
+            if (!Integer.toString(seat).equals(key)) throw invalid("Seat");
+            collecting.put(seat, integer(entries, key));
+        }
+        return new HoldemMotion(bool(tag, "Dealing"), integer(tag, "FromBoard"), integer(tag, "Pusher"),
+                integer(tag, "Added"), collecting, integer(tag, "RefundSeat"), integer(tag, "Refund"));
     }
 
     private static int integer(CompoundTag tag, String key) throws SnapshotException {

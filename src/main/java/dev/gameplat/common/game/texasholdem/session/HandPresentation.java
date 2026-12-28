@@ -2,6 +2,7 @@ package dev.gameplat.common.game.texasholdem.session;
 
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.engine.games.texasholdem.HoldemMatch;
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 
 import java.util.HashMap;
@@ -71,6 +72,46 @@ final class HandPresentation {
             if (sweep && paid > 0) collecting.put(id, paid);
         }
         return new HoldemMotion(false, from, pusher, added, collecting, back, returned);
+    }
+
+    void restore(HoldemMatch match, HoldemSnapshot state, HoldemMotion saved, int elapsed) {
+        if (elapsed < 0 || elapsed >= saved.displayMillis(state.boardSize()) || !matches(match, state, saved)) {
+            throw new IllegalArgumentException("Invalid deal progress");
+        }
+        motion = saved;
+        start -= elapsed;
+    }
+
+    private boolean matches(HoldemMatch match, HoldemSnapshot state, HoldemMotion saved) {
+        int size = state.boardSize();
+        var round = state.round();
+        if (!match.showingDeal() && state.phase() != HoldemSnapshot.Phase.SHOWDOWN) return false;
+        if (size == 0 && round.stakes().values().stream().noneMatch(HoldemSnapshot.Stake::acted)) {
+            return saved.equals(deal(match, previous));
+        }
+        // 全下已补出一轮时不再收池，已翻出的公牌不会再翻第二次。
+        if (size > round.boardSize()) return saved.equals(HoldemMotion.still(size == 3 ? 0 : size - 1));
+        int from = locked ? size : size == 3 ? 0 : size - 1;
+        if (saved.dealing() || saved.fromBoard() != from || !round.stakes().keySet().containsAll(saved.collecting().keySet())
+                || (saved.added() == 0) != (saved.pusher() == -1)
+                || saved.added() > saved.collecting().getOrDefault(saved.pusher(), 0)) return false;
+        int refundSeat = -1, refund = 0;
+        for (var entry : round.stakes().entrySet()) {
+            int id = entry.getKey();
+            var stake = entry.getValue();
+            int amount = saved.collecting().getOrDefault(id, 0);
+            // 翻牌前的投入全在第一轮，后续街只保留累计额，不能精确反推单轮投入。
+            if (amount > stake.invested() || !locked && size == 3 && amount != stake.invested()) return false;
+            if (locked) {
+                int back = match.bettingEnd().orElseThrow().refund(id);
+                if (back > 0) {
+                    refundSeat = id;
+                    refund = back;
+                }
+                if (amount != stake.paid() - back) return false;
+            }
+        }
+        return saved.refundSeat() == refundSeat && saved.refundAmount() == refund;
     }
 
     HoldemMotion motion() { return motion; }

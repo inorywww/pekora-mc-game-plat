@@ -83,6 +83,16 @@ public final class HoldemSession implements SeatSession {
                 notified, clock, settled, dirty);
     }
 
+    /** 只有服务端阻塞的发牌、换轮和全下补牌需要重新定位展示。 */
+    public static HoldemSession restore(UUID tableId, UUID roundId, List<Member> members, Map<UUID, String> names,
+                                        ComputerRoster computers, HoldemSnapshot state, boolean notified,
+                                        LongSupplier clock, Runnable settled, Runnable dirty,
+                                        HoldemMotion motion, int elapsed) {
+        var session = restore(tableId, roundId, members, names, computers, state, notified, clock, settled, dirty);
+        session.presentation.restore(session.match, state, motion, elapsed);
+        return session;
+    }
+
     private HoldemSession(UUID tableId, UUID roundId, List<Member> members, Map<UUID, String> names,
                           ComputerRoster computers, long seed, HoldemSnapshot state, boolean notified,
                           LongSupplier clock, Runnable settled, Runnable dirty) {
@@ -110,7 +120,8 @@ public final class HoldemSession implements SeatSession {
                 : new HoldemMatch(this.members, state, () -> lastTick);
         if (notified && match.finalScore().isEmpty()) throw new IllegalArgumentException("Premature result");
         presentation = new HandPresentation(match, lastTick, state != null);
-        this.notified = notified;
+        // 桌档里的通知位只做一致性检查。账本可能尚未落盘，每次重载都按原 ID 重新核账。
+        this.notified = false;
         renewToken();
         for (var m : members) {
             int seat = m.seatId();
@@ -198,10 +209,14 @@ public final class HoldemSession implements SeatSession {
     public boolean tick() {
         if (!isActive() || paused()) return false;
         long before = remaining();
+        long previousTick = lastTick;
         lastTick = Math.max(lastTick, clock.getAsLong());
         boolean advanced;
         // 只在发牌或全下补牌时阻塞。普通推注与下一席并行，客户端不参与放行。
-        if (presentation.blocking(match, lastTick)) return false;
+        if (presentation.blocking(match, lastTick)) {
+            if (lastTick != previousTick) onDirty.run();
+            return false;
+        }
         if (match.showingDeal()) {
             var view = match.viewFor(null);
             advanced = match.finishDeal(view.handNumber(), view.board().size());

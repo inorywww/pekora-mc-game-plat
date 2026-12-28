@@ -39,6 +39,42 @@ public class HoldemCompanionNbtTest {
     }
 
     @Test
+    public void legacyDealWithoutProgressRemainsStaticAcrossRepeatedReloads() throws SnapshotException {
+        for (var roster : List.of(ComputerRoster.EMPTY, new ComputerRoster(MIXED.bySeat(), Map.of()), MIXED)) {
+            var s = HoldemSession.start(TABLE, PLAYERS, Map.of(), roster, 0, clock::get, () -> fail(), () -> {});
+            var legacy = HoldemNbt.write(s);
+            assertTrue(legacy.contains("Presentation"));
+            legacy.remove("Presentation");
+            var restored = load(legacy);
+            assertEquals(s.match().snapshot(), restored.match().snapshot());
+            assertEquals(roster, restored.computers());
+            assertFalse(restored.motion().dealing());
+            assertEquals(legacy, HoldemNbt.write(restored));
+        }
+    }
+
+    @Test
+    public void missingChairPreventsMaidReplacementAndActingUntilRepairAndReturn() throws SnapshotException {
+        var s = open(MIXED);
+        assertTrue(s.submit(A, s.token(), CALL, 0));
+        var restored = load(HoldemNbt.write(s));
+        restored.disconnects().updateChairs(255 ^ (1 << 2));
+        assertTrue(restored.updatePresence(A, Presence.SEATED));
+        assertFalse(restored.needsMaidReplacement());
+        assertFalse(restored.resumeWithMaidReplacement(A));
+        assertTrue(restored.resume(A));
+        clock.addAndGet(5_000);
+        assertFalse(restored.serverTick());
+        assertEquals(8, restored.match().actor().orElseThrow());
+        restored.disconnects().updateChairs(255);
+        assertFalse(restored.serverTick());
+        assertTrue(restored.updateComputerPresence(8, true));
+        assertTrue(restored.serverTick());
+        assertEquals(MIXED, restored.computers());
+        assertNotEquals(8, restored.match().actor().orElse(-1));
+    }
+
+    @Test
     public void restoredMaidWaitsForEntityAndThenUsesRemainingThinkTime() throws SnapshotException {
         var s = open(MIXED);
         assertTrue(s.submit(A, s.token(), CALL, 0));
