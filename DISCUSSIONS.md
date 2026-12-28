@@ -85,7 +85,7 @@
 - [x] [GF8 六项试玩调整](docs/games/color_cards/decisions.md#gf8-试玩调整)、[其他功能牌特效](docs/games/color_cards/decisions.md#其他功能牌特效)及 [GF8-R7 结算、变色与雷暴](docs/games/color_cards/decisions.md#gf8-r7-结算名变色与雷暴)已确认。F-F.3 角色反应、室内雷云适配与平局专属演出暂缓。
 - [x] [斗地主 8-A～8-F](docs/games/doudizhu/README.md)共 35 项。无独立旁观和整手推荐，保留公开桌面与手动拖选。[麦田丰收美术](docs/games/doudizhu/assets.md)与[牌桌生存合成](docs/games/doudizhu/rules.md#生存合成)沿用共用椅。
 - [x] [第三次试玩 8-R](docs/games/doudizhu/feedback.md)八项含两款游戏统一收起与恢复。[第四次反馈](docs/games/doudizhu/feedback.md#第四次试玩反馈)调整顶牌并取消「重选」。
-- [x] 德州 [11-A 场制](docs/games/texas_holdem/rules.md)、[11-B 下注六项](docs/games/texas_holdem/README.md#11-b-下注流程)、[11-C 比牌与结算五项](docs/games/texas_holdem/README.md#11-c-比牌与结算)和 [11-D 牌桌与操作六项](docs/games/texas_holdem/README.md#11-d-牌桌与操作)已确认。
+- [x] 德州 [11-A 场制](docs/games/texas_holdem/rules.md)、[11-B 下注六项](docs/games/texas_holdem/README.md#11-b-下注流程)、[11-C 比牌与结算五项](docs/games/texas_holdem/README.md#11-c-比牌与结算)、[11-D 牌桌与操作六项](docs/games/texas_holdem/README.md#11-d-牌桌与操作)和 [11-E 电脑、女仆与托管六项](docs/games/texas_holdem/README.md#11-e-电脑女仆与托管)已确认。
 
 ## 工程与后续细节
 

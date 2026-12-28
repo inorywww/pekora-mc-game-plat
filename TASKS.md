@@ -2,20 +2,20 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **阶段 11 德州扑克设计讨论。** [11-A～11-C 规则](docs/games/texas_holdem/rules.md) · [11-D 操作](docs/games/texas_holdem/interaction.md) · [11-E 电脑、女仆与托管](docs/games/texas_holdem/README.md#后续讨论)
+2026-12-28 · **阶段 11 德州扑克设计讨论。** [11-A～11-C 规则](docs/games/texas_holdem/rules.md) · [11-D 操作](docs/games/texas_holdem/interaction.md) · [11-E 陪玩](docs/games/texas_holdem/rules.md#电脑女仆与托管) · [11-F 多手续局与战绩](docs/games/texas_holdem/README.md#后续讨论)
 
 | 接手项 | 现场 |
 | --- | --- |
 | 分支与基线 | 原 `feature/texas-holdem` 从 `55ef1b8` 快进 32 个提交至 `525d476`。同步时本地和远端 `main` 均在此处，已含[平台优化七组](docs/common/verification.md#p7-综合回归与最终验收) |
-| 本轮起点 | 从 `524e767` 续接，玩家已确认 [11-D 六项](docs/games/texas_holdem/README.md#11-d-牌桌与操作)，金额选择采用方案 B。原稿 `e2924e3` 已取回并保留，无需再次应用 |
+| 本轮起点 | 从 `402bf5f` 续接，玩家已确认 [11-E 六项](docs/games/texas_holdem/README.md#11-e-电脑女仆与托管)，普通陪玩偶尔小额试探，每次思考目标 2 秒，真人托管只过牌或弃牌。原稿 `e2924e3` 已取回并保留，无需再次应用 |
 | 授权与分工 | 主 Agent 仅讨论、维护文档，按[小批本地提交策略](DISCUSSIONS.md#平台优化决定)提交。不开发功能、不推送、不发布、不改正式服。清理前先列范围并取得确认 |
-| 下一步 | [11-E 六项](docs/games/texas_holdem/README.md#11-e-电脑女仆与托管)待确认，从 11-E.1 电脑补位开始。重点确认普通陪玩打法、每次 2 秒和[真人代打能否跟注](docs/games/texas_holdem/README.md#真人离线时能否代为跟注)。方案 A 仅为建议 |
+| 下一步 | 11-F 讨论多手续局与战绩，核对手间暂停、替补继承、已下注后重启、结算去重与重开 |
 
 **恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区，运行 `git log --oneline 525d476..HEAD` 和 `python3 -B scripts/docs/check.py --compare 525d476`。本轮只检查文档与牌例，未做游戏验收。
 
 ## 独立待反馈与暂缓事项
 
-- 德州 [11-F 多手续局与战绩](docs/games/texas_holdem/README.md#后续讨论)待讨论。平台优化已完成，原试玩世界继续保留车万女仆。
+- 德州尚未开发或实机验收。平台优化已完成，原试玩世界继续保留车万女仆。
 
 ## 旧看板索引
 
