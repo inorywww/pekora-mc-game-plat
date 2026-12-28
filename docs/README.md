@@ -17,7 +17,7 @@
 | 计分与陪玩 | [结算](games/color_cards/rules.md#结算与再来一局) · [策略](games/color_cards/rules.md#四色牌陪玩策略) | [计分算例](games/doudizhu/scoring.md#算例) · [策略](games/doudizhu/rules.md#斗地主陪玩策略) |
 | 设计与验收 | [设计决定](games/color_cards/decisions.md) · [阶段记录](games/color_cards/README.md#计划与验收) | [8-A～8-F](games/doudizhu/README.md) · [阶段记录](games/doudizhu/stage8.md) |
 
-德州扑克尚未开发。[11-A～11-C 已确认规则](games/texas_holdem/rules.md) · [11-D 已确认操作](games/texas_holdem/interaction.md) · [11-E 已确认陪玩](games/texas_holdem/rules.md#电脑女仆与托管) · [11-F 多手续局与战绩](games/texas_holdem/README.md#后续讨论)
+[德州扑克完整设计方案](games/texas_holdem/README.md)已确认 6/6 组，尚未开发。[规则与牌例](games/texas_holdem/rules.md) · [桌面与操作](games/texas_holdem/interaction.md) · [续局与战绩](games/texas_holdem/rules.md#多手续局与战绩)
 
 ## 我要维护
 
