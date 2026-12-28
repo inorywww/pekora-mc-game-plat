@@ -190,7 +190,7 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 ### 德州第八组成绩单与榜单
 
-[HoldemScores](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemScores.java) 用 286 GUI 单位宽的面板、18 单位行高和上面的头像组件绘制整场成绩单。本人金色标记，正、负、零收益分别用薄荷绿、珊瑚红、灰色。[LeaderboardPanel](../../src/main/java/dev/gameplat/common/client/room/LeaderboardPanel.java) 复用房间榜框、奖牌和字体，德州两列为累计净收益与场数。均为项目原创程序排版，无新增外部素材。可用语言资源包覆盖中英文后 F3 + T，撤掉覆盖恢复文本，排版按对应代码和通道版本一起回退重建。
+[HoldemScores](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemScores.java) 负责整场排序，原独立成绩单由下方体验专项合并面板取代。本人金色标记，正、负、零收益分别用薄荷绿、珊瑚红、灰色。[LeaderboardPanel](../../src/main/java/dev/gameplat/common/client/room/LeaderboardPanel.java) 复用房间榜框、奖牌和字体，德州两列为累计净收益与场数。均为项目原创程序排版，无新增外部素材。可用语言资源包覆盖中英文后 F3 + T，撤掉覆盖恢复文本，排版按对应代码和通道版本一起回退重建。
 
 ## 替换验收清单
 
@@ -202,6 +202,10 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 - [ ] 覆盖单张贴图并移除重载，恢复原有内置贴图或程序回退。
 - [ ] 两个客户端使用不同外观，出牌结果、选中区域和手牌隐私保持一致。
 - [ ] 检查最终 JAR，确认未包含设计稿和源工程，记录替换前后的包体积。
+
+### 德州体验专项结算面板
+
+[HoldemSettlement](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemSettlement.java) 在 640×360 GUI 上绘制 420×299 面板与 110×26 主按钮，按可用高度和宽度等比缩小。超过四席用紧凑行。[HoldemAwards](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemAwards.java) 绘制亮牌与多池分配。项目自制排版、程序筹码和按钮，复用现有扑克牌和原版字体，无新增外部素材。文字可在语言资源包覆盖 `texas_holdem.settle.*` 并 F3 + T，移除覆盖恢复。改动几何时同步检查按钮命中，回退实现需配套回退德州协议。
 
 ### 德州体验专项结算预览
 

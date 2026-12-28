@@ -2,12 +2,13 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)设计 5/5 组，开发完成 0/5 组、1/58 项，T5-A～T5-D 未执行。**第 1 组 1.1 静态图已确认，动态原型已录制，待玩家反馈。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)设计 5/5 组，开发完成 0/5 组、8/58 项，T5-A～T5-D 未执行。**第 1 组正式开发、回归与实录已完成，1.10 待玩家反馈。**
 
-- Mac `feature/texas-holdem`，开工基线 `7771256`，工作区干净。正式代码与 `402096c` 一致。主 Agent 负责本组设计、实现与验证。
+- Mac `feature/texas-holdem`，正式基线 `20c9dcb`。主 Agent 负责准备、网络、读档、输入和集成，clock 负责引擎计时，panel 负责结算绘制和文案，filmdriver 负责隔离取证。
 - 仅第 1 组，按五组正式计划顺序执行。小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
-- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat` 和 `git diff --stat 7771256 -- src/main engine/src/main`。文档检查用 `python3 -B scripts/docs/check.py --compare 7771256`。
-- 原型 `dc59ec0` 和[三段录屏](docs/games/texas_holdem/experience.md#第-1-组动态原型)已完成。玩家确认 v2 并要求删除末把 Esc 提示，保留按键。本轮止于展示动态原型。先核对反馈，再从[第 1 组 1.2](docs/games/texas_holdem/experience.md#第-1-组先讲清一手与一场)正式实现。不得把原型录屏计入 1.10。
+- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat` 和 `git diff --stat 20c9dcb -- src/main engine/src/main`。文档检查用 `python3 -B scripts/docs/check.py --compare 20c9dcb`。
+- 静态图、动态原型 `dc59ec0` 已确认。实现 `41c0825`、隔离取证 `f81a64f`。定向 199 项、全项目 1,772 项及双端三场通过。见[正式联机验证](docs/games/texas_holdem/experience.md#第-1-组正式联机验证)和 `.local/holdem-experience/g1/formal/clips02/`。
+- 首个未完成项 1.10。等玩家确认能否看懂三场的赢家、原因、本人盈亏和下一步。如需修改，修后重测并重新取证。确认后再勾本组，未授权第 2 组。保留全部证据和存档。
 
 ## 独立待反馈与暂缓事项
 

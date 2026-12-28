@@ -167,6 +167,10 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 [HoldemAccounting](../../src/main/java/dev/gameplat/common/game/texasholdem/stats/HoldemAccounting.java) 在末手分池后按全真人开局的原绑定提交各席净收益。主世界 `data/pekora_game_plat_texas_holdem_stats.dat` 只存每场 ID 与各玩家净额、累计额、场数和名称。写入失败另存同目录 `pekora_game_plat_texas_holdem_stats_pending.dat`，启动补记后确认主账落盘再移除待补。德州通道 v4 新增查榜请求和回包，只给前十行和请求者本人的汇总。
 
+德州通道 v5 要求双方同步升级。个人包增加阅读时长、在座真人总数、准备人数及本人准备位。准备凭据只在阅读期发给未准备的在座真人，其他人准备不使它失效。服务端先处理超时，再检查当前绑定与凭据，换把后旧请求失效。公开桌面及局外管理不含准备状态或结算倒计时。
+
+`RESULT` 桌档用 `ReadySeats` 记录席号。加载后只统计重新入座的真人，保留原计时。无此字段的旧普通局沿用剩余时间直接阅读，旧末把按已展示时间折算入新流程。核账和回房仍分开处理。
+
 ### 斗地主联机边界
 
 [第四组接入](../games/doudizhu/stage8.md#第四组-三人联机可玩)复用准备房间和真实乘坐校验。`SeatSession` 统一在线状态、归位和时钟入口，`TableMatchStorage` 位于 `common.world.table`，按桌型读写一份快照。斗地主沿用逻辑席，存档恢复和接替更新操作窗口。加倍三席共享窗口，单席提交只锁定本人。
