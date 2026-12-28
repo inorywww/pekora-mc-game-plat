@@ -3,6 +3,7 @@ package dev.gameplat.engine.games.texasholdem;
 import dev.gameplat.engine.room.ChairOrder;
 import dev.gameplat.engine.room.GameRoom.Member;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -53,6 +54,16 @@ final class HoldemSeats {
             throw new IllegalArgumentException("Invalid hand number: " + handNumber);
         }
         return clockwise.get((firstDealerIndex + handNumber - 1) % clockwise.size());
+    }
+
+    List<Integer> fromDealerLeft(int dealer) {
+        var order = new ArrayList<Integer>();
+        int seat = dealer;
+        do {
+            seat = next(seat);
+            order.add(seat);
+        } while (seat != dealer);
+        return List.copyOf(order);
     }
 
     int next(int seat) {

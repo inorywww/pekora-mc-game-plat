@@ -117,13 +117,17 @@ final class HoldemBetting {
             return;
         }
         hand.deal().revealNext(now);
-        paid.replaceAll((seat, amount) -> 0);
+        collectBets();
         acted.clear();
         price = 0;
         increment = BIG_BLIND;
         int first = seats.next(hand.dealer());
         while (!canAct(first)) first = seats.next(first);
         offer(first, id, 0, true);
+    }
+
+    void collectBets() {
+        paid.replaceAll((seat, amount) -> 0);
     }
 
     private void offer(int seat, long id, int toMatch, boolean raiseRight) {
@@ -137,6 +141,13 @@ final class HoldemBetting {
         var invested = new HashMap<Integer, Integer>();
         for (int seat : seats.clockwise()) invested.put(seat, hand.chips(seat).invested());
         end = new BettingEnd(contenders, invested);
+        // 留存退款前明细，亮牌时桌上只剩匹配过的筹码。上轮已跟齐，退款来自本轮。
+        for (int seat : seats.clockwise()) {
+            int refund = end.refund(seat);
+            if (refund == 0) continue;
+            hand.refund(seat, refund);
+            paid.put(seat, paid(seat) - refund);
+        }
         // 全下摊牌须先亮牌，留给结算层继续使用同一副牌。无人跟注时永不再翻牌。
         if (end.soleWinner().isPresent() || hand.deal().boardSize() == 5) hand.deal().close();
     }

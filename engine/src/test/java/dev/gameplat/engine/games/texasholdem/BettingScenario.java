@@ -22,10 +22,14 @@ final class BettingScenario {
 
     /** 第一手结束后传入手算结转。把第二手的庄固定在 0，后面依次是 1、2…… */
     static HoldemMatch carried(int... stacks) {
+        return carried(FOUR_PLAYER_DECK, new Clock(), stacks);
+    }
+
+    static HoldemMatch carried(List<HoldemCard> deck, Clock clock, int... stacks) {
         int count = stacks.length;
         int secondDealer = (new Random(DEALER_ZERO).nextInt(count) + 1) % count;
         var lineup = IntStream.range(0, count).mapToObj(seat -> member(seat, (seat + secondDealer) % count)).toList();
-        var match = fixed(lineup, FOUR_PLAYER_DECK, () -> 0);
+        var match = fixed(lineup, deck, clock);
         var balances = new HashMap<Integer, Integer>();
         for (int seat = 0; seat < count; seat++) balances.put(seat, stacks[seat]);
         match.hand().deal().close();

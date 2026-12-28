@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -133,7 +135,7 @@ public class HoldemDealTest {
                 var expected = match.hand().deal().hole(member.seatId());
                 assertEquals(new HoldemView(outside.handNumber(), outside.handLimit(), outside.dealer(),
                         outside.smallBlind(), outside.bigBlind(), outside.pot(), outside.seats(),
-                        outside.board(), expected), player);
+                        outside.board(), expected, Map.of(), Optional.empty(), Optional.empty()), player);
             }
         }
     }

@@ -2,6 +2,7 @@ package dev.gameplat.engine.games.texasholdem;
 
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.betting.BettingEnd;
+import dev.gameplat.engine.games.texasholdem.settlement.MatchScore;
 import dev.gameplat.engine.room.GameRoom.Member;
 
 import java.security.SecureRandom;
@@ -24,9 +25,13 @@ public final class HoldemMatch {
     private final HoldemSeats seats;
     private final Supplier<List<HoldemCard>> decks;
     private final LongSupplier clockMillis;
-    private final BettingClock clock = new BettingClock();
+    private final HandClock clock = new HandClock();
     private HoldemHand hand;
     private HoldemBetting betting;
+    private HandResult result;
+    private MatchScore finalScore;
+    private boolean finished;
+    private long lastRevealAt;
 
     public HoldemMatch(List<Member> members) {
         this(members, new SecureRandom(), () -> System.nanoTime() / 1_000_000L);
@@ -55,8 +60,12 @@ public final class HoldemMatch {
 
     /** 只接收刚结束的这一手分池后的余额。手号防止迟到的续手请求再次扣盲。 */
     void nextHand(int completedHand, Map<Integer, Integer> balances) {
-        if (clock.paused() || hand.number() != completedHand || !hand.deal().closed() || completedHand >= seats.handLimit()) {
+        if (paused() || hand.number() != completedHand || !hand.deal().closed()
+                || completedHand >= seats.handLimit() || finalScore != null) {
             throw new IllegalStateException("Cannot advance this hand");
+        }
+        if (betting.end() != null && (result == null || resultRemainingMillis() > 0 || !hand.balances().equals(balances))) {
+            throw new IllegalStateException("Hand not ready or invalid carry");
         }
         openHand(completedHand + 1, balances);
     }
@@ -67,7 +76,9 @@ public final class HoldemMatch {
         var round = new HoldemBetting(seats, next, ((long) number << 32) | 1L);
         hand = next;
         betting = round;
+        result = null;
         clock.waitForDeal();
+        if (betting.end() != null) endBetting(hand.deal().dealtAtMillis());
     }
 
     public boolean showingDeal() {
@@ -78,7 +89,7 @@ public final class HoldemMatch {
     public boolean finishDeal(int handNumber, int boardSize) {
         if (!showingDeal() || paused() || hand.number() != handNumber
                 || hand.deal().boardSize() != boardSize) return false;
-        clock.start(clockMillis.getAsLong());
+        clock.startDecision(clockMillis.getAsLong());
         return true;
     }
 
@@ -124,8 +135,36 @@ public final class HoldemMatch {
         return apply(seat, id, action, target, now);
     }
 
+    /** 每次最多推进一个可见阶段。提前全下时先发摊牌视图，之后逐轮补齐公共牌。 */
     public boolean tick() {
-        return expire(clockMillis.getAsLong());
+        if (paused() || finished) return false;
+        long now = clockMillis.getAsLong();
+        if (betting.end() == null) return expire(now);
+        if (result == null) {
+            if (now <= lastRevealAt) return false;
+            hand.deal().revealNext(now);
+            betting.collectBets();
+            lastRevealAt = now;
+            if (hand.deal().boardSize() == 5) settle(now);
+            return true;
+        }
+        if (clock.remaining(now) > 0) return false;
+        if (finalScore != null) finished = true;
+        else nextHand(hand.number(), hand.balances());
+        return true;
+    }
+
+    /** 服务器在最后一手入账时即可取得结果，玩家成绩单仍等展示结束。 */
+    public Optional<MatchScore> finalScore() {
+        return Optional.ofNullable(finalScore);
+    }
+
+    public boolean finished() {
+        return finished;
+    }
+
+    public long resultRemainingMillis() {
+        return result == null || finished ? 0 : clock.remaining(clockMillis.getAsLong());
     }
 
     private boolean expire(long now) {
@@ -138,11 +177,31 @@ public final class HoldemMatch {
     private boolean apply(int seat, long id, BetDecision.Action action, long target, long now) {
         int before = hand.deal().boardSize();
         if (!betting.act(seat, id, action, target, now)) return false;
-        if (betting.decision() != null) {
-            if (hand.deal().boardSize() != before) clock.waitForDeal();
-            else clock.start(now);
-        }
+        if (betting.end() != null) endBetting(now);
+        else if (hand.deal().boardSize() != before) clock.waitForDeal();
+        else clock.startDecision(now);
         return true;
+    }
+
+    private void endBetting(long now) {
+        if (hand.deal().closed()) settle(now);
+        else lastRevealAt = now;
+    }
+
+    private void settle(long now) {
+        result = HandResult.resolve(seats, hand, betting.end());
+        hand.distribute(result);
+        betting.collectBets();
+        clock.startResult(now, result);
+        // 全下暂时归零仍可赢回。末手先看分配后的余额，再检查两圈上限。
+        var balances = hand.balances();
+        boolean bust = balances.containsValue(0);
+        if (bust || hand.number() == seats.handLimit()) {
+            var net = new HashMap<Integer, Integer>();
+            balances.forEach((seat, balance) -> net.put(seat, balance - INITIAL_STACK));
+            var reason = bust ? MatchScore.Reason.BUST : MatchScore.Reason.HAND_LIMIT;
+            finalScore = new MatchScore(hand.number(), reason, balances, net);
+        }
     }
 
     public Optional<BettingEnd> bettingEnd() {
@@ -160,7 +219,15 @@ public final class HoldemMatch {
                     betting.paid(seat), betting.folded(seat)));
             if (member.playerId().equals(viewer)) own = hand.deal().hole(seat);
         }
+        boolean participant = !own.isEmpty();
+        var shown = new HashMap<Integer, List<HoldemCard>>();
+        var end = betting.end();
+        if (participant && end != null && end.soleWinner().isEmpty()) {
+            for (int seat : end.contenders()) shown.put(seat, hand.deal().hole(seat));
+        }
         return new HoldemView(hand.number(), seats.handLimit(), hand.dealer(), hand.smallBlind(), hand.bigBlind(),
-                hand.pot(), rows, hand.deal().board(), own);
+                hand.pot(), rows, hand.deal().board(), own, shown,
+                participant ? Optional.ofNullable(result) : Optional.empty(),
+                participant && finished ? finalScore() : Optional.empty());
     }
 }

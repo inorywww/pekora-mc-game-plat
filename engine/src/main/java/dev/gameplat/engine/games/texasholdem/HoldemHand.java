@@ -75,6 +75,26 @@ final class HoldemHand {
         chips.put(seat, new Chips(current.balance() - cost, current.invested() + cost));
     }
 
+    void refund(int seat, int amount) {
+        var current = chips(seat);
+        if (amount <= 0 || amount > current.invested()) throw new IllegalArgumentException("Invalid refund");
+        chips.put(seat, new Chips(current.balance() + amount, current.invested() - amount));
+    }
+
+    void distribute(HandResult result) {
+        if (pot() == 0 || !result.changes().keySet().equals(chips.keySet())) {
+            throw new IllegalStateException("Invalid or repeated distribution");
+        }
+        chips.replaceAll((seat, stack) -> new Chips(result.changes().get(seat).balance(), 0));
+        deal.close();
+    }
+
+    Map<Integer, Integer> balances() {
+        var balances = new HashMap<Integer, Integer>();
+        chips.forEach((seat, stack) -> balances.put(seat, stack.balance()));
+        return Map.copyOf(balances);
+    }
+
     int pot() {
         return chips.values().stream().mapToInt(Chips::invested).sum();
     }

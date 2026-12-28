@@ -21,11 +21,10 @@ final class HoldemDeal {
         this.deck = deck;
         this.clockMillis = clockMillis;
         // 两圈都从庄左开始。单挑也由非庄先拿第一张，与小盲归属无关。
-        int count = seats.clockwise().size();
-        int seat = dealer;
+        var order = seats.fromDealerLeft(dealer);
+        int count = order.size();
         for (int i = 0; i < count; i++) {
-            seat = seats.next(seat);
-            holes.put(seat, List.of(deck.get(i), deck.get(i + count)));
+            holes.put(order.get(i), List.of(deck.get(i), deck.get(i + count)));
         }
         cursor = count * 2;
         dealtAtMillis = clockMillis.getAsLong();

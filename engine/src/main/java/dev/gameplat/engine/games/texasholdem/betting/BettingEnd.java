@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
 
-/** 下注结束时锁定退款和争池资格。保留原始投入，第三组统一入账时不重复扣除退款。 */
+/** 下注结束时锁定退款和争池资格。保留退款前投入，用于分池和计算净变化。 */
 public record BettingEnd(Set<Integer> contenders, Map<Integer, Integer> invested) {
     public BettingEnd {
         contenders = Set.copyOf(contenders);
