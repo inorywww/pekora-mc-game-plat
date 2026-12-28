@@ -75,6 +75,7 @@ maxFps:30
 mipmapLevels:0
 pauseOnLostFocus:false
 '''
+        if (settlement && !manualWindow) settings = settings.replace('maxFps:30', 'maxFps:40')
         if (!manualWindow) settings += 'overrideWidth:1920\noverrideHeight:1080\n'
         new File(dir, 'options.txt').text = settings
         new File(dir, '.pekora-scene').text = scene

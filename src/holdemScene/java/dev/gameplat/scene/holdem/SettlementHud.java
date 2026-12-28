@@ -8,6 +8,8 @@ import java.util.Locale;
 
 import static dev.gameplat.scene.holdem.Hud.*;
 import static dev.gameplat.scene.holdem.SettlementScene.*;
+import static dev.gameplat.scene.holdem.SettlementMotion.ease;
+import static dev.gameplat.scene.holdem.ShowdownHud.layer;
 
 /** 图稿的 1920×1080 坐标按 GUI 3 换算，绘制与按钮命中共用同一坐标系。 */
 final class SettlementHud {
@@ -31,63 +33,38 @@ final class SettlementHud {
     }
 
     void draw(int mx, int my, boolean filming) {
-        int t = play.elapsed;
-        if (t < scene.readAt() - 300) {
-            showCards(t);
-            return;
-        }
+        var motion = new SettlementMotion(scene, play.elapsed);
         int closing = play.closing();
-        if (closing >= 400) {
+        float leave = ease(closing - 140, 450);
+        if (leave == 1) {
             if (!last) {
-                frame(g, 216, 10, 208, 38);
-                text(fold ? "第 2 / 16 把   ·   狼坐庄" : "第 2 / 8 把   ·   你坐庄", 320, 21, 1.15f, GOLD);
-                text(fold ? "猫付 10，僵尸付 20" : "丙付 10，丁付 20", 320, 36, 1, CREAM);
+                float next = ease(closing - 590, 320);
+                layer(g, next, -6 * (1 - next), () -> {
+                    frame(g, 216, 10, 208, 38);
+                    text(fold ? "第 2 / 16 把   ·   狼坐庄" : "第 2 / 8 把   ·   你坐庄", 320, 21, 1.15f, GOLD);
+                    text(fold ? "猫付 10，僵尸付 20" : "丙付 10，丁付 20", 320, 36, 1, CREAM);
+                });
             }
             return;
         }
-        float enter = clamp(1 + play.readTime() / 300f);
-        float leave = clamp((closing - 160) / 240f);
-        float p = (1 - (float) Math.pow(1 - enter, 3)) * (1 - leave * leave);
-        g.fill(0, 0, 640, 360, ((int) (p * 132) << 24) | 0x031412);
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(320, 166 + (1 - p) * 10, 0);
-        float size = .94f + .06f * p;
-        pose.scale(size, size, 1);
-        pose.translate(-320, -166, 0);
-        frame(g, 110, 16, 420, 299);
-        heading();
-        summary();
-        rows();
-        g.fill(123, 257, 517, 258, RULE);
-        controls(mx, my);
-        pose.popPose();
+        float dim = motion.height() * (1 - leave);
+        g.fill(0, 0, 640, 360, ((int) (dim * 132) << 24) | 0x031412);
+        layer(g, 1 - leave, -11 * leave, () -> {
+            new ShowdownHud(g, motion).draw();
+            layer(g, motion.handNumber(), 3 * (1 - motion.handNumber()), this::handNumber);
+            layer(g, motion.title(), 5 * (1 - motion.title()), this::heading);
+            if (!fold) layer(g, motion.boardCaption(), 0, () -> text("公共牌", 450, 75, 1.12f, DIM));
+            layer(g, motion.summary(), 6 * (1 - motion.summary()), this::summary);
+            layer(g, motion.rows(), 7 * (1 - motion.rows()), this::rows);
+            layer(g, motion.buttons(), 4 * (1 - motion.buttons()), () -> {
+                g.fill(123, 257, 517, 258, RULE);
+                controls(mx, my);
+            });
+        });
         if (filming && mx >= 0 && leave == 0) pointer(mx, my);
     }
 
-    private void showCards(int t) {
-        if (fold) {
-            frame(g, 211, 16, 218, 43);
-            text("其他人都弃牌", 320, 29, 1.25f, GOLD);
-            text("奖池 50   ·   退回 60", 320, 46, 1, CREAM);
-            return;
-        }
-        frame(g, 218, 8, 204, 78);
-        text("公共牌   ·   奖池 " + scene.pot, 320, 20, 1.1f, GOLD);
-        cards(scene.board, 320, 53, 34);
-        if (t < 350) return;
-        for (int i = 0; i < 2; i++) {
-            var r = scene.rows.get(i == 0 ? scene.viewer : last ? 2 : 3);
-            int x = i == 0 ? 250 : 390;
-            int y = 307 + Math.round(9 * (1 - clamp((t - 350) / 230f)));
-            frame(g, x - 67, y - 35, 134, 70);
-            cards(r.cards(), x - 29, y, 34);
-            text(r.name(), x + 33, y - 10, 1.2f, CREAM);
-            text(last ? i == 0 ? "一对 A" : "一对 K" : "A 高顺子", x + 33, y + 10, 1.1f, GOLD);
-        }
-    }
-
-    private void heading() {
+    private void handNumber() {
         int y = fold ? 32 : 34;
         for (int i = -2; i <= 2; i++) {
             int d = 2 - Math.abs(i);
@@ -95,14 +72,14 @@ final class SettlementHud {
         }
         left(last ? "第 3 / 8 把   ·   整场提前结束" : fold ? "第 1 / 16 把   ·   奖池 50"
                 : "第 1 / 8 把   ·   奖池 400", 140, y, 1.15f, GOLD);
+    }
+
+    private void heading() {
         left(last ? "你赢了这把，整场第 3 名" : fold ? "其他人都弃牌，你赢了" : "你和丁平分奖池",
                 125, fold ? 51 : 55, 1.75f, CREAM);
         left(last ? "你的一对 A 赢过猫的一对 K。猫输光了筹码。" : fold ? "没人跟到 80，多投的 60 已退回给你。"
                 : "双方都是 A 高顺子，3 和 8 都没用上。", 125, fold ? 69 : 75, 1.12f, CREAM);
-        if (!fold) {
-            cards(scene.board, 450, 46, 24);
-            text("公共牌", 450, 75, 1.12f, DIM);
-        } else {
+        if (fold) {
             chips(454, 67, 5);
             chips(480, 72, 3);
             chips(435, 76, 2);
@@ -214,7 +191,6 @@ final class SettlementHud {
         for (int i = 0; i < cards.size(); i++) card(g, cards.get(i), start + (w + 2) * i, y - w * 3 / 4, w);
     }
 
-    private static float clamp(float t) { return Math.max(0, Math.min(1, t)); }
     private static int color(int n) { return n < 0 ? LOSS : n > 0 ? MINT : DIM; }
     private static String num(int n) { return String.format(Locale.ROOT, "%,d", n); }
     private static String signed(int n) { return (n > 0 ? "+" : "") + num(n); }

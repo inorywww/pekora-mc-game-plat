@@ -15,6 +15,58 @@ import static org.junit.Assert.*;
 
 public class SettlementPreviewTest {
     @Test
+    public void onlyNewShowdownFlipsAfterTheAnnouncement() {
+        int start = SPLIT.endBetAt();
+        assertEquals(0, new SettlementMotion(SPLIT, start + 800).flip(1, 0), 0);
+        var mid = new SettlementMotion(SPLIT, start + 1100);
+        assertEquals(1, mid.sides(), 0);
+        assertTrue(mid.flip(1, 0) > mid.flip(3, 1));
+        var shown = new SettlementMotion(SPLIT, start + 1600);
+        assertEquals(1, shown.flip(3, 1), 0);
+        assertEquals(0, shown.result(), 0);
+        assertEquals(1, new SettlementMotion(FINAL, 0).flip(2, 1), 0);
+        assertEquals(0, new SettlementMotion(FOLD, FOLD.readAt()).flip(7, 0), 0);
+        assertTrue(FOLD.board.isEmpty());
+    }
+
+    @Test
+    public void refundAndPayoutArriveOnceBeforeExpansion() {
+        assertEquals(920, FOLD.table(FOLD.endBetAt() + 1019, false).self().balance());
+        assertEquals(980, FOLD.table(FOLD.endBetAt() + 1020, false).self().balance());
+        for (var scene : values()) {
+            int start = scene.payAt(), end = start + SettlementMotion.PAY;
+            assertEquals(scene.pot, scene.table(start - 1, false).centerPot());
+            assertEquals(0, scene.table(start, false).centerPot());
+            assertEquals(1, new SettlementMotion(scene, start).separation(), 0);
+            assertEquals(scene.winners, scene.table(start, false).awards());
+            assertEquals(0, new SettlementMotion(scene, end).height(), 0);
+            for (int i : scene.winners.keySet()) {
+                var row = scene.rows.get(i);
+                assertEquals(row.balance() - row.won(), scene.table(end - 1, false).seats().get(i).balance());
+                assertEquals(row.balance(), scene.table(end, false).seats().get(i).balance());
+            }
+        }
+    }
+
+    @Test
+    public void boardArrivesBeforeCaptionAndButtonsFinishLast() {
+        for (var scene : values()) {
+            var prev = new SettlementMotion(scene, scene.readAt() - SettlementMotion.EXPAND);
+            for (int ms = prev.ms() + 1; ms <= scene.readAt(); ms++) {
+                var now = new SettlementMotion(scene, ms);
+                assertTrue(now.height() >= prev.height() && now.height() - prev.height() < .004f);
+                assertTrue(now.boardMove() >= prev.boardMove() && now.boardMove() - prev.boardMove() < .004f);
+                assertTrue(now.boardCaption() == 0 || now.boardMove() == 1);
+                assertTrue(now.buttons() == 0 || now.summary() == 1 && now.title() == 1);
+                assertEquals(ms == scene.readAt(), now.buttons() == 1);
+                prev = now;
+            }
+            assertEquals(1, prev.height(), 0);
+            assertEquals(1, prev.rows(), 0);
+        }
+    }
+
+    @Test
     public void actualRulesAgreeWithFixtures() {
         for (var scene : SettlementScene.values()) {
             var invested = new HashMap<Integer, Integer>();

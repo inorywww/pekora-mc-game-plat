@@ -70,7 +70,7 @@ final class SettlementPreview {
             }
         }
         preview.worldDrawn = preview.hudDrawn = false;
-        preview.frame = play.scene.table(play.elapsed, play.closing() >= 400);
+        preview.frame = play.scene.table(play.elapsed, play.closing() >= 140);
     }
 
     static boolean record(Minecraft mc) {
@@ -87,7 +87,7 @@ final class SettlementPreview {
             return false;
         }
         int ms = play.elapsed;
-        if (lastShot >= 0 && ms - lastShot < 31) return false;
+        if (lastShot >= 0 && ms - lastShot < 10) return false;
         var camera = mc.gameRenderer.getMainCamera();
         var target = mc.getMainRenderTarget();
         int viewer = play.scene.viewer;
@@ -96,9 +96,10 @@ final class SettlementPreview {
                 || mc.options.fov().get() != 70 || !"zh_cn".equals(mc.options.languageCode)
                 || camera.getPosition().distanceToSqr(pos.getX() + .5, pos.getY() + 1.595, pos.getZ() + .5) > .001
                 || Math.abs(Mth.wrapDegrees(camera.getYRot() - LongTable.chair(viewer).yaw())) > .1
-                || Math.abs(camera.getXRot() - Pavilion.pitch(viewer)) > .1 || PENDING.get() >= 12) {
-            throw new IllegalStateException("G1 invalid camera, capture settings or backlog");
+                || Math.abs(camera.getXRot() - Pavilion.pitch(viewer)) > .1) {
+            throw new IllegalStateException("G1 invalid camera or capture settings");
         }
+        if (PENDING.get() >= 16) throw new IllegalStateException("G1 screenshot write backlog");
         if (frames == 0) {
             folder = new File(mc.gameDirectory, play.scene.name().toLowerCase(Locale.ROOT));
             if (ms != 0 || !folder.mkdir()) throw new IllegalStateException("G1 requires a new clip directory");

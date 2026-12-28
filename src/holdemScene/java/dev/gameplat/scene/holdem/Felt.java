@@ -68,10 +68,19 @@ final class Felt {
         labels.add(new Label(dealer, .105, "庄", 0xffffce68));
 
         Point pot = LongTable.pot();
+        boolean preview = SettlementPreview.ENABLED;
+        var play = preview ? SettlementPreview.play : null;
+        var motion = preview ? new SettlementMotion(play.scene, play.elapsed) : null;
+        double spacing = preview ? .16 + .16 * motion.separation() : .16;
+        if (preview && play.scene == SettlementScene.FOLD && motion.afterBet() < 1020) {
+            var source = local(f.viewer(), .32, .39);
+            var refund = mix(source, local(f.viewer(), .36, .07), SettlementMotion.ramp(motion.afterBet() - 200, 820));
+            mesh.pile(refund.x(), refund.z(), 0, 60, false);
+        }
         if (f.centerPot() > 0) {
-            int count = f.centerPot() > 300 ? 3 : f.centerPot() > 100 ? 2 : 1;
+            int count = preview ? play.scene.winners.size() : f.centerPot() > 300 ? 3 : f.centerPot() > 100 ? 2 : 1;
             for (int i = 0; i < count; i++) {
-                mesh.pile(pot.x() + (i - (count - 1) * .5) * .16, pot.z(), 0,
+                mesh.pile(pot.x() + (i - (count - 1) * .5) * spacing, pot.z(), 0,
                         f.centerPot() / count, true);
             }
         }
@@ -92,9 +101,14 @@ final class Felt {
             }
             Integer won = f.awards().get(chair);
             if (won != null) {
-                var pos = mix(pot, reserve, f.payout());
+                // 分堆从各自原位出发，不能在派彩首帧先跳回桌心。
+                double offset = preview && play.scene == SettlementScene.SPLIT
+                        ? (chair == f.viewer() ? spacing / 2 : -spacing / 2) : 0;
+                var pos = mix(new Point(pot.x() + offset, pot.z()), reserve, f.payout());
                 if (f.payout() < 1) mesh.pile(pos.x(), pos.z(), .16 * Math.sin(Math.PI * f.payout()), won, true);
-                labels.add(new Label(reserve, chair == f.viewer() ? .174 : .26, "+" + won, 0xff90ffbd));
+                if (!preview || f.payout() >= .94f) {
+                    labels.add(new Label(reserve, chair == f.viewer() ? .174 : .26, "+" + won, 0xff90ffbd));
+                }
             }
         }
     }
@@ -119,7 +133,16 @@ final class Felt {
                 if (t <= 0) continue;
                 var pos = mix(new Point(0, 0), local(chair, pass == 0 ? -.109 : .109, 0), t);
                 String id = f.revealed(seat) ? seat.cards().get(pass) : "back";
-                card(pose, pos, .23 * Math.sin(t * Math.PI), .196f, yaw * t, 0, id);
+                float roll = 0;
+                double lift = .23 * Math.sin(t * Math.PI);
+                if (SettlementPreview.ENABLED) {
+                    var play = SettlementPreview.play;
+                    float flip = new SettlementMotion(play.scene, play.elapsed).flip(chair, pass);
+                    roll = (flip < .5f ? flip : flip - 1) * 180;
+                    lift += .102 * Math.sin(flip * Math.PI);
+                    id = flip < .5f ? "back" : seat.cards().get(pass);
+                }
+                card(pose, pos, lift, .196f, yaw * t, roll, id);
             }
         }
     }

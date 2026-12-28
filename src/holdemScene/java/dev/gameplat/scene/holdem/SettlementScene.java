@@ -48,26 +48,30 @@ enum SettlementScene {
         pot = winners.values().stream().mapToInt(Integer::intValue).sum();
     }
 
-    int payAt() { return this == FOLD ? 1050 : 3500; }
-    int readAt() { return payAt() + 850 + 300; }
+    int endBetAt() { return this == SPLIT ? 2040 : 1500; }
+    int payAt() { return endBetAt() + (this == FOLD ? 1610 : 4080); }
+    int readAt() { return payAt() + SettlementMotion.PAY + 140 + SettlementMotion.EXPAND; }
 
     DemoFrame table(int elapsed, boolean cleared) {
         boolean paying = elapsed >= payAt();
-        float progress = Math.max(0, Math.min(1, (elapsed - payAt()) / 850f));
+        var motion = new SettlementMotion(this, elapsed);
+        float progress = motion.pay();
         var seats = new ArrayList<DemoFrame.Seat>();
         if (!cleared || this != FINAL) {
             for (int i = 0; i < rows.size(); i++) {
                 var r = rows.get(i);
                 int balance = r.balance() - (progress < 1 ? r.won : 0);
+                if (this == FOLD && motion.afterBet() < 1020) balance -= r.refund;
                 boolean hidden = cleared || r.cards.isEmpty();
                 seats.add(new DemoFrame.Seat(i, r.name, balance, 0, r.invested, hidden, r.cards));
             }
         }
         // 复用 T1 已发完牌的世界绘制，退回的部分不进入桌心奖池。
-        return new DemoFrame(15000, 16800, viewer, cleared ? (dealer + 1) % rows.size() : dealer,
+        int worldTime = this == FINAL ? 11500 + elapsed : 15000;
+        return new DemoFrame(worldTime, 16800, viewer, cleared ? (dealer + 1) % rows.size() : dealer,
                 -1, 0, "", "", seats, cleared ? List.of() : board, pot, paying ? 0 : pot,
-                DemoFrame.Panel.NONE, -1, 0, 0, elapsed >= 350, 1, 1,
-                paying && progress < 1 ? winners : Map.of(), progress);
+                DemoFrame.Panel.NONE, -1, 0, 0, this == FINAL || motion.flip(viewer, 0) >= .5f, 1, 1,
+                paying && !cleared && elapsed < payAt() + SettlementMotion.PAY + 550 ? winners : Map.of(), progress);
     }
 
     /** 只切换预览状态，不发送牌局动作。完整显示时刻是唯一的阅读计时起点。 */

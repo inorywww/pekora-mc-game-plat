@@ -1,5 +1,6 @@
 package dev.gameplat.scene.holdem;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.client.Minecraft;
@@ -79,7 +80,10 @@ final class Hud {
         var texture = ResourceLocation.tryBuild(GamePlat.MOD_ID, "textures/gui/doudizhu/cards/" + id + ".png");
         int h = w * 3 / 2;
         g.fill(x + 1, y + 2, x + w + 1, y + h + 2, 0x8D0C1511);
+        // fill 画完阴影会关闭混合。淡入淡出期间必须在贴牌之前重新开启。
+        if (SettlementPreview.ENABLED) RenderSystem.enableBlend();
         g.blit(texture, x, y, 0, 0, w, h, w, h);
+        if (SettlementPreview.ENABLED) RenderSystem.disableBlend();
     }
 
     private static void status(GuiGraphics g, DemoFrame f) {
