@@ -7,12 +7,12 @@
 | 接手项 | 现场 |
 | --- | --- |
 | 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由 `main` 的 `b540912` 建立。D5 基线 `bbeadd8` |
-| 授权范围 | 本轮仅整理 D5，按组本地提交，未推送。未启动 P1，也未执行 P6 的构建优化或临时文件管理 |
+| 授权范围 | D5 已在 `ffd298b` 完成。本轮已更新 [Token 使用规范](AGENTS.md#token-使用与开发效率)与[会话切换提醒](AGENTS.md#每次交接)，仅本地提交，不推送。P1 和 P6 余项未启动 |
 | 已核对 | [D4 历史](docs/common/documentation_plan.md#d4-核对记录) · [D5 现行文档与同步](docs/common/documentation_plan.md#d5-核对记录) · [后续归档示例](docs/common/documentation_plan.md#归档示例) |
 | 首个待办 | [P1 游戏注册与公共逻辑解耦](DEVELOPMENT_PLAN.md#平台优化专项)。先对照[工程架构](docs/common/architecture.md#2-注册与新增游戏)梳理两款游戏的开局、存档与渲染入口，再定实施和回归范围 |
 | 阻塞 | 无 |
 
-**恢复现场**　Mac 先按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。可用 `git diff --stat bbeadd8` 对照 D5。Windows 试玩副本先核对 `.pekora-version`，跳过 Git。
+**恢复现场**　Mac 先按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。可用 `git diff --stat bbeadd8 ffd298b` 对照 D5。Windows 试玩副本先核对 `.pekora-version`，跳过 Git。
 
 ## 独立待反馈与暂缓事项
 
