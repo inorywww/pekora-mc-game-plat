@@ -2,7 +2,7 @@
 
 [返回目录](README.md)
 
-> **仅源仓库**　Mac 自动化验证工具在 `scripts/playtest/`，Windows 试玩副本无需运行。
+> **仅源仓库**　Mac 验证与维护工具在 `scripts/playtest/` 和 `scripts/maintenance/`，Windows 试玩副本无需运行。
 
 ## 本地开发
 
@@ -23,7 +23,7 @@
 
 **跨设备链接**　检查复用 `scripts/lan/publish` 的输入清单。每份文档和内嵌图片都应在同步范围中。只有明确标注的两类资料可以单列。
 
-- Mac 专用的素材工程、制作或配对工具，在页首以引用段落写 **仅源仓库**，紧接着用行内代码列出涉及的目录 `artwork/`、`scripts/assets/` 或 `scripts/playtest/`，说明用途。可参考[美术资源指南](assets.md)。仍校验本仓库中的目标和大小写。
+- Mac 专用的素材工程、制作或配对工具，在页首以引用段落写 **仅源仓库**，紧接着用行内代码列出涉及的目录 `artwork/`、`scripts/assets/`、`scripts/playtest/` 或 `scripts/maintenance/`，说明用途。可参考[美术资源指南](assets.md)。仍校验本仓库中的目标和大小写。
 - [MChjong 索引](mchjong.md)页首标注 **可选本机参考** 及目录 `../../references/mchjong/`。只允许该页的参考 Java 源码链接指向这个外部目录，检查工具不读取外部文件。
 
 Windows 同步流程本身有变动时，用 JDK 17 运行 `python3 -B scripts/lan/test_sync.py` 复验临时副本。实际安装和联机另行记录。
@@ -55,6 +55,21 @@ Windows 同步流程本身有变动时，用 JDK 17 运行 `python3 -B scripts/l
 客户端和独立服务端分别在两个终端启动，工作目录为 `run/client` 和 `run/server`。首次运行需联网，首次启动服务端前需自行阅读并接受 [Minecraft EULA](https://www.minecraft.net/eula)。本机离线联调时，在 `run/server/server.properties` 同时设置 `server-ip=127.0.0.1` 和 `online-mode=false`，重启生效。配置文件不入库，新环境需单独设置。离线模式不验证账号，请勿对外开放或转发端口。在服务端控制台输入 `stop` 正常停服。
 
 Windows 在 JDK 17 环境用 `gradlew.bat` 替代脚本。发布时只取根目录 `build/libs` 下的模组 JAR，engine 子工程无需额外安装。
+
+### 离线构建验证
+
+Mac 源仓库已缓存依赖后，用 Python 3.9 以上运行[验证脚本](../../scripts/maintenance/verify.py)。按改动范围选一条命令，等待结束后再切换构建或启动游戏。首次联网解析依赖仍按[常用命令](#常用命令)执行。
+
+| 范围 | 命令 | 检查 |
+| --- | --- | --- |
+| 只改纯规则 | `python3 -B scripts/maintenance/verify.py engine` | 仅 `:engine:test`，忽略根工程旧报告 |
+| 跨层开发 | `python3 -B scripts/maintenance/verify.py test` | 两工程测试，不生成根模组包 |
+| 日常构建 | `python3 -B scripts/maintenance/verify.py build` | 增量构建，核对两工程测试、根 JAR 内容及 SHA-256 |
+| 独立全量回归 | `python3 -B scripts/maintenance/verify.py fresh` | 通过[验证专用配置](../../scripts/maintenance/fresh.gradle)在新目录编译、测试、打包并核对 JAR，无需清空原输出 |
+
+四条命令都经 `./scripts/gradle17 --offline` 执行。每次保留 `.local/checks/<时间和随机编号>/gradle.log`，全部通过后才写 `result.json`。先核对进程、日志和任务状态，再核对 JUnit XML。缺少报告、测试失败或跳过均中止。摘要区分实际执行 `EXECUTED`、未变更 `UP-TO-DATE` 和缓存复用 `FROM-CACHE`。失败时从日志中首个相关错误查起。
+
+`fresh` 单独使用 `cache/` 和 `output/`，禁用 Gradle 构建缓存，复用已下载的依赖，两工程测试必须实际执行。隔离包仅供核验，不替换常规 `build/libs/`、不启动客户端、不交付。需要发布时另按[候选 JAR 交付](#阶段-7-的候选-jar-交付)操作。
 
 ### 阶段 6 的 Windows 试玩
 

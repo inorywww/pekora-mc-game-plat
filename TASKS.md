@@ -2,17 +2,17 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **平台优化 · P5 已完成**。[专项计划](DEVELOPMENT_PLAN.md#平台优化专项)已完成 5/7 组。[P5 实机对照与回归](docs/common/verification.md#p5-动画时序事件与可复用特效) 3/3 项通过。
+2026-12-28 · **平台优化 · P6 构建流程与临时文件管理**。[专项计划](DEVELOPMENT_PLAN.md#平台优化专项)已完成 5/7 组，P6 的[文档整理](docs/common/documentation_plan.md#d5-核对记录)已通过 5/5 组。
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，P5 从干净的 `39d0764` 开始。用 `git log --oneline 39d0764..HEAD` 核对本地提交 |
-| 授权范围 | 本轮仅 P5，主 Agent 顺序完成两款客户端、测试工具与回归。按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交，未推送、合并、发布或改正式服 |
-| 已验证 | 同帧发牌、事件去重、飞牌与报单，修复重复刷新截断、换人提示和头像提前显示。最终干净构建 1557 项、工具 13 项通过。日志 `.local/p5/`。两款 `p502` 各 7 张原图，保留 `p501` 修复前对照 |
-| 首个待办 | 待授权后从 P6 构建流程开始，再做临时文件管理，分别验收。[文档整理 D1～D5](docs/common/documentation_plan.md#d5-核对记录)已完成。清理前先列范围并确认 |
-| 验收边界 | P7 综合回归、独立服联调、审查与玩家验收待做。保留原试玩世界及车万女仆、交付件和验收证据，不复用已有测试目录 |
+| 分支与基线 | Mac 源仓库 `feature/platform-optimization`，由干净的 `be3f9a5` 开始。[P5 验证记录](docs/common/verification.md#p5-动画时序事件与可复用特效) |
+| 授权范围 | 仅 P6 余项，按[已确认策略](DISCUSSIONS.md#平台优化决定)小批本地提交。不推送、合并、发布或改正式服。清理前先列范围并取得确认，本轮尚未获清理授权 |
+| 分工与次序 | 主 Agent 依次负责 P6.2 构建与校验、P6.3 只读盘点与受控管理，两项各自验证并回归。P6.1 为已完成的文档整理 |
+| 首个待办 | P6.2 四种构建验证通过，独立全量两次各 1557 项，JAR 与原件一致。待 P6.3 按目录标记和验收依赖区分保护项、候选副本，验证确认流程 |
+| 验收边界 | 使用独立输出进行全量构建，不清理现有文件。玩家存档、模板、手动联机、验收证据和交付件保留。P7 综合联调与玩家验收待做 |
 
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。用 `./scripts/gradle17 --offline build` 回归。按[固定场景](docs/common/development.md#两款游戏固定场景)执行 `python3 -B scripts/playtest/scenes.py both p502 --deal --check` 只读复查。
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对分支、提交和未跟踪文件。用 `git log --oneline be3f9a5..HEAD` 核对 P6 提交，按[离线构建验证](docs/common/development.md#离线构建验证)用 `python3 -B scripts/maintenance/verify.py build` 回归。已有场景用 `python3 -B scripts/playtest/scenes.py both p502 --deal --check` 只读复查。
 
 ## 独立待反馈与暂缓事项
 

@@ -29,7 +29,7 @@ INLINE = re.compile(
     r'(?:<([^<>]+)>|((?:[^\s()]|\([^\s()]*\))*))'
     r'''(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)''')
 REMOTE = re.compile(r"^(?:https?://|//|mailto:)", re.I)
-LOCAL_ROOTS = ("artwork/", "scripts/assets/", "scripts/playtest/")
+LOCAL_ROOTS = ("artwork/", "scripts/assets/", "scripts/playtest/", "scripts/maintenance/")
 
 
 def slug(title):

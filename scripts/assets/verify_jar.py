@@ -52,7 +52,8 @@ def check_names(actual, expected):
         raise ValueError(f"发布包缺失 {sorted(expected - actual)}，多出 {sorted(actual - expected)}")
 
 
-def verify(jar, properties):
+def verify(jar, properties, *, output=None):
+    output = ROOT if output is None else output
     mod = properties["mod_id"]
     files = {p.relative_to(RESOURCES).as_posix(): p for p in RESOURCES.rglob("*") if p.is_file()}
     for name in files:
@@ -68,7 +69,7 @@ def verify(jar, properties):
             raise ValueError("发布包存在重复条目或损坏")
         classes = {n for n in names if n.endswith(".class")}
         compiled = {p.relative_to(folder).as_posix()
-                    for folder in (ROOT / "build/classes/java/main", ROOT / "engine/build/classes/java/main")
+                    for folder in (output / "build/classes/java/main", output / "engine/build/classes/java/main")
                     for p in folder.rglob("*.class")}
         check_names(classes, compiled)
         check_names({n[:-6].split("$", 1)[0] for n in classes}, sources)

@@ -67,6 +67,11 @@ class ReleaseTest(unittest.TestCase):
         with redirect_stdout(StringIO()):
             verify_jar.verify(jar, {"mod_id": "example"})
 
+    def test_isolated_verification_never_falls_back_to_default_classes(self):
+        self.check()
+        with self.assertRaisesRegex(ValueError, "发布包"):
+            verify_jar.verify(self.root / "test.jar", {"mod_id": "example"}, output=self.root / "empty")
+
     def test_complete_jar_and_missing_nested_class(self):
         self.check()
         del self.entries["Client$Entry.class"]
