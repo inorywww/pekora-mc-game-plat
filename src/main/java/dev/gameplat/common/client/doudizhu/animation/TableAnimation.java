@@ -16,6 +16,8 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
 
+import static dev.gameplat.common.client.animation.FlightCurve.*;
+
 /** 一帧只从当前公开事件采样，换局、过期或被新事件覆盖时没有待播队列。 */
 public record TableAnimation(@Nullable Kind kind, int seat, float time, float slide, @Nullable PlayPattern pattern,
                              List<PokerCard> gathered, Spring spring) {
@@ -41,20 +43,6 @@ public record TableAnimation(@Nullable Kind kind, int seat, float time, float sl
 
     public boolean at(Kind event, int id) {
         return kind == event && seat == id;
-    }
-
-    static float unit(float value) {
-        return Math.max(0, Math.min(1, value));
-    }
-
-    static float ease(float value) {
-        float t = unit(value);
-        return t * t * (3 - 2 * t);
-    }
-
-    static float arc(float value) {
-        float t = unit(value);
-        return 4 * t * (1 - t);
     }
 
     private int dealMillis() {

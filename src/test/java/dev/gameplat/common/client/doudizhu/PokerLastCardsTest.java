@@ -56,6 +56,15 @@ public class PokerLastCardsTest {
     }
 
     @Test
+    public void staleSeatCannotDisplayAnotherOperatorsNotice() {
+        var before = new PokerTabletop(null, board(1, "LEAD", 2, false), 0);
+        var next = board(1, "PLAY_PAUSE", 1, false);
+        var scene = new PokerTabletop(before, next, 100);
+        var replacement = new Seat(5, 0, "Other", 1, false, false, 1, "", PLAY, false, "SEATED");
+        assertEquals(LastCardMarker.STEADY, PokerLastCards.marker(scene, replacement, 0, 400).age());
+    }
+
+    @Test
     public void noPopWhenSubscribingResumingOrChangingRounds() {
         var board = board(1, "PLAY_PAUSE", 1, false);
         var first = new PokerTabletop(null, board, 0);

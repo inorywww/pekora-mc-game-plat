@@ -1,7 +1,6 @@
 package dev.gameplat.common.client.doudizhu;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
 import dev.gameplat.common.client.effect.LastCardMarker;
 import dev.gameplat.common.client.ui.LastCardNotice;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
@@ -71,9 +70,7 @@ final class PokerLastCards {
     @Nullable
     static LastCardMarker marker(PokerTabletop scene, DoudizhuBoard.Seat seat, long seatedSince, long now) {
         if (seat.count() != 1) return null;
-        long start = scene.lastPlay(seat.id());
-        long age = start < 0 || start < seatedSince || scene.board().paused() ? LastCardMarker.STEADY
-                : now - start - TableAnimation.PLAY_ARRIVAL_MS;
+        long age = scene.lastCardAge(seat, seatedSince, now);
         return age < 0 ? null : new LastCardMarker(age);
     }
 }

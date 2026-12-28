@@ -1,5 +1,8 @@
 package dev.gameplat.common.client.doudizhu;
 
+import dev.gameplat.common.client.animation.LastCardEvent;
+import dev.gameplat.common.client.doudizhu.animation.TableAnimation;
+import dev.gameplat.common.client.effect.LastCardMarker;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
@@ -24,7 +27,7 @@ public final class PokerTabletop {
     private final int pendingPass;
     private final Optional<PokerMotion> motion;
     private final int previousCandidate;
-    private final Map<Integer, Long> lastPlays = new HashMap<>();
+    private final Map<Integer, LastCardEvent<String>> lastPlays = new HashMap<>();
 
     public PokerTabletop(@Nullable PokerTabletop before, DoudizhuBoard board, long now) {
         this(before, board, false, Spring.NONE, now);
@@ -64,15 +67,18 @@ public final class PokerTabletop {
                     || !old.managedPlayer().equals(seat.managedPlayer())) continue;
             if (old.count() > 1 && play != null && play.kind() == PokerMotion.Kind.PLAY
                     && play.seat() == seat.id() && "PLAY_PAUSE".equals(board.phase())) {
-                lastPlays.put(seat.id(), play.started());
+                lastPlays.put(seat.id(), new LastCardEvent<>(seat.chair(), seat.name(), play.started(),
+                        play.started() + TableAnimation.PLAY_ARRIVAL_MS));
             } else if (old.count() == 1 && before.lastPlays.containsKey(seat.id())) {
                 lastPlays.put(seat.id(), before.lastPlays.get(seat.id()));
             }
         }
     }
 
-    long lastPlay(int seat) {
-        return lastPlays.getOrDefault(seat, -1L);
+    long lastCardAge(Seat seat, long seatedSince, long now) {
+        var play = lastPlays.get(seat.id());
+        if (board.paused() || play == null || !play.matches(seat.chair(), seat.name())) return LastCardMarker.STEADY;
+        return play.age(now, seatedSince);
     }
 
     private int trackPass(PokerTabletop before, long now) {

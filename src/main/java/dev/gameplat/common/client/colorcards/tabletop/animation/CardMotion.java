@@ -9,6 +9,8 @@ import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop.Hand;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import static dev.gameplat.common.client.animation.FlightCurve.*;
+
 /** 单张牌的桌心局部轨迹。按一次飞行构造，之后可按任意帧进度采样。 */
 public final class CardMotion {
     private static final float HALF_DEPTH = PileProfile.of(1).height() / 2;
@@ -131,18 +133,18 @@ public final class CardMotion {
     /** 局部 +Z 在摸牌时为格纹，公开出牌时为牌面，出牌与洗牌在空中绕长轴翻面。 */
     public void apply(PoseStack pose, float progress) {
         if (!Float.isFinite(progress)) throw new IllegalArgumentException("Invalid flight progress");
-        float time = Math.max(0, Math.min(1, progress));
+        float time = unit(progress);
         float t = time;
         boolean landing = path == Path.PLAY || path == Path.LOCAL_PLAY;
-        if (path == Path.LOCAL_PLAY) t = clamp((time - HAND_OFF) / (TOUCH - HAND_OFF));
+        if (path == Path.LOCAL_PLAY) t = unit((time - HAND_OFF) / (TOUCH - HAND_OFF));
         else if (landing && time > .5f) t = Math.min(1, .5f + (time - .5f) / .6f);
 
         // 起点略收、上扬后迅速拍下。近景交接、牌边触桌与落定时刻不变，金色尾迹采同一轨迹。
         if (winning) t *= .56f + .44f * t;
         boolean recycling = path == Path.RECYCLE;
-        if (recycling) t = clamp((time - .27f) / .73f);
-        float eased = smooth(t);
-        float arc = 4 * t * (1 - t);
+        if (recycling) t = unit((time - .27f) / .73f);
+        float eased = ease(t);
+        float arc = arc(t);
         var center = from.center.lerp(to.center, eased, new Vector3f());
         float scale = from.scale + (to.scale - from.scale) * eased;
         // 飞行末段让前缘先到堆面，之后约 24ms 拍平，下压与回弹均在原有时限内。
@@ -169,7 +171,7 @@ public final class CardMotion {
         }
         if (recycling) {
             // 先贴桌抽出整叠，完全离开有效顶牌后才抬高翻转。
-            float pull = smooth(clamp(time / .27f)) * (1 - eased);
+            float pull = ease(time / .27f) * (1 - eased);
             center.add(new Vector3f(-.45f * pull, 0, 0).rotate(from.rotation));
         }
         if (path == Path.DRAW) {
@@ -190,7 +192,7 @@ public final class CardMotion {
         pose.translate(center.x, center.y + lift, center.z);
         pose.mulPose(rotation);
         if ((landing || recycling) && t < .8f) {
-            float flip = smooth(clamp((t - .2f) / .6f));
+            float flip = ease((t - .2f) / .6f);
             pose.mulPose(Axis.YP.rotationDegrees(180 * (1 - flip)));
         }
         pose.scale(scale, scale, 1);
@@ -198,20 +200,12 @@ public final class CardMotion {
     }
 
     static float inclination(float time) {
-        return 11 * smooth(clamp((time - .58f) / .18f)) * (1 - smooth(clamp((time - TOUCH) / .08f)));
+        return 11 * ease((time - .58f) / .18f) * (1 - ease((time - TOUCH) / .08f));
     }
 
     public static float bounce(float progress) {
         if (progress <= .88f || progress >= 1) return 0;
         float t = (progress - .88f) / .12f;
-        return .017f * 4 * t * (1 - t);
-    }
-
-    private static float clamp(float t) {
-        return Math.max(0, Math.min(1, t));
-    }
-
-    private static float smooth(float t) {
-        return t * t * (3 - 2 * t);
+        return .017f * arc(t);
     }
 }

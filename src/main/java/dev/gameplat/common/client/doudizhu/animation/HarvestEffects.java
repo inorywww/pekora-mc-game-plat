@@ -7,7 +7,8 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
 import net.minecraft.client.ParticleStatus;
 
-import static dev.gameplat.common.client.doudizhu.animation.TableAnimation.*;
+import static dev.gameplat.common.client.animation.FlightCurve.*;
+import static dev.gameplat.common.client.doudizhu.animation.TableAnimation.spacing;
 
 /** 原点在桌心，负 Y 朝观察者。牌组动效跟随牌面方向，桌缘花麦保持物理方位。 */
 public final class HarvestEffects {

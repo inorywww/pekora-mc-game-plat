@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.tabletop.playback;
 
 import dev.gameplat.common.client.animation.DealTiming;
+import dev.gameplat.common.client.animation.FlightCurve;
 import dev.gameplat.common.client.colorcards.tabletop.animation.CardFlight;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
 import dev.gameplat.common.game.colorcards.view.ColorCardsTabletop;
@@ -88,14 +89,7 @@ final class OpeningDeal {
         float[] alphas = new float[count];
         for (int k = 0; k < count; k++) {
             float flight = timing.progress(k * seats.size() + offset, elapsed);
-            if (flight <= FADE_START) {
-                alphas[k] = 0f;
-            } else if (flight >= 1f) {
-                alphas[k] = 1f;
-            } else {
-                float t = (flight - FADE_START) / (1f - FADE_START);
-                alphas[k] = t * t * (3f - 2f * t);
-            }
+            alphas[k] = FlightCurve.ease((flight - FADE_START) / (1f - FADE_START));
         }
         return Optional.of(alphas);
     }

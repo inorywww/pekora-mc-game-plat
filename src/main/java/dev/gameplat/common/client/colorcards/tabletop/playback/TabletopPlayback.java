@@ -198,6 +198,7 @@ public final class TabletopPlayback {
                 && before.phase() == ColorCardsTabletop.Phase.PLAYING
                 && view.phase() != ColorCardsTabletop.Phase.PAUSED;
         continuous = true;
+        if (canPlay) lastCards.retainBindings(view);
         if (wheel.update(view, canPlay, now)) return;
         boolean wheelPhase = view.turn().flatMap(PublicTurn::wheel).isPresent();
         if (!canPlay || view.phase() != ColorCardsTabletop.Phase.PLAYING) {

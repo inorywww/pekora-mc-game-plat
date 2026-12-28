@@ -92,6 +92,23 @@ public class AnnounceAndEndAnimationTest {
     }
 
     @Test
+    public void replacementCannotInheritOrReviveAnOldAnnouncement() {
+        var playback = new TabletopPlayback();
+        var start = playing(ROUND_A, 20, 2, 2, 80, 1, BLUE, NUMBER, 5, Optional.empty());
+        var one = playing(ROUND_A, 30, 1, 2, 80, 2, BLUE, NUMBER, 6, Optional.empty());
+        playback.receive(start, List.of(), 0);
+        playback.receive(one, List.of(new PublicAction(List.of(new Played(20, BLUE, NUMBER, 6), new AnnouncedOne(20)))), 0);
+        assertTrue(playback.announcing(400));
+        var replacement = new Hand(20, 0, Optional.of(new UUID(1, 3)), 1);
+        playback.receive(new ColorCardsTabletop(one.tableId(), one.roundId(), one.phase(), one.piles(),
+                List.of(replacement, one.hands().get(1)), one.turn()), List.of(), 450);
+        assertFalse(playback.announcing(460));
+        assertTrue(playback.scene(460).announceNotice().isEmpty());
+        playback.receive(one, List.of(), 500);
+        assertEquals(LastCardMarker.STEADY, playback.lastCardAge(one.hands().get(0), 510));
+    }
+
+    @Test
     public void drawCancelsAnnouncementEvenWhenFlightIsStillQueued() {
         var playback = new TabletopPlayback();
         playback.receive(playing(ROUND_A, 20, 2, 5, 80, 1, BLUE, NUMBER, 5, Optional.empty()), List.of(), 0);
