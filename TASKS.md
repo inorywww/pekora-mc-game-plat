@@ -2,12 +2,12 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)正式计划已定稿。设计 5/5 组，开发 0/5 组、0/58 项，T5-A～T5-D 未执行。**停在规划完成，等待开发授权。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)设计 5/5 组，开发完成 0/5 组、0/58 项，T5-A～T5-D 未执行。**已授权第 1 组，1.1 三张静态图待玩家确认。**
 
-- Mac `feature/texas-holdem`，定稿前基线 `08b0c80`，正式代码 `402096c`。已有 `AGENTS.md` 的打包说明变更保持原样，不纳入本轮提交。
-- 本轮仅授权主 Agent 整理计划和文档，不开发、不制作原型、不启动试玩、不打包。沿用本地提交策略，不推送、合并、发布或改服。清理前先列范围并确认。
-- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat` 和 `git diff --stat 402096c -- src/main engine/src/main`。文档检查用 `python3 -B scripts/docs/check.py --compare 08b0c80`。
-- 首个未实施项为[第 1 组 1.1](docs/games/texas_holdem/experience.md#第-1-组先讲清一手与一场)。获得授权后先对照[已验收正式画面](docs/games/texas_holdem/stage11.md#四处界面反馈复验)，准备平分、其他人弃牌、整场提前结束三类简中静态效果图。布局确认后再做动态原型、正式实现与实机复验。每次界面或交互变更都须交付[当次原图与实机录屏](docs/common/development.md#截图与实机录屏交付)。
+- Mac `feature/texas-holdem`，开工基线 `7771256`，工作区干净。正式代码与 `402096c` 一致。主 Agent 负责本组设计、实现与验证。
+- 仅第 1 组，按五组正式计划顺序执行。小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
+- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat` 和 `git diff --stat 7771256 -- src/main engine/src/main`。文档检查用 `python3 -B scripts/docs/check.py --compare 7771256`。
+- 首个未通过项为[第 1 组 1.1](docs/games/texas_holdem/experience.md#第-1-组先讲清一手与一场)。先查[图稿与时点](docs/games/texas_holdem/experience.md#第-1-组静态效果图)，本机 `.local/holdem-experience/g1/v1/` 保留三张图、时序标注版及绘图源文件。须等玩家确认布局后再做最小动态原型，验证后再正式开发与复验。每次界面或交互变更都须交付[当次原图与实机录屏](docs/common/development.md#截图与实机录屏交付)。
 
 ## 独立待反馈与暂缓事项
 
