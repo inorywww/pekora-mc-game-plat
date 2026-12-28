@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -85,7 +84,7 @@ public final class TabletopLayout {
         stock = new Pile(new Anchor(corner, center.outward()), 0.875f, 20);
         discard = new Pile(center, 1.25f, 0);
         // 从实际桌型取椅位偏移。按椅号存放，让缺椅、逆转和换人都不改变锚点。
-        Seat[] byIndex = new Seat[ChairOrder.CAPACITY];
+        Seat[] byIndex = new Seat[ColorCards.CHAIRS.size()];
         for (var seat : TableSeats.positions(BlockPos.ZERO, front, ColorCards.GAME)) {
             var chair = Vec3.atLowerCornerOf(seat.chair());
             var axis = chair.normalize();
@@ -98,8 +97,8 @@ public final class TabletopLayout {
     /** 俯视时正角顺时针。保留跨空椅的长弧，不能直接相减椅号或取最短弧。 */
     public static double sweep(int from, int to, boolean clockwise) {
         int sign = clockwise ? 1 : -1;
-        int steps = Math.floorMod(sign * (ChairOrder.rank(to) - ChairOrder.rank(from)), ChairOrder.CAPACITY);
-        return sign * steps * (2 * Math.PI / ChairOrder.CAPACITY);
+        int steps = clockwise ? ColorCards.CHAIRS.clockwiseSteps(from, to) : ColorCards.CHAIRS.clockwiseSteps(to, from);
+        return sign * steps * (2 * Math.PI / ColorCards.CHAIRS.size());
     }
 
     public static TabletopLayout forFacing(Direction front) {

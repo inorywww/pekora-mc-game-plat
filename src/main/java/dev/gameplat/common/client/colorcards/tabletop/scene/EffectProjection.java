@@ -12,7 +12,7 @@ import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.event.LightningEffect;
 import dev.gameplat.engine.games.colorcards.event.PublicAction.*;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -111,10 +111,10 @@ final class EffectProjection {
     }
 
     private static int nextChair(ColorCardsTabletop before, int target, boolean clockwise) {
-        int start = ChairOrder.rank(target);
-        for (int step = 1; step < ChairOrder.CAPACITY; step++) {
-            int rank = Math.floorMod(start + (clockwise ? step : -step), ChairOrder.CAPACITY);
-            int chair = ChairOrder.at(rank);
+        int start = ColorCards.CHAIRS.rank(target);
+        for (int step = 1; step < ColorCards.CHAIRS.size(); step++) {
+            int rank = Math.floorMod(start + (clockwise ? step : -step), ColorCards.CHAIRS.size());
+            int chair = ColorCards.CHAIRS.at(rank);
             for (var hand : before.hands()) if (hand.chairIndex() == chair) return chair;
         }
         return -1;

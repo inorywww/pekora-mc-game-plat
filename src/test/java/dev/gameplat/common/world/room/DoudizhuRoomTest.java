@@ -73,7 +73,7 @@ public class DoudizhuRoomTest {
     }
 
     private GameRoom readyRoom(GameDefinition game) {
-        var room = new GameRoom(game, TableSeats.capacity(game));
+        var room = new GameRoom(game, 4);
         room.join(host, 3);
         room.join(b, 0);
         room.join(c, 1);

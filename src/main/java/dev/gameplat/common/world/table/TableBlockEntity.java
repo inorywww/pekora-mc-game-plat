@@ -6,7 +6,7 @@ import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.control.ComputerAppearance;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -187,7 +187,8 @@ public final class TableBlockEntity extends BlockEntity {
                                        @Nullable UUID preferredHost) {
         GameRoom next = new GameRoom(game, TableSeats.capacity(game));
         List<SeatedOccupant> ordered = new ArrayList<>(seated);
-        ordered.sort(Comparator.comparingInt(person -> ChairOrder.rank(person.chairIndex())));
+        var chairs = BuiltInGames.chairs(game.id());
+        ordered.sort(Comparator.comparingInt(person -> chairs.rank(person.chairIndex())));
         if (preferredHost != null) {
             for (int i = 0; i < ordered.size(); i++) {
                 if (ordered.get(i).playerId().equals(preferredHost)) {
@@ -258,7 +259,7 @@ public final class TableBlockEntity extends BlockEntity {
 
     @Override
     public void handleUpdateTag(CompoundTag tag) {
-        computers.receive(tag);
+        computers.receive(tag, BuiltInGames.chairs(game.id()));
     }
 
     @Override

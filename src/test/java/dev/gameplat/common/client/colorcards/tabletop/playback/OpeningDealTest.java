@@ -11,7 +11,7 @@ import dev.gameplat.engine.games.colorcards.card.CardColor;
 import dev.gameplat.engine.games.colorcards.card.CardKind;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.core.Direction;
 import org.joml.Vector3f;
 import org.junit.Test;
@@ -33,8 +33,8 @@ public class OpeningDealTest {
 
     private static ColorCardsTabletop view(int mask, int first, Phase phase, int size) {
         var hands = new ArrayList<Hand>();
-        for (int rank = 0; rank < ChairOrder.CAPACITY; rank++) {
-            int chair = ChairOrder.at(rank);
+        for (int rank = 0; rank < ColorCards.CHAIRS.size(); rank++) {
+            int chair = ColorCards.CHAIRS.at(rank);
             if ((mask & (1 << chair)) != 0) {
                 hands.add(new Hand(20 - chair, chair, Optional.of(new UUID(1, chair)), 7));
             }

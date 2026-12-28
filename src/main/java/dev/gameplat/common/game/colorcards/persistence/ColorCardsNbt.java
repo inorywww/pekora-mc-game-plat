@@ -13,7 +13,6 @@ import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.PendingWild;
 import dev.gameplat.engine.games.colorcards.save.ColorCardsSave.SeatState;
 import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.SnapshotException.Reason;
-import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -227,7 +226,7 @@ public final class ColorCardsNbt {
             CompoundTag s = seatsTag.getCompound(i);
             int seatId = requireInt(s, KEY_SEAT);
             int chair = requireInt(s, KEY_CHAIR);
-            if (chair < 0 || chair >= ChairOrder.CAPACITY || !usedChairs.add(chair)) {
+            if (!ColorCards.CHAIRS.contains(chair) || !usedChairs.add(chair)) {
                 throw new SnapshotException(Reason.CORRUPTED, "Invalid or duplicate chair index: " + chair);
             }
             Optional<UUID> operator = s.hasUUID(KEY_OPERATOR)

@@ -19,7 +19,7 @@ public final class DoudizhuSeats {
         var seats = new HashSet<Integer>();
         var players = new HashSet<UUID>();
         for (Member member : members) {
-            if (member.chairIndex() < 0 || member.chairIndex() >= 4 || !chairs.add(member.chairIndex())
+            if (!Doudizhu.CHAIRS.contains(member.chairIndex()) || !chairs.add(member.chairIndex())
                     || member.seatId() < 0 || !seats.add(member.seatId())
                     || member.playerId() == null || !players.add(member.playerId())) {
                 throw new IllegalArgumentException("Invalid or duplicate seat assignment");
@@ -27,7 +27,7 @@ public final class DoudizhuSeats {
         }
         // 物理椅位从桌子正面顺时针编号。只逆排已入座的三席，自动跳过空位。
         counterclockwise = members.stream()
-                .sorted(Comparator.comparingInt(Member::chairIndex).reversed())
+                .sorted(Comparator.comparingInt((Member m) -> Doudizhu.CHAIRS.rank(m.chairIndex())).reversed())
                 .map(Member::seatId).toList();
     }
 

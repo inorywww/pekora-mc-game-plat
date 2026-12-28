@@ -6,7 +6,7 @@ import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.Lightn
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningPhase;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene.LightningState;
 import dev.gameplat.common.client.colorcards.tabletop.style.LightningStyle;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.core.Direction;
 import org.junit.Test;
 
@@ -16,7 +16,7 @@ public class StormFrameTest {
     @Test
     public void everyPowerGrowsFromTheSameTableRelativeBaseAndJoinsTheStrike() {
         var table = TabletopLayout.forFacing(Direction.NORTH);
-        for (int chair = 0; chair < ChairOrder.CAPACITY; chair++) {
+        for (int chair = 0; chair < ColorCards.CHAIRS.size(); chair++) {
             for (int power = 2; power <= 8; power++) {
                 var state = new LightningState(LightningPhase.HELD, chair, -1, true, power, false, 0, false);
                 var idle = StormFrame.sample(table, state, null, null, false, 0);
@@ -60,7 +60,7 @@ public class StormFrameTest {
             for (int source = 0; source < 8; source++) {
                 for (int distance = 1; distance < 8; distance++) {
                     for (int direction : new int[]{-1, 1}) {
-                        int target = ChairOrder.at(Math.floorMod(ChairOrder.rank(source) + direction * distance, 8));
+                        int target = ColorCards.CHAIRS.at(Math.floorMod(ColorCards.CHAIRS.rank(source) + direction * distance, 8));
                         var start = pass(layout, source, target, direction, 0);
                         var mid = pass(layout, source, target, direction, .5f);
                         var end = pass(layout, source, target, direction, 1);

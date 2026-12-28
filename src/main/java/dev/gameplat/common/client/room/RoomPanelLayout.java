@@ -1,7 +1,6 @@
 package dev.gameplat.common.client.room;
 
 import dev.gameplat.common.network.RoomView;
-import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.util.Mth;
 
 /** 全部尺寸使用缩放后的 GUI 单位，后续按钮命中与绘制共用这组边界。 */
@@ -9,10 +8,11 @@ public record RoomPanelLayout(int scale, int left, int top, int width, int rowHe
     public static final int HEADER = 42;
     public static final int PADDING = 8;
     public static final int BUTTON_HEIGHT = 20;
+    private static final int COMPACT_ROWS = 4;
     private static final int GAP = 4;
 
     public static RoomPanelLayout fit(int screenWidth, int screenHeight) {
-        return fit(screenWidth, screenHeight, ChairOrder.SIDES, false);
+        return fit(screenWidth, screenHeight, COMPACT_ROWS, false);
     }
 
     static RoomPanelLayout fit(int screenWidth, int screenHeight, RoomView room) {
@@ -25,7 +25,7 @@ public record RoomPanelLayout(int scale, int left, int top, int width, int rowHe
         screenWidth /= scale;
         screenHeight /= scale;
         // 最小窗口仍给两个开局按钮各留 65 单位，纵向不挤占榜单和快捷栏。
-        boolean paired = rows > ChairOrder.SIDES && screenHeight < 156 + rows * 21;
+        boolean paired = rows > COMPACT_ROWS && screenHeight < 156 + rows * 21;
         int visibleRows = paired ? (rows + 1) / 2 : rows;
         int width = Math.max(paired ? 224 : split ? 150 : 110, screenWidth * 23 / 100);
         int rowHeight = Mth.clamp((screenHeight - 156) / Math.max(1, visibleRows), 21, 34);

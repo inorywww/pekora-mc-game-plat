@@ -113,17 +113,27 @@ public class MatchLineupTest {
         assertEquals(Set.of("ComputerChairs"), tag.getAllKeys());
         assertEquals(Set.of("0", "1", "3"), tag.getCompound("ComputerChairs").getAllKeys());
         var client = new TableComputers();
-        client.receive(tag);
+        client.receive(tag, Doudizhu.CHAIRS);
         assertEquals(chairs, client.visible());
         assertThrows(UnsupportedOperationException.class, () -> client.visible().clear());
         var second = TableComputers.updateTag(Map.of(2, WOLF));
         second.getCompound("ComputerChairs").putString("3", "FUTURE");
-        client.receive(second);
+        client.receive(second, Doudizhu.CHAIRS);
         assertEquals(Map.of(2, WOLF), client.visible());
         CompoundTag end = TableComputers.updateTag(Map.of());
         assertFalse(end.isEmpty());
-        client.receive(end);
+        client.receive(end, Doudizhu.CHAIRS);
         assertTrue(client.visible().isEmpty());
+    }
+
+    @Test
+    public void onlyTablesWithCornerChairsAcceptTheirModels() {
+        var tag = TableComputers.updateTag(Map.of(3, CAT, 7, WOLF));
+        var client = new TableComputers();
+        client.receive(tag, ColorCards.CHAIRS);
+        assertEquals(Map.of(3, CAT, 7, WOLF), client.visible());
+        client.receive(tag, Doudizhu.CHAIRS);
+        assertEquals(Map.of(3, CAT), client.visible());
     }
 
     @Test

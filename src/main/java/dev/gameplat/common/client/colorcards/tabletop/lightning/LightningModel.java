@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
 import dev.gameplat.common.client.colorcards.tabletop.scene.TabletopScene;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
@@ -49,7 +49,7 @@ public final class LightningModel {
                             PoseStack.Pose pose, VertexConsumer out, Supplier<VertexConsumer> haloLayer,
                             Quaternionf camera, int overlay, CloudView view) {
         int chair = strike != null ? strike.chair() : state == null ? -1 : state.chair();
-        if (chair < 0 || chair >= ChairOrder.CAPACITY) return;
+        if (!ColorCards.CHAIRS.contains(chair)) return;
         var mesh = new StormMesh(pose, out, camera, overlay);
         var frame = StormFrame.sample(layout, state, check, strike, paused, nowMillis);
         double visible = smooth(.26, .84, frame.summon()) * (1 - frame.disperse());

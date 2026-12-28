@@ -4,6 +4,7 @@ import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.engine.GameDefinition;
+import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import io.netty.buffer.Unpooled;
@@ -229,6 +230,14 @@ public class RoomPanelTest {
                 assertEquals(n > 0 && n < 8, box.onFill(box.fillLeft() * box.scale(), box.buttonTop() * box.scale()));
             }
         }
+    }
+
+    @Test
+    public void unknownGameCannotBorrowAnotherTablesChairs() {
+        var view = room(Doudizhu.GAME, 15, NONE, HOST);
+        var unknown = new RoomView(view.dimension(), view.center(), view.tableId(), new GameId("unknown"),
+                3, 15, view.members(), NONE, 0);
+        assertThrows(IllegalArgumentException.class, () -> roundTrip(unknown));
     }
 
     @Test

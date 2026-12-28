@@ -5,7 +5,7 @@ import dev.gameplat.engine.games.colorcards.RoundRandom;
 import dev.gameplat.engine.games.colorcards.card.StandardDeck;
 import dev.gameplat.engine.games.colorcards.event.CardEffect;
 import dev.gameplat.engine.games.colorcards.view.Settlement.Outcome;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.room.GameRoom.Member;
 import org.junit.Test;
 
@@ -34,7 +34,7 @@ public class ColorCardsStrategyMatchTest {
             int max = deck == StandardDeck.WHEEL ? 8 : 4;
             for (int count = 2; count <= max; count++) {
                 var members = SEATS.subList(0, count);
-                var clockwise = members.stream().sorted(Comparator.comparingInt(m -> ChairOrder.rank(m.chairIndex())))
+                var clockwise = members.stream().sorted(Comparator.comparingInt(m -> ColorCards.CHAIRS.rank(m.chairIndex())))
                         .map(Member::seatId).toList();
                 int longest = 0, wheels = 0;
                 for (int seed = 0; seed < 40; seed++) {

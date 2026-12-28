@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.gameplat.common.client.colorcards.tabletop.layout.PileProfile;
 import dev.gameplat.common.client.colorcards.tabletop.layout.TabletopLayout;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.world.phys.Vec3;
 
 import static dev.gameplat.common.client.colorcards.tabletop.animation.VictoryTiming.LAND;
@@ -16,7 +16,7 @@ public final class VictoryModel {
 
     public static void draw(TabletopLayout layout, int chair, int discardSize, float progress,
                             boolean decorate, boolean localWinner, PoseStack.Pose pose, VertexConsumer out, int overlay) {
-        if (progress >= 1 || chair < 0 || chair >= ChairOrder.CAPACITY) return;
+        if (progress >= 1 || !ColorCards.CHAIRS.contains(chair)) return;
         var mesh = new PaperMesh(pose, out, overlay);
         var seat = layout.hand(chair);
         var center = layout.discard().anchor().base();

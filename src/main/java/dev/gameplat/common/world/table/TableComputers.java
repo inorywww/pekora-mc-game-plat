@@ -3,6 +3,7 @@ package dev.gameplat.common.world.table;
 import dev.gameplat.common.game.SeatSession;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
+import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
@@ -126,10 +127,10 @@ final class TableComputers {
         return tag;
     }
 
-    void receive(CompoundTag tag) {
+    void receive(CompoundTag tag, ChairOrder chairs) {
         var models = tag.getCompound("ComputerChairs");
         var next = new HashMap<Integer, ComputerAppearance>();
-        for (int chair = 0; chair < TableSeats.CAPACITY; chair++) {
+        for (int chair = 0; chair < chairs.size(); chair++) {
             String name = models.getString(Integer.toString(chair));
             if (name.isEmpty()) continue;
             try {

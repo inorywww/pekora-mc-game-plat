@@ -4,7 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gameplat.common.world.table.TableRenderBounds;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -102,10 +102,10 @@ public class TabletopLayoutTest {
             var layout = forFacing(SIDES.get(front));
             var stock = layout.stock();
             var discard = layout.discard();
-            for (int mask = 0; mask < 1 << ChairOrder.CAPACITY; mask++) {
+            for (int mask = 0; mask < 1 << ColorCards.CHAIRS.size(); mask++) {
                 if (Integer.bitCount(mask) < 2) continue;
                 var positions = new HashSet<Vec3>();
-                for (int chair = 0; chair < ChairOrder.CAPACITY; chair++) {
+                for (int chair = 0; chair < ColorCards.CHAIRS.size(); chair++) {
                     if ((mask & (1 << chair)) == 0) continue;
                     var hand = layout.hand(chair);
                     var side = SIDES.get((front + chair) % 4);
@@ -142,7 +142,7 @@ public class TabletopLayoutTest {
                 for (var pile : List.of(layout.stock(), layout.discard())) {
                     for (var point : corners(pile, 0)) checkSurface(parts, rotation, point);
                 }
-                for (int chair = 0; chair < ChairOrder.CAPACITY; chair++) {
+                for (int chair = 0; chair < ColorCards.CHAIRS.size(); chair++) {
                     // 角位沿对角线收窄到 0.86 格宽。HandFanTest 验证实际扇面落在预留区内。
                     var hand = layout.hand(chair);
                     checkCorners(parts, rotation, hand, hand.diagonal() ? .43 : .75, .125);

@@ -9,7 +9,6 @@ import dev.gameplat.engine.games.colorcards.event.PublicAction;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.colorcards.view.PublicPiles;
 import dev.gameplat.engine.games.colorcards.view.PublicTurn;
-import dev.gameplat.engine.room.ChairOrder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -135,7 +134,7 @@ public record TabletopUpdate(long sequence, Key key, Optional<ColorCardsTabletop
         int occupied = 0;
         for (int i = 0; i < count; i++) {
             int seat = in.readVarInt();
-            int chair = bounded(in.readUnsignedByte(), 0, ChairOrder.CAPACITY - 1);
+            int chair = bounded(in.readUnsignedByte(), 0, ColorCards.CHAIRS.size() - 1);
             if ((occupied & (1 << chair)) != 0) throw new IllegalArgumentException("Duplicate chair");
             occupied |= 1 << chair;
             Optional<UUID> player = in.readBoolean() ? Optional.of(in.readUUID()) : Optional.empty();

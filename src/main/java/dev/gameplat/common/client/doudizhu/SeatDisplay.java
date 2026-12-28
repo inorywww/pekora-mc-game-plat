@@ -3,6 +3,7 @@ package dev.gameplat.common.client.doudizhu;
 import dev.gameplat.common.client.ring.RingLayout;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
 import dev.gameplat.engine.games.doudizhu.round.Phase;
 import dev.gameplat.engine.games.doudizhu.round.Settlement;
@@ -66,7 +67,7 @@ record SeatDisplay(DoudizhuBoard board, List<Seat> seats, RingLayout layout) {
 
     static List<Seat> relative(DoudizhuBoard board, int self) {
         int chair = board.seats().stream().filter(s -> s.id() == self).findFirst().orElseThrow().chair();
-        return board.seats().stream().sorted(Comparator.comparingInt(s -> Math.floorMod(chair - s.chair(), 4))).toList();
+        return board.seats().stream().sorted(Comparator.comparingInt(s -> Doudizhu.CHAIRS.clockwiseSteps(s.chair(), chair))).toList();
     }
 
     static OptionalInt amount(DoudizhuBoard board, int seat) {

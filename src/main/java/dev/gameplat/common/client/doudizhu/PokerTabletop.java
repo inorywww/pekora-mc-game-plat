@@ -2,6 +2,7 @@ package dev.gameplat.common.client.doudizhu;
 
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard.Seat;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
 import dev.gameplat.engine.games.doudizhu.round.Settlement.Spring;
@@ -106,7 +107,9 @@ public final class PokerTabletop {
 
     private Optional<Seat> neighbor(Seat seat, int direction) {
         return board.seats().stream().filter(s -> s.id() != seat.id())
-                .min(Comparator.comparingInt(s -> Math.floorMod(direction * (s.chair() - seat.chair()), 4)));
+                .min(Comparator.comparingInt(s -> direction > 0
+                        ? Doudizhu.CHAIRS.clockwiseSteps(seat.chair(), s.chair())
+                        : Doudizhu.CHAIRS.clockwiseSteps(s.chair(), seat.chair())));
     }
 
     public DoudizhuBoard board() {

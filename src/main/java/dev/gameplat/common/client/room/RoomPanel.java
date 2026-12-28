@@ -35,7 +35,7 @@ public final class RoomPanel {
 
     static Component count(RoomView room) {
         return Component.translatable("gui.pekora_game_plat.room.count", room.members().size(),
-                isPoker(room) ? room.capacity() : Integer.bitCount(room.chairMask()));
+                RoomRows.displayedCapacity(room));
     }
 
     public static boolean isPoker(RoomView room) {

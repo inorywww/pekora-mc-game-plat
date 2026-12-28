@@ -3,7 +3,6 @@ package dev.gameplat.engine.games.colorcards;
 import dev.gameplat.engine.Presence;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.SnapshotException;
-import dev.gameplat.engine.room.ChairOrder;
 import dev.gameplat.engine.room.GameRoom.Member;
 
 import java.util.Comparator;
@@ -34,7 +33,7 @@ final class RoundSeats {
         }
         // 房间按加入时间保存。角位插在相邻正位之间，不能按椅号直接排序。
         List<Member> sorted = members.stream()
-                .sorted(Comparator.comparingInt(member -> ChairOrder.rank(member.chairIndex())))
+                .sorted(Comparator.comparingInt(member -> ColorCards.CHAIRS.rank(member.chairIndex())))
                 .toList();
         int previous = -1;
         for (Member member : sorted) {

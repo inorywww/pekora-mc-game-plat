@@ -1,8 +1,7 @@
 package dev.gameplat.common.world.table;
 
 import dev.gameplat.engine.GameDefinition;
-import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.room.ChairOrder;
+import dev.gameplat.engine.registry.BuiltInGames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
@@ -17,13 +16,14 @@ import java.util.function.Predicate;
 
 /** 当前 3×3 桌型的物理椅位。游戏人数和行动顺序由各自的规则决定。 */
 public final class TableSeats {
-    public static final int CAPACITY = ChairOrder.CAPACITY;
+    private static final int SIDES = 4;
+    private static final int BEARINGS = 8;
     private static final int DISTANCE = TableSpaceBlock.RADIUS + 1;
 
     private TableSeats() {}
 
     public static int capacity(GameDefinition game) {
-        return ColorCards.GAME.equals(game) ? CAPACITY : ChairOrder.SIDES;
+        return BuiltInGames.chairs(game.id()).size();
     }
 
     /** 角椅相对原 facing 顺时针偏转 45°。保留原有四向方块状态、椅号与旧存档的含义。 */
@@ -33,7 +33,7 @@ public final class TableSeats {
         }
 
         public static Bearing fromYaw(float yaw) {
-            int octant = Math.floorMod(Math.round(yaw / 45f), CAPACITY);
+            int octant = Math.floorMod(Math.round(yaw / 45f), BEARINGS);
             return new Bearing(Direction.from2DDataValue(octant / 2), octant % 2 != 0);
         }
 
@@ -52,7 +52,7 @@ public final class TableSeats {
 
     public record Seat(int index, BlockPos chair, Direction facing) {
         public boolean diagonal() {
-            return index >= ChairOrder.SIDES;
+            return index >= SIDES;
         }
 
         public Bearing bearing() {
@@ -76,7 +76,7 @@ public final class TableSeats {
         var aim = Bearing.fromYaw(yaw);
         Bearing only = null;
         boolean multiple = false;
-        for (int i = 0; i < CAPACITY; i++) {
+        for (int i = 0; i < BEARINGS; i++) {
             var bearing = Bearing.fromYaw(i * 45f);
             if (!supports(gameAt.apply(bearing.centerFrom(chair)), bearing)) continue;
             // 多桌时只选视线对准的桌子。没有对准时仍按原来的四向规则放独立椅。
@@ -93,7 +93,7 @@ public final class TableSeats {
     }
 
     private static boolean supports(GameDefinition game, Bearing bearing) {
-        return game != null && (!bearing.diagonal() || capacity(game) > ChairOrder.SIDES);
+        return game != null && (!bearing.diagonal() || capacity(game) > SIDES);
     }
 
     public static Optional<BlockPos> ownerOf(BlockGetter level, BlockPos chair) {
@@ -128,19 +128,19 @@ public final class TableSeats {
     }
 
     static List<Seat> at(BlockPos center, Direction front, Predicate<BlockPos> belongsToTable) {
-        return at(center, front, ChairOrder.SIDES, belongsToTable);
+        return at(center, front, SIDES, belongsToTable);
     }
 
     private static List<Seat> at(BlockPos center, Direction front, int capacity, Predicate<BlockPos> belongsToTable) {
         List<Seat> seats = new ArrayList<>(capacity);
         Direction side = front;
-        for (int index = 0; index < ChairOrder.SIDES; index++) {
+        for (int index = 0; index < SIDES; index++) {
             BlockPos chair = center.relative(side, DISTANCE);
             if (belongsToTable.test(chair)) seats.add(new Seat(index, chair, side.getOpposite()));
-            if (capacity > ChairOrder.SIDES) {
+            if (capacity > SIDES) {
                 BlockPos corner = chair.relative(side.getClockWise(), DISTANCE);
                 if (belongsToTable.test(corner)) {
-                    seats.add(new Seat(index + ChairOrder.SIDES, corner, side.getOpposite()));
+                    seats.add(new Seat(index + SIDES, corner, side.getOpposite()));
                 }
             }
             side = side.getClockWise();

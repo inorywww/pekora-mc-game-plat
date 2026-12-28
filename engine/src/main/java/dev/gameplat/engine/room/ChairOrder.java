@@ -1,23 +1,51 @@
 package dev.gameplat.engine.room;
 
-/** 方桌四个正位沿用原椅号，角位 4+i 在正位 i 的顺时针下一格。编号与绕桌顺序分开。 */
+/** 顺时针排列的物理椅号。规则自行选择方向和参与者，空位、换人都不改变编号。 */
 public final class ChairOrder {
-    public static final int SIDES = 4;
-    public static final int CAPACITY = SIDES * 2;
+    private final int[] chairs;
+    private final int[] ranks;
 
-    private ChairOrder() {}
-
-    public static int rank(int chair) {
-        check(chair);
-        return 2 * (chair % SIDES) + chair / SIDES;
+    public ChairOrder(int... clockwise) {
+        if (clockwise.length == 0 || clockwise.length > Integer.SIZE) {
+            throw new IllegalArgumentException("Invalid chair mask width: " + clockwise.length);
+        }
+        chairs = clockwise.clone();
+        ranks = new int[chairs.length];
+        int seen = 0;
+        for (int rank = 0; rank < chairs.length; rank++) {
+            int chair = chairs[rank];
+            if (!contains(chair) || (seen & (1 << chair)) != 0) {
+                throw new IllegalArgumentException("Invalid or duplicate chair: " + chair);
+            }
+            ranks[chair] = rank;
+            seen |= 1 << chair;
+        }
     }
 
-    public static int at(int rank) {
-        check(rank);
-        return rank / 2 + (rank % 2) * SIDES;
+    public int size() {
+        return chairs.length;
     }
 
-    private static void check(int value) {
-        if (value < 0 || value >= CAPACITY) throw new IllegalArgumentException("Invalid chair: " + value);
+    public boolean contains(int chair) {
+        return chair >= 0 && chair < size();
+    }
+
+    public boolean acceptsMask(int mask) {
+        return size() == Integer.SIZE || mask >>> size() == 0;
+    }
+
+    public int rank(int chair) {
+        if (!contains(chair)) throw new IllegalArgumentException("Invalid chair: " + chair);
+        return ranks[chair];
+    }
+
+    public int at(int rank) {
+        if (!contains(rank)) throw new IllegalArgumentException("Invalid rank: " + rank);
+        return chairs[rank];
+    }
+
+    /** 沿桌边经过的位置数，包含中途空椅。反向距离交换起点和终点即可。 */
+    public int clockwiseSteps(int from, int to) {
+        return Math.floorMod(rank(to) - rank(from), size());
     }
 }

@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.doudizhu.network;
 
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.doudizhu.cards.PokerDeal;
 import dev.gameplat.engine.games.doudizhu.round.Action;
@@ -94,9 +95,16 @@ public final class PokerCodec {
         int multiplier = in.readVarInt(), bombs = in.readVarInt();
         var bottom = cards(in);
         var target = cards(in);
-        var seats = new ArrayList<DoudizhuBoard.Seat>(3);
-        for (int i = 0; i < 3; i++) {
-            seats.add(new DoudizhuBoard.Seat(in.readVarInt(), in.readByte(), in.readUtf(64), in.readByte(),
+        // 消息固定三席，物理椅号却可取四个值，不能用人数校验椅号。
+        var seats = new ArrayList<DoudizhuBoard.Seat>(Doudizhu.GAME.maxPlayers());
+        int occupied = 0;
+        for (int i = 0; i < Doudizhu.GAME.maxPlayers(); i++) {
+            int id = in.readVarInt(), chair = in.readByte();
+            if (!Doudizhu.CHAIRS.contains(chair) || (occupied & (1 << chair)) != 0) {
+                throw new IllegalArgumentException("Invalid or duplicate doudizhu chair: " + chair);
+            }
+            occupied |= 1 << chair;
+            seats.add(new DoudizhuBoard.Seat(id, chair, in.readUtf(64), in.readByte(),
                     in.readBoolean(), in.readBoolean(), in.readByte(), in.readUtf(24), cards(in),
                     in.readBoolean(), in.readUtf(16), in.readOptional(FriendlyByteBuf::readUUID), in.readBoolean()));
         }

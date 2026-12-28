@@ -140,7 +140,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         if (!clearing && play == null) return;
         var cards = clearing ? frame.gathered() : play.cards();
         int actor = clearing ? frame.seat() : play.seat();
-        int relative = clearing ? 0 : Math.floorMod(play.chair() - viewer, 4);
+        int relative = clearing ? 0 : Doudizhu.CHAIRS.clockwiseSteps(viewer, play.chair());
         for (int i = 0; i < cards.size(); i++) {
             pose.pushPose();
             frame.card(pose, actor, cards.get(i), i, cards.size(), relative);
