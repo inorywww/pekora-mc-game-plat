@@ -10,7 +10,7 @@
 | 范围 | 仅第六组。小批本地提交，不推送、合并、发布或改服，清理前先列范围并确认 |
 | 分工 | 并行处理世界渲染、个人 HUD、金额与确认。主 Agent 负责服务端节奏与协议、指针接线、集成联调、回归与审查 |
 | 已验证 | 11.3.12～16 通过。协议 v2 `7b9c147`，读档 `1abcf12`，界面 `8bb4702`，三端驱动 `743a450`。h6base1、h6ui2、h6ui3 已退出并保存停服。两轮完整回归各 1,676 项通过，本地 Bugbot 流程复查通过 |
-| 续接 | 仅余 11.3.17 T2，等待玩家选择启动与反馈。四端用新名称和 `-PtrioHoldem -PtrioHoldemUi -PtrioHoldemPlay`，按 server、B、C、A 启动。A 真人操作，B、C 脚本联机。先双人，回房再三人，检查下注、全下、等待查看与结算。仅用隔离副本，保留原试玩世界和女仆依赖。第七组待授权，记账待第八组 |
+| 续接 | 仅余 11.3.17 T2。玩家明确暂不启动，保留待验收。待玩家要求试玩后，四端用新名称和 `-PtrioHoldem -PtrioHoldemUi -PtrioHoldemPlay`，按 server、B、C、A 启动。A 真人操作，B、C 脚本联机。先双人，回房再三人，检查下注、全下、等待查看与结算。仅用隔离副本，保留原试玩世界和女仆依赖。第七组待授权，记账待第八组 |
 
 **恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对，`git log --oneline 7440971..HEAD`。复测按[德州牌桌联调](docs/common/development.md#德州牌桌联调)另取新名称，独立回归用 `python3 -B scripts/maintenance/verify.py fresh`，文档用 `python3 -B scripts/docs/check.py --compare 6e6cdb7`。
 
