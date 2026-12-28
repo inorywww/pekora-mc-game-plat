@@ -48,6 +48,10 @@ public final class HoldemServer {
         mark("started", true);
         var level = server.overworld();
         table = HoldemPlacement.place(level, CENTER, TexasHoldem.GAME, Direction.NORTH);
+        if (HoldemFilmSet.ENABLED) {
+            HoldemFilmSet.build(level);
+            return;
+        }
         if (!HoldemUiServer.UI && !HoldemCompanions.ENABLED && !HoldemResults.ENABLED) HoldemChecks.prepare(level);
     }
 
@@ -79,12 +83,20 @@ public final class HoldemServer {
                 HoldemCompanions.tick(table, event.getServer());
                 return;
             }
-            if (!HoldemUiServer.UI && !loaded) loaded = reloaded(level);
+            if (!HoldemUiServer.UI && !HoldemFilmSet.ENABLED && !loaded) loaded = reloaded(level);
             var players = event.getServer().getPlayerList();
             var a = players.getPlayerByName("TableA");
             var b = players.getPlayerByName("TableB");
             var c = players.getPlayerByName("TableC");
             if (a == null || b == null || c == null || !all("online")) return;
+            if (HoldemFilmSet.ENABLED) {
+                if (!has("seated")) HoldemFilmSet.sit(a, b, c);
+                else if (all("filmed") && !has("complete")) {
+                    LogUtils.getLogger().info("[FILM] PASS three seats and showdown");
+                    mark("complete", true);
+                }
+                return;
+            }
             if (HoldemUiServer.UI) {
                 HoldemUiServer.tick(table, a, b, c);
                 return;

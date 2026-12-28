@@ -153,6 +153,15 @@ python3 -B scripts/lan/candidate/publish.py
 
 Mac 的 Retina 缩放可能让窗口和原图像素不同。应分别注明两者，不能仅凭导出图宽 1920 就认定是 1K 窗口。默认小窗口截图、裁切或放大的图片不代替基准验证。若受屏幕限制未达到基准，报告实际尺寸和未验项。其他分辨率、宽高比及视野作为额外覆盖，保留玩家日常配置。
 
+#### 截图与实机录屏交付
+
+每次完成涉及界面或交互变化的开发，必须把**截图和实机录屏两者**都给玩家看。适用于所有游戏及公共功能，包括修复、微调和复验，无需等玩家另提要求。
+
+1. 用本次最终代码和资源进入游戏。沿用上面的自动截图基准，核实实际游戏画面、原图和视频尺寸。已有通过验收的画面时，按同机位、同缩放对照。原型仅能验原型，正式交付需使用正式渲染和输入流程。
+2. 截图展示关键状态。录屏从操作前录到操作和反馈结束，按实测时间保留动态过程。可用隔离脚本代操作，注明环境、操作方式、机位和未覆盖范围。不能用静态截图拼接、历史录像或仅有自动测试结果代替。
+3. 在交付回复展示关键原图，附可播放的实机视频，并说明看哪里。阶段记录写明版本、场景、证据路径和检查结论。若又修改了画面或交互，重新拍摄受影响内容。缺少任一项时写明阻塞并保留待验证，不能标为已完成或代签玩家验收。
+4. 仅录制相关游戏窗口或游戏渲染目标。证据留在本地，和运行目录、测试驱动一样不进发布包。
+
 #### 两款游戏固定场景
 
 Mac 源仓库用 Python 3 和项目 JDK 17。先在 `-Pautomation` 环境创建并正常退出一个名为 `Automation` 的单人主世界，保留 `level.dat` 和 `session.lock`。模板在 `run/automation/saves/Automation`，需留出桌心 (8, 108, 8) 附近的摆放空间。不要指向试玩存档。以下用例名换成 1～32 个英文字母、数字、下划线或连字符。共享 Gradle 输出，串行执行。
@@ -221,6 +230,14 @@ python3 -B scripts/playtest/holdem.py player01 --play
 自动联调的简体中文客户端默认隐藏，目标画面为 1920×1080 像素。[德州联机驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio/HoldemProbe.java)按 GLFW 实测窗口与帧缓冲比例换算逻辑尺寸，进入房间前核对帧缓冲和游戏渲染目标。检查各端 `[H5] ONLINE` 的 `window`、`render`、GUI、FOV 和语言。Retina 两倍缩放时应为 `window=960x540 render=1920x1080`。人工试玩加 `-PtrioHoldemPlay` 时，A 使用[可调整窗口](#游戏截图验证)，只检查帧缓冲与渲染目标是否一致。隐藏的脚本端保留 1K 与 GUI 3，保证点击位置正确。
 
 A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试副本内模拟同队，短暂授予测试身份 C 管理权限后撤回。核对 `run/trio/<角色>/automation-<用例名>/logs/latest.log` 中的 `[H5]`、A/B 的 `screenshots/decision.png` 和服务端 `PASS pair+trio+reload+clear`。客户端自动退出，服务端控制台输入 `stop` 等待保存。出现 `aborted` 时查四端首个错误并保留现场。
+
+**正式德州三机位录制**　在上述四端使用同一全新名称和 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemFilm`，依次启动 server、A、B、C。不加其他专项参数。仅在隔离服固定凉亭日照并布置八把椅子。A 斜角⑦、B 长边⑥、C 端位④，三端同一手牌，由脚本点击正式操作界面。等服务端 `[FILM] PASS` 和客户端退出，再输入 `stop`。核对每端相机、帧数、语言和游戏画面。用 Mac 编码器按原始时间戳输出，例如将下方用例名替换为实际名称，输出文件须不存在。
+
+```sh
+swift scripts/playtest/holdem_clip.swift --live long.mp4 run/trio/b/automation-新用例名/screenshots/live-*.png
+swift scripts/playtest/holdem_clip.swift --live end.mp4 run/trio/c/automation-新用例名/screenshots/live-*.png
+swift scripts/playtest/holdem_clip.swift --live corner.mp4 run/trio/a/automation-新用例名/screenshots/live-*.png
+```
 
 **第六组界面联调**　四端追加 `-PtrioHoldemUi`，另取新用例名。A 在发出就绪标记前重载资源。三端在 1920×1080、GUI 3 下通过已绘制的按钮操作。A、B 双人对局后各自点返回房间，C 从路过转为入座，三人完成下一场。核对 `[H6] RELOADED`、`RESTORE`、`BOARD`、`SCORE`、`RETURN`、服端 `PASS` 和三端截图。对照[第六组记录](../games/texas_holdem/stage11.md#第六组-操作与表现)。
 

@@ -1,4 +1,4 @@
-// 仅在 Mac 的隔离 T1 副本编码。读取客户端原图，静音、逐帧、无裁切和缩放。
+// Mac 隔离测试编码。T1 固定 5 fps，正式联机按实际捕获时间写入。读取客户端原图，静音、逐帧、无裁切和缩放。
 import Foundation
 import AVFoundation
 import ImageIO
@@ -33,14 +33,31 @@ func readFrame(_ path: String, _ pool: CVPixelBufferPool) throws -> CVPixelBuffe
     return buffer
 }
 
-func encode(to output: URL, frames: [String]) async throws {
+func encode(to output: URL, frames: [String], live: Bool) async throws {
+    guard !FileManager.default.fileExists(atPath: output.path) else { throw CaptureError("输出已存在") }
+    var times: [CMTime] = []
+    for (index, path) in frames.enumerated() {
+        if !live {
+            times.append(CMTime(value: Int64(index), timescale: 5))
+            continue
+        }
+        let name = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+        guard name.hasPrefix("live-"), let ms = Int64(name.dropFirst(5)), ms >= 0, ms < 60000,
+              (index == 0 ? ms == 0 : ms > times[index - 1].value) else {
+            throw CaptureError("录屏帧时间戳异常 " + name)
+        }
+        times.append(CMTime(value: ms, timescale: 1000))
+    }
+    let step = live ? CMTime(value: 50, timescale: 1000) : CMTime(value: 1, timescale: 5)
+    let duration = times.last! + step
+    let fps = live ? 20 : 5
     let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
         AVVideoCodecKey: AVVideoCodecType.h264,
         AVVideoWidthKey: 1920, AVVideoHeightKey: 1080,
         AVVideoCompressionPropertiesKey: [
-            AVVideoAverageBitRateKey: 6_000_000, AVVideoExpectedSourceFrameRateKey: 5,
-            AVVideoMaxKeyFrameIntervalKey: 5, AVVideoAllowFrameReorderingKey: false
+            AVVideoAverageBitRateKey: 6_000_000, AVVideoExpectedSourceFrameRateKey: fps,
+            AVVideoMaxKeyFrameIntervalKey: fps, AVVideoAllowFrameReorderingKey: false
         ]
     ])
     let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input,
@@ -49,6 +66,8 @@ func encode(to output: URL, frames: [String]) async throws {
             kCVPixelBufferWidthKey as String: 1920, kCVPixelBufferHeightKey as String: 1080
         ])
     guard writer.canAdd(input) else { throw CaptureError("无法写入视频轨道") }
+    writer.movieTimeScale = 1000
+    input.mediaTimeScale = 1000
     writer.add(input)
     guard writer.startWriting() else { throw writer.error ?? CaptureError("无法启动编码") }
     writer.startSession(atSourceTime: .zero)
@@ -60,12 +79,11 @@ func encode(to output: URL, frames: [String]) async throws {
         }
         try autoreleasepool {
             let buffer = try readFrame(path, pool)
-            guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(index), timescale: 5)) else {
+            guard adaptor.append(buffer, withPresentationTime: times[index]) else {
                 throw writer.error ?? CaptureError("写帧失败 \(index)")
             }
         }
     }
-    let duration = CMTime(value: Int64(frames.count), timescale: 5)
     writer.endSession(atSourceTime: duration)
     input.markAsFinished()
     await writer.finishWriting()
@@ -74,15 +92,18 @@ func encode(to output: URL, frames: [String]) async throws {
     let tracks = try await asset.loadTracks(withMediaType: .video)
     guard tracks.count == 1,
           try await tracks[0].load(.naturalSize) == CGSize(width: 1920, height: 1080),
-          try await tracks[0].load(.nominalFrameRate) == 5,
           try await asset.load(.duration) == duration else { throw CaptureError("短片规格不符") }
+    let rate = try await tracks[0].load(.nominalFrameRate)
+    guard live || rate == 5 else { throw CaptureError("原型帧率不符") }
+    print("1920×1080  \(frames.count) 帧  \(duration.seconds) 秒  \(output.lastPathComponent)")
 }
 
 do {
-    let args = CommandLine.arguments
+    let live = CommandLine.arguments.dropFirst().first == "--live"
+    let args = Array(CommandLine.arguments.dropFirst(live ? 1 : 0))
     guard args.count > 2 else { throw CaptureError("请指定输出路径和原图") }
-    try await encode(to: URL(fileURLWithPath: args[1]), frames: Array(args.dropFirst(2)))
+    try await encode(to: URL(fileURLWithPath: args[1]), frames: Array(args.dropFirst(2)), live: live)
 } catch {
-    print("T1 短片失败 \(error)")
+    print("德州短片失败 \(error)")
     exit(1)
 }

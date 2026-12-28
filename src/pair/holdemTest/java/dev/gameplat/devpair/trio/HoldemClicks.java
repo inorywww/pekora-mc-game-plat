@@ -12,6 +12,8 @@ import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -35,13 +37,13 @@ final class HoldemClicks {
             check(steps.isEmpty(), "decision changed during input");
             token = state.token();
             if (state.decision().isPresent()) {
-                next = Util.getMillis() + (MANUAL ? 1600 : 650);
+                next = Util.getMillis() + (MANUAL ? 1600 : HoldemFilmSet.ENABLED ? 1100 : 650);
                 plan(mc, state, state.decision().get());
             }
         }
         if (steps.isEmpty() || Util.getMillis() < next) return;
         steps.remove().run();
-        next = Util.getMillis() + 380;
+        next = Util.getMillis() + (HoldemFilmSet.ENABLED ? 700 : 380);
     }
 
     private static void plan(Minecraft mc, HoldemState s, BetDecision decision) {
@@ -61,7 +63,10 @@ final class HoldemClicks {
         boolean pair = v.seats().size() == 2;
         boolean opening = v.handNumber() == 1 && v.board().isEmpty();
         var action = decision.actions().contains(ALL_IN) ? ALL_IN : a.callCost() > 0 ? CALL : CHECK;
-        if (ROLE.equals("c") && decision.actions().contains(FOLD)) action = FOLD;
+        if (HoldemFilmSet.ENABLED) {
+            if (opening && a.toMatch() == 20) action = RAISE;
+            else if (v.board().size() <= 3) action = a.callCost() == 0 ? CHECK : CALL;
+        } else if (ROLE.equals("c") && decision.actions().contains(FOLD)) action = FOLD;
         else if (pair && opening && v.dealer() == s.self() && a.paid() == 10 && a.acceptsRaiseTo(160)) action = RAISE;
         else if (pair && v.handNumber() == 1 && v.board().size() <= 3 && a.callCost() < a.balance()) {
             action = a.callCost() == 0 ? CHECK : CALL;
@@ -70,7 +75,7 @@ final class HoldemClicks {
         LogUtils.getLogger().info("[H6] PLAN {} seats={} hand={} board={} paid={} call={} stack={} {}",
                 ROLE, v.seats().size(), v.handNumber(), v.board().size(), a.paid(), a.callCost(), a.balance(), action);
         if (action == RAISE) {
-            if (!MANUAL) exercise(mc, s, span);
+            if (!MANUAL && !HoldemFilmSet.ENABLED) exercise(mc, s, span);
             steps.add(() -> click(mc, right, top));
             steps.add(() -> {
                 click(mc, end - 27, actionY - 24);
@@ -108,6 +113,19 @@ final class HoldemClicks {
 
     private static void exercise(Minecraft mc, HoldemState s, int span) {
         steps.add(() -> {
+            check(HoldemClient.lookingAtTable(mc), "empty hands at own table");
+            // 只在自动联调客户端本帧替换手持状态，立即还原，不发送物品操作。
+            var inventory = mc.player.getInventory();
+            for (int slot : new int[]{inventory.selected, net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND}) {
+                var original = inventory.getItem(slot);
+                try {
+                    inventory.setItem(slot, new ItemStack(Items.STICK));
+                    check(!HoldemClient.lookingAtTable(mc), "held item obscured");
+                } finally {
+                    inventory.setItem(slot, original);
+                }
+            }
+            check(HoldemClient.lookingAtTable(mc), "empty hands restored");
             seconds = s.seconds();
             LogUtils.getLogger().info("[H6] FOCUS {} cameraBefore={} / {}", ROLE, mc.player.getYRot(), mc.player.getXRot());
             mc.screen.mouseClicked(100, 100, 1);
@@ -173,6 +191,7 @@ final class HoldemClicks {
         for (int i = 0; i < 3; i++) steps.add(() -> key(mc, GLFW_KEY_ESCAPE));
         steps.add(() -> {
             check(mc.screen == null, "Esc did not collapse");
+            check(!HoldemClient.lookingAtTable(mc), "hidden overlays after Esc");
             HoldemUi.image(mc, "collapsed");
             check(!HoldemClient.startInspect(mc, GLFW_KEY_LEFT_ALT), "inspect restored decision");
             rightClickTable(mc);

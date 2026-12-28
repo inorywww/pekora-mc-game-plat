@@ -64,7 +64,7 @@ public final class HoldemProbe {
                     || !table.game().equals(TexasHoldem.GAME)) return;
             if (!HoldemUi.PLAYER) mc.setWindowActive(true);
             if (!has("online-" + ROLE)) {
-                if (!windowReady(mc) || HoldemUiServer.UI && !HoldemUi.ready(mc)) return;
+                if (!windowReady(mc) || (HoldemUiServer.UI || HoldemFilmSet.ENABLED) && !HoldemUi.ready(mc)) return;
                 var w = mc.getWindow();
                 var target = mc.getMainRenderTarget();
                 mark("online-" + ROLE, true);
@@ -78,6 +78,10 @@ public final class HoldemProbe {
             }
             if (HoldemCompanions.ENABLED) {
                 HoldemCompanionClient.tick(mc);
+                return;
+            }
+            if (HoldemFilmSet.ENABLED) {
+                HoldemFilm.tick(mc);
                 return;
             }
             if (!has("pair")) return;
