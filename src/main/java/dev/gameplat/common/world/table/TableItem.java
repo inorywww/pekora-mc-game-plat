@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.world.table.layout.TableFootprint;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -18,10 +19,13 @@ import java.util.Map;
 
 public final class TableItem extends BlockItem {
     private final TableSpaceBlock space;
+    private final TableFootprint footprint;
 
     public TableItem(TableBlock table, TableSpaceBlock space, Properties properties) {
         super(table, properties);
         this.space = space;
+        footprint = table.layout().footprint();
+        if (!footprint.equals(TableFootprint.CARD)) throw new IllegalArgumentException("Incompatible table space");
     }
 
     @Override
@@ -43,18 +47,17 @@ public final class TableItem extends BlockItem {
         Level level = context.getLevel();
         BlockPos center = context.getClickedPos();
         if (level.isOutsideBuildHeight(center) || level.isOutsideBuildHeight(center.above())) return "height";
-        int r = TableSpaceBlock.RADIUS;
-        BlockPos min = center.offset(-r, 0, -r);
-        BlockPos max = center.offset(r, 0, r);
-        if (!level.getWorldBorder().isWithinBounds(min) || !level.getWorldBorder().isWithinBounds(max)) return "border";
+        BlockState table = getBlock().getStateForPlacement(context);
+        if (table == null) return "blocked";
+        var area = footprint.oriented(table.getValue(TableBlock.FACING));
+        var border = level.getWorldBorder();
+        if (!border.isWithinBounds(area.min(center)) || !border.isWithinBounds(area.max(center))) return "border";
         BlockPos below = center.below();
         if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) return "support";
 
-        BlockState table = getBlock().getStateForPlacement(context);
-        if (table == null) return "blocked";
         var player = context.getPlayer();
         var collision = player == null ? CollisionContext.empty() : CollisionContext.of(player);
-        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+        for (BlockPos pos : area.cells(center)) {
             if (player != null && !level.mayInteract(player, pos)) return "protected";
             for (int y = 0; y < 2; y++) {
                 BlockState existing = level.getBlockState(pos.above(y));
@@ -82,14 +85,14 @@ public final class TableItem extends BlockItem {
     protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
         Level level = context.getLevel();
         BlockPos center = context.getClickedPos();
-        int r = TableSpaceBlock.RADIUS;
+        var area = footprint.oriented(state.getValue(TableBlock.FACING));
         // 回滚时先恢复桌心，让联动清理先执行，再逐格还原被替换的草等方块。
         Map<BlockPos, BlockState> previous = new LinkedHashMap<>();
         previous.put(center, level.getBlockState(center));
         if (!super.placeBlock(context, state)) return false;
 
         // 只有九格全部放好并返回 true 后，原版 BlockItem 才会扣除物品。
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-r, 0, -r), center.offset(r, 0, r))) {
+        for (BlockPos pos : area.cells(center)) {
             if (pos.equals(center)) continue;
             BlockState old = level.getBlockState(pos);
             if (!level.setBlock(pos.immutable(), part(center, pos, state), Block.UPDATE_ALL_IMMEDIATE)) {

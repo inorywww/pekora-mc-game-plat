@@ -1,5 +1,7 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.world.table.layout.TableLayout;
+import dev.gameplat.common.world.table.layout.TableLayouts;
 import dev.gameplat.engine.GameDefinition;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,6 +30,7 @@ import javax.annotation.Nullable;
 
 public final class TableBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private final GameDefinition game;
+    private final TableLayout layout;
     private final BlockEntitySupplier<TableBlockEntity> factory;
     private final BiConsumer<ServerPlayer, TableBlockEntity> onInspect;
 
@@ -35,9 +38,14 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
                       BiConsumer<ServerPlayer, TableBlockEntity> onInspect) {
         super(properties);
         this.game = game;
+        this.layout = TableLayouts.forGame(game);
         this.factory = factory;
         this.onInspect = onInspect;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+    }
+
+    TableLayout layout() {
+        return layout;
     }
 
     public GameDefinition game() {
@@ -95,7 +103,7 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
     @Override
     @SuppressWarnings("deprecation")
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return CardTableShape.cell(TableSpaceBlock.RADIUS, TableSpaceBlock.RADIUS);
+        return CardTableShape.cell(layout.footprint().halfWidth(), layout.footprint().halfDepth());
     }
 
     @Override
@@ -106,8 +114,8 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
             if (level.getBlockEntity(pos) instanceof TableBlockEntity entity) {
                 entity.clearMatchOnBreak();
             }
-            int r = TableSpaceBlock.RADIUS;
-            for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-r, 0, -r), pos.offset(r, 0, r))) {
+            var footprint = layout.footprint().oriented(state.getValue(FACING));
+            for (BlockPos cell : footprint.cells(pos)) {
                 BlockState part = level.getBlockState(cell);
                 if (part.getBlock() instanceof TableSpaceBlock && TableSpaceBlock.center(cell, part).equals(pos)) {
                     level.removeBlock(cell.immutable(), false);

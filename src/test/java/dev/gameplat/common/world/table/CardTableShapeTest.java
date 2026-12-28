@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.world.table.layout.TableFootprint;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.BooleanOp;
@@ -14,7 +15,7 @@ import static org.junit.Assert.*;
 public class CardTableShapeTest {
     @Test
     public void nineCellsCoverExactlyTheModelIncludingLegsAndTrim() throws IOException {
-        assertEquals(1, TableSpaceBlock.RADIUS);
+        assertEquals(new TableFootprint(1, 1), TableFootprint.CARD);
         var model = OrchardTableModelTest.checkedModel("color_cards_table");
         VoxelShape expected = Shapes.empty();
         for (var element : model.getAsJsonArray("elements")) {

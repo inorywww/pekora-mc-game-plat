@@ -13,6 +13,7 @@ import dev.gameplat.common.game.doudizhu.network.DoudizhuBoard;
 import dev.gameplat.common.game.doudizhu.network.DoudizhuView;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
+import dev.gameplat.common.world.table.layout.TableLayouts;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.forge.GamePlat;
@@ -242,13 +243,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
     }
 
     static Direction outward(Direction front, int chair) {
-        return switch (chair) {
-            case 0 -> front;
-            case 1 -> front.getClockWise();
-            case 2 -> front.getOpposite();
-            case 3 -> front.getCounterClockWise();
-            default -> throw new IllegalArgumentException("Invalid chair");
-        };
+        return TableLayouts.forGame(Doudizhu.GAME).slot(front, chair).facing().getOpposite();
     }
 
     static int viewerSeat(DoudizhuBoard board, Optional<DoudizhuView> view) {
@@ -260,7 +255,7 @@ public final class DoudizhuRenderer implements BlockEntityRenderer<TableBlockEnt
         for (var seat : board.seats()) if (seat.id() == self) return seat.chair();
         int nearest = 0;
         double best = Double.NEGATIVE_INFINITY;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < Doudizhu.CHAIRS.size(); i++) {
             var side = outward(front, i);
             double projection = side.getStepX() * dx + side.getStepZ() * dz;
             if (projection > best) {

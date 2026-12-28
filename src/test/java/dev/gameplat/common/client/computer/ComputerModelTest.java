@@ -74,7 +74,7 @@ public class ComputerModelTest {
         for (var appearance : ComputerAppearance.values()) {
             var model = model(appearance);
             for (Direction side : Direction.Plane.HORIZONTAL) {
-                var seat = new TableSeats.Seat(2, CENTER.relative(side, 2), side.getOpposite());
+                var seat = new TableSeats.Seat(2, CENTER.relative(side, 2), side.getOpposite(), false);
                 var bounds = new ChairBounds(side);
                 for (int tick = 0; tick < 160; tick += 5) {
                     var pose = new PoseStack();
@@ -113,8 +113,8 @@ public class ComputerModelTest {
     public void changingSeatsAndReturningDoesNotAccumulateHeadMotion() {
         for (var appearance : ComputerAppearance.values()) {
             var model = model(appearance);
-            var north = new TableSeats.Seat(0, CENTER.north(2), Direction.SOUTH);
-            var west = new TableSeats.Seat(3, CENTER.west(2), Direction.EAST);
+            var north = new TableSeats.Seat(0, CENTER.north(2), Direction.SOUTH, false);
+            var west = new TableSeats.Seat(3, CENTER.west(2), Direction.EAST, false);
             var head = model.root().getChild("head");
             model.place(new PoseStack(), CENTER, north, 0, 0);
             var first = head.storePose();

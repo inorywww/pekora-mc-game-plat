@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.world.table.layout.TableLayouts;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
@@ -48,13 +49,13 @@ public class TableSeatsTest {
     @Test
     public void everyFrontPreservesPhysicalIndicesAcrossMissingChairs() {
         for (Direction front : CLOCKWISE) {
-            var all = TableSeats.at(CENTER, front, chair -> true);
+            var all = TableSeats.at(CENTER, front, Doudizhu.GAME, chair -> true);
             assertEquals(4, all.size());
             for (int i = 0; i < 4; i++) {
                 Direction side = CLOCKWISE.get((CLOCKWISE.indexOf(front) + i) % 4);
-                assertEquals(new TableSeats.Seat(i, CENTER.relative(side, 2), side.getOpposite()), all.get(i));
+                assertEquals(new TableSeats.Seat(i, CENTER.relative(side, 2), side.getOpposite(), false), all.get(i));
                 var gap = CENTER.relative(side, 2);
-                var three = TableSeats.at(CENTER, front, chair -> !gap.equals(chair));
+                var three = TableSeats.at(CENTER, front, Doudizhu.GAME, chair -> !gap.equals(chair));
                 assertEquals(all.stream().filter(seat -> !gap.equals(seat.chair())).toList(), three);
             }
         }
@@ -66,10 +67,10 @@ public class TableSeatsTest {
             var seats = TableSeats.positions(CENTER, front, ColorCards.GAME);
             assertEquals(List.of(0, 4, 1, 5, 2, 6, 3, 7), seats.stream().map(TableSeats.Seat::index).toList());
             var old = TableSeats.positions(CENTER, front, Doudizhu.GAME);
-            assertEquals(TableSeats.at(CENTER, front, pos -> true), old);
             assertEquals(old, seats.stream().filter(seat -> !seat.diagonal()).toList());
             for (var seat : seats) {
-                assertEquals(CENTER, seat.bearing().centerFrom(seat.chair()));
+                assertEquals(CENTER, TableSeats.ownerOf(seat.chair(), seat.bearing(),
+                        pos -> pos.equals(CENTER) ? TableLayouts.forGame(ColorCards.GAME).slots(front) : List.of()).orElseThrow());
                 assertEquals(seat.bearing(), TableSeats.Bearing.fromYaw(seat.yaw() - 360f));
                 var inward = Vec3.atCenterOf(CENTER).subtract(Vec3.atCenterOf(seat.chair())).normalize();
                 assertEquals(1, Vec3.directionFromRotation(0, seat.yaw()).dot(inward), 0.0001);
@@ -90,17 +91,17 @@ public class TableSeatsTest {
         var southwest = new TableSeats.Bearing(SOUTH, true);
         var northeast = new TableSeats.Bearing(NORTH, true);
         assertEquals(southwest, TableSeats.placementFacing(chair, NORTH, 180f,
-                pos -> pos.equals(CENTER) ? ColorCards.GAME : null));
+                pos -> pos.equals(CENTER) ? TableLayouts.forGame(ColorCards.GAME).slots(NORTH) : List.of()));
         // 角落的斗地主桌不构成候选。独立椅沿用四向放置，后来摆上桌子也不会自动斜转。
         assertEquals(new TableSeats.Bearing(WEST, false), TableSeats.placementFacing(chair, WEST, 55f,
-                pos -> pos.equals(CENTER) ? Doudizhu.GAME : null));
+                pos -> pos.equals(CENTER) ? TableLayouts.forGame(Doudizhu.GAME).slots(NORTH) : List.of()));
         var both = List.of(CENTER, opposite);
         assertEquals(northeast, TableSeats.placementFacing(chair, EAST, -124f,
-                pos -> both.contains(pos) ? ColorCards.GAME : null));
+                pos -> both.contains(pos) ? TableLayouts.forGame(ColorCards.GAME).slots(NORTH) : List.of()));
         assertEquals(southwest, TableSeats.placementFacing(chair, SOUTH, 39f,
-                pos -> both.contains(pos) ? ColorCards.GAME : null));
+                pos -> both.contains(pos) ? TableLayouts.forGame(ColorCards.GAME).slots(NORTH) : List.of()));
         assertEquals(new TableSeats.Bearing(NORTH, false), TableSeats.placementFacing(chair, NORTH, 179f,
-                pos -> both.contains(pos) ? ColorCards.GAME : null));
+                pos -> both.contains(pos) ? TableLayouts.forGame(ColorCards.GAME).slots(NORTH) : List.of()));
     }
 
     @Test
@@ -108,7 +109,7 @@ public class TableSeatsTest {
         // 规则示例中东侧即便放了椅子也无人入座。北、南、西依次加入，西从逻辑席 2 起走。
         var occupied = List.of(NORTH, SOUTH, WEST);
         for (Direction front : CLOCKWISE) {
-            var physical = TableSeats.at(CENTER, front, chair -> true);
+            var physical = TableSeats.at(CENTER, front, Doudizhu.GAME, chair -> true);
             var room = new GameRoom(Doudizhu.GAME, TableSeats.capacity(Doudizhu.GAME));
             for (Direction side : occupied) {
                 var chair = physical.stream().filter(seat -> seat.chair().equals(CENTER.relative(side, 2)))

@@ -24,7 +24,7 @@ public class MaidNavigationTest {
 
     private static Candidate chair(BlockPos center, Direction side) {
         int index = List.of(NORTH, EAST, SOUTH, WEST).indexOf(side);
-        return new Candidate(center, new TableSeats.Seat(index, center.relative(side, 2), side.getOpposite()));
+        return new Candidate(center, new TableSeats.Seat(index, center.relative(side, 2), side.getOpposite(), false));
     }
 
     @Test

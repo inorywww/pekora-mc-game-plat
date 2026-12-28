@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.world.table.layout.TableFootprint;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -30,12 +31,13 @@ final class CardTableShape {
             }
         }
 
-        int r = TableSpaceBlock.RADIUS;
-        VoxelShape[][] cells = new VoxelShape[2 * r + 1][2 * r + 1];
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dz = -r; dz <= r; dz++) {
+        int x = TableFootprint.CARD.halfWidth();
+        int z = TableFootprint.CARD.halfDepth();
+        VoxelShape[][] cells = new VoxelShape[2 * x + 1][2 * z + 1];
+        for (int dx = -x; dx <= x; dx++) {
+            for (int dz = -z; dz <= z; dz++) {
                 // 移到当前格的局部坐标系，只保留落在这一格内的部分。
-                cells[dx + r][dz + r] = Shapes.join(table.move(-dx, 0, -dz), Shapes.block(), BooleanOp.AND);
+                cells[dx + x][dz + z] = Shapes.join(table.move(-dx, 0, -dz), Shapes.block(), BooleanOp.AND);
             }
         }
         return cells;

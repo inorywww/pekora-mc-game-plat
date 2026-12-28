@@ -1,5 +1,6 @@
 package dev.gameplat.common.world.table;
 
+import dev.gameplat.common.world.table.layout.TableFootprint;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
@@ -27,7 +28,7 @@ public final class TableRenderBounds {
 
     public static AABB tabletop(BlockPos center) {
         // 最高牌心约 1.40 格，翻面时再预留放大后半对角线约 0.31 格。
-        int radius = TableSpaceBlock.RADIUS;
-        return new AABB(center).inflate(radius, 0, radius).expandTowards(0, 0.75, 0);
+        var area = TableFootprint.CARD;
+        return new AABB(center).inflate(area.halfWidth(), 0, area.halfDepth()).expandTowards(0, 0.75, 0);
     }
 }
