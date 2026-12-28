@@ -1,6 +1,7 @@
 package dev.gameplat.common.game.colorcards.network.update;
 
 import dev.gameplat.common.client.ClientLeaderboard;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.common.network.LeaderboardRequest;
 import dev.gameplat.engine.games.colorcards.stats.ColorCardsLeaderboard;
 import dev.gameplat.engine.games.colorcards.stats.ColorCardsStats;
@@ -28,7 +29,7 @@ public class LeaderboardNetworkTest {
 
     @Test
     public void requestCarriesOnlySequence() {
-        var request = ClientLeaderboard.begin();
+        var request = ClientLeaderboard.begin(ColorCards.GAME.id());
         request.encode(buffer);
         assertEquals(Long.BYTES, buffer.readableBytes());
         assertEquals(request, LeaderboardRequest.decode(buffer));
@@ -72,11 +73,11 @@ public class LeaderboardNetworkTest {
     @Test
     public void oldResponsesCannotRestoreClearedWorldOrOverwriteNewerRequests() {
         var empty = ColorCardsLeaderboard.query(Map.of(), Map.of(), VIEWER, 10);
-        var old = LeaderboardUpdate.from(ClientLeaderboard.begin().sequence(), VIEWER, empty);
+        var old = LeaderboardUpdate.from(ClientLeaderboard.begin(ColorCards.GAME.id()).sequence(), VIEWER, empty);
         ClientLeaderboard.clear();
         ClientLeaderboard.receive(old);
         assertTrue(ClientLeaderboard.current().isEmpty());
-        var next = ClientLeaderboard.begin();
+        var next = ClientLeaderboard.begin(ColorCards.GAME.id());
         ClientLeaderboard.receive(old);
         assertTrue(ClientLeaderboard.loading());
         LeaderboardUpdate.from(next.sequence(), VIEWER, empty).encode(buffer);
@@ -84,7 +85,7 @@ public class LeaderboardNetworkTest {
         assertTrue(ClientLeaderboard.current().orElseThrow().rows().isEmpty());
         ClientLeaderboard.clear();
         assertTrue(ClientLeaderboard.current().isEmpty());
-        var failed = new LeaderboardUpdate(ClientLeaderboard.begin().sequence(), Optional.empty());
+        var failed = new LeaderboardUpdate(ClientLeaderboard.begin(ColorCards.GAME.id()).sequence(), Optional.empty());
         failed.encode(buffer);
         ClientLeaderboard.receive(LeaderboardUpdate.decode(buffer));
         assertFalse(ClientLeaderboard.loading());

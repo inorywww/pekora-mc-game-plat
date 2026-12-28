@@ -330,7 +330,7 @@ public final class TrioClient {
 
     private static boolean verifyRankings(DoudizhuView view) {
         if (query == 0) {
-            DoudizhuNetwork.requestLeaderboard(ClientLeaderboard.beginPoker());
+            DoudizhuNetwork.requestLeaderboard(ClientLeaderboard.begin(Doudizhu.GAME.id()));
             query++;
             return false;
         }
@@ -340,7 +340,7 @@ public final class TrioClient {
             var own = ranking.personal().orElseThrow();
             if (ranking.rows().size() != 3 || own.games() != 1 || !own.name().equals(NAME)
                     || own.points() != view.points().get(view.self())) throw new IllegalStateException("Wrong personal score");
-            ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin());
+            ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin(ColorCards.GAME.id()));
             query++;
             return false;
         }

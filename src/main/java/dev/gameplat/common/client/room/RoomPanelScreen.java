@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 public final class RoomPanelScreen extends TableScreen {
     private final BiConsumer<RoomView, Boolean> sendAction;
     private final Runnable stopWatching;
-    private java.util.UUID rankingTable;
+    private LeaderboardLayout presentedRanking;
     private Optional<RoomPanelFrame> presented = Optional.empty();
     private long openedAt = Util.getMillis();
     private final TableInput input = new TableInput();
@@ -43,6 +43,7 @@ public final class RoomPanelScreen extends TableScreen {
     @Override
     protected void init() {
         super.init();
+        presentedRanking = null;
         presented = Optional.empty();
         input.init(minecraft);
     }
@@ -51,15 +52,24 @@ public final class RoomPanelScreen extends TableScreen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (!foreground()) return;
         float progress = UiMotion.progress(openedAt, Util.getMillis());
-        if (rankingTable != null) UiMotion.fade(graphics, progress, 0, () -> LeaderboardPanel.draw(graphics, mouseX, mouseY));
-        else presented = ClientRoom.current().flatMap(view -> RoomPanel.draw(graphics, view,
-                input.looking() ? -1 : mouseX, input.looking() ? -1 : mouseY, progress));
+        presentedRanking = null;
+        var ranking = ClientRoom.current().filter(ClientLeaderboard::openIn);
+        if (ranking.isPresent()) {
+            presented = Optional.empty();
+            UiMotion.fade(graphics, progress, 0, () -> {
+                presentedRanking = LeaderboardLayout.fit(graphics.guiWidth(), graphics.guiHeight());
+                LeaderboardPanel.draw(graphics, mouseX, mouseY, ranking.get().game(), presentedRanking);
+            });
+        } else {
+            presented = ClientRoom.current().flatMap(view -> RoomPanel.draw(graphics, view,
+                    input.looking() ? -1 : mouseX, input.looking() ? -1 : mouseY, progress));
+        }
     }
 
     @Override
     public void onClose() {
-        if (rankingTable != null) {
-            rankingTable = null;
+        if (ClientRoom.current().filter(ClientLeaderboard::openIn).isPresent()) {
+            presentedRanking = null;
             openedAt = Util.getMillis();
             ClientLeaderboard.clear();
             return;
@@ -82,8 +92,8 @@ public final class RoomPanelScreen extends TableScreen {
 
     @Override
     protected boolean onClick(double x, double y, int button) {
-        if (rankingTable != null) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && LeaderboardLayout.fit(width, height).onBack(x, y)) {
+        if (ClientRoom.current().filter(ClientLeaderboard::openIn).isPresent()) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && presentedRanking != null && presentedRanking.onBack(x, y)) {
                 onClose();
             }
             return true;
@@ -96,7 +106,6 @@ public final class RoomPanelScreen extends TableScreen {
             switch (frame.target(room, x, y)) {
                 case LEADERBOARD -> {
                     presented = Optional.empty();
-                    rankingTable = room.tableId();
                     openedAt = Util.getMillis();
                     requestLeaderboard.accept(room);
                 }
@@ -122,16 +131,12 @@ public final class RoomPanelScreen extends TableScreen {
 
     @Override
     public void tick() {
-        // 换桌时屏幕实例可能复用，旧榜单不能挡住另一款游戏的准备面板。
-        if (rankingTable != null && ClientRoom.current().filter(room -> room.tableId().equals(rankingTable)
-                && RoomPanel.isPoker(room) == ClientLeaderboard.poker()).isEmpty()) {
-            onClose();
-        }
         if (foreground()) input.tick(minecraft);
     }
 
     @Override
     protected void interrupted() {
+        presentedRanking = null;
         presented = Optional.empty();
         input.releaseCursor(minecraft);
     }
@@ -139,7 +144,7 @@ public final class RoomPanelScreen extends TableScreen {
     @Override
     public void removed() {
         presented = Optional.empty();
-        if (rankingTable != null) ClientLeaderboard.clear();
+        if (ClientRoom.current().filter(ClientLeaderboard::openIn).isPresent()) ClientLeaderboard.clear();
         input.releaseCursor(minecraft);
     }
 }

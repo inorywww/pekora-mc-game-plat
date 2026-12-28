@@ -27,6 +27,11 @@ public record RoomView(ResourceLocation dimension, BlockPos center, UUID tableId
         members = List.copyOf(members);
     }
 
+    public boolean sameTable(RoomView other) {
+        return tableId.equals(other.tableId) && game.equals(other.game)
+                && dimension.equals(other.dimension) && center.equals(other.center);
+    }
+
     public boolean canFill() {
         return (action == Action.START || action == Action.FILL_ONLY)
                 && members.size() < Math.min(capacity, Integer.bitCount(chairMask));

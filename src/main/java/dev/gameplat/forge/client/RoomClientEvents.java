@@ -18,7 +18,6 @@ import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableSpaceBlock;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.ColorCardsNetwork;
-import dev.gameplat.forge.network.DoudizhuNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -94,10 +93,7 @@ public final class RoomClientEvents {
             ClientColorCards.pollRefresh(Util.getMillis()).ifPresent(ColorCardsNetwork::refresh);
         }
         CardScreens.sync(mc, () -> new RoomPanelScreen(RoomNetwork::sendAction, RoomNetwork::sendStopWatching,
-                room -> {
-                    if (RoomPanel.isPoker(room)) DoudizhuNetwork.requestLeaderboard(ClientLeaderboard.beginPoker());
-                    else ColorCardsNetwork.requestLeaderboard(ClientLeaderboard.begin());
-                }));
+                CardScreens::requestLeaderboard));
     }
 
     @SubscribeEvent

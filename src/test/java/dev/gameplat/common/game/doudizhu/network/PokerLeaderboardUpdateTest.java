@@ -1,6 +1,8 @@
 package dev.gameplat.common.game.doudizhu.network;
 
 import dev.gameplat.common.client.ClientLeaderboard;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
 import dev.gameplat.engine.games.doudizhu.stats.DoudizhuLeaderboard.Entry;
 import io.netty.buffer.Unpooled;
@@ -51,12 +53,12 @@ public class PokerLeaderboardUpdateTest {
 
     @Test
     public void switchingGamesAndClosingIgnoreStaleOrWrongChannelResponses() {
-        long old = ClientLeaderboard.beginPoker().sequence();
-        long colors = ClientLeaderboard.begin().sequence();
+        long old = ClientLeaderboard.begin(Doudizhu.GAME.id()).sequence();
+        long colors = ClientLeaderboard.begin(ColorCards.GAME.id()).sequence();
         ClientLeaderboard.receivePoker(PokerLeaderboardUpdate.from(old, VIEWER, RANKING));
         assertTrue(ClientLeaderboard.loading());
-        assertFalse(ClientLeaderboard.poker());
-        long next = ClientLeaderboard.beginPoker().sequence();
+        assertTrue(ClientLeaderboard.ranking().isEmpty());
+        long next = ClientLeaderboard.begin(Doudizhu.GAME.id()).sequence();
         ClientLeaderboard.receive(new LeaderboardUpdate(colors, Optional.empty()));
         ClientLeaderboard.receive(new LeaderboardUpdate(next, Optional.empty()));
         ClientLeaderboard.receivePoker(PokerLeaderboardUpdate.from(old, VIEWER, RANKING));
@@ -64,7 +66,7 @@ public class PokerLeaderboardUpdateTest {
         ClientLeaderboard.receivePoker(roundTrip(PokerLeaderboardUpdate.from(next, VIEWER, List.of())));
         assertTrue(ClientLeaderboard.ranking().orElseThrow().rows().isEmpty());
         assertFalse(ClientLeaderboard.loading());
-        long request = ClientLeaderboard.beginPoker().sequence();
+        long request = ClientLeaderboard.begin(Doudizhu.GAME.id()).sequence();
         ClientLeaderboard.clear();
         ClientLeaderboard.receivePoker(PokerLeaderboardUpdate.from(request, VIEWER, RANKING));
         assertTrue(ClientLeaderboard.ranking().isEmpty());

@@ -1,6 +1,7 @@
 package dev.gameplat.forge.client;
 
 import dev.gameplat.common.client.ClientColorCards;
+import dev.gameplat.common.client.ClientLeaderboard;
 import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.colorcards.input.CardInputMode;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsScreen;
@@ -11,6 +12,8 @@ import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.TablePresentation;
 import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.room.RoomPanelScreen;
+import dev.gameplat.common.network.LeaderboardRequest;
+import dev.gameplat.common.network.RoomView;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
@@ -22,6 +25,7 @@ import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -42,13 +46,14 @@ final class CardScreens {
     }
 
     private record Binding(Class<? extends TableScreen> screen, Supplier<TableScreen> open,
-                           Function<Minecraft, TablePresentation> presentation, Hud hud, WorldShortcut shortcut) {}
+                           Function<Minecraft, TablePresentation> presentation, Hud hud, WorldShortcut shortcut,
+                           Consumer<LeaderboardRequest> leaderboard) {}
 
     private static final Map<GameId, Binding> GAMES = BuiltInGames.REGISTRY.bind(Map.of(
             ColorCards.GAME, new Binding(ColorCardsScreen.class, () -> colors(null), CardScreens::colorDisplay,
                     (mc, graphics, height) -> ClientColorCards.current().ifPresent(view ->
                             ClientColorCards.display().drawWaiting(graphics, mc.font, view, height)),
-                    CardWorldInput::colorShortcut),
+                    CardWorldInput::colorShortcut, ColorCardsNetwork::requestLeaderboard),
             Doudizhu.GAME, new Binding(DoudizhuScreen.class,
                     () -> new DoudizhuScreen(DoudizhuNetwork::send, DoudizhuNetwork::manage),
                     DoudizhuClient::presentation, DoudizhuClient::drawWaiting,
@@ -56,7 +61,7 @@ final class CardScreens {
                         case RECENTER -> DoudizhuClient.recenter(mc);
                         case INSPECT -> DoudizhuClient.startInspect(mc, code);
                         case NONE -> false;
-                    })));
+                    }, DoudizhuNetwork::requestLeaderboard)));
 
     static ColorCardsScreen colors(Integer inspectKey) {
         return new ColorCardsScreen(ColorCardsNetwork::sendAction, ColorCardsNetwork::sendManage, inspectKey);
@@ -100,6 +105,11 @@ final class CardScreens {
         if (shortcut == CardShortcut.NONE || mc.screen != null) return false;
         var display = current(mc);
         return display.acceptsShortcuts(true, false) && GAMES.get(display.game()).shortcut.handle(mc, shortcut, code);
+    }
+
+    static void requestLeaderboard(RoomView room) {
+        var game = GAMES.get(room.game());
+        if (game != null) game.leaderboard.accept(ClientLeaderboard.begin(room));
     }
 
     static void sync(Minecraft mc, Supplier<RoomPanelScreen> room) {

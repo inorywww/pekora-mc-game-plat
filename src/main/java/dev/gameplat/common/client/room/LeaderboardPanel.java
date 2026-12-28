@@ -7,39 +7,55 @@ import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate.Board;
 import dev.gameplat.common.game.doudizhu.network.PokerLeaderboardUpdate;
+import dev.gameplat.engine.GameId;
+import dev.gameplat.engine.games.colorcards.rules.ColorCards;
+import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.registry.BuiltInGames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
+import java.util.Map;
 
 import static dev.gameplat.common.client.ui.UiText.INK;
 import static dev.gameplat.common.client.ui.UiText.MUTED;
 
 /** 在房间界面内绘制，返回时保留房间订阅和准备状态。 */
 final class LeaderboardPanel {
+    private static final Map<GameId, String> PREFIX = BuiltInGames.REGISTRY.bind(Map.of(
+            ColorCards.GAME, "", Doudizhu.GAME, "poker."));
+
     private LeaderboardPanel() {}
+
+    static boolean supports(GameId game) {
+        return PREFIX.containsKey(game);
+    }
+
+    static String key(GameId game, String field) {
+        if (!supports(game)) throw new IllegalArgumentException("Unknown leaderboard: " + game);
+        return PREFIX.get(game) + field;
+    }
 
     private static Component label(String key, Object... args) {
         return Component.translatable("gui.pekora_game_plat.board." + key, args);
     }
 
-    static void drawOpen(GuiGraphics g, Font font, RoomPanelLayout box, boolean hovered, boolean poker) {
-        UiButton.SECONDARY.draw(g, font, label(poker ? "poker.open" : "open"), box.left(), box.top() - 23,
+    static void drawOpen(GuiGraphics g, Font font, RoomPanelLayout box, boolean hovered, GameId game) {
+        UiButton.SECONDARY.draw(g, font, label(key(game, "open")), box.left(), box.top() - 23,
                 box.width(), 19, true, hovered);
     }
 
-    static void draw(GuiGraphics g, int mouseX, int mouseY) {
+    static void draw(GuiGraphics g, int mouseX, int mouseY, GameId game, LeaderboardLayout box) {
         var font = Minecraft.getInstance().font;
-        var box = LeaderboardLayout.fit(g.guiWidth(), g.guiHeight());
         g.pose().pushPose();
         g.pose().scale(box.scale(), box.scale(), 1);
         g.pose().translate(box.left(), box.top(), 0);
         int w = LeaderboardLayout.WIDTH;
         UiFrame.LINEN.draw(g, 0, 0, w, LeaderboardLayout.HEIGHT);
         UiFrame.stitches(g, 0, 210, w);
-        g.drawString(font, label(ClientLeaderboard.poker() ? "poker.title" : "title"), 10, 10, INK, false);
+        g.drawString(font, label(key(game, "title")), 10, 10, INK, false);
         UiButton.SECONDARY.draw(g, font, label("back"), w - 65, 5, 58, 17, true, box.onBack(mouseX, mouseY));
         var board = ClientLeaderboard.current();
         var ranking = ClientLeaderboard.ranking();

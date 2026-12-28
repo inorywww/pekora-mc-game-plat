@@ -38,6 +38,7 @@ public final class ClientRoom {
     public static void collapse(long now) {
         collapsedAt = expanded ? now : -1;
         expanded = false;
+        ClientLeaderboard.roomChanged(Optional.empty());
     }
 
     public static float closingOpacity(long now) {
@@ -51,11 +52,12 @@ public final class ClientRoom {
             case OPEN -> true;
             case CLOSE -> false;
             case KEEP -> view.get().tableId().equals(pendingReturn)
-                    || (expanded && current.isPresent() && current.get().tableId().equals(view.get().tableId()));
+                    || (expanded && current.isPresent() && current.get().sameTable(view.get()));
         };
         if (expanded || view.isEmpty() || current.isEmpty()
-                || !view.get().tableId().equals(current.get().tableId())) collapsedAt = -1;
+                || !view.get().sameTable(current.get())) collapsedAt = -1;
         pendingReturn = null;
         current = view;
+        ClientLeaderboard.roomChanged(expanded ? view : Optional.empty());
     }
 }

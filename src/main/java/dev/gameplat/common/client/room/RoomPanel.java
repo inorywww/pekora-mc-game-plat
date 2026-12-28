@@ -9,8 +9,6 @@ import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.client.ui.UiMotion;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.network.RoomView;
-import dev.gameplat.engine.games.colorcards.rules.ColorCards;
-import dev.gameplat.engine.games.doudizhu.Doudizhu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,12 +36,8 @@ public final class RoomPanel {
                 RoomRows.displayedCapacity(room));
     }
 
-    public static boolean isPoker(RoomView room) {
-        return room.game().equals(Doudizhu.GAME.id());
-    }
-
     static boolean hasLeaderboard(RoomView room) {
-        return room.game().equals(ColorCards.GAME.id()) || isPoker(room);
+        return LeaderboardPanel.supports(room.game());
     }
 
     public static void drawReadyHint(GuiGraphics g, RoomView room) {
@@ -78,7 +72,7 @@ public final class RoomPanel {
             g.drawString(mc.font, hint, box.right() - mc.font.width(hint) - 2, box.bottom() + 4, UiText.CREAM);
         }
         if (hasLeaderboard(room)) {
-            LeaderboardPanel.drawOpen(g, mc.font, box, hover == Target.LEADERBOARD, isPoker(room));
+            LeaderboardPanel.drawOpen(g, mc.font, box, hover == Target.LEADERBOARD, room.game());
         }
         g.pose().popPose();
     }

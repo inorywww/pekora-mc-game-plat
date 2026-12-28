@@ -11,7 +11,25 @@
 
 **Windows 已完成两次独立试玩。** Mac 负责自动回归。设备及版本验证边界见[兼容性指南](../compatibility/README.md#windows-试玩与整合包联调)。
 
-本页保留各轮当时的版本与限制。平台优化按组倒序列出 [P2](#p2-桌型与座位布局) 和 [P1](#p1-游戏注册与公共逻辑解耦)。阶段 9 先列[综合联调](#阶段-9-第六组)和[玩家结论](#阶段-9-最终验收)，再按组倒序查实现证据。早期[首次试玩验收清单](#首次试玩验收清单)保留原勾选，阶段总进度见[进度表](../../PROGRESS.md)。
+本页保留各轮当时的版本与限制。平台优化按组倒序列出 [P3](#p3-公共界面输入与跨游戏交互规范)、[P2](#p2-桌型与座位布局) 和 [P1](#p1-游戏注册与公共逻辑解耦)。阶段 9 先列[综合联调](#阶段-9-第六组)和[玩家结论](#阶段-9-最终验收)，再按组倒序查实现证据。早期[首次试玩验收清单](#首次试玩验收清单)保留原勾选，阶段总进度见[进度表](../../PROGRESS.md)。
+
+## P3 公共界面、输入与跨游戏交互规范
+
+2026-12-28 · `feature/platform-optimization`，基线 `6ed2b99`。[共用操作](gameplay.md#跨游戏交互规范)与[客户端实现](architecture.md#输入与联动) 3/3 项自动验证通过。Mac、Java 17、MC 1.20.1、Forge 47.4.28。定向记录在 `.local/p3/`，包含重叠用例。
+
+| 分项 | 自动验证 |
+| --- | --- |
+| P3.1 焦点与分层退出 | `focus3.log` 96 项。接管时已按住的键、重复 Esc、激活点击、分层管理、拖选与清空、折叠和快捷键冲突。四色牌和斗地主的按键保护测试合入 [ScreenPressesTest](../../src/test/java/dev/gameplat/common/client/input/ScreenPressesTest.java)。 |
+| P3.2 界面、HUD 和快捷键 | `display2.log` 174 项。前台优先、等待、本人决策与折叠、管理、结算、座位变化、回正和冲突视图。保留等待时四色牌仅查看、斗地主可预选的区别。 |
+| P3.3 公共面板与榜单 | `board.log` 234 项。按维度、桌心、桌实例和玩法验证来源。同桌准备变化保留榜单，换桌、关闭、错通道或旧序号不接收。布局缩放与有效点击区域通过。`./scripts/gradle17 --offline -Ptrio -Ppair=a -PtrioTest=p3compile compileJava` 验证联调驱动能编译，未启动三端。 |
+
+**客户端自动化**　复制 `run/automation/saves/Automation` 到专用副本，沿用本机已有的隐藏窗口工具。仅临时验证使用 `.local/p3/prepare.py`、`probe.gradle` 和 `live/P3Probe.java`。用新名字执行 `python3 -B .local/p3/prepare.py <测试名>`，再执行 `./scripts/gradle17 --offline -Pautomation -I .local/p3/probe.gradle -Pp3probe=<测试名> runClient`。测试名为 p3colors 或 p3poker 加数字。临时脚本不入库。首次启动配置时修正任务注册时机和运行目录，目录检查曾在加载世界前中止。首轮四色牌脚本只识别普通背包，改为检查容器界面后另起副本重跑。
+
+- `p3colors02.log` 与 `p3poker01.log` 均记录 PASS、保存所有维度和正常退出。真实集成服和客户端，驱动调用入座与本桌恢复入口，向界面派发键鼠事件并模拟窗口焦点。在房间验证激活点击无效、查榜成功、按住 Esc 只关榜单。点补齐开局，背包保持前台，关背包后恢复决策。Esc 收起后等待超过一秒仍不重弹，恢复后按钮重新显示。
+- `run/automation/cr3/p3colors02/screenshots/` 和 `run/automation/cr3/p3poker01/screenshots/` 各核对 room、board、decision、folded、restored 五张 PNG。简体中文、GUI 3、FOV 70，窗口、渲染缓冲区、十张原图均为 1920×1080。两款游戏分别显示胜场榜与净积分榜，收起后缩小手牌、计时和恢复提示保留，快捷栏重新可见。
+- 此轮验证未覆盖实体键鼠、系统级焦点切换、真实右键射线、多人联机、Windows 或整合包。保留 [P7](../../DEVELOPMENT_PLAN.md#平台优化专项) 综合联调与玩家验收。
+
+**组末**　`./scripts/gradle17 --offline clean build` 通过，engine 405 项、根工程 1140 项，共 1545 项，失败和跳过均为 0。`python3 -B scripts/assets/verify_jar.py` 通过。核对共用界面和两款游戏入口，JAR 无临时验证类和联调驱动，世界、网络公共包和引擎类未引用客户端。未改变协议、存档、注册 ID、素材和游戏规则。
 
 ## P2 桌型与座位布局
 

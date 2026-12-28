@@ -83,7 +83,7 @@ public class RoomPanelTest {
             assertEquals("unavailable", RoomPanel.actionKey(view, true));
             assertFalse(RoomPanel.actionable(view.action()));
             assertTrue(RoomPanel.hasLeaderboard(view));
-            assertTrue(RoomPanel.isPoker(view));
+            assertEquals("poker.open", LeaderboardPanel.key(view.game(), "open"));
         } finally {
             buffer.release();
         }

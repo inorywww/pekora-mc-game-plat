@@ -35,6 +35,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 | [专属桌](../../src/main/java/dev/gameplat/forge/registry/FurnitureRegistry.java) | 当前每款游戏按声明顺序注册一张 `<游戏 ID>_table`，方块、物品、共用方块实体和创造栏使用同一列表。同桌选择多套规则的入口留到麻将阶段。 |
 | [桌面与椅位](../../src/main/java/dev/gameplat/common/world/table/layout/TableLayouts.java) | 按游戏注册占地和椅位。引擎用 [ChairOrder](../../engine/src/main/java/dev/gameplat/engine/room/ChairOrder.java) 在物理椅号和顺时针位置间换算，人数范围仍由 GameDefinition 指定。 |
 | [会话类型](../../src/main/java/dev/gameplat/common/world/table/SessionType.java) | 桌心决定会话工厂、快照读写和记账。读档器校验快照中的游戏 ID，不能借此切换桌型。未知或异常快照原样保留并阻止开局。原地重读和区块挂载都接回结果通知，每次会话只接一次。 |
+| [界面接线](../../src/main/java/dev/gameplat/forge/client/CardScreens.java) | 每款玩法提供界面工厂、当前展示状态、等待 HUD、世界快捷键和榜单请求。客户端统一判断前台归属，玩法保留自己的选择、决策、操作发送和结算流程。 |
 | [房间通知](../../src/main/java/dev/gameplat/common/world/room/GamePanels.java) | 四色牌开局显式展开，斗地主由首份视图展开。归位和局外管理分别走原通道。同步按会话类型取值，终局可继续展示，只有活跃会话接收操作。 |
 | [渲染范围](../../src/main/java/dev/gameplat/common/world/table/TableRenderBounds.java) 与 [客户端注册](../../src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) | 公共层只算空间范围，客户端在每次资源重载时创建渲染器。先画共用电脑，再画对应桌面，未知 ID 不绘制游戏内容。 |
 
@@ -183,7 +184,12 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 ### 输入与联动
 
-接口选择、可选依赖加载和快捷键作用范围遵循[兼容性指南](../compatibility/README.md#开发约定)。
+接口选择、可选依赖加载和快捷键作用范围遵循[兼容性指南](../compatibility/README.md#开发约定)。玩家行为见[跨游戏交互规范](gameplay.md#跨游戏交互规范)。
+
+- [TablePresentation](../../src/main/java/dev/gameplat/common/client/input/TablePresentation.java) 统一选择展示层。其他前台界面、遮罩和失焦优先。本人有效对局优先于准备面板，等待或主动收起时只绘制该游戏的 HUD。两个私人视图意外重叠时不向任一游戏分发快捷键。只有当前已展开的计时操作界面可隐藏原版快捷栏。
+- [ClientTableSeat](../../src/main/java/dev/gameplat/common/client/input/ClientTableSeat.java) 按维度、乘坐实体、椅子归属、桌心与游戏核实在座状态。局外管理另查步行状态和距离。授权仍由服务端决定。
+- [TableScreen](../../src/main/java/dev/gameplat/common/client/input/TableScreen.java) 统一处理房间、局内操作和局外管理的按下与释放。接管和恢复时采样已按住的物理按键，恢复后 150 毫秒内屏蔽激活点击。失焦清除旧命中区域并结束环顾。返回世界时过滤 250 毫秒内的第二次左击。两款游戏按 [EscapeAction](../../src/main/java/dev/gameplat/common/client/input/EscapeAction.java) 选择退回层级，各自处理确认、拖选和结算。
+- [ClientLeaderboard](../../src/main/java/dev/gameplat/common/client/ClientLeaderboard.java) 按游戏和请求序号收取数据。房间内的榜单跟随维度、桌心、桌实例与玩法，成员变动不重新请求。关闭或换桌即撤销旧请求，返回按钮使用最近实际绘制的布局。
 
 - 卡牌和麻将沿用世界视角。个人 UI 基于当前可操作状态控制指针，处理优先级见 [玩法设计](gameplay.md)。
 - 棋盘类计划让世界模型和俯视界面共享局面。缩放、平移和选中只影响本地，服务端按棋子、格子和路径标识校验。
