@@ -2,21 +2,18 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **阶段 11 德州扑克设计 6/6 组已获玩家确认，[分组计划与验收清单](docs/games/texas_holdem/plan.md)已整理，尚未开发。** [完整方案](docs/games/texas_holdem/README.md) · [玩法与存档](docs/games/texas_holdem/rules.md) · [桌面与操作](docs/games/texas_holdem/interaction.md)
+2026-12-28 · **阶段 11 德州扑克第一组开发中。** [九组计划](docs/games/texas_holdem/plan.md#第一组-牌组与发牌) · [已确认规则](docs/games/texas_holdem/rules.md)
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac `feature/texas-holdem`，设计基线 `6e6cdb7`。本轮先审查 `525d476..6e6cdb7` 共 10 个提交、14 份文档。原 11-C 旧稿 `e2924e3` 已恢复并保留，无需再次应用 |
-| 推送范围 | 仅本次计划之前的设计提交，目标为 `origin/feature/texas-holdem`。用户确认具体仓库和分支后已推送并核对远端 `6e6cdb7`，`main` 保持 `525d476`。新计划只在本地提交 |
-| 授权与分工 | 主 Agent 核对平台实现、整理计划、任务和验收，沿用[小批本地提交策略](DISCUSSIONS.md#平台优化决定)。暂不开发功能，不合并、发布或改正式服。清理前先列范围并取得确认 |
-| 计划进度 | 0/9 组，0/50 项，[玩家试玩](docs/games/texas_holdem/plan.md#四次玩家试玩与验收) 0/4 次。仅做文档检查，尚未运行规则、构建或实机验证 |
-| 执行起点 | 未授权开工。后续从[第一组 11.1.1 牌组与点数](docs/games/texas_holdem/plan.md#第一组-牌组与发牌)开始，组末运行 `python3 -B scripts/maintenance/verify.py engine`。德州[真人原席归位，无接替和主动旁观](docs/common/gameplay.md#新游戏的席位与旁观)，两款老游戏保持原行为 |
-
-**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)检查工作区，用 `git log --oneline 6e6cdb7..HEAD` 查看本地计划提交，`python3 -B scripts/docs/check.py --compare 6e6cdb7` 核对文档。
+| 分支与基线 | Mac `feature/texas-holdem`，开工基线 `f3b8d99`，工作区干净。设计已推至 `6e6cdb7`，计划留在本地 |
+| 授权与分工 | 仅第一组 11.1.1～5。主 Agent 串行实现纯 Java 规则、测试、回归与审查，按[小批本地提交策略](DISCUSSIONS.md#平台优化决定)提交。不推送、合并、发布或改服。任何清理先列范围并确认 |
+| 当前步骤 | 牌面与席序 4 项定向测试通过。下一步补齐 11.1.2 的场与手、初始余额，接 11.1.3～5。使用现有牌面 ID，独立德州点数。按物理椅顺时针冻结逻辑席位，牌序和烧牌留在规则层。暂不注册游戏 |
+| 恢复现场 | 核对 `git status -sb -uall`、`git log --oneline f3b8d99..HEAD`。组末 `python3 -B scripts/maintenance/verify.py engine`、`python3 -B scripts/docs/check.py --compare 6e6cdb7` |
 
 ## 独立待反馈与暂缓事项
 
-- 德州尚未开发或实机验收。平台优化已完成，原试玩世界继续保留车万女仆。
+- 首次玩家试玩在第四组。原试玩世界继续保留车万女仆。
 
 ## 旧看板索引
 
