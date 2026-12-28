@@ -212,6 +212,12 @@ python3 -B scripts/playtest/holdem.py player01 --play
 
 手动试玩时从创造栏放置斗地主牌桌及通用桌游椅，任选三边入座。两人准备，房主开局。结束时依次退出三个客户端，在服务端控制台输入 `stop`，等待保存完成。普通开发服、双人存档、固定试玩和单人自动化世界各自独立。
 
+#### 德州牌桌联调
+
+给上面四条命令都加 `-PtrioTest=新用例名 -PtrioHoldem`，用例名使用 1～32 位英文字母、数字、下划线或连字符。每次换名，先等服端完成摆桌，再逐个等 A、B、C 的 `[H5] ONLINE`。沿用回环限制和已有 EULA，[专用驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio)只复用三端脚本的目录及标记检查。不要与其他专项参数合用。
+
+三个简体中文客户端以 1920×1080 隐藏窗口运行。A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试副本内模拟同队，短暂授予测试身份 C 管理权限后撤回。核对 `run/trio/<角色>/automation-<用例名>/logs/latest.log` 中的 `[H5]`、A/B 的 `screenshots/decision.png` 和服务端 `PASS pair+trio+reload+clear`。客户端自动退出，服务端控制台输入 `stop` 等待保存。出现 `aborted` 时查四端首个错误并保留现场。
+
 #### 三端自动回归
 
 给上述四条命令都加上同一个 `-PtrioTest=smoke1`。每轮完整测试换一个新名字，重启续局时使用同一名字。名字限 1～32 个英文字母、数字、下划线或连字符，仅写 `-PtrioTest` 时默认 `default`。专用目录为 `run/trio/<角色>/automation-smoke1`，四份日志各在 `logs/latest.log`。只接受脚本新建并标记的测试世界，保留原有手动试玩世界。驱动在 `src/pair/trioTest/java`，只有该模式编译，发行 JAR 排除 `dev/gameplat/devpair/`。第五组起 TableA 先重载资源并核对 54 张牌面，三端在首次进入本人领出、有牌可跟和结算时向各自的 `screenshots/` 写入 LEAD、FOLLOW 或 SETTLED 画面。没有出现的决策不取图。20 张首次领出时，测试驱动会向操作界面发送一次拖选与回拖并截图，随后仍按本人收包显式选择操作。真实按键和鼠标手感仍需人工试玩。

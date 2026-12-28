@@ -3,6 +3,7 @@ import java.nio.file.Files
 // 双人、三人均限本机。三人测试有自己的角色目录，自动化再按用例隔离。
 def trio = project.hasProperty('trio')
 def automated = project.hasProperty('trioTest')
+def holdem = project.hasProperty('trioHoldem')
 def colorPair = project.hasProperty('trioColors')
 def practice = project.hasProperty('trioPractice')
 if (practice && !colorPair) throw new GradleException('-PtrioPractice 仅用于 -PtrioColors 的双人转盘陪练。')
@@ -10,6 +11,9 @@ def wheel = project.hasProperty('trioWheel')
 def wheelViews = project.hasProperty('trioWheelViews')
 if (wheelViews && !wheel) throw new GradleException('-PtrioWheelViews 仅用于 -PtrioWheel 三端转盘联调。')
 def recovery = project.hasProperty('trioRecovery')
+if (holdem && (!automated || wheel || recovery || colorPair || project.hasProperty('trioFarmers'))) {
+    throw new GradleException('-PtrioHoldem 仅用于独立的 -Ptrio -PtrioTest 德州测试。')
+}
 if ((wheel || recovery) && (!automated || colorPair || project.hasProperty('trioFarmers')
         || (recovery && (wheel || project.findProperty('pair') != 'server')))) {
     throw new GradleException('转盘专项仅用于独立的 -Ptrio -PtrioTest 用例，恢复测试仅启动服务端。')
@@ -52,6 +56,14 @@ tasks.matching { it.name == (server ? 'runClient' : 'runServer') }.configureEach
 sourceSets.main.java.srcDir('src/pair/java')
 if (automated) {
     sourceSets.main.java.srcDir('src/pair/trioTest/java')
+    if (holdem) {
+        // 仅共享目录与标记校验，不让旧驱动同时接管同一批玩家。
+        sourceSets.main.java.exclude { entry ->
+            !entry.directory && entry.file.path.contains('/src/pair/trioTest/') && entry.name != 'TrioRun.java'
+        }
+        sourceSets.main.java.srcDir('src/pair/holdemTest/java')
+        if (!server) launch.args '--width', '1920', '--height', '1080'
+    }
     launch.property 'pekora.trio.test', testId
     launch.property 'pekora.trio.colors', colorPair.toString()
     launch.property 'pekora.trio.practice', practice.toString()
