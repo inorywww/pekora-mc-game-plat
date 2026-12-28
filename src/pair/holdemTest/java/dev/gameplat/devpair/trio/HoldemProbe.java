@@ -26,22 +26,22 @@ import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*
 
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID, value = Dist.CLIENT)
 public final class HoldemProbe {
-    private static int ticks, roomTick, think;
+    private static final int WIDTH = 1920, HEIGHT = 1080;
+    private static int ticks, roomTick, think, windowWait;
     private static long last;
-    private static boolean done, sized;
+    private static boolean done, initialized;
     private static String original;
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || done) return;
         var mc = Minecraft.getInstance();
-        if (!sized) {
+        if (!initialized) {
             verify();
-            var w = mc.getWindow();
-            if (!HoldemUi.PLAYER) GLFW.glfwHideWindow(w.getWindow());
-            GLFW.glfwSetWindowAttrib(w.getWindow(), GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
-            GLFW.glfwSetWindowSize(w.getWindow(), 1920, 1080);
-            sized = true;
+            long id = mc.getWindow().getWindow();
+            if (!HoldemUi.PLAYER) GLFW.glfwHideWindow(id);
+            GLFW.glfwSetWindowAttrib(id, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
+            initialized = true;
             return;
         }
         try {
@@ -51,6 +51,7 @@ public final class HoldemProbe {
                 return;
             }
             check(++ticks < 7200 || HoldemUiServer.MANUAL, "timeout");
+            if (windowWait == 0 && !windowReady(mc)) return;
             if ((HoldemCompanions.ENABLED || HoldemResults.ENABLED) && HoldemCompanionClient.reconnecting(mc)) return;
             if (mc.getConnection() == null || mc.player == null || mc.level == null || mc.getOverlay() != null) return;
             var connection = mc.getConnection().getConnection();
@@ -59,18 +60,15 @@ public final class HoldemProbe {
                     "expected isolated connection");
             if (!(mc.level.getBlockState(CENTER).getBlock() instanceof TableBlock table)
                     || !table.game().equals(TexasHoldem.GAME)) return;
-            var w = mc.getWindow();
-            if (w.getWidth() != 1920 || w.getHeight() != 1080) {
-                w.setWidth(1920);
-                w.setHeight(1080);
-                mc.resizeDisplay();
-                return;
-            }
             if (!HoldemUi.PLAYER) mc.setWindowActive(true);
             if (!has("online-" + ROLE)) {
-                if (HoldemUiServer.UI && !HoldemUi.ready(mc)) return;
+                if (!windowReady(mc) || HoldemUiServer.UI && !HoldemUi.ready(mc)) return;
+                var w = mc.getWindow();
+                var target = mc.getMainRenderTarget();
                 mark("online-" + ROLE, true);
-                LogUtils.getLogger().info("[H5] ONLINE {} {}x{}", ROLE, w.getWidth(), w.getHeight());
+                LogUtils.getLogger().info("[H5] ONLINE {} {}x{} window={}x{} render={}x{} gui={} fov={} lang={}",
+                        ROLE, w.getWidth(), w.getHeight(), w.getScreenWidth(), w.getScreenHeight(),
+                        target.width, target.height, w.getGuiScale(), mc.options.fov().get(), mc.options.languageCode);
             }
             if (HoldemResults.ENABLED) {
                 HoldemResultsClient.tick(mc);
@@ -117,6 +115,42 @@ public final class HoldemProbe {
             done = true;
             mc.stop();
         }
+    }
+
+    private static boolean windowReady(Minecraft mc) {
+        // 只校准启动窗口。交给玩家后，缩放和全屏切换由游戏正常处理。
+        var window = mc.getWindow();
+        long id = window.getWindow();
+        int[] w = {0}, h = {0}, pixelsX = {0}, pixelsY = {0};
+        GLFW.glfwGetWindowSize(id, w, h);
+        GLFW.glfwGetFramebufferSize(id, pixelsX, pixelsY);
+        if (w[0] <= 0 || h[0] <= 0 || pixelsX[0] <= 0 || pixelsY[0] <= 0) return false;
+        var target = mc.getMainRenderTarget();
+        if (windowWait >= 100) {
+            throw new IllegalStateException("Window did not settle: window=" + w[0] + "x" + h[0]
+                    + " framebuffer=" + pixelsX[0] + "x" + pixelsY[0] + " render=" + target.width + "x" + target.height);
+        }
+        if (windowWait++ == 0) {
+            // GLFW 接收逻辑尺寸，Retina 上需从实际帧缓冲换算，不能直接改写游戏记录的像素数。
+            int width = Math.round((float) WIDTH * w[0] / pixelsX[0]);
+            int height = Math.round((float) HEIGHT * h[0] / pixelsY[0]);
+            GLFW.glfwSetWindowSize(id, width, height);
+            if (HoldemUi.PLAYER) centerWindow(id, width, height);
+            return false;
+        }
+        boolean ready = pixelsX[0] == WIDTH && pixelsY[0] == HEIGHT && window.getScreenWidth() == w[0]
+                && window.getScreenHeight() == h[0] && window.getWidth() == WIDTH && window.getHeight() == HEIGHT
+                && target.width == WIDTH && target.height == HEIGHT;
+        if (ready) windowWait = 1;
+        return ready;
+    }
+
+    private static void centerWindow(long id, int width, int height) {
+        long monitor = GLFW.glfwGetPrimaryMonitor();
+        if (monitor == 0) return;
+        int[] x = {0}, y = {0}, w = {0}, h = {0};
+        GLFW.glfwGetMonitorWorkarea(monitor, x, y, w, h);
+        GLFW.glfwSetWindowPos(id, x[0] + Math.max(0, (w[0] - width) / 2), y[0] + Math.max(0, (h[0] - height) / 2));
     }
 
     static void ready(RoomView room) {

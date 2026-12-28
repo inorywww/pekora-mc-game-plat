@@ -216,7 +216,9 @@ python3 -B scripts/playtest/holdem.py player01 --play
 
 给上面四条命令都加 `-PtrioTest=新用例名 -PtrioHoldem`，用例名使用 1～32 位英文字母、数字、下划线或连字符。每次换名，先等服端完成摆桌，再逐个等 A、B、C 的 `[H5] ONLINE`。沿用回环限制和已有 EULA，[专用驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio)只复用三端脚本的目录及标记检查。不要与其他专项参数合用。
 
-三个简体中文客户端以 1920×1080 隐藏窗口运行。A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试副本内模拟同队，短暂授予测试身份 C 管理权限后撤回。核对 `run/trio/<角色>/automation-<用例名>/logs/latest.log` 中的 `[H5]`、A/B 的 `screenshots/decision.png` 和服务端 `PASS pair+trio+reload+clear`。客户端自动退出，服务端控制台输入 `stop` 等待保存。出现 `aborted` 时查四端首个错误并保留现场。
+三个简体中文客户端默认隐藏，目标画面为 1920×1080 像素。[德州联机驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio/HoldemProbe.java)按 GLFW 实测窗口与帧缓冲比例换算逻辑尺寸，进入房间前核对帧缓冲和游戏渲染目标。检查各端 `[H5] ONLINE` 的 `window`、`render`、GUI、FOV 和语言。Retina 两倍缩放时应为 `window=960x540 render=1920x1080`。真人试玩另查可见窗口原图，确认画面填满且无黑边。
+
+A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试副本内模拟同队，短暂授予测试身份 C 管理权限后撤回。核对 `run/trio/<角色>/automation-<用例名>/logs/latest.log` 中的 `[H5]`、A/B 的 `screenshots/decision.png` 和服务端 `PASS pair+trio+reload+clear`。客户端自动退出，服务端控制台输入 `stop` 等待保存。出现 `aborted` 时查四端首个错误并保留现场。
 
 **第六组界面联调**　四端追加 `-PtrioHoldemUi`，另取新用例名。A 在发出就绪标记前重载资源。三端在 1920×1080、GUI 3 下通过已绘制的按钮操作。A、B 双人对局后各自点返回房间，C 从路过转为入座，三人完成下一场。核对 `[H6] RELOADED`、`RESTORE`、`BOARD`、`SCORE`、`RETURN`、服端 `PASS` 和三端截图。对照[第六组记录](../games/texas_holdem/stage11.md#第六组-操作与表现)。
 
