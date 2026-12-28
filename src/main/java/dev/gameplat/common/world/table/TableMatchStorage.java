@@ -2,6 +2,8 @@ package dev.gameplat.common.world.table;
 
 import dev.gameplat.common.game.DisconnectNbt;
 import dev.gameplat.common.game.SeatSession;
+import dev.gameplat.common.game.texasholdem.session.HoldemSession;
+import dev.gameplat.common.game.texasholdem.stats.HoldemAccounting;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.SnapshotException.Reason;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import javax.annotation.Nullable;
 
 /**
@@ -29,6 +32,7 @@ public final class TableMatchStorage {
     private final Optional<SessionType<?>> type;
     @Nullable private SeatSession session;
     private boolean trackingResult;
+    @Nullable private CompoundTag awaitingLedger;
     @Nullable private Tag preservedCorruptTag;
     @Nullable private Reason corruptReason;
     @Nullable private String corruptDetail;
@@ -57,8 +61,29 @@ public final class TableMatchStorage {
 
     void trackResult(MinecraftServer server) {
         if (session == null || trackingResult) return;
+        if (!verifyLedger(id -> HoldemAccounting.forServer(server).recorded(id))) return;
         type.orElseThrow().trackResult(session, server);
         trackingResult = true;
+    }
+
+    // 方块实体解码时可能还没挂入世界。取得本世界账本后再放行，不能用旧档覆盖已记分的终局。
+    boolean verifyLedger(Predicate<UUID> recorded) {
+        if (awaitingLedger == null) return true;
+        var raw = awaitingLedger;
+        awaitingLedger = null;
+        try {
+            if (!recorded.test(session.roundId())) return true;
+            corruptDetail = "Already settled Holdem match " + session.roundId();
+        } catch (RuntimeException failure) {
+            corruptDetail = "Cannot verify Holdem settlement " + session.roundId();
+            com.mojang.logging.LogUtils.getLogger().error(corruptDetail, failure);
+        }
+        session.controls().close();
+        session = null;
+        preservedCorruptTag = raw;
+        corruptReason = Reason.CORRUPTED;
+        com.mojang.logging.LogUtils.getLogger().warn("Preserved stale or unverifiable snapshot: {}", corruptDetail);
+        return false;
     }
 
     public boolean hasBlockedCorruptSnapshot() {
@@ -96,6 +121,7 @@ public final class TableMatchStorage {
         if (session != null) session.controls().close();
         session = null;
         trackingResult = false;
+        awaitingLedger = null;
         preservedCorruptTag = null;
         corruptReason = null;
         corruptDetail = null;
@@ -130,6 +156,10 @@ public final class TableMatchStorage {
             if (restored.isActive()) {
                 DisconnectNbt.restore(raw, restored);
                 session = restored;
+                // 终局档需送去重，不再接受下注。未结束的同号档必须先查主账和待补。
+                if (restored instanceof HoldemSession holdem && holdem.match().finalScore().isEmpty()) {
+                    awaitingLedger = raw.copy();
+                }
             }
         } catch (SnapshotException ex) {
             preservedCorruptTag = raw.copy();

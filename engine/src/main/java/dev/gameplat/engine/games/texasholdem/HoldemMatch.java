@@ -21,7 +21,7 @@ import java.util.function.Supplier;
 
 /** 整场固定参局者和首庄。每手只在切换成功时替换一次，后续下注和分池由规则层驱动。 */
 public final class HoldemMatch {
-    static final int INITIAL_STACK = 1_000;
+    public static final int INITIAL_STACK = 1_000;
 
     private final HoldemSeats seats;
     private final Supplier<List<HoldemCard>> decks;

@@ -8,6 +8,7 @@ import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
 import dev.gameplat.common.game.doudizhu.persistence.DoudizhuNbt;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.game.doudizhu.stats.DoudizhuAccounting;
+import dev.gameplat.common.game.texasholdem.stats.HoldemAccounting;
 import dev.gameplat.common.game.texasholdem.persistence.HoldemNbt;
 import dev.gameplat.common.game.texasholdem.session.HoldemSession;
 import dev.gameplat.engine.GameId;
@@ -39,9 +40,9 @@ final class SessionType<S extends SeatSession> {
             Doudizhu.GAME, new SessionType<>(DoudizhuSession.class, DoudizhuSession::start,
                     DoudizhuNbt::read, DoudizhuNbt::write, DoudizhuSession::whenResultReady,
                     (server, result) -> DoudizhuAccounting.forServer(server).settle(result)),
-            // 第五组仅在隔离环境核对整场结果，正式战绩在第八组接入。
             TexasHoldem.GAME, new SessionType<>(HoldemSession.class, HoldemSession::start,
-                    HoldemNbt::read, HoldemNbt::write, HoldemSession::whenResultReady, (server, result) -> {})));
+                    HoldemNbt::read, HoldemNbt::write, HoldemSession::whenResultReady,
+                    (server, result) -> HoldemAccounting.forServer(server).settle(result))));
 
     static Optional<SessionType<?>> find(GameId id) {
         return Optional.ofNullable(TYPES.get(id));
