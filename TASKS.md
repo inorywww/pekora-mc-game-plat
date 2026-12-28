@@ -2,14 +2,12 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md)设计 5/5 组，开发完成 0/5 组、8/58 项，T5-A～T5-D 未执行。**第 1 组 1.10 已完成正式同框转场和双端复验，等待玩家查看录屏并确认。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，完成 1/5 组、9/58 项，T5-A～T5-D 未执行。**第 1 组已正式验收，首个未完成项是 2.1。**
 
-- Mac `feature/texas-holdem`，正式基线 `20c9dcb`。主 Agent 负责准备、网络、读档、输入和集成，clock 负责引擎计时，panel 负责结算绘制和文案，filmdriver 负责隔离取证。
-- 仅第 1 组，按五组正式计划顺序执行。小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
-- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat` 和 `git diff --stat 20c9dcb -- src/main engine/src/main`。文档检查用 `python3 -B scripts/docs/check.py --compare 20c9dcb`。
-- 静态图、动态原型 `dc59ec0` 已确认。实现 `41c0825`、隔离取证 `f81a64f`。定向 199 项、全项目 1,772 项及双端三场通过。见[正式联机验证](docs/games/texas_holdem/experience.md#第-1-组正式联机验证)和 `.local/holdem-experience/g1/formal/clips02/`。
-- 首个未完成项 1.10，等待玩家确认亮牌、分筹和移牌的衔接，及无旁白能否读懂输赢与下一步。玩家已确认顶部同框和获胜五张原型 `a395658`，授权基线 `cd87683`。本地实现 `08d7f9a`。主 Agent 负责集成、移牌、输入与双端实录，timing 负责展示时间，table 负责桌面筹码与翻牌。
-- 见[正式转场复验](docs/games/texas_holdem/experience.md#第-1-组正式同框转场复验)。最终证据 `.local/holdem-experience/g1/live/clips05/`，检查 `split.mp4`、`fold.mp4`、`final.mp4`。复拍按记录更换隔离场景名。收到反馈后只续 1.10，未授权第 2 组。保留全部证据和存档。
+- Mac `feature/texas-holdem`，第 1 组正式实现 `08d7f9a`，取证记录 `c53536b`。见[玩家验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)与[实录和测试](docs/games/texas_holdem/experience.md#第-1-组正式同框转场复验)。保留 `.local/holdem-experience/g1/live/clips05/`、原始证据和存档。
+- 本轮仅记录验收并整理计划。第 2 组尚未授权开发，未分派实现任务。按组执行，小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
+- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。核对[第 2 组 12 项清单](docs/games/texas_holdem/experience.md#第-2-组让第一次操作看得懂)、[四人牌例](docs/games/texas_holdem/experience.md#建议先试的一手牌)和[计时边界](docs/games/texas_holdem/experience.md#计时与衔接)。
+- 获得授权后先做 2.1 准备房快速入门与牌型图鉴入口的简中静态图，衔接 2.2 四页图解。按静态图确认、最小动态原型确认、正式实现与实机复验推进。保留第 1 组结算，后四组按[分组与依赖](docs/games/texas_holdem/experience.md#分组与依赖)依次执行。
 
 ## 独立待反馈与暂缓事项
 
