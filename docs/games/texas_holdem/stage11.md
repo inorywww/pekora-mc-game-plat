@@ -87,7 +87,7 @@
 
 ## 第四组 长桌动态原型
 
-2026-12-28 · Mac Apple Silicon，Java 17.0.21.1、Gradle 8.8、Forge 47.4.28。起点 `0ac49d9`。场景与界面 `6d4bd44`，采图和手动入口 `208109a`。[11.3.1～4](plan.md#第四组-长桌动态原型) 自动检查通过，11.3.5 待 T1 玩家反馈。
+2026-12-28 · Mac Apple Silicon，Java 17.0.21.1、Gradle 8.8、Forge 47.4.28。起点 `0ac49d9`。场景与界面 `6d4bd44`，采图和手动入口 `208109a`。[11.3.1～4](plan.md#第四组-长桌动态原型) 自动检查通过，11.3.5 已通过 T1 玩家验收。
 
 ### 空间与时间样本
 
@@ -110,4 +110,4 @@
 - `python3 -B scripts/playtest/holdem.py g4d` 及追加 `--check` 通过。原图与摘要在 `run/automation/scenes/holdem-g4d/screenshots/` 和同级 `captures.json`。实测窗口、渲染目标和全部 257 张 PNG 原图均为 1920×1080，GUI 3、FOV 70、简中。三个机位输出 `long.mp4`、`end.mp4`、`corner.mp4`，各 85 帧、5 fps、17 秒。记录分镜时刻，不用于测实际游戏帧率。客户端已正常保存退出。
 - `python3 -B scripts/playtest/scenes.py both holdemG4Final --deal` 及追加 `--check` 通过。四色牌和斗地主各 7 张原图及发牌时点核对通过，副本与同名日志在 `run/automation/scenes/`。两端均正常保存退出。
 - `python3 -B scripts/maintenance/verify.py test` 实际执行根工程 1,152 项，复用引擎 475 项，见 `.local/checks/20261228-192511-d79c0029/`。同脚本 `build` 复用两套结果，见 `.local/checks/20261228-192518-b4f43208/`。正式 JAR 校验 824 类、255 资源，未含原型或测试类。主 Agent 本地按 Bugbot 流程复查本组代码、测试及文档，未发现待修缺陷。
-- **11.3.5 待反馈。** 已提供三段短片，按玩家要求以 `python3 -B scripts/playtest/holdem.py T1Player01 --play` 打开独立可见副本，日志确认坐在⑥。请核对本人和庄位、行动高亮、远端牌面、长桌比例、分池速度与遮挡。尚无玩家验收结论。收到反馈后按同机位用新名称复测。本组不验证真实下注、八真人联机、桌子放置碰撞、正式存档或战绩。
+- **11.3.5 已通过。** 已提供三段短片，按玩家要求以 `python3 -B scripts/playtest/holdem.py T1Player01 --play` 打开独立可见副本，日志确认坐在⑥。玩家反馈“试玩没问题，第四组验收通过”。可读性、比例和节奏沿用本轮版本，无调整项。日志确认正常保存退出。本组不验证真实下注、八真人联机、桌子放置碰撞、正式存档或战绩。
