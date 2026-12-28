@@ -4,7 +4,7 @@
 
 ## 现在到哪了
 
-2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。[德州扑克设计](docs/games/texas_holdem/README.md)已确认 6/6 组，[九组开发计划](docs/games/texas_holdem/plan.md)已完成第一组，[牌组与发牌自动回归通过](docs/games/texas_holdem/stage11.md#第一组-牌组与发牌)。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
+2026-12-28 · **阶段 1～9 和平台优化专项均已验收。** 四色牌与斗地主可玩。[德州扑克设计](docs/games/texas_holdem/README.md)已确认 6/6 组，[九组开发计划](docs/games/texas_holdem/plan.md)已完成前两组，[下注与计时自动回归通过](docs/games/texas_holdem/stage11.md#第二组-下注与计时)。当前分支与授权见[交接](TASKS.md#当前步骤与交接)。
 
 **已完成的独立专项**　各自计数，不重复计入主阶段。每项的版本和验证环境以对应记录为准。
 
@@ -42,7 +42,7 @@
 | --- | --- | --- |
 | [x] | 8 · 斗地主 | 6/6 组，25/25 项。2026-12-26 [玩家最终验收通过](docs/games/doudizhu/stage8.md#玩家最终验收) |
 | [x] | 9 · 内置 AI 与车万女仆 | [六组计划](docs/common/ai_plan.md) 26/26 项。2026-12-27 [9.4.4 玩家最终验收通过](docs/common/verification.md#阶段-9-最终验收) |
-| [ ] | 11 · 德州扑克 | [11-A～11-F 设计已确认](docs/games/texas_holdem/README.md)。[任务 5/50，试玩验收 0/4](docs/games/texas_holdem/plan.md) · [路线父项](docs/games/roadmap.md#阶段-11--德州扑克) |
+| [ ] | 11 · 德州扑克 | [11-A～11-F 设计已确认](docs/games/texas_holdem/README.md)。[任务 10/50，试玩验收 0/4](docs/games/texas_holdem/plan.md) · [路线父项](docs/games/roadmap.md#阶段-11--德州扑克) |
 | [ ] | 12 · 川麻 | 多人独立选择与碰杠胡优先级不受消息到达次序影响 |
 | [ ] | 13 · 日麻 | 验证规则切换、役种、点数、轮庄及续局门风 |
 | [ ] | 10 · 飞行棋 | 完成掷骰、选棋与移动，世界和俯视界面一致，各自缩放互不影响 |

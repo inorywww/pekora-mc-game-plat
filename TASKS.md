@@ -2,18 +2,20 @@
 
 ## 当前步骤与交接
 
-2026-12-28 · **阶段 11 德州扑克第二组开发中。** [九组计划](docs/games/texas_holdem/plan.md#第二组-下注与计时) · [第一组记录与固定牌例](docs/games/texas_holdem/stage11.md#第一组-牌组与发牌)
+2026-12-28 · **阶段 11 德州扑克前两组已完成，10/50 项，玩家验收 0/4 次。** [九组计划](docs/games/texas_holdem/plan.md) · [第二组证据与交接](docs/games/texas_holdem/stage11.md#第二组-下注与计时)
 
 | 接手项 | 现场 |
 | --- | --- |
-| 分支与基线 | Mac `feature/texas-holdem`，开工基线 `2d8ca1e`，接手时工作区干净。第一组 16 项定向、421 项引擎、1,152 项根工程通过 |
-| 授权与分工 | 本轮仅第二组 11.1.6～10，沿用[小批本地提交策略](DISCUSSIONS.md#平台优化决定)，不推送、合并、发布或改服。清理前先列范围并确认。主 Agent 负责接口、下注状态、计时、集成、Gradle 与本地 Bugbot 审查，子 Agent 单独实现 BetOptions 金额计算与测试 |
-| 当前步骤 | 金额与动作校验 8 项通过，四轮下注与拒绝非法请求定向通过。短大盲跟注修正后德州 37 项通过，下一项为 11.1.10 时钟与暂停。收池、摊牌交界按组末约定处理，暂不接入 MC |
-| 恢复现场 | 按[接手顺序](AGENTS.md#接手顺序)核对工作区，`git log --oneline 2d8ca1e..HEAD`。执行 `python3 -B scripts/maintenance/verify.py engine` 和 `python3 -B scripts/docs/check.py --compare 6e6cdb7` |
+| 分支与基线 | Mac `feature/texas-holdem`，第二组起点 `2d8ca1e`。金额 `99071f2`、下注 `17a2b88`、计时与补测 `a04c4bc` |
+| 授权与分工 | 本轮仅第二组 11.1.6～10。子 Agent 实现金额计算与测试，主 Agent 完成动作、下注、计时、集成、回归及本地 Bugbot 审查。沿用[小批本地提交策略](DISCUSSIONS.md#平台优化决定)，不推送、合并、发布或改服。清理前先列范围并确认 |
+| 验证范围 | 德州 46 项含在引擎 451 项中。根工程另 1,152 项通过。11.1 已勾选。只验纯规则，首轮试玩在第四组，原试玩世界保留女仆依赖 |
+| 下一项 | 待授权后从[第三组 11.2.1 最佳五张](docs/games/texas_holdem/plan.md#第三组-比牌与整场)开始。复用 `HoldemScenario`、`BettingScenario`、`HoldemMatch.bettingEnd()`。先核对未弃牌者亮牌时机，再补公共牌。原始投入未扣退款，统一入账一次 |
+
+**恢复现场**　按[接手顺序](AGENTS.md#接手顺序)核对工作区，`git log --oneline 2d8ca1e..HEAD` 查看本组提交。回归用 `python3 -B scripts/maintenance/verify.py engine` 和 `python3 -B scripts/maintenance/verify.py test`。文档检查用 `python3 -B scripts/docs/check.py --compare 6e6cdb7`。
 
 ## 独立待反馈与暂缓事项
 
-- 尚无德州玩家反馈。下注、结算、真实收包与读档分组验证，不能用第一组的手工结转输入代替分池验收。
+- 暂无德州玩家反馈。未接入 MC、实际发包、读档或战绩，不能用手工输入的结转余额代替第三组分池验收。
 
 ## 旧看板索引
 
