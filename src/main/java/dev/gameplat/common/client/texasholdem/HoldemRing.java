@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static dev.gameplat.common.client.texasholdem.HoldemHud.*;
+import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 
 final class HoldemRing {
     private static final RingFlow FLOW = new RingFlow();
@@ -94,6 +95,8 @@ final class HoldemRing {
         int size = ring.faceSize(), half = size / 2;
         if (actor) RingTrack.highlight(g, x, y, size);
         RingFace.frame(g, slot, size);
+        int border = actor || slot.local() ? MINT : won ? GOLD : TRIM;
+        g.renderOutline(x - half - 1, y - half - 1, size + 2, size + 2, border);
         portrait(g, font, s, row, x, y, size);
         if (row.folded()) g.fill(x - half, y - half, x + half, y + half, 0xAD071414);
         if (actor) {
@@ -105,12 +108,12 @@ final class HoldemRing {
         // 外沿计时和上下标签占满头像边缘，状态和庄盲同排，避免遮挡余额或相邻头像。
         var status = status(s.drivers(), slot.seat());
         if (status != null) chair.append(" ").append(status);
-        int color = status != null ? GOLD : row.folded() ? DIM : role.isEmpty() ? UiText.CREAM : GOLD;
-        tag(g, font, x, y - half - 19, chair, color, actor ? JADE : 0xED492D23, ring.slots().size() == 2 ? 78 : 42);
+        int color = status != null ? GOLD : row.folded() ? DIM : role.isEmpty() ? CREAM : GOLD;
+        tag(g, font, x, y - half - 19, chair, color, actor ? JADE : INK, ring.slots().size() == 2 ? 78 : 42);
         int balance = balance(row, chips, frame);
         var amount = allIn(row, balance) ? text("shoved", balance) : Component.literal(Integer.toString(balance));
         tag(g, font, x, y + half + (slot.local() ? 10 : 7), amount,
-                won ? GOLD : row.folded() ? DIM : UiText.CREAM, won ? JADE : 0xED492D23, 42);
+                won ? GOLD : row.folded() ? DIM : CREAM, won ? JADE : INK, 42);
     }
 
     static Component status(HoldemDrivers drivers, int seat) {
@@ -148,7 +151,7 @@ final class HoldemRing {
         } else {
             var connection = Minecraft.getInstance().getConnection();
             var info = connection == null ? null : connection.getPlayerInfo(s.names().get(seat));
-            if (info == null) g.drawCenteredString(font, Integer.toString(row.chairIndex() + 1), x, y - 4, UiText.CREAM);
+            if (info == null) g.drawCenteredString(font, Integer.toString(row.chairIndex() + 1), x, y - 4, CREAM);
             else PlayerPortrait.draw(g, info.getProfile().getId(), left, top, size);
         }
     }

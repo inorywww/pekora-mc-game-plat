@@ -9,7 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** 共用一批顶点绘制庄牌和筹码。每堆至多七层，仅最上层需要顶面。 */
 final class HoldemChips {
-    private static final ResourceLocation WHITE = ResourceLocation.tryParse("minecraft:textures/block/white_concrete.png");
+    private static final ResourceLocation WHITE = ResourceLocation.tryParse("minecraft:textures/misc/white.png");
     private static final int SIDES = 12;
     private static final float[] X = new float[SIDES + 1], Z = new float[SIDES + 1];
 
@@ -33,8 +33,8 @@ final class HoldemChips {
     }
 
     void dealer(Point at) {
-        cylinder(at, .002, .105, .024, 0x79502c, 0xffb744, false);
-        cylinder(at, .026, .087, .003, 0x4a3828, 0xffedaf, false);
+        cylinder(at, .002, .105, .024, 0x4e351e, 0xe5a341, false);
+        cylinder(at, .026, .087, .003, 0x3f301f, 0xffedaf, false);
     }
 
     static int layers(int amount) {
@@ -44,7 +44,8 @@ final class HoldemChips {
     void pile(Point at, double lift, int amount, boolean gold) {
         if (amount <= 0) return;
         int count = layers(amount);
-        int color = gold ? 0xffb63b : amount >= 500 ? 0x997cf2 : amount >= 100 ? 0xff544e : 0x439bff;
+        int color = gold ? 0xebac38 : amount >= 500 ? 0x7663ae : amount >= 100 ? 0xd54942 : 0x3675bb;
+        cylinder(new Point(at.x() + .008, at.z() + .008), .001, .081, .001, 0x103e38, 0x103e38, false);
         double y = lift + .003;
         for (int i = 0; i < count; i++) {
             cylinder(at, y, .071, .004, 0x332137, 0, false);

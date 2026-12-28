@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import static dev.gameplat.common.client.texasholdem.HoldemHud.*;
+import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 
 /** 最后一手的分池展示结束后，直接按服务端锁定的最终金额排整场名次。 */
 final class HoldemScores {
@@ -63,7 +64,7 @@ final class HoldemScores {
         g.pose().scale(scale, scale, 1);
         panel(g, 0, 0, WIDTH, height);
         label(g, font, text("score"), WIDTH / 2, 10, WIDTH - 24, GOLD);
-        label(g, font, summary(state), WIDTH / 2, 25, WIDTH - 24, UiText.CREAM);
+        label(g, font, summary(state), WIDTH / 2, 25, WIDTH - 24, CREAM);
         g.fill(9, 39, WIDTH - 9, 40, TRIM);
         label(g, font, Component.literal("#"), 19, 44, 16, DIM);
         g.drawString(font, Component.translatable("gui.pekora_game_plat.board.player"), 57, 44, DIM);
@@ -77,7 +78,7 @@ final class HoldemScores {
             }
             label(g, font, Component.literal(Integer.toString(row.rank())), 19, y, 16, row.rank() == 1 ? GOLD : DIM);
             HoldemRing.portrait(g, font, state, row.seat(), 40, y + 4, 14);
-            int nameColor = row.self() ? GOLD : UiText.CREAM;
+            int nameColor = row.self() ? GOLD : CREAM;
             int offset = 57;
             if (row.self()) {
                 var self = Component.translatable("gui.pekora_game_plat.room.self");
@@ -85,7 +86,7 @@ final class HoldemScores {
                 offset += font.width(self) + 5;
             }
             g.drawString(font, UiText.fit(font, row.name(), 154 - offset), offset, y, nameColor);
-            right(g, font, Integer.toString(row.balance()), 209, y, UiText.CREAM);
+            right(g, font, Integer.toString(row.balance()), 209, y, CREAM);
             right(g, font, row.signed(), 273, y, row.color());
             y += STEP;
         }

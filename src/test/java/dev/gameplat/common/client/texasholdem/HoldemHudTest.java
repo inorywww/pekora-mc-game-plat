@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.ui.TableHud;
 import dev.gameplat.common.game.texasholdem.network.HoldemDrivers;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.engine.games.texasholdem.HandResult;
@@ -10,6 +11,7 @@ import dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -141,6 +143,39 @@ public class HoldemHudTest {
         }
         var panel = HoldemAwards.placement(640, 360, 148, 98, 268, 172);
         assertEquals(180, panel.y() + 86 * panel.scale(), .001);
+    }
+
+    @Test
+    public void feltEnclosesOnlyRevealedCardsAndLeavesRoomForTheEditor() {
+        for (int width : List.of(320, 427, 640, 960)) {
+            for (int height : List.of(240, 360, 540)) {
+                var layout = new HoldemLayout(width, height);
+                int span = layout.boardWidth((int) Math.ceil(width * .35f));
+                int card = layout.boardCard(span);
+                assertEquals(HoldemLayout.HEADER_HEIGHT, HoldemStyle.boardHeight(0, card));
+                for (int count : List.of(1, 2, 3, 4, 5)) {
+                    int panel = HoldemStyle.boardHeight(count, card);
+                    assertEquals(3, panel - HoldemLayout.HEADER_HEIGHT - 2 - 3 * card / 2);
+                    assertTrue(TableHud.TOP + panel
+                            + HoldemLayout.CAPTION_HEIGHT < layout.editorTop());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void buttonStateKeepsTheChosenAmountAndAllInVisuallyDistinct() {
+        var style = HoldemStyle.ButtonStyle.PRIMARY;
+        var idle = style.face(true, false, false);
+        assertEquals(idle, style.face(true, false, true));
+        assertEquals(HoldemStyle.GOLD, style.face(true, true, false).outline());
+        assertEquals(1, style.face(true, true, true).offset());
+        assertEquals(style.face(false, false, false), style.face(false, true, true));
+        var colors = new HashSet<Integer>();
+        for (var button : HoldemStyle.ButtonStyle.values()) {
+            assertTrue(colors.add(button.face(true, false, false).fill()));
+        }
+        assertFalse(colors.contains(style.face(false, true, true).fill()));
     }
 
     @Test

@@ -9,7 +9,12 @@ import dev.gameplat.common.client.ring.DecisionBar;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
+import dev.gameplat.common.world.table.TableBlock;
+import dev.gameplat.common.world.table.TableSpaceBlock;
+import dev.gameplat.common.world.table.layout.TableFootprint;
 import dev.gameplat.engine.games.texasholdem.TexasHoldem;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
@@ -96,6 +101,27 @@ public final class HoldemClient {
             }
             return ClientTableSeat.mounted(mc, s.dimension(), s.center(), TexasHoldem.GAME);
         });
+    }
+
+    /** 只在本人空手看本桌时隐藏原版遮挡，临时收起、环顾世界或拿起物品立即恢复。 */
+    public static boolean lookingAtTable(Minecraft mc) {
+        if (current.isEmpty() || FOLD.folded() || mc.player == null || mc.getCameraEntity() != mc.player
+                || !mc.options.getCameraType().isFirstPerson() || !mc.player.getMainHandItem().isEmpty()
+                || !mc.player.getOffhandItem().isEmpty() || mc.getOverlay() != null
+                || mc.screen != null && !(mc.screen instanceof HoldemScreen)
+                || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return false;
+        var state = current.orElseThrow();
+        if (state.self() < 0 || !ClientTableSeat.mounted(mc, state.dimension(), state.center(), TexasHoldem.GAME)) {
+            return false;
+        }
+        var center = state.center();
+        var pos = hit.getBlockPos();
+        if (pos.equals(center)) return true;
+        if (!(mc.level.getBlockState(pos).getBlock() instanceof TableSpaceBlock)) return false;
+        var facing = mc.level.getBlockState(center).getValue(TableBlock.FACING);
+        var area = TableFootprint.LONG.oriented(facing);
+        return pos.getY() == center.getY() && Math.abs(pos.getX() - center.getX()) <= area.halfWidth()
+                && Math.abs(pos.getZ() - center.getZ()) <= area.halfDepth();
     }
 
     static boolean pointer(HoldemState s) {

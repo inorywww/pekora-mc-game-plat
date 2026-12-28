@@ -4,8 +4,6 @@ import dev.gameplat.common.client.ClientRoom;
 import dev.gameplat.common.client.TableInput;
 import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.TableScreen;
-import dev.gameplat.common.client.ui.UiButton;
-import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.texasholdem.network.HoldemRequest;
@@ -23,7 +21,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 import static dev.gameplat.common.client.texasholdem.HoldemHud.text;
-import static dev.gameplat.common.client.ui.UiButton.*;
+import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
+import static dev.gameplat.common.client.texasholdem.HoldemStyle.ButtonStyle.*;
 import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.CLEAR;
 import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.CLOSE;
 import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.CONFIRM_CLEAR;
@@ -136,8 +135,8 @@ public final class HoldemScreen extends TableScreen {
         } else if (s.self() < 0) {
             if (s.canClear()) {
                 int x0 = width / 2 - 128, top = height / 2 - 36;
-                UiFrame.LINEN.draw(g, x0, top, 256, 68);
-                UiText.title(g, font, text("manage"), x0, top + 12, 256);
+                panel(g, x0, top, 256, 68);
+                HoldemHud.label(g, font, text("manage"), x0 + 128, top + 12, 232, GOLD);
                 button(g, x0 + 12, top + 38, 112, text("clear"), DANGER,
                         () -> send.accept(HoldemRequest.manage(s, CLEAR)));
                 button(g, x0 + 132, top + 38, 112, text("cancel"), SECONDARY, () -> close(s));
@@ -177,8 +176,8 @@ public final class HoldemScreen extends TableScreen {
         };
         if (UiIcon.GEAR.available()) {
             var gear = new Button(width - 28, 8, 20, toggle);
-            (open || gear.contains(mouseX, mouseY) ? UiFrame.WOOD : UiFrame.COCOA)
-                    .draw(g, gear.x(), gear.y(), 20, 20);
+            panel(g, gear.x(), gear.y(), 20, 20);
+            if (open || gear.contains(mouseX, mouseY)) g.renderOutline(gear.x() + 2, gear.y() + 2, 16, 16, GOLD);
             UiIcon.GEAR.draw(g, gear.x() + 4, gear.y() + 4, 12);
             buttons.add(gear);
         } else button(g, width - 75, 6, 68, text("manage"), SECONDARY, toggle);
@@ -218,10 +217,12 @@ public final class HoldemScreen extends TableScreen {
         var amount = input.amount();
         var preview = amount.preview();
         int x = layout.editorLeft(), top = layout.actionY(), end = x + layout.editorSpan();
-        UiFrame.COCOA.draw(g, x, top - 72, layout.editorSpan(), 20);
+        // 木框包住整组金额控件，按钮、滑条和数字框仍使用原来的点击坐标。
+        panel(g, x - 4, top - 72, layout.editorSpan() + 8, 95);
+        g.fill(x + 5, top - 53, end - 5, top - 52, LINE);
         var label = preview.map(p -> text("payment", p.target(), p.cost(), p.remaining()))
                 .orElseGet(() -> text("range", a.minRaiseTo(), a.allInTo()));
-        g.drawCenteredString(font, label, x + layout.editorSpan() / 2, top - 66, preview.isPresent() ? UiText.CREAM : 0xFFFFAC92);
+        g.drawCenteredString(font, label, x + layout.editorSpan() / 2, top - 66, preview.isPresent() ? CREAM : ERROR);
 
         var shortcuts = a.shortcuts();
         for (int i = 0; i < shortcuts.size(); i++) {
@@ -231,7 +232,7 @@ public final class HoldemScreen extends TableScreen {
             int start = x + i * layout.editorSpan() / shortcuts.size();
             int w = x + (i + 1) * layout.editorSpan() / shortcuts.size() - start;
             button(g, start, top - 48, w - 2, name.copy().append(" " + choice.target()),
-                    all ? DANGER : input.target() == choice.target() ? PRIMARY : SECONDARY,
+                    all ? DANGER : input.target() == choice.target() ? SELECTED : SECONDARY,
                     all ? () -> amount.pick(choice.target()) : () -> input.select(choice.target()));
         }
         int target = amount.target();
@@ -242,19 +243,20 @@ public final class HoldemScreen extends TableScreen {
                 valid && target < a.allInTo() ? () -> amount.pick(target + 1) : null);
 
         int thumb = x + 32 + (int) Math.round(amount.fraction() * (layout.editorSpan() - 120));
-        g.fill(x + 31, top - 17, end - 87, top - 11, 0xFF123C34);
-        g.fill(x + 31, top - 16, thumb, top - 12, 0xFF8DFFCD);
-        g.fill(thumb - 3, top - 21, thumb + 3, top - 7, UiText.HONEY);
+        g.fill(x + 31, top - 17, end - 87, top - 11, INK);
+        g.fill(x + 31, top - 16, thumb, top - 12, MINT);
+        g.fill(thumb - 3, top - 21, thumb + 3, top - 7, GOLD);
         buttons.add(new Button(x + 29, top - 24, layout.editorSpan() - 114, () -> slide(mouseX)));
-        UiFrame.LINEN.draw(g, end - 54, top - 24, 54, 20);
-        if (amount.selected()) g.fill(end - 50, top - 20, end - 4, top - 8, 0xFF8DFFCD);
-        if (amount.focused()) g.renderOutline(end - 54, top - 24, 54, 20, UiText.HONEY);
+        g.fill(end - 54, top - 24, end, top - 4, INK);
+        if (amount.selected()) g.fill(end - 50, top - 20, end - 4, top - 8, MINT);
+        g.renderOutline(end - 54, top - 24, 54, 20, amount.focused() ? GOLD : LINE);
         String value = amount.value() + (amount.focused() && !amount.selected() ? "_" : "");
-        g.drawString(font, value, end - 27 - font.width(value) / 2, top - 18, valid ? UiText.INK : UiText.RED, false);
+        int ink = amount.selected() ? (valid ? INK : UiText.RED) : (valid ? CREAM : ERROR);
+        g.drawString(font, value, end - 27 - font.width(value) / 2, top - 18, ink, false);
         buttons.add(new Button(end - 54, top - 24, 54, amount::focus));
 
         int split = layout.editorSpan() / 3;
-        button(g, x, top, split - 2, text("back"), SECONDARY, input::back);
+        button(g, x, top, split - 2, text("back"), BACK, input::back);
         boolean all = target == a.allInTo();
         var submit = !valid ? text("invalid") : text(all ? "all_in" : input.raise() == BET ? "bet_to" : "raise_to", target);
         button(g, x + split, top, layout.editorSpan() - split, submit, all ? DANGER : PRIMARY,
@@ -275,15 +277,15 @@ public final class HoldemScreen extends TableScreen {
 
     private void dialog(GuiGraphics g, Component question, Component confirm, Runnable cancel, Runnable accept) {
         int x = width / 2 - 128, y = height / 2 - 36;
-        UiFrame.LINEN.draw(g, x, y, 256, 68);
-        g.drawWordWrap(font, question, x + 12, y + 10, 232, UiText.INK);
+        panel(g, x, y, 256, 68);
+        g.drawWordWrap(font, question, x + 12, y + 10, 232, CREAM);
         button(g, x + 12, y + 38, 112, text("cancel"), SECONDARY, cancel);
         button(g, x + 132, y + 38, 112, confirm, DANGER, accept);
     }
 
-    private void button(GuiGraphics g, int x, int y, int w, Component label, UiButton style, Runnable click) {
+    private void button(GuiGraphics g, int x, int y, int w, Component label, ButtonStyle style, Runnable click) {
         var button = new Button(x, y, w, click);
-        style.draw(g, font, label, x, y, w, 20, click != null, button.contains(mouseX, mouseY));
+        style.draw(g, font, label, x, y, w, click != null, button.contains(mouseX, mouseY));
         if (click != null) buttons.add(button);
     }
 

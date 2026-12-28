@@ -10,6 +10,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import java.util.Locale;
 
 import static dev.gameplat.common.client.texasholdem.HoldemHud.*;
+import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 
 /** 只消费参赛者实际收到的摊牌和结果。各池切换时保留每席的行位置。 */
 final class HoldemAwards {
@@ -62,11 +63,11 @@ final class HoldemAwards {
         label(g, font, heading, 58, 8, 98, GOLD);
         var reason = view.showdown().isEmpty() ? text("others_folded")
                 : text("pool_progress", frame.pool() + 1, result.pools().size());
-        label(g, font, reason, 166, 8, 112, UiText.CREAM);
+        label(g, font, reason, 166, 8, 112, CREAM);
         var next = s.paused() ? text("paused") : last(view) ? text("last_hand")
                 : text("next_hand", (frame.remainingMillis() + 999) / 1000);
         label(g, font, next, 277, 8, 94, MINT);
-        g.fill(8, 21, 324, 22, JADE);
+        g.fill(8, 21, 324, 22, LINE);
         label(g, font, text("seat"), 38, 24, 58, DIM);
         if (!pool.winningHands().isEmpty()) label(g, font, text("best"), 171, 24, 110, DIM);
         label(g, font, text("won"), 245, 24, 31, GOLD);
@@ -78,10 +79,13 @@ final class HoldemAwards {
             int span = view.showdown().containsKey(id) ? 24 : 14;
             int mid = y + span / 2;
             int award = pool.pot().awards().getOrDefault(id, 0);
-            if (award > 0) g.fill(6, y, WIDTH - 6, y + span, JADE);
+            if (award > 0) {
+                g.fill(6, y, WIDTH - 6, y + span, JADE);
+                g.fill(6, y, 8, y + span, GOLD);
+            }
             String name = (seat.chairIndex() + 1) + " " + HoldemRing.name(s, id);
             g.drawString(font, UiText.fit(font, name, 60), 10, mid - 4,
-                    s.self() == id ? MINT : award > 0 ? GOLD : UiText.CREAM);
+                    s.self() == id ? MINT : award > 0 ? GOLD : CREAM);
             var pair = view.showdown().get(id);
             if (pair != null) {
                 card(g, pair.get(0), 72, mid - 10, 14);
@@ -103,7 +107,7 @@ final class HoldemAwards {
         }
         int y = mid - 4;
         if (amount > 0) g.drawCenteredString(font, "+" + amount, 245, y, GOLD);
-        if (change.refund() > 0) g.drawCenteredString(font, Integer.toString(change.refund()), 278, y, UiText.CREAM);
+        if (change.refund() > 0) g.drawCenteredString(font, Integer.toString(change.refund()), 278, y, CREAM);
         int net = change.net();
         g.drawCenteredString(font, (net > 0 ? "+" : "") + net, 310, y, net > 0 ? MINT : net < 0 ? 0xFFFFA48B : DIM);
     }
@@ -119,7 +123,7 @@ final class HoldemAwards {
             var pair = view.showdown().get(row.seatId());
             if (pair == null) continue;
             panel(g, 0, 0, 56, 33);
-            g.drawCenteredString(font, Integer.toString(row.chairIndex() + 1), 10, 12, UiText.CREAM);
+            g.drawCenteredString(font, Integer.toString(row.chairIndex() + 1), 10, 12, CREAM);
             card(g, pair.get(0), 17, 4, 16);
             card(g, pair.get(1), 35, 4, 16);
             g.pose().translate(56, 0, 0);

@@ -1,7 +1,10 @@
 {
+  "loader": "pekora_game_plat:holdem_table",
+  "part": "center",
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
   "textures": {
+    "canvas": "pekora_game_plat:block/holdem_canvas",
     "wood": "minecraft:block/stripped_spruce_log",
     "surface": "minecraft:block/stripped_warped_stem",
     "trim": "minecraft:block/gold_block",
