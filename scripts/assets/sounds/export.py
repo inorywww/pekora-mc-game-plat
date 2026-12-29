@@ -12,6 +12,7 @@ import soundfile as sf
 import bloom
 import crown
 import doudizhu
+import holdem
 import orchard
 import storm
 from orchard import RATE
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 MOD = next(s.split("=", 1)[1] for s in (ROOT / "gradle.properties").read_text().splitlines()
            if s.startswith("mod_id="))
 ASSETS = ROOT / "src/main/resources/assets" / MOD
+BANKS = {"color_cards": (orchard, storm, crown, bloom), "doudizhu": (doudizhu,), "texas_holdem": (holdem,)}
 WORLD = {"place", "draw", "shield", "whip", "tap", "slam", "deal", "stack", "catch", "recycle",
          "reverse", "stamp", "bloom", "swirl", "tension", "thud", "clasp", "compress", "rebound", "vault", "snap",
          *storm.CUES, *bloom.CUES} - {storm.WIND}
@@ -71,11 +73,18 @@ def verify(path, frames):
     level = 20*log10(max(map(abs, samples)))
     if not -30 <= level <= -5 or max(abs(samples[0]), abs(samples[-1])) > .015:
         raise ValueError(f"峰值或首尾采样异常 {path} {level:.2f} dBFS")
+    if path.parent.name == "texas_holdem" and path.stem == "check":
+        # 对照桌面两圈波纹，过牌采样在 0 和 240 ms 分别起音，中间能听清停顿。
+        second = round(.240 * RATE)
+        width = round(.020 * RATE)
+        if (any(max(map(abs, samples[start:start+width])) < .05 for start in (0, second))
+                or max(map(abs, samples[round(.21 * RATE):second])) > .01):
+            raise ValueError(f"过牌双敲异常 {path}")
     print(f"{path.stem:10} {len(samples)*1000/RATE:6.1f} ms  {level:6.2f} dBFS")
 
 
 def export(check, game="color_cards"):
-    banks = (doudizhu,) if game == "doudizhu" else (orchard, storm, crown, bloom)
+    banks = BANKS[game]
     catalog = {name: bank.render for bank in banks for name in bank.CUES}
     if len(catalog) != sum(len(bank.CUES) for bank in banks):
         raise ValueError("音源名称重复")
@@ -88,10 +97,11 @@ def export(check, game="color_cards"):
         dest.mkdir(parents=True, exist_ok=True)
     for name, render in catalog.items():
         entry = {"name": f"{MOD}:{game}/{name}"}
-        if game == "doudizhu" or name in WORLD:
+        if (game == "doudizhu" or game == "color_cards" and name in WORLD
+                or game == "texas_holdem" and name not in holdem.PRIVATE):
             entry["attenuation_distance"] = 8
         # 重载或靠近进行中的牌桌后，任一短音效都可能先响。避免甩风首次解码晚于落桌重拍。
-        if game == "color_cards":
+        if game in ("color_cards", "texas_holdem"):
             entry["preload"] = True
         event = {"sounds": [entry]}
         if game == "doudizhu":
@@ -120,6 +130,6 @@ def export(check, game="color_cards"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--game", choices=("color_cards", "doudizhu"), default="color_cards")
+    parser.add_argument("--game", choices=tuple(BANKS), default="color_cards")
     args = parser.parse_args()
     export(args.check, args.game)
