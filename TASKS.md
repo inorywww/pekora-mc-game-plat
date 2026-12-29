@@ -2,10 +2,10 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 35/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。第 4 组静态效果图已交玩家确认，动态原型与正式实现均未开始。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 35/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。第 4 组静态效果图已确认，授权制作动态原型，正式开发待玩家另行确认。**
 
-- Mac `feature/texas-holdem`，基线 `815882a`。原试玩世界已保存退出。主 Agent 负责交接、制图与检查，独立核算示例牌局。首个未完成项为 [4.1](docs/games/texas_holdem/experience.md#第-4-组看懂比牌和每一笔筹码)。本轮只做静态稿，不动正式代码。
-- [第四组静态效果图与复现命令](docs/games/texas_holdem/experience.md#第-4-组静态效果图)以 `1645d9a` 为基线。原图和索引在 `.local/holdem-experience/g4/v1/preview/`，优先核对 03、07、15～18。等待玩家反馈，再按授权进入动态原型。
+- Mac `feature/texas-holdem`，基线 `c0314da`。原试玩世界已保存退出。主 Agent 负责时间轴、动效、集成验证与交接，音效、视频编码独立制作。首个未完成项为 [4.1](docs/games/texas_holdem/experience.md#第-4-组看懂比牌和每一笔筹码)。本轮原型位于 `.local/holdem-experience/g4/demo/`，不动正式代码。
+- [第四组静态效果图与复现命令](docs/games/texas_holdem/experience.md#第-4-组静态效果图)以 `1645d9a` 为基线。原图和索引在 `.local/holdem-experience/g4/v1/preview/`，优先核对 03、07、15～18。静态稿已确认。先核对逐张比牌、退回、分池与到账，再制作分片与合集。
 - 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。文档验证用 `python3 -B scripts/docs/check.py --compare 08b0c80`。按可独立验证的改动本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
 - [2.13 与第 3 组玩家验收](docs/games/texas_holdem/experience.md#213-与第-3-组玩家验收)通过。准备房层级、回合布局、快捷金额和通知加号的[四点修订与实录](docs/games/texas_holdem/experience.md#四点修订与回合布局复验)已归档。隔离全量 1825 项通过，见 `.local/checks/20261229-163347-19e92b00/`。保留前三组 `.local/holdem-experience/` 下的原图、录像与来源、各轮专用世界及原试玩存档。原世界试玩用 `./scripts/gradle17 --offline -Pplay -PwithMaid runClient`，保留女仆依赖。
 

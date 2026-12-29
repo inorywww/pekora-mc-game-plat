@@ -6,6 +6,6 @@
 | --- | --- | --- | --- |
 | [四色牌](color_cards/README.md) | 已可玩，维护中 | 2～8 人，个人先出完获胜 | [摆桌](color_cards/play.md#试玩桌椅) · [规则](color_cards/rules.md) · [操作](color_cards/interaction.md) · [验收](color_cards/README.md#计划与验收) |
 | [斗地主](doudizhu/README.md) | [三人联机已验收](doudizhu/stage8.md#玩家最终验收) | 3 人，地主对两名农民，任一人出完则其阵营获胜 | [摆桌](doudizhu/rules.md#开局与座位) · [规则](doudizhu/rules.md) · [操作](doudizhu/interaction.md) · [验收](doudizhu/stage8.md) |
-| [德州扑克](texas_holdem/README.md) | 设计 6/6 组，[完成 9/9 组，T1～T4 已通过](texas_holdem/stage11.md#玩家最终验收) | 2～8 人无限注，轮庄两圈，按累计净收益排名 | [已确认规则](texas_holdem/rules.md) · [已确认操作](texas_holdem/interaction.md) · [九组开发与验收](texas_holdem/plan.md) · [体验专项计划](texas_holdem/experience.md)（前 3 组已验收，第 4 组静态稿待确认） |
+| [德州扑克](texas_holdem/README.md) | 设计 6/6 组，[完成 9/9 组，T1～T4 已通过](texas_holdem/stage11.md#玩家最终验收) | 2～8 人无限注，轮庄两圈，按累计净收益排名 | [已确认规则](texas_holdem/rules.md) · [已确认操作](texas_holdem/interaction.md) · [九组开发与验收](texas_holdem/plan.md) · [体验专项计划](texas_holdem/experience.md)（前 3 组已验收，第 4 组静态稿已确认，制作动态原型中） |
 
 每个游戏目录以游戏 ID 命名。README 提供该游戏的讨论进度与导航，rules.md 只写已经确认的玩法。计划、实现细节、素材和验收随实际需要拆分。共用规则只在公共文档维护。
