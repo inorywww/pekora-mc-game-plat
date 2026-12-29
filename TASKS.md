@@ -2,9 +2,10 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 35/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。第 4 组静态稿与动态原型均已确认，已授权第 4 组正式开发和实机取证。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 46/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。第 4 组正式实现和取证完成，等待玩家验收。第 5 组未授权。**
 
-- Mac `feature/texas-holdem`，基线 `361051b`。原试玩世界已保存退出。主 Agent 负责比牌、结算界面、音效、集成回归与交接，分工为引擎与同步时间、世界筹码、隔离联机场景。首个未完成项为 [4.1](docs/games/texas_holdem/experience.md#第-4-组看懂比牌和每一笔筹码)。静态稿确认记录 `bf7e5c5`。恢复核对 `./scripts/gradle17 --offline :engine:test :test` 和 `.local/holdem-experience/g4/live/`，用专用联机世界验证 4.12。
+- Mac `feature/texas-holdem`，基线 `361051b`，授权记录 `426bd14`。第 4 组 4.1～4.10、4.12 共 11 项完成。[正式实现与联机验证](docs/games/texas_holdem/experience.md#第-4-组正式实现与联机验证)包含服务端时间轴 `3740c07`、桌面 `39c4d68`、同框结算 `93442f1`、双端用例 `bc97bb4`。德州定向 264 项、隔离全量 1,839 项及八个联机牌例通过。两端和本机测试服均已退出，未启动原试玩世界。
+- 下一步等玩家验收第 4 组。先看 `.local/holdem-experience/g4/live/capture03/highlights.mp4`。重点看一对 K 最后一张决胜、两手顺子平分、三人退回 900、四人主池 343 的余数和本人净赚 170。复查原图、双端金额与时间戳用 `python3 -B .local/holdem-experience/g4/live/capture.py 03 --shots`。保留第 4 组各轮实拍和专用世界。
 - [第四组静态效果图与复现命令](docs/games/texas_holdem/experience.md#第-4-组静态效果图)以 `1645d9a` 为基线。原图和索引在 `.local/holdem-experience/g4/v1/preview/`，优先核对 03、07、15～18。
 - [第 4 组动态原型与复查](docs/games/texas_holdem/experience.md#第-4-组动态原型)在 `.local/holdem-experience/g4/demo/`。先看 `take01/holdem-group4.mp4`，补充片 `detail01/examples.mp4`。本机 JDK 17 可在项目根目录按该节复查静态稿一致性与金额。保留时间轴、帧、音轨、核对记录和原型。
 - 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。文档验证用 `python3 -B scripts/docs/check.py --compare 08b0c80`。按可独立验证的改动本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
