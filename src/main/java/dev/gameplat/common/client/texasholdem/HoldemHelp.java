@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.ui.TableHud;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.betting.BetOptions;
@@ -7,11 +8,14 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
+import java.util.Optional;
+
 import static dev.gameplat.common.client.texasholdem.HoldemHud.*;
 import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 
 /** 只解释这次已开放的操作。悬停不生成按钮，也不改变动作范围。 */
 final class HoldemHelp {
+    private static final int SHORTCUT_WIDTH = 272;
     private Object last;
     private long since;
 
@@ -30,7 +34,7 @@ final class HoldemHelp {
     }
 
     private static int boardLimit(HoldemLayout layout) {
-        return HoldemLayout.BOARD_TEXT_HEIGHT + layout.boardCard(layout.boardWidth(0)) * 3 / 2;
+        return layout.boardBottom() + HoldemLayout.CAPTION_HEIGHT;
     }
 
     static int confirmY(HoldemLayout layout) {
@@ -126,15 +130,29 @@ final class HoldemHelp {
         }
     }
 
-    void drawShortcut(GuiGraphics g, Font font, HoldemLayout layout, HoldemView view, BetOptions a,
-                      BetOptions.Shortcut hovered, long now) {
-        if (!ready(hovered == null ? null : hovered.kind(), now)) return;
-        int y = layout.editorTop(), x = layout.width() / 2;
-        int boardEnd = view.board().isEmpty() ? HoldemLayout.BOARD_TEXT_HEIGHT : boardLimit(layout);
-        // 最矮窗口不挤占公牌和倒计时，临时在预览行内解释金额。
-        boolean compact = y - boardEnd < 24;
-        if (!compact) panel(g, x - 136, y - 24, 272, 23);
-        else g.fill(x - 150, y + 5, x + 150, y + 18, INK);
-        label(g, font, shortcut(hovered, a), x, y + (compact ? 6 : -17), compact ? 294 : 256, MINT);
+    static boolean shortcutAbove(HoldemLayout layout, boolean preFlop) {
+        int end = preFlop ? TableHud.TOP + HoldemLayout.CARDS_TOP + HoldemLayout.CAPTION_HEIGHT : boardLimit(layout);
+        return layout.boardWidth() >= SHORTCUT_WIDTH && layout.editorTop() - end - 3 >= 24;
+    }
+
+    record AmountText(Component line, int color, Component above) {
+        void draw(GuiGraphics g, Font font, HoldemLayout layout) {
+            int x = layout.width() / 2, y = layout.editorTop();
+            if (above != null) {
+                panel(g, x - SHORTCUT_WIDTH / 2, y - 24, SHORTCUT_WIDTH, 23);
+                label(g, font, above, x, y - 17, SHORTCUT_WIDTH - 16, MINT);
+            }
+            label(g, font, line, x, y + 6, layout.editorSpan() - 18, color);
+        }
+    }
+
+    AmountText amountText(HoldemLayout layout, boolean preFlop, BetOptions a, Optional<BetOptions.Payment> preview,
+                          BetOptions.Shortcut hovered, long now) {
+        Component hint = ready(hovered == null ? null : hovered.kind(), now) ? shortcut(hovered, a) : null;
+        // 同一行只绘一种文字。紧凑窗口悬停时临时替换预览，移开即按当前输入恢复。
+        if (hint != null && !shortcutAbove(layout, preFlop)) return new AmountText(hint, MINT, null);
+        var line = preview.map(p -> text("payment", p.target(), p.cost(), p.remaining()))
+                .orElseGet(() -> text("range", a.minRaiseTo(), a.allInTo()));
+        return new AmountText(line, preview.isPresent() ? CREAM : ERROR, hint);
     }
 }

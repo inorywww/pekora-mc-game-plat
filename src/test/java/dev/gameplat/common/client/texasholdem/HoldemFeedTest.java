@@ -122,7 +122,7 @@ public class HoldemFeedTest {
         for (int w : List.of(320, 427, 480, 640, 960)) {
             for (int h : List.of(240, 270, 360, 540)) {
                 var layout = HoldemLayout.screen(w, h, 24, true);
-                int above = HoldemLayout.BOARD_TEXT_HEIGHT + layout.boardCard(layout.boardWidth(120)) * 3 / 2;
+                int above = HoldemLayout.BOARD_TEXT_HEIGHT + layout.boardCard() * 3 / 2;
                 for (int below : List.of(layout.editorTop(), layout.actionY() - 62, layout.actionY() - 24)) {
                     var p = HoldemFeedback.place(layout, above, below);
                     assertTrue(p.scale() > .5);

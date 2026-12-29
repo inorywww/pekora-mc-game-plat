@@ -164,7 +164,7 @@ public final class HoldemScreen extends TableScreen {
             }
         } else {
             HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY,
-                    s.decision().isPresent(), input.amount() != null, guide.open() || menuOpen(s) || dialog,
+                    input.amount() != null, guide.open() || menuOpen(s) || dialog,
                     dialog || menuOpen(s));
         }
 
@@ -280,12 +280,8 @@ public final class HoldemScreen extends TableScreen {
         var preview = amount.preview();
         int x = layout.editorLeft(), top = layout.actionY(), end = x + layout.editorSpan();
         // 木框包住整组金额控件，按钮、滑条和数字框仍使用原来的点击坐标。
-        panel(g, x - 4, top - 72, layout.editorSpan() + 8, 95);
+        panel(g, x - 4, layout.editorTop(), layout.editorSpan() + 8, 95);
         g.fill(x + 5, top - 53, end - 5, top - 52, LINE);
-        var label = preview.map(p -> text("payment", p.target(), p.cost(), p.remaining()))
-                .orElseGet(() -> text("range", a.minRaiseTo(), a.allInTo()));
-        g.drawCenteredString(font, label, x + layout.editorSpan() / 2, top - 66, preview.isPresent() ? CREAM : ERROR);
-
         var shortcuts = a.shortcuts();
         BetOptions.Shortcut hovered = null;
         for (int i = 0; i < shortcuts.size(); i++) {
@@ -299,7 +295,8 @@ public final class HoldemScreen extends TableScreen {
                     all ? DANGER : input.target() == choice.target() ? SELECTED : SECONDARY,
                     all ? () -> amount.pick(choice.target()) : () -> input.select(choice.target()));
         }
-        help.drawShortcut(g, font, layout, s.view(), a, hovered, Util.getMillis());
+        help.amountText(layout, s.view().board().isEmpty(), a, preview, hovered, Util.getMillis())
+                .draw(g, font, layout);
         int target = amount.target();
         boolean valid = preview.isPresent();
         button(g, x, top - 24, 28, Component.literal("-1"), SECONDARY,

@@ -77,16 +77,16 @@ public class HoldemSettlementTest {
         assertFalse(HoldemSettlement.hit(full, 375, 283));
         assertFalse(HoldemSettlement.hit(full, 320, 297));
         assertFalse(HoldemSettlement.hit(full, 319, 270));
-        for (var layout : List.of(full, new HoldemLayout(640, 360, 24, true),
-                new HoldemLayout(640, 360, 50, true), new HoldemLayout(320, 240, 50, true),
-                new HoldemLayout(854, 480, 60, true))) {
+        for (var layout : List.of(full, HoldemLayout.screen(640, 360, 24, false),
+                HoldemLayout.screen(640, 360, 50, false), HoldemLayout.screen(320, 240, 50, false),
+                HoldemLayout.screen(854, 480, 60, false))) {
             var p = HoldemSettlement.place(layout);
             assertTrue(p.x() >= 3.99f && p.y() >= 4);
             assertTrue(p.y() + p.scale() * 299 <= layout.bottom() - 3.99f);
             assertTrue(HoldemSettlement.hit(layout, layout.width() / 2., p.centerY()));
             assertFalse(HoldemSettlement.hit(layout, layout.width() / 2., p.centerY() + 14 * p.scale()));
         }
-        assertTrue(HoldemSettlement.hit(new HoldemLayout(640, 360, 50, true), 320, 262));
+        assertTrue(HoldemSettlement.hit(HoldemLayout.screen(640, 360, 50, false), 320, 262));
     }
 
     @Test

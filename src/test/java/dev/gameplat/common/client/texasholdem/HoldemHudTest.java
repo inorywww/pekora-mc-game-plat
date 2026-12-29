@@ -109,15 +109,46 @@ public class HoldemHudTest {
                 }
                 assertTrue(l.actionY() + 20 <= l.handY() - 18);
                 assertTrue(l.handY() + l.cardWidth(true) * 3 / 2 <= height - 8);
-                assertTrue(new HoldemLayout(width, height, 42, false).handY() + l.cardWidth(false) * 3 / 2 <= height - 50);
+                assertTrue(HoldemLayout.waiting(width, height, 42).handY() + l.cardWidth(false) * 3 / 2 <= height - 50);
                 assertTrue(l.editorLeft() >= 4 && l.editorLeft() + l.editorSpan() <= width - 4);
-                int ring = Math.min((int) Math.ceil(width * .35f), l.ringLimit(l.handY() - 18, true));
-                int span = l.boardWidth(ring);
-                assertTrue(l.boardLeft(ring) > ring && l.boardLeft(ring) + span <= width - 104);
-                if (height >= 360) assertEquals(l.ringLimit(270, false), l.ringLimit(270, true));
-                assertTrue(5 * l.boardCard(span) + 8 <= span);
-                assertTrue(HoldemLayout.BOARD_TEXT_HEIGHT + 3 * l.boardCard(span) / 2 < l.editorTop());
+                int ring = Math.min((int) Math.ceil(width * .35f), l.ringLimit());
+                int span = l.boardWidth();
+                assertTrue(l.boardLeft() > ring && l.boardLeft() + span <= width - 104);
+                assertTrue(5 * l.boardCard() + 8 <= span);
+                assertTrue(HoldemLayout.BOARD_TEXT_HEIGHT + 3 * l.boardCard() / 2 < l.editorTop());
                 assertTrue(l.editorLeft() >= ring || l.editorTop() > ring);
+            }
+        }
+    }
+
+    @Test
+    public void publicGeometryDoesNotFollowPrivateControlsOrHotbar() {
+        for (int width : List.of(320, 427, 445, 480, 510, 591, 640, 854, 960)) {
+            for (int height : List.of(240, 254, 270, 320, 360, 540)) {
+                for (int hud : List.of(0, 24, 49, 120)) {
+                    var active = HoldemLayout.screen(width, height, hud, true);
+                    var waiting = HoldemLayout.waiting(width, height, hud);
+                    var inspect = HoldemLayout.screen(width, height, hud, false);
+                    assertTrue(active.cardWidth(active.expanded()) > waiting.cardWidth(waiting.expanded()));
+                    var log = HoldemFeedback.historyBox(active);
+                    assertTrue(log.left() >= active.boardRight() + 4);
+                    assertTrue(log.row() >= 6);
+                    assertTrue(active.ringLimit() * 100 <= height * 42);
+                    int logBottom = log.top() + log.header() + 4 * log.row() + 4;
+                    assertTrue(logBottom < active.editorTop()
+                            || log.left() > active.editorLeft() + active.editorSpan() + 4);
+                    for (var layout : List.of(active, waiting, inspect)) {
+                        assertEquals(width / 2, layout.boardLeft() + layout.boardWidth() / 2);
+                        assertEquals(active.boardWidth(), layout.boardWidth());
+                        assertEquals(active.boardBottom(), layout.boardBottom());
+                        assertEquals(active.captionWidth(), layout.captionWidth());
+                        assertEquals(active.boardCard(), layout.boardCard());
+                        assertTrue(layout.boardCard() >= 8);
+                        assertTrue(layout.boardBottom() + HoldemLayout.CAPTION_HEIGHT < active.editorTop());
+                        assertEquals(active.ringLimit(), layout.ringLimit());
+                        assertEquals(log, HoldemFeedback.historyBox(layout));
+                    }
+                }
             }
         }
     }
@@ -128,9 +159,9 @@ public class HoldemHudTest {
             for (int height : List.of(240, 320, 360, 540)) {
                 var layout = new HoldemLayout(width, height);
                 int ring = Math.min(HoldemAwards.ringLimit(width), 238);
-                int top = HoldemLayout.BOARD_TEXT_HEIGHT + 3 * layout.boardCard(layout.boardWidth(ring)) / 2;
+                int top = HoldemLayout.BOARD_TEXT_HEIGHT + 3 * layout.boardCard() / 2;
                 for (int inset : List.of(0, 24, 42, height / 3)) {
-                    int bottom = new HoldemLayout(width, height, inset, inset == 0).handY() - 18;
+                    int bottom = new HoldemLayout(width, height, inset, inset == 0, inset == 0).handY() - 18;
                     for (int rows : List.of(68, 88, 172, 232)) {
                         var panel = HoldemAwards.placement(width, height, ring, top, bottom, rows);
                         assertTrue(panel.scale() > 0 && panel.scale() <= 1);
@@ -150,8 +181,8 @@ public class HoldemHudTest {
         for (int width : List.of(320, 427, 640, 960)) {
             for (int height : List.of(240, 360, 540)) {
                 var layout = new HoldemLayout(width, height);
-                int span = layout.boardWidth((int) Math.ceil(width * .35f));
-                int card = layout.boardCard(span);
+                int span = layout.boardWidth();
+                int card = layout.boardCard();
                 assertEquals(HoldemLayout.HEADER_HEIGHT, HoldemLayout.boardHeight(0, card));
                 for (int count : List.of(1, 2, 3, 4, 5)) {
                     int panel = HoldemLayout.boardHeight(count, card);
@@ -175,8 +206,7 @@ public class HoldemHudTest {
                 assertTrue(HoldemSettlement.place(expanded).centerY() < safe);
                 assertTrue(expanded.handY() + expanded.cardWidth(true) * 3 / 2 + 2 < safe);
                 assertTrue(expanded.expanded());
-                int span = decision.boardWidth(140);
-                assertTrue(HoldemLayout.BOARD_TEXT_HEIGHT + 3 * decision.boardCard(span) / 2 < decision.editorTop());
+                assertTrue(HoldemLayout.BOARD_TEXT_HEIGHT + 3 * decision.boardCard() / 2 < decision.editorTop());
                 if (hud == 0) assertEquals(height, decision.bottom());
                 if (height >= 360 && hud == 49) assertEquals(height - hud, decision.bottom());
             }

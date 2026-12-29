@@ -3,21 +3,28 @@ package dev.gameplat.common.client.texasholdem;
 import dev.gameplat.common.client.ring.DecisionBar;
 import dev.gameplat.common.client.ui.TableHud;
 
-/** 居中的手牌、动作位和金额栏共用一条中线。单位均为 GUI 坐标。 */
-record HoldemLayout(int width, int height, int inset, boolean expanded) {
+/** 私有操作区按当前状态排布，公共区始终按同一窗口下的决策状态预留空间。 */
+record HoldemLayout(int width, int height, int hudHeight, boolean expanded, boolean timed) {
     HoldemLayout(int width, int height) {
-        this(width, height, 0, true);
+        this(width, height, 0, true, true);
     }
 
-    // 决策界面已隐藏快捷栏，生存模式仍给状态条让位。查看、管理和回房时快捷栏可见。
+    static HoldemLayout waiting(int width, int height, int hudHeight) {
+        return new HoldemLayout(width, height, hudHeight, false, false);
+    }
+
     static HoldemLayout screen(int width, int height, int hudHeight, boolean timed) {
-        int space = DecisionBar.hudInset(height, hudHeight);
-        // 矮窗口优先容纳金额编辑器和顶部公牌，原版快捷栏只在有计时决定时隐藏。
-        if (timed) space = Math.min(Math.max(0, height - 264), Math.min(hudHeight, space));
-        return new HoldemLayout(width, height, space, true);
+        return new HoldemLayout(width, height, hudHeight, true, timed);
     }
 
-    int bottom() { return height - inset; }
+    // 决策时隐藏快捷栏，仍为生存状态条留位。矮窗口优先容纳金额栏和公共牌。
+    private int decisionInset() {
+        return Math.min(Math.max(0, height - 264), Math.min(hudHeight, height / 3));
+    }
+
+    int bottom() {
+        return height - (timed ? decisionInset() : DecisionBar.hudInset(height, hudHeight));
+    }
 
     static final int TOOLBAR_Y = 8;
     static final int HEADER_HEIGHT = 22;
@@ -39,11 +46,15 @@ record HoldemLayout(int width, int height, int inset, boolean expanded) {
         return expanded ? 32 + 2 * growth : 24 + 2 * (growth / 2);
     }
 
-    int handY() {
-        return bottom() - DecisionBar.CLEARANCE - 3 * cardWidth(expanded) / 2;
+    private int handY(int bottom, boolean large) {
+        return bottom - DecisionBar.CLEARANCE - 3 * cardWidth(large) / 2;
     }
 
-    int actionY() { return handY() - 40; }
+    int handY() { return handY(bottom(), expanded); }
+
+    private static final int ACTION_OFFSET = 40;
+    private static final int EDITOR_OFFSET = ACTION_OFFSET + 72;
+    int actionY() { return handY() - ACTION_OFFSET; }
     // 保留动作次序，仅给可见按钮分配位置。跟注或过牌始终存在。
     int actionX(int slot, HoldemInput.Slots slots) {
         int first = slots.left() == null ? 1 : 0;
@@ -53,30 +64,29 @@ record HoldemLayout(int width, int height, int inset, boolean expanded) {
 
     int editorSpan() { return Math.min(312, width - 8); }
     int editorLeft() { return (width - editorSpan()) / 2; }
-    int editorTop() { return actionY() - 72; }
+    int editorTop() { return handY() - EDITOR_OFFSET; }
 
-    // 常用窗口预留金额栏，避免编辑时圆环跳动。矮窗口仅在编辑时收小。
-    int ringLimit(int handTop, boolean editing) {
-        int limit = Math.min(handTop, actionY()) - 4;
-        if ((editing || editorTop() >= 160) && editorLeft() < width * .35f) {
-            limit = Math.min(limit, editorTop() - 4);
-        }
-        return limit;
+    // 等待、按 Alt 查看和本人操作都要给同一个最大金额栏让位，不能从当前底牌反推。
+    int reservedEditorTop() { return handY(height - decisionInset(), true) - EDITOR_OFFSET; }
+
+    // 两侧对称保留右上工具和记录所需的宽度。先固定中轴，再让轮盘适应左栏。
+    int boardWidth() { return Math.min(280, width - 2 * 104); }
+    int boardLeft() { return (width - boardWidth()) / 2; }
+    int boardRight() { return boardLeft() + boardWidth(); }
+    int captionWidth() { return Math.min(184, boardWidth()); }
+
+    int ringLimit() {
+        // 宽窗允许轮盘留在金额栏左侧，窄窗则止于金额栏上方。
+        int room = Math.min(boardLeft() - 4, Math.max(editorLeft() - 8, reservedEditorTop() - 4));
+        // 入座默认视角下，左侧席前投入约在屏高 44% 处，给余额标签和筹码数字留出间隔。
+        return Math.min(room, height * 42 / 100);
     }
 
-    int boardWidth(int ringRight) {
-        return Math.min(280, width - ringRight - 108);
-    }
-
-    int boardLeft(int ringRight) {
-        int span = boardWidth(ringRight);
-        return Math.max(ringRight + 3, Math.min((width - span) / 2, width - 104 - span));
-    }
-
-    int boardCard(int span) {
-        // 非决策时没有金额栏，矮窗口仍为牌和结算留出空间。
-        int limit = Math.max(72, editorTop());
-        int fit = Math.min((span - 8 - 2 * BOARD_PAD) / 5, (limit - BOARD_TEXT_HEIGHT - 1) * 2 / 3);
+    int boardCard() {
+        int fit = Math.min((boardWidth() - 8 - 2 * BOARD_PAD) / 5,
+                (reservedEditorTop() - BOARD_TEXT_HEIGHT - 1) * 2 / 3);
         return Math.min(TableHud.cardWidth(width, height), fit / 2 * 2);
     }
+
+    int boardBottom() { return TableHud.TOP + boardHeight(5, boardCard()); }
 }

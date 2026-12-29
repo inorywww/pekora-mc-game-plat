@@ -24,7 +24,7 @@ final class HoldemFeedback {
     private HoldemFeedback() {}
 
     static void playing(GuiGraphics g, Font font, HoldemState s, HoldemFrame f, HoldemLayout layout,
-                        int boardRight, int boardEnd, int handTop, boolean editor, boolean hideLog,
+                        int boardEnd, int handTop, boolean editor, boolean hideLog,
                         boolean modal) {
         var feed = HoldemFeed.at(f);
         boolean deciding = layout.expanded() && s.decision().isPresent();
@@ -35,10 +35,10 @@ final class HoldemFeedback {
                     || s.self() == s.view().bigBlind() && amounts.paid() == 20);
             limit = editor ? layout.editorTop() : layout.actionY() - (blind ? 37 : 24);
         }
-        if (!hideLog) history(g, font, s, feed, boardRight, 34, limit);
+        if (!hideLog) history(g, font, s, feed, historyBox(layout));
         if (!modal && !s.paused()) {
             // 提前留出悬停解释和座前金额的位置，移入按钮时通知不会突然跳高。
-            if (deciding && (!editor || limit - boardEnd >= 24)) limit -= 25;
+            if (deciding && (!editor || HoldemHelp.shortcutAbove(layout, s.view().board().isEmpty()))) limit -= 25;
             notices(g, font, s, feed, layout, boardEnd, limit);
         }
     }
@@ -53,8 +53,9 @@ final class HoldemFeedback {
         int end = (int) Math.ceil(place.y() + 126 * place.scale()) + 5;
         int right = layout.width() - (int) place.x();
         if (!hideLog) {
-            if (layout.width() - right >= 90) history(g, font, s, feed, right, 34, layout.bottom());
-            else history(g, font, s, feed, layout.width() - 102, end, layout.bottom());
+            boolean side = layout.width() - right >= 90;
+            history(g, font, s, feed, new HistoryBox(layout.width(), side ? historyWidth(layout.width() - right) : 90,
+                    side ? 34 : end, layout.bottom()));
         }
         if (s.paused() || modal) return;
         int limit = Math.min(layout.bottom() - 6, Math.round(layout.height() * .69f));
@@ -69,16 +70,26 @@ final class HoldemFeedback {
         notices(g, font, s, feed, layout, end, limit);
     }
 
-    private static void history(GuiGraphics g, Font font, HoldemState s, HoldemFeed feed,
-                                int boardRight, int top, int limit) {
-        if (feed.rows().isEmpty()) return;
-        int width = Math.min(HISTORY_WIDTH, g.guiWidth() - boardRight - 12);
-        int room = limit - top - 4;
-        if (width < 72 || room < 32) return;
-        // 紧凑时优先保留四次行动，省略标题；与按钮、公牌之间仍有净空。
-        int header = room >= 72 ? 26 : 4;
-        int row = Math.min(ROW_HEIGHT, (room - header - 4) / 4);
-        int x = g.guiWidth() - width - 8;
+    private static int historyWidth(int space) { return Math.min(HISTORY_WIDTH, space - 12); }
+
+    record HistoryBox(int screenWidth, int width, int top, int limit) {
+        int room() { return limit - top - 4; }
+        int header() { return room() >= 72 ? 26 : 4; }
+        int row() { return Math.min(ROW_HEIGHT, (room() - header() - 4) / 4); }
+        int left() { return screenWidth - width() - 8; }
+    }
+
+    static HistoryBox historyBox(HoldemLayout layout) {
+        // 记录能完整放在金额栏右边时无需限高。否则两种回合都按展开后的上沿算四行。
+        int width = historyWidth(layout.width() - layout.boardRight());
+        int limit = layout.editorLeft() >= width + 16 ? layout.height() : layout.reservedEditorTop();
+        return new HistoryBox(layout.width(), width, 34, limit);
+    }
+
+    private static void history(GuiGraphics g, Font font, HoldemState s, HoldemFeed feed, HistoryBox box) {
+        if (feed.rows().isEmpty() || box.width() < 72 || box.room() < 32) return;
+        int width = box.width(), x = box.left(), top = box.top();
+        int header = box.header(), row = box.row();
         panel(g, x, top, width, header + row * feed.rows().size() + 4);
         if (header > 4) {
             g.drawString(font, text("feed.history"), x + 10, top + 10, CREAM);
@@ -160,7 +171,7 @@ final class HoldemFeedback {
         int actionWidth = Math.min(77, font.width(action));
         String name = UiText.fit(font, HoldemFeed.who(s, e.seat()).getString(), Math.min(54, 116 - actionWidth));
         int nameWidth = font.width(name);
-        int width = actionWidth + nameWidth + 49;
+        int width = actionWidth + nameWidth + 43;
         int x = -width / 2, y = -NOTICE_HEIGHT;
         int edge = latest ? e.allIn() ? ORANGE : GOLD : 0xFFA98F66;
         g.fill(x + 2, y + 2, x + width + 2, 2, 0x6608110D);
@@ -174,7 +185,5 @@ final class HoldemFeedback {
         int divider = x + 30 + nameWidth;
         g.fill(divider, -17, divider + 1, -7, TRIM);
         label(g, font, action, divider + 6 + actionWidth / 2, -16, actionWidth, latest ? edge : 0xFFE8D4B2);
-        g.fill(x + width - 9, -13, x + width - 4, -12, edge);
-        g.fill(x + width - 7, -15, x + width - 6, -10, edge);
     }
 }

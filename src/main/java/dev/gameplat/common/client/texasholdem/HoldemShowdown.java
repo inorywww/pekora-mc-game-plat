@@ -35,11 +35,10 @@ final class HoldemShowdown {
             if (exit == null || exit.next() || exit.last() == null) return null;
             var old = exit.last();
             var pose = HoldemSettlement.place(layout);
-            var ring = HoldemRing.layout(exit.old().view(), state.self(), old.width(), old.ringLimit(old.handY() - 18, false));
-            int span = old.boardWidth(ring.right());
-            int size = old.boardCard(span);
+            int span = old.boardWidth();
+            int size = old.boardCard();
             int height = HoldemLayout.boardHeight(exit.frame().visibleCards(), size);
-            return new Start(110 + (old.boardLeft(ring.right()) - pose.x()) / pose.scale(), span / pose.scale(),
+            return new Start(110 + (old.boardLeft() - pose.x()) / pose.scale(), span / pose.scale(),
                     16 + (TableHud.TOP - pose.y()) / pose.scale(), height / pose.scale(), size / pose.scale(),
                     exit.age(Util.getMillis()));
         }

@@ -28,11 +28,11 @@ final class HoldemHud {
     }
 
     static void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, boolean folded) {
-        draw(g, font, s, layout, folded, -1, -1, false, false, false, false);
+        draw(g, font, s, layout, folded, -1, -1, false, false, false);
     }
 
     static void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, boolean folded,
-                     int mouseX, int mouseY, boolean deciding, boolean editor, boolean hideLog, boolean modal) {
+                     int mouseX, int mouseY, boolean editor, boolean hideLog, boolean modal) {
         if (s.self() < 0) return;
         int w = g.guiWidth(), bottom = layout.bottom();
         var frame = HoldemFrame.of(s);
@@ -55,14 +55,12 @@ final class HoldemHud {
         var chips = HoldemFelt.Chips.at(s.view(), frame.pool(), frame.payout(), 0);
         int balance = balance(self, chips, frame);
         int handTop = hand(g, font, s, self, balance, frame, layout, folded);
-        int limit = layout.ringLimit(handTop, deciding);
-        var ring = HoldemRing.layout(s.view(), s.self(), w, limit);
-        int end = board(g, font, s, frame, chips.center(), layout, ring.right());
+        var ring = HoldemRing.layout(s.view(), s.self(), w, layout.ringLimit());
+        int end = board(g, font, s, frame, chips.center(), layout);
         if (s.decision().isPresent()) {
             new DecisionBar(false, frame.remainingMillis(), fraction(frame.remainingMillis())).draw(g, bottom, handTop, tint(frame.remainingMillis()));
         }
-        int right = layout.boardLeft(ring.right()) + layout.boardWidth(ring.right());
-        HoldemFeedback.playing(g, font, s, frame, layout, right, end + 3, handTop, editor, hideLog, modal);
+        HoldemFeedback.playing(g, font, s, frame, layout, end + 3, handTop, editor, hideLog, modal);
         HoldemRing.draw(g, font, s, ring, frame, chips, mouseX, mouseY);
     }
 
@@ -104,7 +102,7 @@ final class HoldemHud {
             });
             float fade = ShowdownMotion.ease(age, 230);
             layer(g, 1 - fade, -6 * fade, () -> {
-                var ring = HoldemRing.layout(old.view(), old.self(), layout.width(), previous.ringLimit(previous.handY() - 18, false));
+                var ring = HoldemRing.layout(old.view(), old.self(), layout.width(), previous.ringLimit());
                 HoldemRing.draw(g, font, old, ring, frame, HoldemFelt.Chips.at(old.view(), -1, 0, 0), -1, -1);
             });
             return false;
@@ -138,10 +136,10 @@ final class HoldemHud {
     }
 
     private static int board(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int total,
-                             HoldemLayout layout, int left) {
+                             HoldemLayout layout) {
         var v = s.view();
-        int width = layout.boardWidth(left), x = layout.boardLeft(left);
-        int size = layout.boardCard(width), count = frame.visibleCards();
+        int width = layout.boardWidth(), x = layout.boardLeft();
+        int size = layout.boardCard(), count = frame.visibleCards();
         int top = TableHud.TOP;
         // 牌区与信息栏共用一个外框。牌影也留在金边以内。
         int slots = frame.boardSize() > 0 && frame.flip(frame.boardSize() == 3 ? 0 : frame.boardSize() - 1) >= 0
@@ -159,10 +157,11 @@ final class HoldemHud {
             turning(g, v.board().get(i), cx - size / 2, cardsY, size, frame.flip(i));
         }
         int bottom = slots > 0 ? top + boardHeight : cardsY;
+        int span = layout.captionWidth();
         Component caption;
         if (s.paused()) caption = text("paused");
         else if (s.actor() >= 0) {
-            var name = UiText.fit(font, HoldemRing.turnName(s, s.actor()), (int) (width / HEADER_SCALE) - 48);
+            var name = UiText.fit(font, HoldemRing.turnName(s, s.actor()), (int) (span / HEADER_SCALE) - 48);
             long seconds = (frame.remainingMillis() + 999) / 1000;
             if (s.decision().isPresent()) {
                 boolean free = s.decision().get().actions().contains(BetDecision.Action.CHECK);
@@ -172,7 +171,6 @@ final class HoldemHud {
             caption = HoldemFeed.stage(frame);
             if (caption == null) return bottom;
         }
-        int span = Math.min(width, Math.max(80, Math.round(font.width(caption) * HEADER_SCALE) + 16));
         panel(g, x + (width - span) / 2, bottom, span, HoldemLayout.CAPTION_HEIGHT);
         boolean timed = s.decision().isPresent() && !s.paused();
         long remaining = frame.remainingMillis();

@@ -48,6 +48,48 @@ public class HoldemHelpTest {
     }
 
     @Test
+    public void tightEditorShowsOnlyOneLineAndRestoresTheCurrentPreview() {
+        var layout = HoldemLayout.screen(445, 254, 0, true);
+        var help = new HoldemHelp();
+        var a = new BetOptions(0, 990, 30, 30, 90, true);
+        var preview = Optional.of(a.previewRaiseTo(60));
+        var idle = help.amountText(layout, false, a, preview, null, 0);
+        assertNull(idle.above());
+        assertEquals(HoldemHud.text("payment", 60, 60, 930), idle.line());
+        long now = 0;
+        for (var choice : a.shortcuts()) {
+            assertEquals(idle, help.amountText(layout, false, a, preview, choice, now));
+            assertEquals(idle, help.amountText(layout, false, a, preview, choice, now + 599));
+            var shown = help.amountText(layout, false, a, preview, choice, now + 600);
+            assertEquals(HoldemHelp.shortcut(choice, a), shown.line());
+            assertNull(shown.above());
+            now += 700;
+        }
+        var changed = Optional.of(a.previewRaiseTo(90));
+        var restored = help.amountText(layout, false, a, changed, null, now);
+        assertEquals(HoldemHud.text("payment", 90, 90, 900), restored.line());
+        assertNull(restored.above());
+        var invalid = help.amountText(layout, false, a, Optional.empty(), null, now + 1);
+        assertEquals(HoldemHud.text("range", 60, 990), invalid.line());
+        assertEquals(HoldemStyle.ERROR, invalid.color());
+    }
+
+    @Test
+    public void spaciousEditorSeparatesTheHintFromThePayment() {
+        var layout = HoldemLayout.screen(640, 360, 0, true);
+        var help = new HoldemHelp();
+        var a = decision(10, 990, 60, true).amounts();
+        var preview = Optional.of(a.previewRaiseTo(100));
+        var half = a.shortcuts().get(1);
+        var idle = help.amountText(layout, false, a, preview, half, 0);
+        var shown = help.amountText(layout, false, a, preview, half, 600);
+        assertNull(idle.above());
+        assertEquals(idle.line(), shown.line());
+        message(shown.above(), "half", 200, 100, 160);
+        assertEquals(idle, help.amountText(layout, false, a, preview, null, 650));
+    }
+
+    @Test
     public void actualLegalOptionsDecideThePromptAndShortRaiseUsesTheGap() {
         var v = view(new Seat(1, 0, 0, 85, 85, false));
         message(HoldemHelp.prompt(v, decision(60, 940, 85, false)), "locked", 25);
@@ -92,8 +134,7 @@ public class HoldemHelpTest {
                     int body = HoldemHelp.confirmBody(layout);
                     assertTrue(body >= 50);
                     assertTrue(y + 20 < layout.actionY());
-                    assertTrue(y - body >= HoldemLayout.BOARD_TEXT_HEIGHT
-                            + layout.boardCard(layout.boardWidth(0)) * 3 / 2);
+                    assertTrue(y - body >= layout.boardBottom() + HoldemLayout.CAPTION_HEIGHT);
                 }
             }
         }

@@ -5,7 +5,6 @@ import dev.gameplat.common.client.input.ClientTableSeat;
 import dev.gameplat.common.client.input.TableRecenter;
 import dev.gameplat.common.client.input.DecisionFold;
 import dev.gameplat.common.client.input.TablePresentation;
-import dev.gameplat.common.client.ring.DecisionBar;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
@@ -246,7 +245,7 @@ public final class HoldemClient {
 
     public static void drawWaiting(Minecraft mc, GuiGraphics g, int hudHeight) {
         visible(mc).filter(s -> s.self() >= 0 && !pointer(s)).ifPresent(s ->
-                HoldemHud.draw(g, mc.font, s, new HoldemLayout(g.guiWidth(), g.guiHeight(),
-                        DecisionBar.hudInset(g.guiHeight(), hudHeight), false), FOLD.folded()));
+                HoldemHud.draw(g, mc.font, s,
+                        HoldemLayout.waiting(g.guiWidth(), g.guiHeight(), hudHeight), FOLD.folded()));
     }
 }
