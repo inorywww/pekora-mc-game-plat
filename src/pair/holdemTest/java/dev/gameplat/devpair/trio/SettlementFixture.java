@@ -31,9 +31,11 @@ import static dev.gameplat.engine.control.ComputerAppearance.*;
 /** 只在已校验的新世界读入指定决定前的牌桌。第二组从准备房入座，沿用首组的固定牌序与录制管线。 */
 final class SettlementFixture {
     static final boolean ENABLED = Boolean.getBoolean("pekora.holdem.settlement");
+    static final boolean ACTIONS = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g3formal");
     static final boolean GUIDE = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g2formal");
     static final boolean TOOLBAR = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g2toolbar");
-    static final List<String> SCENES = TOOLBAR ? List.of("side")
+    static final List<String> SCENES = ACTIONS ? List.of("four", "duel", "eight")
+            : TOOLBAR ? List.of("side")
             : GUIDE ? List.of("room", "raise", "side", "short") : List.of("split", "fold", "final");
     private static final Map<Integer, ComputerAppearance> BOTS = Map.of(
             0, WOLF, 2, CAT, 4, ZOMBIE, 5, VILLAGER, 6, PIGLIN, 7, SKELETON);
@@ -49,7 +51,7 @@ final class SettlementFixture {
         if (ticks == 220) {
             var seats = TableSeats.at(a.level(), CENTER);
             if (!GUIDE) RoomViews.sit(a, seats.get(1).chair());
-            RoomViews.sit(b, seats.get(3).chair());
+            RoomViews.sit(b, seats.get(ACTIONS ? ActionFixture.B : 3).chair());
             if (GUIDE) RoomViews.sit(a, seats.get(1).chair());
             check(RoomViews.current(a).orElseThrow().members().size() == 2, "film seats");
         }
@@ -64,7 +66,7 @@ final class SettlementFixture {
             if (!has(previous + "-a") || !has(previous + "-b")) return;
         }
         if (scene == SCENES.size()) {
-            if (GUIDE || TOOLBAR) {
+            if (GUIDE || TOOLBAR || ACTIONS) {
                 LogUtils.getLogger().info("[SETTLE] PASS {}", String.join(", ", SCENES));
                 mark("complete", true);
                 return;
@@ -80,7 +82,9 @@ final class SettlementFixture {
             table.startMatch(names, 42, 255, true);
             lineup = table.activeSession(HoldemSession.class).orElseThrow().members();
         }
-        load(table, a, b, names, SCENES.get(scene++));
+        String name = SCENES.get(scene++);
+        if (ACTIONS) ActionFixture.load(name, table, a, b, lineup);
+        else load(table, a, b, names, name);
     }
 
     private static void load(TableBlockEntity table, ServerPlayer a, ServerPlayer b, Map<UUID, String> names,

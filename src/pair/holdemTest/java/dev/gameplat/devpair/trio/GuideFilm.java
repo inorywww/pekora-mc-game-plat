@@ -122,14 +122,14 @@ final class GuideFilm {
         return true;
     }
 
-    private static void click(Minecraft mc, int x, int y) {
+    static void click(Minecraft mc, int x, int y) {
         move(mc, x, y);
         mc.screen.mouseClicked(x, y, 0);
         mc.screen.mouseReleased(x, y, 0);
     }
 
     // 不移动桌面鼠标。仅调用该隐藏测试窗口原有的光标回调，渲染仍读 MouseHandler 的真实位置。
-    private static void move(Minecraft mc, int x, int y) {
+    static void move(Minecraft mc, int x, int y) {
         check(mc.screen instanceof HoldemScreen || mc.screen instanceof RoomPanelScreen, "missing screen");
         var window = mc.getWindow();
         long id = window.getWindow();

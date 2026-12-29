@@ -39,6 +39,7 @@ public final class SettlementFilm {
     private long readAt, exitAt;
     private boolean bet, clicked, acknowledged, recording;
     private int frames;
+    private final ActionFilm actions = SettlementFixture.ACTIONS ? new ActionFilm() : null;
     private final GuideFilm guide = SettlementFixture.GUIDE ? new GuideFilm() : null;
 
     private SettlementFilm(String name, long now) {
@@ -54,6 +55,13 @@ public final class SettlementFilm {
         long now = System.nanoTime() / 1_000_000;
         if (current == null) {
             if (!has(name)) return;
+            if (SettlementFixture.ACTIONS && !PRIMARY && name.equals("eight")) {
+                if (ActionFilm.passer(mc, state, read(name))) {
+                    mark(name + "-" + ROLE, "public");
+                    index++;
+                }
+                return;
+            }
             if (SettlementFixture.GUIDE && name.equals("room")) {
                 if (!(mc.screen instanceof RoomPanelScreen) || ClientRoom.current().filter(
                         r -> r.center().equals(CENTER) && r.members().size() == 2).isEmpty()) return;
@@ -72,7 +80,7 @@ public final class SettlementFilm {
     }
 
     private boolean advance(Minecraft mc, HoldemState s, long now) {
-        check(now - start < 35_000, "timeout " + name + " " + mc.screen);
+        check(now - start < (actions == null ? 35_000 : 60_000), "timeout " + name + " " + mc.screen);
         boolean last = name.equals("final");
         boolean fold = name.equals("fold");
         if (exitAt != 0) {
@@ -92,6 +100,10 @@ public final class SettlementFilm {
                 HoldemUi.image(mc, "toolbar");
             }
             exitAt = now;
+            return false;
+        }
+        if (actions != null) {
+            if (actions.advance(name, mc, s, PRIMARY, now - start)) exitAt = now;
             return false;
         }
         if (guide != null) {
