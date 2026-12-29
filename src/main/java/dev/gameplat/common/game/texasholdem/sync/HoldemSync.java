@@ -37,7 +37,7 @@ public final class HoldemSync {
         int actor = decision.map(BetDecision::seat).orElseGet(() -> match.actor().orElse(-1));
         var ready = session.ready(self);
         boolean canReady = !session.paused() && ready.total() > 0 && !ready.self();
-        long millis = self < 0 ? match.remainingMillis() : session.time().remaining();
+        long millis = self < 0 ? session.publicTime().remaining() : session.time().remaining();
         return new HoldemState(dimension, center, session.tableId(), session.roundId(), match.viewFor(participant),
                 names, self, actor, (int) ((millis + 999) / 1000), session.paused(),
                 self >= 0 && session.paused() && session.isActive(), personal && session.isActive() && match.finalScore().isEmpty(),
@@ -110,15 +110,15 @@ public final class HoldemSync {
         };
     }
 
-    public static void handle(ServerPlayer player, HoldemRequest request) {
+    public static boolean handle(ServerPlayer player, HoldemRequest request) {
         // 不按包内坐标加载世界。每次都从服务端当前坐骑或已授权的清空菜单反查。
         var table = HoldemPanels.current(player).orElse(null);
-        if (table == null) return;
+        if (table == null) return false;
         var session = table.latestSession(HoldemSession.class).orElseThrow();
-        if (project(player, table, session).filter(v -> accepts(v, request)).isEmpty()) return;
+        if (project(player, table, session).filter(v -> accepts(v, request)).isEmpty()) return false;
         switch (request.kind()) {
             case READY -> session.ready(player.getUUID(), request.token());
-            case BET -> session.submit(player.getUUID(), request.token(), request.action(), request.target());
+            case BET -> { return session.submit(player.getUUID(), request.token(), request.action(), request.target()); }
             case RESUME -> {
                 if (session.needsMaidReplacement()) HoldemPanels.confirm(player, session, true);
                 else session.resume(player.getUUID());
@@ -131,5 +131,6 @@ public final class HoldemSync {
             }
             case CLOSE -> HoldemPanels.close(player, session);
         }
+        return true;
     }
 }

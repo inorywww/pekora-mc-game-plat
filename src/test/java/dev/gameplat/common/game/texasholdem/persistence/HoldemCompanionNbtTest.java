@@ -26,7 +26,7 @@ public class HoldemCompanionNbtTest {
     private static final List<Member> PLAYERS = List.of(new Member(A, 0, 4),
             new Member(B, 2, 8), new Member(C, 7, 1));
     private static final ComputerRoster MIXED = new ComputerRoster(Map.of(1, ComputerAppearance.CAT), Map.of(8, B));
-    private final AtomicLong clock = new AtomicLong(-950);
+    private final AtomicLong clock = new AtomicLong(-4_450);
 
     private HoldemSession open(ComputerRoster roster) {
         var s = HoldemSession.start(TABLE, PLAYERS, Map.of(), roster, 0, clock::get, () -> fail(), () -> {});
@@ -60,7 +60,7 @@ public class HoldemCompanionNbtTest {
             assertEquals(roster, legacy.computers());
             assertEquals(4_000, legacy.match().resultRemainingMillis());
             assertTrue(legacy.readySeats().isEmpty());
-            clock.set(-950);
+            clock.set(-4_450);
         }
     }
 
@@ -71,6 +71,7 @@ public class HoldemCompanionNbtTest {
             var legacy = HoldemNbt.write(s);
             assertTrue(legacy.contains("Presentation"));
             legacy.remove("Presentation");
+            legacy.remove("RecentActions");
             var restored = load(legacy);
             assertEquals(s.match().snapshot(), restored.match().snapshot());
             assertEquals(roster, restored.computers());
@@ -118,7 +119,7 @@ public class HoldemCompanionNbtTest {
         clock.set(100_000);
         assertTrue(restored.updateComputerPresence(8, true));
         assertFalse(restored.paused());
-        clock.addAndGet(199);
+        clock.addAndGet(1_199);
         assertFalse(restored.serverTick());
         clock.incrementAndGet();
         assertTrue(restored.serverTick());

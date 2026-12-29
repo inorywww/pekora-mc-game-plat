@@ -22,7 +22,7 @@ record HoldemControlPort(HoldemSession session) implements SeatControls.Port<Inp
         if (!session.canSubmit(seat, participant, Driver.COMPUTER)) return Optional.empty();
         var match = session.match();
         return match.decisionFor(seat).map(decision -> new TurnWindow(decision.id(),
-                match.decisionElapsedMillis(), match.remainingMillis(), ThinkTime.QUICK));
+                match.decisionElapsedMillis(), match.remainingMillis(), ThinkTime.NORMAL));
     }
 
     @Override

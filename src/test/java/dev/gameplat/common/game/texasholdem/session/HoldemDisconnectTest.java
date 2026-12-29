@@ -20,7 +20,7 @@ import static org.junit.Assert.*;
 public class HoldemDisconnectTest {
     private static final UUID A = UUID.randomUUID(), B = UUID.randomUUID();
     private static final List<Member> PLAYERS = List.of(new Member(A, 0, 0), new Member(B, 7, 1));
-    private final AtomicLong clock = new AtomicLong(-950);
+    private final AtomicLong clock = new AtomicLong(-4_200);
     private final HoldemSession session = HoldemSession.start(UUID.randomUUID(), PLAYERS, Map.of(),
             ComputerRoster.EMPTY, 4096, clock::get, () -> fail(), () -> {});
 
@@ -81,17 +81,17 @@ public class HoldemDisconnectTest {
         assertTrue(session.serverTick());
         assertTrue(session.isManaged(1));
         assertTrue(session.submit(A, session.token(), CALL, 0));
-        clock.set(6_999);
+        clock.set(7_999);
         assertFalse(session.serverTick());
         assertEquals(1, session.match().actor().orElseThrow());
         clock.incrementAndGet();
         assertTrue(session.serverTick());
         assertTrue(session.match().showingDeal());
         assertEquals(40, session.match().viewFor(null).pot());
-        clock.addAndGet(1_500);
+        clock.addAndGet(3_000);
         assertTrue(session.serverTick());
         assertEquals(1, session.match().actor().orElseThrow());
-        clock.addAndGet(1_999);
+        clock.addAndGet(2_999);
         assertFalse(session.serverTick());
         clock.incrementAndGet();
         assertTrue(session.serverTick());
@@ -110,7 +110,7 @@ public class HoldemDisconnectTest {
         assertTrue(session.submit(A, session.token(), CALL, 0));
         long old = session.token();
         assertFalse(session.submit(B, old, CHECK, 0));
-        clock.addAndGet(1_999);
+        clock.addAndGet(2_999);
         assertTrue(session.updatePresence(B, Presence.SEATED));
         assertFalse(session.isManaged(1));
         clock.incrementAndGet();
@@ -179,7 +179,7 @@ public class HoldemDisconnectTest {
         assertTrue(shortStack.isManaged(1));
         assertTrue(shortStack.submit(A, shortStack.token(), ALL_IN, 21));
         assertEquals(1, shortStack.match().decisionFor(1).orElseThrow().amounts().callCost());
-        clock.addAndGet(2_000);
+        clock.addAndGet(3_000);
         assertTrue(shortStack.serverTick());
         var end = shortStack.match().bettingEnd().orElseThrow();
         assertEquals(0, end.soleWinner().orElseThrow());

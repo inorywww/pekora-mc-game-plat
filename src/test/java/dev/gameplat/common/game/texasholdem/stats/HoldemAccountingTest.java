@@ -86,7 +86,7 @@ public class HoldemAccountingTest {
             session.whenResultReady(accounting::settle);
             if (managed) assertTrue(session.updatePresence(A, Presence.OFFLINE));
             for (int hand = 1; hand <= 4; hand++) {
-                clock.addAndGet(1_000);
+                clock.addAndGet(4_200);
                 assertTrue(session.serverTick());
                 int seat = session.match().actor().orElseThrow();
                 if (managed && seat == 42) {
@@ -138,7 +138,7 @@ public class HoldemAccountingTest {
             assertTrue(session.submit(B, session.token(), ALL_IN, 1_000));
             assertFalse(accounting.recorded(session.roundId()));
             for (int step = 0; step < 5 && session.match().finalScore().isEmpty(); step++) {
-                clock.addAndGet(2_000);
+                clock.addAndGet(session.motion().displayMillis(session.match().boardSize()));
                 assertTrue(session.serverTick());
             }
             assertEquals(Map.of(42, 1_000, 11, -1_000), session.match().finalScore().orElseThrow().net());

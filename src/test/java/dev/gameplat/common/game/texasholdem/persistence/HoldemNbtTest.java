@@ -32,7 +32,7 @@ public class HoldemNbtTest {
 
     @Test
     public void pendingRaiseBeforeSubmissionResumesWithNoPaymentAndNoOldToken() throws Exception {
-        clock.set(950);
+        clock.set(4_200);
         assertTrue(session.tick());
         clock.addAndGet(4_567);
         assertFalse(session.tick());
@@ -50,7 +50,7 @@ public class HoldemNbtTest {
 
     @Test
     public void oldDecisionKeepsItsRemainingTimeAndOnlyNextOfferGets45Seconds() throws Exception {
-        clock.set(950);
+        clock.set(4_200);
         assertTrue(session.tick());
         var tag = HoldemNbt.write(session);
         tag.putLong("RemainingMs", 15_433);
@@ -63,7 +63,7 @@ public class HoldemNbtTest {
 
     @Test
     public void departureAtExactDecisionExpirySavesOnlyOneTimeout() throws Exception {
-        clock.set(950);
+        clock.set(4_200);
         assertTrue(session.tick());
         assertTrue(session.updatePresence(B, Presence.AWAY));
         clock.addAndGet(45_000);
@@ -83,7 +83,7 @@ public class HoldemNbtTest {
 
     @Test
     public void partialReadySurvivesRestartButOldCredentialsDoNot() throws Exception {
-        clock.addAndGet(950);
+        clock.addAndGet(4_200);
         assertTrue(session.tick());
         assertTrue(session.submit(A, session.token(), FOLD, 0));
         clock.addAndGet(6_740);
@@ -106,7 +106,7 @@ public class HoldemNbtTest {
 
     @Test
     public void previousPanelSnapshotKeepsRemainingMillisAndOpensReadingOnce() throws Exception {
-        clock.addAndGet(950);
+        clock.addAndGet(4_200);
         assertTrue(session.tick());
         assertTrue(session.submit(A, session.token(), FOLD, 0));
         var saved = HoldemNbt.write(session);
@@ -126,7 +126,7 @@ public class HoldemNbtTest {
 
     @Test
     public void legacyResultKeepsRemainingTimeWithoutReplayingPayout() throws Exception {
-        clock.addAndGet(950);
+        clock.addAndGet(4_200);
         assertTrue(session.tick());
         assertTrue(session.submit(A, session.token(), FOLD, 0));
         var tag = HoldemNbt.write(session);
@@ -166,7 +166,7 @@ public class HoldemNbtTest {
     @Test
     public void readyListRequiresUniqueBoundSeatsDuringReadingOnly() {
         invalid(tag -> tag.putIntArray("ReadySeats", new int[0]));
-        clock.addAndGet(950);
+        clock.addAndGet(4_200);
         assertTrue(session.tick());
         assertTrue(session.submit(A, session.token(), FOLD, 0));
         invalid(tag -> tag.putIntArray("ReadySeats", new int[]{5}));
@@ -182,7 +182,7 @@ public class HoldemNbtTest {
         var opening = load(HoldemNbt.write(session));
         seatBoth(opening);
         assertTrue(opening.match().showingDeal());
-        clock.addAndGet(1000);
+        clock.addAndGet(4_200);
         opening.tick();
         assertTrue(opening.submit(A, opening.token(), RAISE, 160));
         long old = opening.token();
@@ -204,7 +204,7 @@ public class HoldemNbtTest {
             assertEquals(180, current.match().viewFor(null).pot());
             assertTrue(current.submit(B, current.token(), CALL, 0));
             for (int size : List.of(3, 4, 5)) {
-                clock.addAndGet(1_500);
+                clock.addAndGet(3_000);
                 assertTrue(current.tick());
                 assertEquals(size, current.match().viewFor(null).board().size());
                 assertTrue(current.submit(B, current.token(), CHECK, 0));
@@ -279,7 +279,7 @@ public class HoldemNbtTest {
 
     private void playToFinalResult() {
         for (int hand = 1; hand <= 4; hand++) {
-            clock.addAndGet(1000);
+            clock.addAndGet(4_200);
             assertTrue(session.tick());
             assertTrue(session.submit(hand % 2 == 1 ? A : B, session.token(), FOLD, 0));
             if (hand == 4) break;
@@ -298,7 +298,7 @@ public class HoldemNbtTest {
         invalid(tag -> tag.putInt("Actor", 9));
         invalid(tag -> tag.putString("Presentation", "invalid"));
         invalid(tag -> tag.getCompound("Presentation").putInt("ElapsedMs", -1));
-        invalid(tag -> tag.getCompound("Presentation").putInt("ElapsedMs", 950));
+        invalid(tag -> tag.getCompound("Presentation").putInt("ElapsedMs", 4_200));
         invalid(tag -> tag.getCompound("Presentation").putInt("FromBoard", 3));
         invalid(tag -> tag.getCompound("Presentation").getCompound("Collecting").putInt("not-a-seat", 20));
         invalid(tag -> tag.putInt("BoardSize", 4));

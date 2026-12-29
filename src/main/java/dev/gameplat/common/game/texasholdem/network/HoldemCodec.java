@@ -40,6 +40,9 @@ final class HoldemCodec {
         out.writeMap(motion.collecting(), FriendlyByteBuf::writeVarInt, FriendlyByteBuf::writeVarInt);
         out.writeVarInt(motion.refundSeat());
         out.writeVarInt(motion.refundAmount());
+        out.writeByte(motion.seats());
+        out.writeBoolean(motion.runout());
+        out.writeCollection(motion.actions(), HoldemAction::write);
         var v = state.view();
         out.writeVarInt(v.handNumber());
         out.writeVarInt(v.handLimit());
@@ -81,6 +84,11 @@ final class HoldemCodec {
         boolean paused = in.readBoolean();
         var motion = new HoldemMotion(in.readBoolean(), in.readByte(), in.readVarInt(), in.readVarInt(),
                 bySeat(in, in::readVarInt), in.readVarInt(), in.readVarInt());
+        int count = in.readUnsignedByte();
+        boolean runout = in.readBoolean();
+        var recent = new ArrayList<HoldemAction>();
+        for (int n = count(in, 4); n > 0; n--) recent.add(HoldemAction.read(in));
+        motion = motion.withEvents(count, runout, recent);
         int hand = in.readVarInt(), limit = in.readVarInt(), dealer = in.readVarInt();
         int small = in.readVarInt(), big = in.readVarInt(), pot = in.readVarInt();
         var board = cards(in, 5);

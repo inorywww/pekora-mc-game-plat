@@ -219,6 +219,9 @@ public class HoldemCodecTest {
         buf.writeBoolean(false);
         buf.writeByte(0);
         for (int value : List.of(-1, 0, 0, -1, 0)) buf.writeVarInt(value);
+        buf.writeByte(2);
+        buf.writeBoolean(false);
+        buf.writeVarInt(0);
         for (int i = 0; i < 6; i++) buf.writeVarInt(i);
         buf.writeVarInt(Integer.MAX_VALUE);
         assertThrows(IllegalArgumentException.class, () -> HoldemCodec.readBoard(buf, WORLD, CENTER));

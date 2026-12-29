@@ -63,7 +63,9 @@ public record HoldemState(ResourceLocation dimension, BlockPos center, UUID tabl
                 || confirmingReplacement && (!needsMaidReplacement || confirming)) {
             throw new IllegalArgumentException("Invalid replacement confirmation");
         }
-        if (motion.fromBoard() > view.board().size() || !seats.containsAll(motion.collecting().keySet())
+        if (motion.seats() != 0 && motion.seats() != seats.size()
+                || motion.actions().stream().anyMatch(a -> a.seat() >= 0 && !seats.contains(a.seat()))
+                || motion.fromBoard() > view.board().size() || !seats.containsAll(motion.collecting().keySet())
                 || motion.pusher() != -1 && !seats.contains(motion.pusher())
                 || motion.refundSeat() != -1 && !seats.contains(motion.refundSeat())) {
             throw new IllegalArgumentException("Invalid chip movement");

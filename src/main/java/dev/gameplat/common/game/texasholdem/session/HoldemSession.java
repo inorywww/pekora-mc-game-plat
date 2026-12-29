@@ -1,7 +1,12 @@
 package dev.gameplat.common.game.texasholdem.session;
 
 import dev.gameplat.common.game.DisconnectTracker;
+import dev.gameplat.common.game.texasholdem.network.HoldemAction;
+import dev.gameplat.common.game.texasholdem.network.HoldemAction.Source;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
+import dev.gameplat.engine.CardTiming;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
+import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.common.game.texasholdem.network.HoldemReady;
 import dev.gameplat.common.game.texasholdem.network.HoldemTime;
 import dev.gameplat.common.game.SeatSession;
@@ -160,9 +165,16 @@ public final class HoldemSession implements SeatSession {
     public Map<UUID, String> names() { return names; }
     public HoldemMatch match() { return match; }
     public HoldemMotion motion() { return presentation.motion(); }
+    public void restoreRecent(List<HoldemAction> rows) {
+        if (!paused() || rows.size() > 4 || rows.stream().anyMatch(a -> a.seat() >= 0 && !presence.containsKey(a.seat()))) {
+            throw new IllegalArgumentException("Invalid recent actions");
+        }
+        presentation.restoreRecent(rows);
+    }
+
     public HoldemTime time() { return new HoldemTime(presentation.elapsed(lastTick), (int) remaining()); }
     public HoldemTime publicTime() {
-        return new HoldemTime(presentation.elapsed(lastTick), (int) match.remainingMillis());
+        return new HoldemTime(presentation.elapsed(lastTick), (int) decisionTime());
     }
     public long token() { return token; }
     public long revision() { return revision; }
@@ -223,7 +235,8 @@ public final class HoldemSession implements SeatSession {
                 || expected != (driver == Driver.PLAYER ? token : decision.id())) return false;
         if (isManaged(seat) && action != Action.CHECK && action != Action.FOLD) return false;
         if (!match.submit(seat, decision.id(), action, target)) return false;
-        changed();
+        changed(decision, action, target, driver == Driver.PLAYER ? Source.PLAYER
+                : isManaged(seat) ? Source.MANAGED : Source.COMPUTER);
         return true;
     }
 
@@ -274,23 +287,35 @@ public final class HoldemSession implements SeatSession {
         lastTick = Math.max(lastTick, clock.getAsLong());
         boolean advanced;
         // 只在发牌或全下补牌时阻塞。普通推注与下一席并行，客户端不参与放行。
+        if (presentation.publish(match.boardSize(), presentation.elapsed(lastTick))) onDirty.run();
         if (presentation.blocking(match, lastTick)) {
             if (lastTick != previousTick) onDirty.run();
             return false;
         }
+        var expired = match.pendingTimeout();
         if (match.showingDeal()) {
             var view = match.viewFor(null);
             advanced = match.finishDeal(view.handNumber(), view.board().size());
         } else {
-            advanced = match.tick();
+            advanced = match.advanceBoard() || match.tick();
         }
-        if (advanced) changed();
+        if (advanced && expired.isPresent()) {
+            var d = expired.get();
+            changed(d, d.amounts().callCost() == 0 ? Action.CHECK : Action.FOLD, 0, Source.TIMEOUT);
+        } else if (advanced) changed();
         else if (reading != match.readingResult() || before / 1000 != remaining() / 1000) onDirty.run();
         return advanced;
     }
 
+    private long decisionTime() {
+        long left = match.remainingMillis();
+        int seat = match.actor().orElse(-1);
+        if (seat < 0 || !computers.isComputer(seat) && !isManaged(seat)) return left;
+        return Math.max(0, CardTiming.AUTO_ACTION_MS - (TexasHoldem.DECISION_MILLIS - left));
+    }
+
     private long remaining() {
-        return match.remainingMillis() + match.resultRemainingMillis();
+        return decisionTime() + match.resultRemainingMillis();
     }
 
     // 下一次决定独立生成凭据，不能按上一次序号提前提交。
@@ -300,8 +325,12 @@ public final class HoldemSession implements SeatSession {
     }
 
     private void changed() {
+        changed(null, null, 0, Source.SYSTEM);
+    }
+
+    private void changed(BetDecision decision, Action action, long target, Source source) {
         ready.clear();
-        presentation.advance(match, lastTick);
+        presentation.advance(match, lastTick, decision, action, target, source);
         renewToken();
         publishResult();
         if (match.finished()) onSettled.run();

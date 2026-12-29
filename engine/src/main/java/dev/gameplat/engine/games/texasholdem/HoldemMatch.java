@@ -81,7 +81,7 @@ public final class HoldemMatch {
         betting = new HoldemBetting(seats, hand, saved.round(), ((long) saved.hand() << 32) | 1L);
         if (betting.end() != null) {
             // 有人全下时，亮牌后可能已补发一部分公共牌。分池由锁定的原投入重新推导。
-            while (hand.deal().boardSize() < saved.boardSize()) reveal(now);
+            while (hand.deal().boardSize() < saved.boardSize()) reveal(now, saved.phase() == Phase.SHOWDOWN);
             if (result == null) endBetting(now);
             finished = saved.phase() == Phase.FINISHED && finalScore != null;
         } else if (saved.phase() == Phase.DEAL && saved.round().stakes().values().stream().noneMatch(s -> s.acted())) {
@@ -206,7 +206,8 @@ public final class HoldemMatch {
         if (betting.end() == null) return expire(now);
         if (result == null) {
             if (now <= lastRevealAt) return false;
-            reveal(now);
+            if (hand.deal().boardSize() == 5) settle(now);
+            else reveal(now, false);
             return true;
         }
         if (clock.remaining(now) > 0) return false;
@@ -240,6 +241,14 @@ public final class HoldemMatch {
         return true;
     }
 
+    public int boardSize() { return hand.deal().boardSize(); }
+
+    /** 仅供服务端在同一时钟采样中标注超时动作，不能用该入口提交操作。 */
+    public Optional<BetDecision> pendingTimeout() {
+        return paused() || showingDeal() || remainingMillis() > 0 ? Optional.empty()
+                : Optional.ofNullable(betting.decision());
+    }
+
     private boolean expire(long now) {
         var d = betting.decision();
         if (d == null || paused() || clock.showing() || clock.remaining(now) > 0) return false;
@@ -261,11 +270,20 @@ public final class HoldemMatch {
         else lastRevealAt = now;
     }
 
-    private void reveal(long now) {
+    /** 补牌时让最后一张也有独立观察期，服务端下次放行时才计算结果。 */
+    public boolean advanceBoard() {
+        if (paused() || betting.end() == null || result != null || hand.deal().boardSize() == 5) return false;
+        long now = clockMillis.getAsLong();
+        if (now <= lastRevealAt) return false;
+        reveal(now, true);
+        return true;
+    }
+
+    private void reveal(long now, boolean observe) {
         hand.deal().revealNext(now);
         betting.collectBets();
         lastRevealAt = now;
-        if (hand.deal().boardSize() == 5) settle(now);
+        if (!observe && hand.deal().boardSize() == 5) settle(now);
     }
 
     private void settle(long now) {

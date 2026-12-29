@@ -11,6 +11,7 @@ import java.util.Map;
 
 /** 原始投入包含未被跟注的部分。退款已在下注结束时入账，只参与净变化计算。 */
 public record HandResult(List<Pool> pools, Map<Integer, Change> changes, int readingMillis) {
+    public static final int FOLD_PAYOUT_MILLIS = 1_610;
     public static final int PAYOUT_MILLIS = 1_050;
     public static final int HOLD_MILLIS = 140;
     public static final int PANEL_MILLIS = 940;
@@ -52,7 +53,7 @@ public record HandResult(List<Pool> pools, Map<Integer, Change> changes, int rea
 
     /** 主池下标为零。亮牌、逐池分配、面板展开均先于阅读倒计时。 */
     public int payoutStartMillis(int pool) {
-        int first = pools.get(0).pot().eligible().size() == 1 ? 1_610 : 4_080;
+        int first = pools.get(0).pot().eligible().size() == 1 ? FOLD_PAYOUT_MILLIS : 4_080;
         return first + pool * 1_600;
     }
 

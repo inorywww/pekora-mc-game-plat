@@ -27,7 +27,7 @@ public class HoldemReadyTest {
         var s = HoldemSession.start(UUID.randomUUID(), members.subList(0, count), Map.of(), roster,
                 4096, clock::get, () -> fail("Unexpected settlement"), () -> {});
         assertFalse(s.ready(a, s.token()));
-        clock.addAndGet(950);
+        clock.addAndGet(s.motion().displayMillis(0));
         assertTrue(s.tick());
         for (int i = 1; i < count; i++) {
             int actor = s.match().actor().orElseThrow();

@@ -21,7 +21,7 @@ public class HoldemCompanionTest {
     private static final List<Member> PLAYERS = List.of(new Member(A, 0, 4),
             new Member(B, 2, 8), new Member(C, 7, 1));
     private static final ComputerRoster MAIDS = new ComputerRoster(Map.of(), Map.of(8, B, 1, C));
-    private final AtomicLong clock = new AtomicLong(-950);
+    private final AtomicLong clock = new AtomicLong(-4_450);
 
     private HoldemSession open(ComputerRoster roster) {
         var session = HoldemSession.start(UUID.randomUUID(), PLAYERS, Map.of(B, "乙", C, "丙"),
@@ -33,7 +33,7 @@ public class HoldemCompanionTest {
     }
 
     @Test
-    public void twoMaidsSeeOnlyOwnCardsAndEachWaitsTwoSeconds() {
+    public void twoMaidsSeeOnlyOwnCardsAndEachWaitsThreeSeconds() {
         var s = open(MAIDS);
         var port = new HoldemControlPort(s);
         var view = s.match().viewFor(A);
@@ -55,7 +55,7 @@ public class HoldemCompanionTest {
         assertTrue(port.input(8, C).isEmpty());
         assertTrue(port.input(8, A).isEmpty());
         for (int actor : List.of(8, 1)) {
-            clock.addAndGet(1_999);
+            clock.addAndGet(2_999);
             assertFalse(s.serverTick());
             assertEquals(actor, s.match().actor().orElseThrow());
             clock.incrementAndGet();
@@ -94,7 +94,7 @@ public class HoldemCompanionTest {
         assertEquals(B, s.computers().maids().get(8));
         assertFalse(s.updatePresence(B, Presence.OFFLINE));
         assertTrue(s.updateComputerPresence(8, false));
-        clock.set(1_990);
+        clock.set(2_990);
         assertFalse(s.serverTick());
         var original = s.match().snapshot();
         assertTrue(s.replaceMaid(8, ComputerAppearance.WOLF));
@@ -107,7 +107,7 @@ public class HoldemCompanionTest {
         assertFalse(s.computers().ranked());
         assertEquals(ComputerAppearance.WOLF.publicName(), s.names().get(B));
         assertFalse(s.updatePresence(B, Presence.SEATED));
-        clock.set(1_999);
+        clock.set(2_999);
         assertFalse(s.serverTick());
         clock.incrementAndGet();
         assertTrue(s.serverTick());
@@ -120,9 +120,9 @@ public class HoldemCompanionTest {
         assertTrue(s.submit(A, s.token(), ALL_IN, 1_000));
         assertTrue(s.controls().assign(8, s.controls().current(8).orElseThrow(), i -> new Intent(FOLD, 0)));
         assertTrue(s.controls().assign(1, s.controls().current(1).orElseThrow(), i -> new Intent(ALL_IN, 1_000)));
-        clock.addAndGet(2_000);
+        clock.addAndGet(3_000);
         assertTrue(s.serverTick());
-        clock.addAndGet(2_000);
+        clock.addAndGet(3_000);
         assertTrue(s.serverTick());
         var original = s.match().snapshot();
         var before = s.match().viewFor(A);
@@ -181,7 +181,7 @@ public class HoldemCompanionTest {
         var s = open(new ComputerRoster(Map.of(8, ComputerAppearance.ZOMBIE)));
         assertTrue(s.submit(A, s.token(), CALL, 0));
         assertTrue(s.controls().assign(8, s.controls().current(8).orElseThrow(), i -> new Intent(RAISE, 39)));
-        clock.set(2_000);
+        clock.set(3_000);
         assertFalse(s.serverTick());
         assertEquals(8, s.match().actor().orElseThrow());
         assertEquals(50, s.match().viewFor(null).pot());

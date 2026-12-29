@@ -90,6 +90,8 @@ public class HoldemDealRecoveryTest {
             s = restartDuringMotion(s, 270);
             assertEquals(size, s.match().viewFor(null).board().size());
         }
+        assertTrue(s.match().viewFor(A).result().isEmpty());
+        s = restartDuringMotion(s, 3100);
         var result = s.match().viewFor(A).result().orElseThrow();
         assertEquals(2, result.pools().size());
         assertEquals(1_500, result.changes().get(0).balance());

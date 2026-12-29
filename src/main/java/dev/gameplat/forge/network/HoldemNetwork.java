@@ -26,7 +26,7 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID)
 public final class HoldemNetwork {
     static final class Protocol {
-        static final String VERSION = "5";
+        static final String VERSION = "6";
 
         static boolean accepts(String remote) {
             return VERSION.equals(remote);
@@ -53,7 +53,11 @@ public final class HoldemNetwork {
                 .encoder(HoldemRequest::encode).decoder(HoldemRequest::decode)
                 .consumerMainThread((msg, ctx) -> {
                     var player = ctx.get().getSender();
-                    if (player != null) HoldemSync.handle(player, msg);
+                    if (player != null && !HoldemSync.handle(player, msg) && msg.kind() == HoldemRequest.Kind.BET) {
+                        // 拒绝不一定改变公开状态。只向发起者返回本次请求编号与他当前有权看的视图。
+                        var live = HoldemSync.current(player);
+                        sendTo(player, new HoldemUpdate(live.state(), live.open(), live.time(), msg.sequence()));
+                    }
                 }).add();
         CHANNEL.messageBuilder(LeaderboardRequest.class, 3, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(LeaderboardRequest::encode).decoder(LeaderboardRequest::decode)

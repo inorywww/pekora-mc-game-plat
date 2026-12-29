@@ -2,6 +2,7 @@ package dev.gameplat.common.game.texasholdem.persistence;
 
 import dev.gameplat.common.game.ComputerNbt;
 import dev.gameplat.common.game.SeatSession;
+import dev.gameplat.common.game.texasholdem.network.HoldemAction;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.session.HoldemSession;
 import dev.gameplat.engine.SnapshotException.Reason;
@@ -49,9 +50,26 @@ public final class HoldemNbt {
         if (state.phase() == Phase.DEAL || state.phase() == Phase.SHOWDOWN) {
             var motion = session.motion();
             // 旧档没有当时的收池与翻牌过程，再次保存时也不虚构进度。
-            if (!motion.equals(HoldemMotion.still(state.boardSize()))) {
+            if (motion.dealing() || motion.fromBoard() < state.boardSize() || motion.runout() || !motion.collecting().isEmpty()) {
                 tag.put("Presentation", presentation(motion, session.time().elapsed()));
             }
+        }
+        if (!session.motion().actions().isEmpty()) {
+            var recent = new ListTag();
+            for (var action : session.motion().actions()) {
+                // 只让尚在阻塞展示的阶段按原进度续播。普通操作只恢复文字。
+                var e = tag.contains("Presentation") ? action : action.earlier(120_000);
+                var row = new CompoundTag();
+                row.putLong("Id", e.id());
+                row.putInt("At", e.at());
+                row.putInt("Seat", e.seat());
+                row.putString("Kind", e.kind().name());
+                row.putInt("Amount", e.amount());
+                row.putInt("Paid", e.paid());
+                row.putString("Source", e.source().name());
+                recent.add(row);
+            }
+            tag.put("RecentActions", recent);
         }
         var deck = new ListTag();
         for (var card : state.deck()) deck.add(StringTag.valueOf(card.id()));
@@ -130,17 +148,34 @@ public final class HoldemNbt {
             if (!legacy && (!tag.contains("ReadySeats", Tag.TAG_INT_ARRAY) || state.phase() != Phase.RESULT)) {
                 throw invalid("ReadySeats");
             }
+            var recent = new ArrayList<HoldemAction>();
+            if (tag.contains("RecentActions")) {
+                if (!(tag.get("RecentActions") instanceof ListTag list) || list.size() > 4) throw invalid("RecentActions");
+                for (int i = 0; i < list.size(); i++) {
+                    var row = list.getCompound(i);
+                    // 一把最多投入 8000 枚，另有四轮过牌、弃牌和系统行。拒绝损坏的计数，避免续写溢出。
+                    if (row.getLong("Id") > 8192) throw invalid("RecentActions");
+                    var event = new HoldemAction(row.getLong("Id"), integer(row, "At"), integer(row, "Seat"),
+                            HoldemAction.Kind.valueOf(row.getString("Kind")), integer(row, "Amount"),
+                            integer(row, "Paid"), HoldemAction.Source.valueOf(row.getString("Source")));
+                    if (event.seat() >= 0 && !stakes.containsKey(event.seat())) throw invalid("RecentActions");
+                    recent.add(tag.contains("Presentation") ? event : event.earlier(120_000));
+                }
+            }
+            HoldemSession session;
             if (state.phase() == Phase.RESULT) {
                 if (tag.contains("Presentation")) throw invalid("Presentation");
-                return HoldemSession.restoreResult(tableId, id, members, names, roster, state, notified, clock,
+                session = HoldemSession.restoreResult(tableId, id, members, names, roster, state, notified, clock,
                         settled, dirty, tag.getIntArray("ReadySeats"), legacy);
+            } else if (tag.contains("Presentation")) {
+                var progress = tag.getCompound("Presentation");
+                return HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty,
+                        motion(progress).withEvents(members.size(), false, recent), integer(progress, "ElapsedMs"));
+            } else {
+                session = HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty);
             }
-            if (!tag.contains("Presentation")) {
-                return HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty);
-            }
-            var progress = tag.getCompound("Presentation");
-            return HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty,
-                    motion(progress), integer(progress, "ElapsedMs"));
+            if (!recent.isEmpty()) session.restoreRecent(recent);
+            return session;
         } catch (IllegalArgumentException | IllegalStateException ex) {
             throw invalid(ex.getMessage());
         }

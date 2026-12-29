@@ -17,7 +17,7 @@ import static org.junit.Assert.*;
 public class HoldemSessionTest {
     private static final UUID A = UUID.randomUUID(), B = UUID.randomUUID(), OTHER = UUID.randomUUID();
     private static final List<Member> PLAYERS = List.of(new Member(B, 7, 21), new Member(A, 3, 42));
-    private final AtomicLong clock = new AtomicLong(-950);
+    private final AtomicLong clock = new AtomicLong(-4_200);
     private final HoldemSession session = HoldemSession.start(UUID.randomUUID(), PLAYERS, Map.of(A, "甲"),
             ComputerRoster.EMPTY, 4096, clock::get, () -> fail("Unexpected settlement"), () -> {});
 
@@ -105,7 +105,7 @@ public class HoldemSessionTest {
         assertTrue(session.motion().dealing());
         clock.set(-100);
         assertFalse(session.tick());
-        assertEquals(850, session.time().elapsed());
+        assertEquals(4_100, session.time().elapsed());
         session.updatePresence(A, Presence.AWAY);
         session.updatePresence(B, Presence.AWAY);
         clock.set(50_000);
@@ -141,7 +141,7 @@ public class HoldemSessionTest {
         assertEquals(Map.of(42, 20, 21, 20), session.motion().collecting());
         clock.addAndGet(session.match().resultRemainingMillis());
         assertTrue(session.tick());
-        clock.addAndGet(950);
+        clock.addAndGet(4_200);
         assertTrue(session.tick());
         assertTrue(session.submit(B, session.token(), RAISE, 960));
         assertTrue(session.submit(A, session.token(), ALL_IN, 1020));
@@ -151,11 +151,16 @@ public class HoldemSessionTest {
         for (int size : List.of(3, 4, 5)) {
             clock.incrementAndGet();
             assertFalse(session.tick());
-            clock.addAndGet(2_000);
+            clock.addAndGet(session.motion().displayMillis(session.match().boardSize()) - 1);
             assertTrue(session.tick());
             assertEquals(size, session.match().viewFor(null).board().size());
             assertEquals(0, session.motion().refundAmount());
         }
+        assertTrue(session.match().viewFor(A).result().isEmpty());
+        clock.addAndGet(3_999);
+        assertFalse(session.tick());
+        clock.incrementAndGet();
+        assertTrue(session.tick());
         // 洗牌不固定，短码可能出局、平分或赢回筹码。
         var result = session.match().viewFor(A).result().orElseThrow();
         long expected = result.readingMillis() == 0 ? 5_270L : 6_210L + result.readingMillis();

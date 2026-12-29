@@ -1,6 +1,8 @@
 package dev.gameplat.common.game.texasholdem.session;
 
+import dev.gameplat.common.game.texasholdem.network.HoldemAction;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
+import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.HoldemMatch;
 import dev.gameplat.engine.games.texasholdem.HoldemSnapshot;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
@@ -14,12 +16,19 @@ final class HandPresentation {
     private boolean locked;
     private HoldemMotion motion;
     private long start;
+    private final HandActions actions = new HandActions();
+    private boolean flipped;
+    private boolean refunded;
 
     HandPresentation(HoldemMatch match, long now, boolean restored) {
         previous = match.viewFor(null);
         locked = match.bettingEnd().isPresent();
         start = now;
         motion = restored ? HoldemMotion.still(previous.board().size()) : deal(match, previous);
+        if (!restored) {
+            actions.deal(previous, motion);
+            motion = motion.withEvents(previous.seats().size(), locked, actions.rows());
+        }
     }
 
     private static HoldemMotion deal(HoldemMatch match, HoldemView view) {
@@ -39,12 +48,41 @@ final class HandPresentation {
         return new HoldemMotion(true, 0, -1, 0, bets, back, returned);
     }
 
-    void advance(HoldemMatch match, long now) {
+    void advance(HoldemMatch match, long now, BetDecision decision, BetDecision.Action action,
+                 long target, HoldemAction.Source source) {
         var next = match.viewFor(null);
-        motion = next.handNumber() != previous.handNumber() ? deal(match, next) : between(next, match);
+        int spent = motion.dealing() ? Math.max(elapsed(now), motion.displayMillis(0)) : elapsed(now);
+        boolean newDeal = next.handNumber() != previous.handNumber();
+        boolean runout = match.bettingEnd().filter(end -> end.soleWinner().isEmpty()).isPresent()
+                && (next.board().size() < 5 || !newDeal && motion.runout());
+        motion = newDeal ? deal(match, next) : between(next, match);
+        if (newDeal) actions.deal(next, motion);
+        else actions.advance(spent, decision, action, target, source);
+        motion = motion.withEvents(next.seats().size(), runout, actions.rows());
+        flipped = false;
+        refunded = false;
+        publish(next.board().size(), 0);
         previous = next;
         locked = match.bettingEnd().isPresent();
         start = now;
+    }
+
+    // 翻牌或退款真正出现时再占用一行，不能让尚未翻开的牌挤掉当前第四条。
+    boolean publish(int size, int elapsed) {
+        boolean changed = false;
+        if (!refunded && motion.refundAmount() > 0 && elapsed >= motion.refundStart()) {
+            actions.refund(motion, motion.refundStart());
+            refunded = changed = true;
+        }
+        if (!flipped && size > motion.fromBoard()) {
+            int at = motion.flipStart(size - 1) + motion.flipDuration() / 2;
+            if (elapsed >= at) {
+                actions.flip(size, at);
+                flipped = changed = true;
+            }
+        }
+        if (changed) motion = motion.withEvents(motion.seats(), motion.runout(), actions.rows());
+        return changed;
     }
 
     private HoldemMotion between(HoldemView next, HoldemMatch match) {
@@ -75,11 +113,18 @@ final class HandPresentation {
     }
 
     void restore(HoldemMatch match, HoldemSnapshot state, HoldemMotion saved, int elapsed) {
-        if (elapsed < 0 || elapsed >= saved.displayMillis(state.boardSize()) || !matches(match, state, saved)) {
+        var basic = saved.withEvents(0, false, java.util.List.of());
+        if (saved.dealing() && saved.actions().isEmpty()) actions.deal(previous, basic);
+        else actions.restore(saved.actions());
+        saved = basic.withEvents(previous.seats().size(), locked, actions.rows());
+        if (elapsed < 0 || elapsed >= saved.displayMillis(state.boardSize()) || !matches(match, state, basic)) {
             throw new IllegalArgumentException("Invalid deal progress");
         }
         motion = saved;
+        flipped = saved.actions().stream().anyMatch(a -> a.at() > 0 && a.seat() < 0);
+        refunded = saved.actions().stream().anyMatch(a -> a.at() >= 0 && a.kind() == HoldemAction.Kind.REFUND);
         start -= elapsed;
+        publish(state.boardSize(), elapsed);
     }
 
     private boolean matches(HoldemMatch match, HoldemSnapshot state, HoldemMotion saved) {
@@ -114,13 +159,18 @@ final class HandPresentation {
         return saved.refundSeat() == refundSeat && saved.refundAmount() == refund;
     }
 
+    void restoreRecent(java.util.List<HoldemAction> rows) {
+        actions.restore(rows);
+        motion = motion.withEvents(previous.seats().size(), false, actions.rows());
+    }
+
     HoldemMotion motion() { return motion; }
     int elapsed(long now) { return (int) Math.min(Integer.MAX_VALUE, Math.max(0, now - start)); }
     void shift(long duration) { start += duration; }
     boolean blocking(HoldemMatch match, long now) {
         // 仅在尚有牌待补时等待，不能让刚读回的零秒结果再阻塞一次。
-        boolean runout = locked && previous.board().size() < 5
-                && match.bettingEnd().orElseThrow().soleWinner().isEmpty();
+        boolean runout = locked && motion.runout() && match.resultRemainingMillis() == 0
+                && !match.finished();
         return (match.showingDeal() || runout) && elapsed(now) < motion.displayMillis(previous.board().size());
     }
 }

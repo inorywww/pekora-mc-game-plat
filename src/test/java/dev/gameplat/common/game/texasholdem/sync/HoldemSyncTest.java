@@ -48,7 +48,7 @@ public class HoldemSyncTest {
         var clock = new AtomicLong();
         var game = HoldemSession.start(table, session.members(), Map.of(), ComputerRoster.EMPTY,
                 4096, clock::get, () -> {}, () -> {});
-        clock.set(1000);
+        clock.set(4_200);
         game.tick();
         var betting = personal(game, a);
         assertFalse(HoldemSync.accepts(betting, HoldemRequest.ready(betting)));
