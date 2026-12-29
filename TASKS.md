@@ -2,7 +2,9 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · 基线 `075b028`，[德州指针图鉴与全模组普通按钮松开确认](docs/games/texas_holdem/experience.md#指针图鉴与按钮松开确认)已实现并通过隔离验证，待玩家确认。本轮只交付图鉴实机截图。主 Agent 负责共用输入、德州、集成与复核，准备房与局外管理、四色牌、斗地主并行接入。本地 `609bde5`、`5e20fc0`，恢复先查 `git status -sb -uall`、`git log -3 --oneline`、`.local/holdem-polish/guide/live/capture94/straight.png`。原图核对用 `python3 -B .local/holdem-polish/guide/live/panels94.py`，全量回归见 `.local/checks/20261229-225732-a197afb5/result.json`。5-E 待验收，继续跳过。未更新候选。不推送，清理前先列范围并确认。
+2026-12-29 · 玩家验收牌型图鉴和普通按钮通过。基线 `2373e17`，版本提交 `b8be8c8`，[0.1.1 本地打包](docs/games/texas_holdem/experience.md#011-本地打包)已交付，1,880 项测试全部通过。主 Agent 完成独立构建、核包、复制与复查，另行只读核对后续计划。恢复查 `git status -sb -uall`、`git log -2 --oneline`、`.local/checks/20261229-231206-ec68e46a/result.json` 和 `shasum -a 256 ../../../mc_mod_publish/jars/pekora_game_plat-0.1.1.jar`。相邻 SNAPSHOT 为旧包，均保留。5-E 待验收，继续暂时跳过。未推送、未上传、未部署，清理前列范围并确认。
+
+2026-12-29 · 基线 `075b028`，[德州指针图鉴与全模组普通按钮松开确认](docs/games/texas_holdem/experience.md#指针图鉴与按钮松开确认)已通过隔离验证和玩家验收。主 Agent 负责共用输入、德州、集成与复核，准备房与局外管理、四色牌、斗地主并行接入。本地 `609bde5`、`5e20fc0`，恢复先查 `git status -sb -uall`、`git log -3 --oneline`、`.local/holdem-polish/guide/live/capture94/straight.png`。原图核对用 `python3 -B .local/holdem-polish/guide/live/panels94.py`，全量回归见 `.local/checks/20261229-225732-a197afb5/result.json`。5-E 待验收，继续跳过。未更新候选。不推送，清理前先列范围并确认。
 
 2026-12-29 · 基线 `7d887f0`，[本把记录移到右下与结算闪烁修正](docs/games/texas_holdem/experience.md#小地图避让与结算闪烁修正)已完成隔离实测，待玩家确认。主 Agent 负责结算交接、回房、联调和审查，记录区布局测试与隔离小地图配置并行核对。恢复先查 `git status -sb -uall`、`git log -3 --oneline`、`.local/holdem-polish/duel/live/capture92/`，定向复查用 `./scripts/gradle17 --offline :test --tests 'dev.gameplat.common.client.texasholdem.*'`。本轮未更新 5-D4 候选，5-E 仍暂时跳过。不推送、不投放，清理前先列范围并确认。
 
