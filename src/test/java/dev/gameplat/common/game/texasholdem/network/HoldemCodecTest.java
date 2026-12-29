@@ -183,6 +183,9 @@ public class HoldemCodecTest {
         var s = new HoldemState(WORLD, CENTER, TABLE, ROUND, view, NAMES, 13, 13, 20, false,
                 false, true, 871, Long.MIN_VALUE, Optional.of(decision), false, HoldemMotion.still(0));
         personal(new HoldemUpdate(Optional.of(s), false), FIRST);
+        var refused = HoldemRequest.bet(s, BetDecision.Action.CALL, 0);
+        assertTrue(refused.sequence() > 0);
+        personal(new HoldemUpdate(Optional.of(s), false, new HoldemTime(2100, 17900), refused.sequence()), FIRST);
         for (var action : BetDecision.Action.values()) {
             for (long target : new long[]{Long.MIN_VALUE, -1, 0, 100, 160, 260, 1_000, Long.MAX_VALUE}) {
                 var request = HoldemRequest.bet(s, action, target);
