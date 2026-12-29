@@ -2,14 +2,12 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，完成 1/5 组、20/58 项，T5-A～T5-D 未执行。**第 1 组已正式验收，第 2 组正式实现与联机验证已完成，11/12 项，下一项是 2.13 玩家体验反馈。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，完成 1/5 组、20/58 项，T5-A～T5-D 未执行。**第 1 组已正式验收，第 2 组正式实现与联机验证已完成，11/12 项，2.13 继续待验收。玩家授权推进第 3 组，先确认静态布局。**
 
 - Mac `feature/texas-holdem`，第 1 组正式实现 `08d7f9a`，取证记录 `c53536b`。见[玩家验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)与[实录和测试](docs/games/texas_holdem/experience.md#第-1-组正式同框转场复验)。保留 `.local/holdem-experience/g1/live/clips05/`、原始证据和存档。
-- 本轮授权第 2 组，基线 `b890c14`。静态图已全部确认。四段动态原型已确认，基线 `9e61d4c`，授权正式开发第二组。主 Agent 负责计时、局中牌型、集成及验证，room 负责准备房，actions 负责操作，fixture 负责隔离场景。按组执行，小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
-- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。核对[第 2 组 12 项清单](docs/games/texas_holdem/experience.md#第-2-组让第一次操作看得懂)、[四人牌例](docs/games/texas_holdem/experience.md#建议先试的一手牌)和[计时边界](docs/games/texas_holdem/experience.md#计时与衔接)。
-- [第二组 12 张静态图](docs/games/texas_holdem/experience.md#第-2-组静态效果图)已确认，含第 11 张右侧悬停修订。原型目录 `.local/holdem-experience/g2/demo/`，[四段动态原型](docs/games/texas_holdem/experience.md#第-2-组动态原型)已确认。计时 `ef25850`、正式界面 `24bb640`。隔离用例 `f6eebba`。全量 1,790 项通过，双端 `g2formal05` 四场景通过。见[第 2 组正式实录](docs/games/texas_holdem/experience.md#第-2-组正式实现与联机验证)。保留 `.local/holdem-experience/g2/live/clips05/`、日志、原始帧、音轨和各轮世界。
-- 已从 `da6cef7` 修正图鉴与齿轮对齐，[单图复验](docs/games/texas_holdem/experience.md#图鉴与齿轮对齐)通过。按玩家要求本轮不录屏。
-- 待玩家查看四段实录，反馈第一次使用时的停顿、误点及遮挡。区分看录像与本人试玩。若安排人工试玩，原世界用 `./scripts/gradle17 -Pplay -PwithMaid runClient`，保留已有存档和女仆依赖。若需复拍，按阶段记录换全新用例名。未确认前不勾 2.13，不启动第 3 组。
+- 本轮授权第 3 组，基线 `b88e997`。主 Agent 负责制图和核查，两个只读复核分别校对牌例与布局。已完成 [22 张简中静态稿](docs/games/texas_holdem/experience.md#第-3-组静态效果图)，目录 `.local/holdem-experience/g3/v1/`，先看 `overview-1.png` 至 `overview-3.png`。等待玩家确认布局。首个正式项仍是 3.1，0/14。
+- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。核对[第 3 组 14 项](docs/games/texas_holdem/experience.md#第-3-组知道谁刚刚做了什么)、[计时边界](docs/games/texas_holdem/experience.md#计时与衔接)与[五组顺序](docs/games/texas_holdem/experience.md#五组建议顺序)。静态稿确认后制作最小动态原型，再接入正式实现及实机复验。保留小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
+- **2.13 仍待玩家验收，玩家已明确继续推进第 3 组。** 第 2 组[静态图](docs/games/texas_holdem/experience.md#第-2-组静态效果图)、[动态原型](docs/games/texas_holdem/experience.md#第-2-组动态原型)已确认，计时 `ef25850`、界面 `24bb640`、用例 `f6eebba`。[四场景实录](docs/games/texas_holdem/experience.md#第-2-组正式实现与联机验证)后调整图鉴与齿轮对齐，`b88e997` [单图复验](docs/games/texas_holdem/experience.md#图鉴与齿轮对齐)通过。保留 `.local/holdem-experience/g2/`、原始帧、音轨和各轮世界。待收集首次操作停顿、误点和遮挡反馈。原世界试玩沿用 `./scripts/gradle17 -Pplay -PwithMaid runClient`，保留原存档和女仆依赖。
 
 ## 独立待反馈与暂缓事项
 
