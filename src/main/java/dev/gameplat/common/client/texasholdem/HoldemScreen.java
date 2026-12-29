@@ -205,6 +205,18 @@ public final class HoldemScreen extends TableScreen {
         }
     }
 
+    // 世界比 Screen 先绘制。只读当前决定和窗口，避免首帧沿用上一手的按钮或编辑状态。
+    void reserveLabels(HoldemLabelLayout labels, HoldemState s, int rows) {
+        if (!minecraft.isWindowActive() || minecraft.getOverlay() != null || !HoldemClient.pointer(s)
+                || s.managementDialog() || HoldemClient.inspecting()) return;
+        boolean same = input.matches(s);
+        if (same && (input.menu() || input.allIn())) return;
+        var bounds = HoldemLayout.screen(width, height, hudHeight.applyAsInt(minecraft), s.decision().isPresent());
+        labels.controls(bounds, s, same && input.amount() != null, same && guide.open(),
+                same && help.expanded(Util.getMillis()));
+        labels.table(bounds, s, rows);
+    }
+
     private boolean menuOpen(HoldemState s) {
         return input.menu() || s.self() >= 0 && s.canClear() && !HoldemClient.inspecting()
                 && !s.managementDialog() && s.decision().isEmpty() && !s.canResume() && s.ready().total() == 0;

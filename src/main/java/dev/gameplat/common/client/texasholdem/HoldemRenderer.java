@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.texasholdem;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.gameplat.common.client.texasholdem.HoldemFelt.Point;
@@ -17,6 +18,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
+import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,9 +29,13 @@ import static dev.gameplat.common.client.texasholdem.HoldemSettlementText.num;
 import static dev.gameplat.common.client.texasholdem.HoldemSettlementText.t;
 
 public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntity> {
-    private record Label(Point at, double height, String text, int color, double width, String caption) {
+    private record Label(Point at, double height, String text, int color, double width, String caption, boolean movable) {
         Label(Point at, double height, String text, int color) {
-            this(at, height, text, color, Double.MAX_VALUE, "");
+            this(at, height, text, color, Double.MAX_VALUE, "", true);
+        }
+
+        Label(Point at, double height, String text, int color, double width, String caption) {
+            this(at, height, text, color, width, caption, false);
         }
     }
 
@@ -57,7 +63,20 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         stakes(new HoldemChips(pose.last(), buffers, light, overlay), state, frame, labels);
         cards(pose, buffers, light, overlay, state, frame);
         HoldemTableLight.draw(pose.last(), buffers, overlay, state, frame);
-        for (var label : labels) label(mc, pose, buffers, label, rotation);
+        HoldemLabelLayout placement = null;
+        if (!labels.isEmpty() && state.view().result().isEmpty() && state.view().showdown().isEmpty()) {
+            var w = mc.getWindow();
+            placement = new HoldemLabelLayout((float) (w.getWidth() / w.getGuiScale()),
+                    (float) (w.getHeight() / w.getGuiScale()));
+            if (state.self() >= 0) {
+                int rows = HoldemFeed.at(frame).rows().size();
+                if (mc.screen instanceof HoldemScreen screen) screen.reserveLabels(placement, state, rows);
+                else if (mc.screen == null && !mc.options.hideGui) {
+                    placement.table(HoldemLayout.waiting(w.getGuiScaledWidth(), w.getGuiScaledHeight(), 0), state, rows);
+                }
+            }
+        }
+        for (var label : labels) label(mc, pose, buffers, label, rotation, placement);
         pose.popPose();
     }
 
@@ -75,6 +94,7 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
             if (marker.active()) mesh.highlight(marker.stack());
             marker(labels, marker);
         }
+        Label dealer = null;
         for (var seat : view.seats()) {
             int id = seat.seatId();
             var place = HoldemFelt.place(seat.chairIndex());
@@ -83,7 +103,7 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
                 var button = HoldemFelt.dealerAt(view, frame.dealerTravel());
                 double lift = arc(frame.dealerTravel());
                 mesh.dealer(button, lift);
-                labels.add(new Label(button, .105 + lift, HoldemHud.text("dealer").getString(), 0xffffce68));
+                dealer = new Label(button, .105 + lift, HoldemHud.text("dealer").getString(), 0xffffce68);
             }
             var reserve = place.reserve();
             var bet = place.bet();
@@ -108,6 +128,8 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
                         HoldemHud.text("refund").getString() + " " + num(wager.returning()), 0xff99e6ff, .235, ""));
             }
         }
+        // 投入金额优先占位，庄家文字最后避让。实体庄牌与筹码保持在原位。
+        if (dealer != null) labels.add(dealer);
     }
 
     private static void marker(List<Label> labels, HoldemPots.Marker pool) {
@@ -190,7 +212,8 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         pose.popPose();
     }
 
-    private static void label(Minecraft mc, PoseStack pose, MultiBufferSource buffers, Label label, float rotation) {
+    private static void label(Minecraft mc, PoseStack pose, MultiBufferSource buffers, Label label, float rotation,
+                              HoldemLabelLayout placement) {
         pose.pushPose();
         pose.translate(label.at().x(), label.height(), label.at().z());
         // 方块实体矩阵已相对于相机，直接取平移长度限制近席数字的投影大小。
@@ -205,6 +228,17 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         pose.mulPose(Axis.YP.rotationDegrees(-rotation));
         pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         pose.scale(-scale, -scale, scale);
+        if (placement != null && label.movable()) {
+            var clip = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix())
+                    .mul(pose.last().pose());
+            var offset = placement.place(clip, width);
+            if (offset == null) {
+                pose.popPose();
+                return;
+            }
+            pose.translate(offset.x(), offset.y(), 0);
+            pose.scale(offset.scale(), offset.scale(), 1);
+        }
         if (heading > 0) {
             mc.font.drawInBatch(label.caption(), -heading * .5f, -15, label.color(),
                     false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0xda102827, LightTexture.FULL_BRIGHT);

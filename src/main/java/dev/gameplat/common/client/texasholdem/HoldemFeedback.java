@@ -30,10 +30,8 @@ final class HoldemFeedback {
         boolean deciding = layout.expanded() && s.decision().isPresent();
         int limit = handTop;
         if (deciding) {
-            var amounts = s.decision().orElseThrow().amounts();
-            boolean blind = s.view().board().isEmpty() && (s.self() == s.view().smallBlind() && amounts.paid() == 10
-                    || s.self() == s.view().bigBlind() && amounts.paid() == 20);
-            limit = editor ? layout.editorTop() : layout.actionY() - (blind ? 37 : 24);
+            limit = editor ? layout.editorTop()
+                    : layout.actionY() - HoldemHelp.actionHeight(s.view(), s.decision().orElseThrow());
         }
         if (!hideLog) history(g, font, s, feed, historyBox(layout));
         if (!modal && !s.paused()) {
@@ -74,6 +72,8 @@ final class HoldemFeedback {
     private static int historyWidth(int space) { return Math.min(HISTORY_WIDTH, space - 12); }
 
     record HistoryBox(int screenWidth, int width, int top, int limit) {
+        boolean visible(int rows) { return rows > 0 && width >= 72 && room() >= 32; }
+        int height(int rows) { return header() + row() * rows + 4; }
         int room() { return limit - top - 4; }
         int header() { return room() >= 72 ? 26 : 4; }
         int row() { return Math.min(ROW_HEIGHT, (room() - header() - 4) / 4); }
@@ -88,10 +88,10 @@ final class HoldemFeedback {
     }
 
     private static void history(GuiGraphics g, Font font, HoldemState s, HoldemFeed feed, HistoryBox box) {
-        if (feed.rows().isEmpty() || box.width() < 72 || box.room() < 32) return;
+        if (!box.visible(feed.rows().size())) return;
         int width = box.width(), x = box.left(), top = box.top();
         int header = box.header(), row = box.row();
-        panel(g, x, top, width, header + row * feed.rows().size() + 4);
+        panel(g, x, top, width, box.height(feed.rows().size()));
         if (header > 4) {
             g.drawString(font, text("feed.history"), x + 10, top + 10, CREAM);
             g.fill(x + 9, top + 22, x + width - 9, top + 23, LINE);

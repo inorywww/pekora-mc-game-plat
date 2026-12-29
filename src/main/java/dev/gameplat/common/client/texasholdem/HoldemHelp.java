@@ -14,6 +14,8 @@ import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 
 /** 只解释这次已开放的操作。悬停不生成按钮，也不改变动作范围。 */
 final class HoldemHelp {
+    private static final int BLIND_HEIGHT = 37;
+    static final int HINT_HEIGHT = 25;
     private Object last;
     private long since;
 
@@ -24,7 +26,7 @@ final class HoldemHelp {
             last = hovered;
             since = now;
         }
-        return hovered != null && now - since >= 600;
+        return expanded(now);
     }
 
     static int confirmBody(HoldemLayout layout) {
@@ -107,15 +109,22 @@ final class HoldemHelp {
         return above ? text("help.main", cap) : text("help.matched");
     }
 
+    static int actionHeight(HoldemView view, BetDecision decision) {
+        var a = decision.amounts();
+        boolean blind = view.board().isEmpty() && (decision.seat() == view.smallBlind() && a.paid() == 10
+                || decision.seat() == view.bigBlind() && a.paid() == 20);
+        return blind ? BLIND_HEIGHT : 24;
+    }
+
+    boolean expanded(long now) { return last != null && now - since >= 600; }
+
     void draw(GuiGraphics g, Font font, HoldemLayout layout, HoldemView view, BetDecision decision,
               BetDecision.Action hovered, HoldemSubmission.Feedback feedback, long now) {
         int x = layout.width() / 2, y = layout.actionY();
         var a = decision.amounts();
-        boolean blind = view.board().isEmpty() && (decision.seat() == view.smallBlind() && a.paid() == 10
-                || decision.seat() == view.bigBlind() && a.paid() == 20);
-        int h = blind ? 37 : 24;
+        int h = actionHeight(view, decision);
         panel(g, x - 127, y - h, 254, h + 23);
-        if (blind) label(g, font, text("help.blind", a.paid()), x, y - 29, 238, GOLD);
+        if (h == BLIND_HEIGHT) label(g, font, text("help.blind", a.paid()), x, y - 29, 238, GOLD);
         if (feedback == null) label(g, font, prompt(view, decision), x, y - 16, 238, CREAM);
         else {
             boolean warning = feedback.phase() == HoldemSubmission.Phase.REJECTED
@@ -123,7 +132,7 @@ final class HoldemHelp {
             label(g, font, submission(feedback, a), x, y - 16, 238, warning ? ERROR : GOLD);
         }
         if (ready(hovered, now)) {
-            panel(g, x - 127, y - h - 25, 254, 23);
+            panel(g, x - 127, y - h - HINT_HEIGHT, 254, 23);
             label(g, font, action(hovered, a, seat(view, decision.seat()).invested()), x, y - h - 18, 238, MINT);
         }
     }
