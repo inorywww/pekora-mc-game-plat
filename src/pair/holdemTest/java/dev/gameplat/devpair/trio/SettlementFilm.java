@@ -24,7 +24,7 @@ import static dev.gameplat.devpair.trio.SettlementFixture.SCENES;
 import static dev.gameplat.devpair.trio.TrioRun.*;
 import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
 
-/** 实测 640×360 GUI 上的正式点击与 Esc。仅录 TableA 的渲染目标，帧名和日志共用单调时钟。 */
+/** 实测原版窗口内的正式点击与 Esc。仅录 TableA 的渲染目标，帧名和日志共用单调时钟。 */
 @Mod.EventBusSubscriber(modid = GamePlat.MOD_ID, value = Dist.CLIENT)
 public final class SettlementFilm {
     private static final boolean PRIMARY = ROLE.equals("a");
@@ -39,13 +39,20 @@ public final class SettlementFilm {
     private long readAt, exitAt;
     private boolean bet, clicked, acknowledged, recording;
     private int frames;
-    private final ActionFilm actions = SettlementFixture.ACTIONS ? new ActionFilm() : null;
+    private final ActionFilm actions;
     private final GuideFilm guide = SettlementFixture.GUIDE ? new GuideFilm() : null;
 
     private SettlementFilm(String name, long now) {
         this.name = name;
+        actions = SettlementFixture.ACTIONS && !name.equals("room") ? new ActionFilm() : null;
         start = now;
         recording = PRIMARY && !SettlementFixture.TOOLBAR;
+    }
+
+    private static double scale(String scene) {
+        // 480 宽时双人房弹窗与房间仍然并排。单独让紧凑房间落到 445 宽，牌局恢复原生 GUI 4。
+        if (!SettlementFixture.COMPACT) return 3;
+        return scene.equals("room") ? 4.32 : 4;
     }
 
     static void tick(Minecraft mc) {
@@ -54,6 +61,11 @@ public final class SettlementFilm {
         var state = HoldemClient.current().orElse(null);
         long now = System.nanoTime() / 1_000_000;
         if (current == null) {
+            if (PRIMARY && SettlementFixture.COMPACT && mc.getWindow().getGuiScale() != scale(name)) {
+                var window = mc.getWindow();
+                window.setGuiScale(scale(name));
+                if (mc.screen != null) mc.screen.resize(mc, window.getGuiScaledWidth(), window.getGuiScaledHeight());
+            }
             if (!has(name)) return;
             if (SettlementFixture.ACTIONS && !PRIMARY && name.equals("eight")) {
                 if (ActionFilm.passer(mc, state, read(name))) {
@@ -186,10 +198,14 @@ public final class SettlementFilm {
         var camera = mc.gameRenderer.getMainCamera();
         var target = mc.getMainRenderTarget();
         check(target.width == 1920 && target.height == 1080 && mc.options.fov().get() == 70
-                && mc.getWindow().getGuiScale() == 3 && "zh_cn".equals(mc.options.languageCode), "film settings");
+                && mc.getWindow().getGuiScale() == scale(current.name)
+                && "zh_cn".equals(mc.options.languageCode), "film settings");
         if (origin == 0) origin = nano;
         lastBytes = AUDIO.length();
         if (current.frames++ == 0) {
+            var window = mc.getWindow();
+            LogUtils.getLogger().info("[SETTLE] GUI scene={} size={}x{} scale={}", current.name,
+                    window.getGuiScaledWidth(), window.getGuiScaledHeight(), window.getGuiScale());
             LogUtils.getLogger().info("[SETTLE] START scene={} ms={} nano={} bytes={} eye={} yaw={} pitch={}",
                     current.name, millis(nano), nano, lastBytes, camera.getPosition(), camera.getYRot(), camera.getXRot());
             mark(current.name + "-recording", true);

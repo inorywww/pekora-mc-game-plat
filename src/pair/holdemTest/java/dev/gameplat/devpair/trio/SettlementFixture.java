@@ -31,10 +31,14 @@ import static dev.gameplat.engine.control.ComputerAppearance.*;
 /** 只在已校验的新世界读入指定决定前的牌桌。第二组从准备房入座，沿用首组的固定牌序与录制管线。 */
 final class SettlementFixture {
     static final boolean ENABLED = Boolean.getBoolean("pekora.holdem.settlement");
-    static final boolean ACTIONS = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g3formal");
-    static final boolean GUIDE = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g2formal");
-    static final boolean TOOLBAR = ENABLED && System.getProperty("pekora.trio.test", "").startsWith("g2toolbar");
-    static final List<String> SCENES = ACTIONS ? List.of("four", "duel", "eight")
+    private static final String TEST = System.getProperty("pekora.trio.test", "");
+    static final boolean COMPACT = ENABLED && TEST.startsWith("g3review");
+    static final boolean REVIEW = COMPACT || ENABLED && TEST.startsWith("g3wide");
+    static final boolean ACTIONS = REVIEW || ENABLED && TEST.startsWith("g3formal");
+    static final boolean GUIDE = REVIEW || ENABLED && TEST.startsWith("g2formal");
+    static final boolean TOOLBAR = ENABLED && TEST.startsWith("g2toolbar");
+    static final List<String> SCENES = REVIEW ? List.of("room", "four")
+            : ACTIONS ? List.of("four", "duel", "eight")
             : TOOLBAR ? List.of("side")
             : GUIDE ? List.of("room", "raise", "side", "short") : List.of("split", "fold", "final");
     private static final Map<Integer, ComputerAppearance> BOTS = Map.of(

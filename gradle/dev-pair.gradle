@@ -140,7 +140,7 @@ mipmapLevels:0
 pauseOnLostFocus:false
 '''
                     if (holdemUi || companions || results || film || settlement) {
-                        settings += 'guiScale:3\n'
+                        settings += settlement && testId.startsWith('g3review') ? 'guiScale:4\n' : 'guiScale:3\n'
                         if (!manualWindow) settings += 'overrideWidth:1920\noverrideHeight:1080\n'
                     }
                     if (settlement) {

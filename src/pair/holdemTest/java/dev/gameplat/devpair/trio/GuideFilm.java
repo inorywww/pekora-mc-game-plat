@@ -5,6 +5,7 @@ import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.common.client.texasholdem.HoldemClient;
 import dev.gameplat.common.client.texasholdem.HoldemScreen;
+import dev.gameplat.common.client.texasholdem.guide.GuideLayout;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -107,6 +108,7 @@ final class GuideFilm {
 
     private boolean room(Minecraft mc, long ms) {
         check(mc.screen instanceof RoomPanelScreen, "room pointer");
+        if (SettlementFixture.REVIEW) return reviewRoom(mc, ms);
         if (at(ms, 1500, 1)) click(mc, 510, 137);
         if (at(ms, 4400, 2)) click(mc, 397, 303);
         if (at(ms, 7350, 3)) click(mc, 397, 303);
@@ -114,6 +116,27 @@ final class GuideFilm {
         if (at(ms, 14000, 5)) click(mc, 590, 137);
         if (at(ms, 17600, 6)) click(mc, 550, 235);
         return step == 6; // 准备成功会收起房间，服务端下一段前核实准备状态。
+    }
+
+    private boolean reviewRoom(Minecraft mc, long ms) {
+        int w = mc.screen.width, h = mc.screen.height;
+        // 双人房高 146、宽 164。分别验证标题被覆盖和两块面板并排的情况。
+        int left = w - 172, top = (h - 146) / 2, button = top + 118;
+        var guide = GuideLayout.fit(w, h, left, button);
+        int right = guide.left() + Math.round(GuideLayout.WIDTH * guide.scale());
+        check(SettlementFixture.COMPACT ? right > left + 41 : right < left, "room overlap");
+        int y = guide.top() + Math.round(281 * guide.scale());
+        if (at(ms, 1100, 1)) roomClick(mc, left + 41, top + 29, "intro", ms);
+        if (at(ms, 3650, 2)) roomClick(mc, guide.left() + Math.round(62 * guide.scale()), y, "closeIntro", ms);
+        if (at(ms, 4750, 3)) roomClick(mc, left + 123, top + 29, "ranks", ms);
+        if (at(ms, 7450, 4)) roomClick(mc, guide.left() + Math.round(214 * guide.scale()), y, "closeRanks", ms);
+        if (at(ms, 8300, 5)) roomClick(mc, left + 82, button + 10, "ready", ms);
+        return step == 5;
+    }
+
+    private static void roomClick(Minecraft mc, int x, int y, String event, long ms) {
+        click(mc, x, y);
+        ActionFilm.log("room", event, ms);
     }
 
     private boolean at(long now, long target, int index) {
@@ -136,7 +159,8 @@ final class GuideFilm {
         var cursor = GLFW.glfwSetCursorPosCallback(id, null);
         check(cursor != null, "missing cursor callback");
         GLFW.glfwSetCursorPosCallback(id, cursor);
-        cursor.invoke(id, (x + .5) * window.getScreenWidth() / 640, (y + .5) * window.getScreenHeight() / 360);
+        cursor.invoke(id, (x + .5) * window.getScreenWidth() / window.getGuiScaledWidth(),
+                (y + .5) * window.getScreenHeight() / window.getGuiScaledHeight());
     }
 
     private static void key(Minecraft mc, int key) {

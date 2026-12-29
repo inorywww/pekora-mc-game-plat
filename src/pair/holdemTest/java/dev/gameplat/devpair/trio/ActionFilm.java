@@ -37,6 +37,10 @@ final class ActionFilm {
         check(s != null && !s.paused() && s.self() >= 0 && s.view().ownCards().size() == 2, "lost private view");
         var view = s.view();
         track(name, s, ms);
+        if (SettlementFixture.REVIEW && view.board().size() == 4) {
+            check(view.pot() == 400 && calls == 3 && submitted, "review call to turn");
+            return true;
+        }
         if (view.result().isPresent()) {
             var result = view.result().orElseThrow();
             boolean duel = name.equals("duel");
@@ -94,6 +98,10 @@ final class ActionFilm {
         var d = s.decision().orElseThrow();
         int board = s.view().board().size();
         check(s.view().showdown().isEmpty(), "premature reveal");
+        if (SettlementFixture.REVIEW) {
+            review(mc, s, primary, ms);
+            return;
+        }
         if (!primary) {
             check(board == 0 ? d.accepts(CALL, 0) : board == 3 && d.accepts(FOLD, 0), "B action");
             if (at(ms, board == 0 ? 620 : 900, 1)) send(mc, board == 0 ? 320 : 238);
@@ -124,6 +132,43 @@ final class ActionFilm {
                 if (at(ms, 4380, 4)) click(mc, 580, 16);
                 if (at(ms, 5450, 5)) send(mc, 279);
             } else if (at(ms, 1350, 1)) send(mc, 279);
+        }
+    }
+
+    private void review(Minecraft mc, HoldemState s, boolean primary, long ms) {
+        var d = s.decision().orElseThrow();
+        boolean flop = s.view().board().size() == 3;
+        int x = mc.screen.width / 2, y = SettlementFixture.COMPACT ? 181 : 262;
+        check(SettlementFixture.COMPACT ? x == 240 : x == 320, "review GUI");
+        if (!primary) {
+            check(d.accepts(flop ? FOLD : CALL, 0), "B response");
+            if (at(ms, 980, 1)) send(mc, flop ? x - 82 : x, y);
+        } else if (!flop) {
+            check(d.accepts(CALL, 0) && d.amounts().callCost() == 50, "small blind call");
+            if (at(ms, 1400, 1)) send(mc, x, y);
+        } else if (d.accepts(CHECK, 0)) {
+            // 同一手牌、同一奖池，对照过牌前后的公开界面。下一席电脑按正常时限思考。
+            check(s.view().pot() == 200, "review pot");
+            if (at(ms, 2700, 1)) send(mc, x - 41, y);
+        } else {
+            check(d.amounts().callCost() == 100 && d.amounts().shortcuts().size() == 4, "review shortcuts");
+            if (at(ms, 1400, 1)) {
+                click(mc, x + 82, y);
+                log("four", "editor", ms);
+            }
+            var names = new String[]{"minimum", "half", "pot", "all"};
+            for (int i = 0; i < names.length; i++) {
+                if (at(ms, 2800 + 1650 * i, 2 + i)) {
+                    move(mc, x - 117 + 78 * i, y - 48);
+                    log("four", names[i], ms);
+                }
+            }
+            if (at(ms, 9400, 6)) {
+                move(mc, x, y - 24);
+                log("four", "restore", ms);
+            }
+            if (at(ms, 10600, 7)) click(mc, x - 104, y);
+            if (at(ms, 11500, 8)) send(mc, x, y);
         }
     }
 
@@ -163,7 +208,11 @@ final class ActionFilm {
     }
 
     private void send(Minecraft mc, int x) {
-        click(mc, x, 262);
+        send(mc, x, 262);
+    }
+
+    private void send(Minecraft mc, int x, int y) {
+        click(mc, x, y);
         submitted = true;
     }
 
@@ -172,7 +221,7 @@ final class ActionFilm {
         submitted = true;
     }
 
-    private void log(String scene, String event, long ms) {
+    static void log(String scene, String event, long ms) {
         LogUtils.getLogger().info("[G3] EVENT scene={} role={} event={} ms={} nano={}",
                 scene, ROLE, event, ms, System.nanoTime());
     }
