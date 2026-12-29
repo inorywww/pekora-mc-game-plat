@@ -110,7 +110,7 @@ final class ActionFilm {
                     && d.amounts().callCost() == 50 && s.view().pot() == 150, "small blind call");
             if (at(ms, 350, 1)) click(mc, 402, 262);
             if (at(ms, 720, 2)) {
-                click(mc, 281, 214);
+                click(mc, 290, 214);
                 log("four", "editor", ms);
             }
             if (at(ms, 1150, 3)) click(mc, 215, 262);
@@ -159,7 +159,7 @@ final class ActionFilm {
             var names = new String[]{"minimum", "half", "pot", "all"};
             for (int i = 0; i < names.length; i++) {
                 if (at(ms, 2800 + 1650 * i, 2 + i)) {
-                    move(mc, x - 117 + 78 * i, y - 48);
+                    move(mc, x - 90 + 60 * i, y - 48);
                     log("four", names[i], ms);
                 }
             }
@@ -178,7 +178,7 @@ final class ActionFilm {
         check(d.accepts(ALL_IN, primary ? 1400 : 600), "all in");
         if (primary) {
             if (at(ms, 950, 1)) click(mc, 402, 262);
-            if (at(ms, 1740, 2)) click(mc, 437, 214);
+            if (at(ms, 1740, 2)) click(mc, 410, 214);
             if (at(ms, 2610, 3)) click(mc, 390, 262);
             if (at(ms, 4790, 4)) confirm(mc);
         } else {

@@ -115,10 +115,10 @@ public final class SettlementFilm {
                 String prefix = raise ? "raise" : "bet";
                 switch (amountStep++) {
                     case 0 -> GuideFilm.click(mc, raise ? 402 : 361, 262);
-                    case 1 -> GuideFilm.click(mc, 462, 238);
+                    case 1 -> GuideFilm.click(mc, 426, 238);
                     case 2 -> GuideFilm.move(mc, 320, 156);
                     case 3 -> HoldemUi.image(mc, prefix + "-plus");
-                    case 4 -> GuideFilm.click(mc, 178, 238);
+                    case 4 -> GuideFilm.click(mc, 214, 238);
                     case 5 -> HoldemUi.image(mc, prefix + "-minus");
                 }
                 if (amountStep < 6) return false;

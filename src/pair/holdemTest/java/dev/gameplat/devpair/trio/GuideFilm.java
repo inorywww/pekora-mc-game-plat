@@ -55,16 +55,16 @@ final class GuideFilm {
                 if (at(ms, 900, 1)) move(mc, 238, 262);
                 if (at(ms, 2400, 2)) move(mc, 320, 262);
                 if (at(ms, 4000, 3)) click(mc, 402, 262);
-                if (at(ms, 5100, 4)) click(mc, 281, 214);
-                if (at(ms, 7250, 5)) click(mc, 359, 214);
+                if (at(ms, 5100, 4)) click(mc, 290, 214);
+                if (at(ms, 7250, 5)) click(mc, 350, 214);
                 // 先选最小加注 100，再点已禁用的减额按钮，不能越过下限。
-                if (at(ms, 8900, 6)) click(mc, 203, 214);
-                if (at(ms, 9800, 7)) click(mc, 178, 238);
-                if (at(ms, 10800, 8)) click(mc, 437, 214);
+                if (at(ms, 8900, 6)) click(mc, 230, 214);
+                if (at(ms, 9800, 7)) click(mc, 214, 238);
+                if (at(ms, 10800, 8)) click(mc, 410, 214);
                 if (at(ms, 11900, 9)) click(mc, 390, 262);
                 if (at(ms, 13200, 10)) key(mc, GLFW.GLFW_KEY_ENTER);
                 if (at(ms, 14200, 11)) click(mc, 260, 192);
-                if (at(ms, 15400, 12)) click(mc, 281, 214);
+                if (at(ms, 15400, 12)) click(mc, 290, 214);
                 if (at(ms, 17300, 13)) click(mc, 390, 262);
                 if (s.decision().isPresent()) return false;
                 check(step == 13 && self.paidThisRound() == 160 && self.balance() == 840, "raise to 160");

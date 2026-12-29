@@ -568,4 +568,12 @@ CP="${B}:engine/build/classes/java/main"
 
 - Mac、JDK 17、本机回环双端，独立目录 `run/trio/{server,a,b}/automation-g2step03/`。在 TableA 的正式界面点击两次微调，未提交下注。偏航 0°、俯角 18°、GUI 3、简中。两端渲染与 A 的四张原图均为 1920×1080。
 - A 的 `screenshots/bet-plus.png` 和 `bet-minus.png` 从最小 20 加到 30 再减回 20。对应 `raise-plus.png` 和 `raise-minus.png` 从 100 加到 110 再减回 100。两例减回下限后减号禁用。两端和专用服均正常退出。第 01、02 轮为取消手输前的中间验证，保留原始资料。
-- `.local/holdem-experience/g2/live/` 下的 `stepshot03.log`、`step03a.log`、`step03b.log`、`step03server.log` 记录双端结果和机位，复拍用 `python3 -B .local/holdem-experience/g2/live/step.py 04` 或其他新编号。`steptest03.log` 记录德州客户端和牌局定向测试 183 项通过，包括上下限、滑条非整十金额、全下确认、快捷悬停与不同宽度布局。无专用 Bugbot 子类型，按 `/review-bugbot` 在本地复查本次全部差异。未复跑历史录屏脚本、Windows 或整合包。
+- `.local/holdem-experience/g2/live/` 下的 `stepshot03.log`、`step03a.log`、`step03b.log`、`step03server.log` 记录双端结果和机位，复拍用下节命令，另选未使用的编号。`steptest03.log` 记录德州客户端和牌局定向测试 183 项通过，包括上下限、滑条非整十金额、全下确认、快捷悬停与不同宽度布局。无专用 Bugbot 子类型，按 `/review-bugbot` 在本地复查本次全部差异。未复跑历史录屏脚本、Windows 或整合包。
+
+### 第 2 组　金额面板收窄复验
+
+2026-12-29 · 基线 `91b7342`。首次下注与加注共用居中面板。第 04 轮外宽 272 时，翻牌前面板左缘遮住席前投入 20 的末位。第 05 轮将面板外宽从原来的 320 收至 248，快捷金额说明框与它对齐。保持原高度、按钮顺序、±10 和确认方式。四色牌与斗地主均无对应金额面板，不联动修改。
+
+- 在 Mac 用 JDK 17 执行 `python3 -B .local/holdem-experience/g2/live/step.py 05`，再次复拍需使用未占用的编号。沿用上轮机位，按玩家要求只交付截图。独立测试目录为 `run/trio/{server,a,b}/automation-g2step05/`。
+- 双端实际渲染及 A 端四张 PNG 均为 1920×1080，简中、GUI 3。面板居中，宽 744 像素，左侧 20 完整可见。`screenshots/bet-plus.png`、`bet-minus.png` 核对 20 → 30 → 20，`raise-plus.png`、`raise-minus.png` 核对 100 → 110 → 100。回到下限后减号禁用。两端与测试服正常退出，未操作原试玩世界。
+- `.local/holdem-experience/g2/live/` 的 `stepshot05.log` 和 `step05a.log` 记录结果和机位。`steptest05.log` 记录德州客户端与牌局定向测试 183 项通过，含 GUI 宽 320～960 的居中、滑条行程和公共区布局。无专用 Bugbot 子类型，按 `/review-bugbot` 在本地复查相对 `91b7342` 的全部差异。未复跑历史录屏驱动、Windows 或整合包。

@@ -9,11 +9,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 import static dev.gameplat.common.client.texasholdem.HoldemHud.*;
+import static dev.gameplat.common.client.texasholdem.HoldemLayout.EDITOR_WIDTH;
 import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 
 /** 只解释这次已开放的操作。悬停不生成按钮，也不改变动作范围。 */
 final class HoldemHelp {
-    private static final int SHORTCUT_WIDTH = 272;
     private Object last;
     private long since;
 
@@ -130,15 +130,15 @@ final class HoldemHelp {
 
     static boolean shortcutAbove(HoldemLayout layout, boolean preFlop) {
         int end = preFlop ? TableHud.TOP + HoldemLayout.CARDS_TOP + HoldemLayout.CAPTION_HEIGHT : boardLimit(layout);
-        return layout.boardWidth() >= SHORTCUT_WIDTH && layout.editorTop() - end - 3 >= 24;
+        return layout.boardWidth() >= EDITOR_WIDTH && layout.editorTop() - end - 3 >= 24;
     }
 
     record AmountText(Component line, int color, Component above) {
         void draw(GuiGraphics g, Font font, HoldemLayout layout) {
             int x = layout.width() / 2, y = layout.editorTop();
             if (above != null) {
-                panel(g, x - SHORTCUT_WIDTH / 2, y - 24, SHORTCUT_WIDTH, 23);
-                label(g, font, above, x, y - 17, SHORTCUT_WIDTH - 16, MINT);
+                panel(g, x - EDITOR_WIDTH / 2, y - 24, EDITOR_WIDTH, 23);
+                label(g, font, above, x, y - 17, EDITOR_WIDTH - 16, MINT);
             }
             label(g, font, line, x, y + 6, layout.editorSpan() - 18, color);
         }

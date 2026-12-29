@@ -53,7 +53,7 @@ final class HoldemClicks {
         bottom = mc.getWindow().getGuiScaledHeight();
         // 联调独立核对 1K、GUI 3 的实际命中位置，不从被测界面取按钮。
         check(w == 640 && bottom == 360, "expected 640x360 GUI");
-        int span = 312;
+        int span = 240;
         // 脚本按下注条件独立计算可见行的中心，金额栏固定以窗口为基准。
         middle = w / 2 + (a.callCost() > 0 ? 41 : 0) - (a.canRaise() ? 41 : 0);
         end = (w + span) / 2;
@@ -80,7 +80,7 @@ final class HoldemClicks {
             steps.add(() -> click(mc, right, top));
             steps.add(() -> {
                 // 开局滑条从 40 到 1000，向右移动全长的 1/8 恰好加到 160。
-                click(mc, end - span + 32 + 248 / 8, actionY - 24);
+                click(mc, end - span + 32 + (span - 64) / 8, actionY - 24);
                 key(mc, GLFW_KEY_ENTER);
             });
             steps.add(() -> {

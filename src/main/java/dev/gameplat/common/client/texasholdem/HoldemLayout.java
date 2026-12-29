@@ -62,7 +62,9 @@ record HoldemLayout(int width, int height, int hudHeight, boolean expanded, bool
         return width / 2 + (2 * slot - first - last) * ACTION_STEP / 2 - ACTION_WIDTH / 2;
     }
 
-    int editorSpan() { return Math.min(312, width - 8); }
+    // 金额面板与快捷金额说明共用外宽，内容两侧各留 4。
+    static final int EDITOR_WIDTH = 248;
+    int editorSpan() { return Math.min(EDITOR_WIDTH, width) - 8; }
     int editorLeft() { return (width - editorSpan()) / 2; }
     // 两侧各留 28 给按钮、4 给滑块半宽和间隙。绘制、点击、拖动使用同一段行程。
     int sliderLeft() { return editorLeft() + 32; }
