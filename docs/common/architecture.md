@@ -214,7 +214,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 - [TablePresentation](../../src/main/java/dev/gameplat/common/client/input/TablePresentation.java) 统一选择展示层。其他前台界面、遮罩和失焦优先。本人有效对局优先于准备面板，等待或主动收起时只绘制该游戏的 HUD。两个私人视图意外重叠时不向任一游戏分发快捷键。只有当前已展开的计时操作界面可隐藏原版快捷栏。
 - [ClientTableSeat](../../src/main/java/dev/gameplat/common/client/input/ClientTableSeat.java) 按维度、乘坐实体、椅子归属、桌心与游戏核实在座状态。局外管理另查步行状态和距离。授权仍由服务端决定。
-- [TableScreen](../../src/main/java/dev/gameplat/common/client/input/TableScreen.java) 统一处理房间、局内操作和局外管理的按下与释放。接管和恢复时采样已按住的物理按键，恢复后 150 毫秒内屏蔽激活点击。失焦清除旧命中区域并结束环顾。返回世界时过滤 250 毫秒内的第二次左击。两款游戏按 [EscapeAction](../../src/main/java/dev/gameplat/common/client/input/EscapeAction.java) 选择退回层级，各自处理确认、拖选和结算。
+- [TableScreen](../../src/main/java/dev/gameplat/common/client/input/TableScreen.java) 统一处理房间、局内操作和局外管理的按下与释放。普通按钮按下时登记目标，左键松开时先清除登记，再由界面按最近一次绘制的命中范围、当前权限和决定校验原目标。连续手势保留独立处理。接管和恢复时采样已按住的物理按键，恢复后 150 毫秒内屏蔽激活点击。失焦清除旧命中区域并结束环顾。返回世界时过滤 250 毫秒内的第二次左击。两款游戏按 [EscapeAction](../../src/main/java/dev/gameplat/common/client/input/EscapeAction.java) 选择退回层级，各自处理确认、拖选和结算。
 - [ClientLeaderboard](../../src/main/java/dev/gameplat/common/client/ClientLeaderboard.java) 按游戏和请求序号收取数据。房间内的榜单跟随维度、桌心、桌实例与玩法，成员变动不重新请求。关闭或换桌即撤销旧请求，返回按钮使用最近实际绘制的布局。
 
 - 卡牌和麻将沿用世界视角。个人 UI 基于当前可操作状态控制指针，处理优先级见 [玩法设计](gameplay.md)。

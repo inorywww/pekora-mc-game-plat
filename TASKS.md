@@ -2,6 +2,8 @@
 
 ## 当前步骤与交接
 
+2026-12-29 · 基线 `075b028`，[德州指针图鉴与全模组普通按钮松开确认](docs/games/texas_holdem/experience.md#指针图鉴与按钮松开确认)已实现并通过隔离验证，待玩家确认。本轮只交付图鉴实机截图。主 Agent 负责共用输入、德州、集成与复核，准备房与局外管理、四色牌、斗地主并行接入。本地 `609bde5`、`5e20fc0`，恢复先查 `git status -sb -uall`、`git log -3 --oneline`、`.local/holdem-polish/guide/live/capture94/straight.png`。原图核对用 `python3 -B .local/holdem-polish/guide/live/panels94.py`，全量回归见 `.local/checks/20261229-225732-a197afb5/result.json`。5-E 待验收，继续跳过。未更新候选。不推送，清理前先列范围并确认。
+
 2026-12-29 · 基线 `7d887f0`，[本把记录移到右下与结算闪烁修正](docs/games/texas_holdem/experience.md#小地图避让与结算闪烁修正)已完成隔离实测，待玩家确认。主 Agent 负责结算交接、回房、联调和审查，记录区布局测试与隔离小地图配置并行核对。恢复先查 `git status -sb -uall`、`git log -3 --oneline`、`.local/holdem-polish/duel/live/capture92/`，定向复查用 `./scripts/gradle17 --offline :test --tests 'dev.gameplat.common.client.texasholdem.*'`。本轮未更新 5-D4 候选，5-E 仍暂时跳过。不推送、不投放，清理前先列范围并确认。
 
 2026-12-29 · [德州扑克桌生存合成](docs/games/texas_holdem/rules.md#生存合成)已按确认方案补齐，[全量回归和隔离实机验证](docs/games/texas_holdem/stage11.md#验收后补充牌桌生存合成)通过。基线 `c95ab06`，主 Agent 负责配方、配方书、测试与交接，另行只读核对自动化入口。实测客户端已退出。恢复时查 `.local/checks/20261229-221128-7c491c18/result.json`，定向复查用 `./scripts/gradle17 --offline :test --tests '*FurnitureRecipeTest'`。新配方仅在本地，原 5-D4 候选不含此改动。

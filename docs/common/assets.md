@@ -70,7 +70,7 @@
 | 文件名（省略 .png） | 像素 | 绘制与回退 |
 | --- | --- | --- |
 | `linen`、`cocoa` | 11×11 | [UiFrame](../../src/main/java/dev/gameplat/common/client/ui/UiFrame.java) 用浅亚麻画房间、菜单与成绩单，深棕画手牌与说明。四侧各固定 5 单位，拉伸中央 1 单位。区域太小或缺图画底色和轮廓 |
-| `honey`、`wood`、`apple`、`disabled` | 11×11 | [UiButton](../../src/main/java/dev/gameplat/common/client/ui/UiButton.java) 用蜂蜜黄表示准备、开局、出牌和确认，深棕表示摸牌、重选、取消和返回，苹果红表示清空和让座，灰棕降低亮度与饱和度表示禁用。切角带立体边，悬停提亮，按下微沉 1 单位。缺图沿用面板回退 |
+| `honey`、`wood`、`apple`、`disabled` | 11×11 | [UiButton](../../src/main/java/dev/gameplat/common/client/ui/UiButton.java) 用蜂蜜黄表示准备、开局、出牌和确认，深棕表示摸牌、重选、取消和返回，苹果红表示清空和让座，灰棕降低亮度与饱和度表示禁用。切角带立体边，悬停提亮，在原按钮内按住微沉 1 单位，松开回弹。缺图沿用面板回退 |
 | `crown`、`ready`、`waiting`、`gear` | 11×11 | 房主、已准备、未准备、管理，对应皇冠、绿勾、灰点、齿轮。缺图用状态文字或自绘图形，斗地主的管理入口改用文字按钮 |
 | `turn_track` | 92×92 | `textures/gui/common/turn_track.png` 是半透明深棕轨道，中央透明。缺图画点线，箭头、状态、数字、外框和计时独立 |
 | `gold`、`silver`、`bronze` | 11×11 | 按服务端名次显示前三奖牌，名次数字常留 |
@@ -184,7 +184,7 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 - [HoldemChips](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemChips.java) 用原版 `textures/misc/white.png` 着色并绘制堆底阴影。十二边形庄牌半径 0.105 格，筹码半径 0.071 格，每堆上限 7 层，蓝、红、紫区分金额，金色表示收池。金额和庄位用随相机转向的原版文本。
 - [HoldemRenderer](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRenderer.java) 在普通牌局通过 [HoldemLabelLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLabelLayout.java) 把文字底框投影到界面，优先排投入金额，再排庄位。金额面板与右栏之间过窄时，夹在中间的文字等比缩至最低 70%。不改牌面、筹码堆、实体庄牌和结算标牌。项目自绘排版，沿用原版字体，无新增外部素材。回退时一起恢复桌面标记的排布和界面占位。
 - [个人界面](../../src/main/java/dev/gameplat/common/client/texasholdem) 以 640×360 GUI 为复拍基准。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 居中排列底牌、可见操作按钮和金额栏。按钮宽 78，间距 4，隐藏项不占位。顶部手数、轮次、底池和计时文字放大至 1.25 倍，长文按可用宽度收小。已翻牌下方留 8 个 GUI 单位，含阴影、留白和边框。查看和回房时为快捷栏与状态条留位，绘制和点击统一使用同一布局。左上席位环中央留空。多池分配沿用顶部结算框，宽 420 GUI 单位。[HoldemStyle](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemStyle.java) 统一绘制深绿底、切角木框、金线及按钮状态，头像、计时和右上角 20×20 齿轮复用项目素材，缺图时显示「牌局管理」。首次下注与加注面板含边框宽 248，与快捷金额说明框对齐。内容宽 240，两端的 ±10 按钮各宽 28，滑块中心行程为 176，绘制与命中共用同一组坐标。项目原创绘制，沿用项目授权。牌面、原版材质与中英文本可按路径覆盖或撤下后 F3 + T，替换共享牌面时一起查斗地主。几何、坐姿和交互回退按对应提交重建，两端须用同版协议。
-- 顶部河牌出现前，[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 在原有等待时间内用 240 毫秒将前四张平移半个牌距。`HoldemLayout.boardPose` 保持五张牌同尺寸，河牌只随正常翻转改变可见宽度。右侧[图鉴](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemGuide.java)的九行列表若会盖住公共框或外阴影，改用原有三列布局。均复用现有牌图与面板，调整或回退只涉及德州界面绘制。
+- 顶部河牌出现前，[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 在原有等待时间内用 240 毫秒将前四张平移半个牌距。`HoldemLayout.boardPose` 保持五张牌同尺寸，河牌只随正常翻转改变可见宽度。右侧[图鉴](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemGuide.java)采用三行三列，标准框为 120×66 个 GUI 单位。显示最佳五张时高度为 108，牌宽 17，用金色下划线标记底牌。按可用空间等比缩放，同时避开公共框、齿轮与右下记录。均复用现有牌图与面板，调整或回退只涉及德州界面绘制。
 
 ### 德州行动反馈
 
