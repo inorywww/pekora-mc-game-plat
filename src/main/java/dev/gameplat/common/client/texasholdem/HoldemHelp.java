@@ -57,6 +57,22 @@ final class HoldemHelp {
         return text("help.gap", a.paid(), a.toMatch(), gap);
     }
 
+    static Component submission(HoldemSubmission.Feedback feedback, BetOptions amounts) {
+        if (feedback.phase() == HoldemSubmission.Phase.REJECTED) return text("rejected");
+        if (feedback.phase() == HoldemSubmission.Phase.DELAYED) return text("delayed");
+        var request = feedback.request();
+        var action = switch (request.action()) {
+            case ALL_IN -> amounts.toMatch() >= amounts.allInTo() ? text("all_in_call", amounts.callCost())
+                    : text("all_in", request.target());
+            case RAISE -> text("feed.raise", request.target());
+            case BET -> text("feed.bet", request.target());
+            case CALL -> text("call", amounts.callCost());
+            case FOLD -> text("fold");
+            case CHECK -> text("check");
+        };
+        return feedback.phase() == HoldemSubmission.Phase.PENDING ? text("pending", action) : action;
+    }
+
     static Component action(BetDecision.Action action, BetOptions a, int invested) {
         return switch (action) {
             case FOLD -> text("help.fold", invested);
@@ -90,7 +106,7 @@ final class HoldemHelp {
     }
 
     void draw(GuiGraphics g, Font font, HoldemLayout layout, HoldemView view, BetDecision decision,
-              BetDecision.Action hovered, long now) {
+              BetDecision.Action hovered, HoldemSubmission.Feedback feedback, long now) {
         int x = layout.width() / 2, y = layout.actionY();
         var a = decision.amounts();
         boolean blind = view.board().isEmpty() && (decision.seat() == view.smallBlind() && a.paid() == 10
@@ -98,7 +114,12 @@ final class HoldemHelp {
         int h = blind ? 37 : 24;
         panel(g, x - 127, y - h, 254, h + 23);
         if (blind) label(g, font, text("help.blind", a.paid()), x, y - 29, 238, GOLD);
-        label(g, font, prompt(view, decision), x, y - 16, 238, CREAM);
+        if (feedback == null) label(g, font, prompt(view, decision), x, y - 16, 238, CREAM);
+        else {
+            boolean warning = feedback.phase() == HoldemSubmission.Phase.REJECTED
+                    || feedback.phase() == HoldemSubmission.Phase.DELAYED;
+            label(g, font, submission(feedback, a), x, y - 16, 238, warning ? ERROR : GOLD);
+        }
         if (ready(hovered, now)) {
             panel(g, x - 127, y - h - 25, 254, 23);
             label(g, font, action(hovered, a, seat(view, decision.seat()).invested()), x, y - h - 18, 238, MINT);

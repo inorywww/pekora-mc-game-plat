@@ -163,7 +163,9 @@ public final class HoldemScreen extends TableScreen {
                 return;
             }
         } else {
-            HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY, s.decision().isPresent());
+            HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY,
+                    s.decision().isPresent(), input.amount() != null, guide.open() || menuOpen(s) || dialog,
+                    dialog || menuOpen(s));
         }
 
         if (dialog || menuOpen(s)) help.clear();
@@ -244,13 +246,25 @@ public final class HoldemScreen extends TableScreen {
             return;
         }
         var faces = actionFaces(layout, decision);
+        long now = Util.getMillis();
+        var feedback = HoldemClient.SUBMISSION.feedback(s, now);
+        boolean locked = feedback != null && feedback.phase() != HoldemSubmission.Phase.REJECTED;
         BetDecision.Action hovered = null;
         for (var face : faces) {
             var bounds = new Button(face.x(), layout.actionY(), HoldemLayout.ACTION_WIDTH, null);
             if (bounds.contains(mouseX, mouseY)) hovered = face.action();
         }
-        help.draw(g, font, layout, s.view(), decision, hovered, Util.getMillis());
+        help.draw(g, font, layout, s.view(), decision, locked ? null : hovered, feedback, now);
         for (var face : faces) {
+            if (locked) {
+                // 经金额栏选的梭哈也在原下注位显示提交中。
+                var action = feedback.request().action();
+                boolean selected = face.action() == action || action == ALL_IN
+                        && (face.action() == BET || face.action() == RAISE);
+                button(g, face.x(), layout.actionY(), HoldemLayout.ACTION_WIDTH,
+                        selected ? text("sending") : face.label(), face.style(), null);
+                continue;
+            }
             Runnable click = switch (face.action()) {
                 case ALL_IN -> input::confirmAllIn;
                 case RAISE, BET -> () -> input.edit(face.action());
@@ -441,6 +455,7 @@ public final class HoldemScreen extends TableScreen {
             var action = input.raise();
             mouseX = (int) x;
             settlementButton = false;
+            HoldemClient.LOCAL_AUDIO.click(minecraft);
             target.click().run();
             // 从动作位切到金额栏、确认框及返回时，都要挡住第二次连击。
             if (menu != menuOpen(s) || before != input.allIn() || action != input.raise()) input.guardClick(now);

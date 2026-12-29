@@ -32,9 +32,9 @@ final class HoldemChips {
         this.overlay = overlay;
     }
 
-    void dealer(Point at) {
-        cylinder(at, .002, .105, .024, 0x4e351e, 0xe5a341, false);
-        cylinder(at, .026, .087, .003, 0x3f301f, 0xffedaf, false);
+    void dealer(Point at, double lift) {
+        cylinder(at, .002 + lift, .105, .024, 0x4e351e, 0xe5a341, false);
+        cylinder(at, .026 + lift, .087, .003, 0x3f301f, 0xffedaf, false);
     }
 
     static int layers(int amount) {

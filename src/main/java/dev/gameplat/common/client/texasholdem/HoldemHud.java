@@ -28,11 +28,11 @@ final class HoldemHud {
     }
 
     static void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, boolean folded) {
-        draw(g, font, s, layout, folded, -1, -1, false);
+        draw(g, font, s, layout, folded, -1, -1, false, false, false, false);
     }
 
     static void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, boolean folded,
-                     int mouseX, int mouseY, boolean editing) {
+                     int mouseX, int mouseY, boolean deciding, boolean editor, boolean hideLog, boolean modal) {
         if (s.self() < 0) return;
         int w = g.guiWidth(), bottom = layout.bottom();
         var frame = HoldemFrame.of(s);
@@ -40,10 +40,13 @@ final class HoldemHud {
         if (exit != null && exit.draw(g, font, layout)) return;
         if (s.view().result().isPresent()) {
             HoldemSettlement.draw(g, font, s, layout, frame, -1, -1, false);
+            HoldemFeedback.ending(g, font, s, frame, layout, hideLog, modal);
             return;
         }
-        if (!s.view().showdown().isEmpty()) {
+        // 短码可能交完盲注就无人能下注，仍须按顺序发完两圈，不能提前摊牌。
+        if (!s.view().showdown().isEmpty() && (!s.motion().dealing() || frame.elapsed() >= s.motion().revealStart())) {
             HoldemShowdown.runout(g, font, s, frame, layout);
+            HoldemFeedback.ending(g, font, s, frame, layout, hideLog, modal);
             return;
         }
         HoldemClient.rememberLayout(layout);
@@ -52,12 +55,14 @@ final class HoldemHud {
         var chips = HoldemFelt.Chips.at(s.view(), frame.pool(), frame.payout(), 0);
         int balance = balance(self, chips, frame);
         int handTop = hand(g, font, s, self, balance, frame, layout, folded);
-        int limit = layout.ringLimit(handTop, editing);
+        int limit = layout.ringLimit(handTop, deciding);
         var ring = HoldemRing.layout(s.view(), s.self(), w, limit);
-        board(g, font, s, frame, chips.center(), layout, ring.right());
+        int end = board(g, font, s, frame, chips.center(), layout, ring.right());
         if (s.decision().isPresent()) {
             new DecisionBar(false, frame.remainingMillis(), fraction(frame.remainingMillis())).draw(g, bottom, handTop, tint(frame.remainingMillis()));
         }
+        int right = layout.boardLeft(ring.right()) + layout.boardWidth(ring.right());
+        HoldemFeedback.playing(g, font, s, frame, layout, right, end + 3, handTop, editor, hideLog, modal);
         HoldemRing.draw(g, font, s, ring, frame, chips, mouseX, mouseY);
     }
 
@@ -132,24 +137,28 @@ final class HoldemHud {
         };
     }
 
-    private static void board(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int total,
+    private static int board(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int total,
                              HoldemLayout layout, int left) {
         var v = s.view();
         int width = layout.boardWidth(left), x = layout.boardLeft(left);
         int size = layout.boardCard(width), count = frame.visibleCards();
         int top = TableHud.TOP;
         // 牌区与信息栏共用一个外框。牌影也留在金边以内。
-        int boardHeight = HoldemLayout.boardHeight(count, size);
+        int slots = frame.boardSize() > 0 && frame.flip(frame.boardSize() == 3 ? 0 : frame.boardSize() - 1) >= 0
+                ? frame.boardSize() : count;
+        int boardHeight = HoldemLayout.boardHeight(slots, size);
         panel(g, x, top, width, boardHeight);
         header(g, font, text("hand_number", v.handNumber(), v.handLimit()), x + width / 6 + 3, top + 7,
                 width / 3 - 5, CREAM);
         header(g, font, text(street(count)), x + width / 2, top + 7, width / 3 - 4, MINT);
         header(g, font, text("pot_total", total), x + 5 * width / 6 - 3, top + 7, width / 3 - 5, GOLD);
         int cardsY = top + HoldemLayout.CARDS_TOP;
-        // 和斗地主顶牌一样只画实际翻开的牌，翻牌前不铺五个空槽。
-        int start = x + (width - count * (size + 2) + 2) / 2;
-        for (int i = 0; i < count; i++) card(g, v.board().get(i), start + i * (size + 2), cardsY, size);
-        int bottom = count > 0 ? top + boardHeight : cardsY;
+        // 和世界桌面共用翻牌与横移进度。牌到达前不铺空槽，翻过一半才换正面。
+        for (int i = 0; i < slots; i++) {
+            int cx = x + width / 2 + (int) Math.round(frame.boardX(i) * (size + 2) / .32);
+            turning(g, v.board().get(i), cx - size / 2, cardsY, size, frame.flip(i));
+        }
+        int bottom = slots > 0 ? top + boardHeight : cardsY;
         Component caption;
         if (s.paused()) caption = text("paused");
         else if (s.actor() >= 0) {
@@ -158,10 +167,11 @@ final class HoldemHud {
             if (s.decision().isPresent()) {
                 boolean free = s.decision().get().actions().contains(BetDecision.Action.CHECK);
                 caption = text(seconds > 10 ? "peek.turn" : free ? "peek.check" : "peek.fold", seconds);
-            } else caption = text("turn", name, seconds);
-        } else if (frame.refundAmount() > 0 && frame.pool() < 0) {
-            caption = text("refund_to", seat(v, frame.refundSeat()).chairIndex() + 1, frame.refundAmount());
-        } else return;
+            } else caption = text("feed.actor", name, seconds);
+        } else {
+            caption = HoldemFeed.stage(frame);
+            if (caption == null) return bottom;
+        }
         int span = Math.min(width, Math.max(80, Math.round(font.width(caption) * HEADER_SCALE) + 16));
         panel(g, x + (width - span) / 2, bottom, span, HoldemLayout.CAPTION_HEIGHT);
         boolean timed = s.decision().isPresent() && !s.paused();
@@ -170,7 +180,8 @@ final class HoldemHud {
         if (timed && remaining <= 5000 && remaining > 4350) {
             g.renderOutline(x + (width - span) / 2 + 2, bottom + 2, span - 4, HoldemLayout.CAPTION_HEIGHT - 4, ERROR);
         }
-        header(g, font, caption, x + width / 2, bottom + 6, span - 10, timed ? tint(remaining) : CREAM);
+        header(g, font, caption, x + width / 2, bottom + 6, span - 10, timed ? tint(remaining) : s.actor() >= 0 ? MINT : GOLD);
+        return bottom + HoldemLayout.CAPTION_HEIGHT;
     }
 
     private static int hand(GuiGraphics g, Font font, HoldemState s, HoldemView.Seat self,
@@ -178,12 +189,19 @@ final class HoldemHud {
         int size = layout.cardWidth(layout.expanded()), y = layout.handY(), mid = layout.width() / 2;
         boolean waiting = !folded && (self.folded() || self.balance() == 0);
         int top = y - (folded || waiting ? 32 : 18);
-        if (waiting) label(g, font, text(self.folded() ? "help.folded" : "help.wait"), mid, top, 156, CREAM);
+        if (waiting) {
+            var tip = text(self.folded() ? "help.folded" : "feed.all");
+            int span = Math.min(264, font.width(tip) + 16);
+            panel(g, mid - span / 2, top - 5, span, 17);
+            label(g, font, tip, mid, top, span - 12, CREAM);
+            top -= 5;
+        }
         if (folded) label(g, font, text("restore"), mid, top, 150, CREAM);
-        Component stack = text("stack_paid", balance, self.paidThisRound());
+        int debit = HoldemFeed.debit(frame, s.self());
+        Object display = debit > 0 ? balance + "  (-" + debit + ")" : balance;
+        Component stack = text("stack_paid", display, self.paidThisRound());
         var own = s.view().ownCards();
-        float dealt = frame.dealt();
-        if (own.size() == 2 && dealt >= 1 && !self.folded()) {
+        if (own.size() == 2 && frame.holeFlip(s, 1) >= .5f && !self.folded()) {
             int visible = frame.visibleCards();
             var best = HoldemGuide.evaluate(own, s.view().board(), visible);
             stack = stack.copy().append("   ").append(HoldemGuide.summary(own, best));
@@ -193,7 +211,7 @@ final class HoldemHud {
         label(g, font, stack, mid, y - 13, span - 10, GOLD);
         int count = frame.visibleCards();
         if (count >= 3 && count > frame.motion().fromBoard() && own.size() == 2 && !self.folded()) {
-            long age = frame.elapsed() - frame.motion().flipStart(count - 1) - 150;
+            long age = frame.elapsed() - frame.motion().flipStart(count - 1) - frame.motion().flipDuration() / 2;
             if (age >= 0 && age < 350) {
                 var prior = HoldemGuide.evaluate(own, s.view().board(), count - 1);
                 if (prior == null || HoldemGuide.evaluate(own, s.view().board(), count).compareTo(prior) > 0) {
@@ -203,12 +221,27 @@ final class HoldemHud {
             }
         }
         for (int pass = 0; pass < s.view().ownCards().size(); pass++) {
-            if (HoldemFelt.deal(s.view(), dealt, s.self(), pass) < .95f) continue;
+            float flip = frame.holeFlip(s, pass);
+            if (flip < 0) continue;
             int x = pass == 0 ? mid - size - 2 : mid + 2;
-            card(g, s.view().ownCards().get(pass), x, y, size);
+            turning(g, s.view().ownCards().get(pass), x, y, size, flip);
             if (self.folded()) g.fill(x, y, x + size, y + 3 * size / 2, 0x930A1917);
         }
         return top;
+    }
+
+    private static void turning(GuiGraphics g, HoldemCard card, int x, int y, int size, float flip) {
+        if (flip < 0) return;
+        if (flip == 1) {
+            card(g, card, x, y, size);
+            return;
+        }
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(x + size * .5, y - 2 * Math.sin(Math.PI * flip), 0);
+        pose.scale(Math.max(.025f, (float) Math.abs(Math.cos(Math.PI * flip))), 1, 1);
+        face(g, flip < .5f ? "back" : card.id(), -size / 2, 0, size);
+        pose.popPose();
     }
 
     static void label(GuiGraphics g, Font font, Component message, int center, int y, int span, int color) {
@@ -219,7 +252,7 @@ final class HoldemHud {
         label(g, font, message, center, y, span, color, HEADER_SCALE);
     }
 
-    private static void label(GuiGraphics g, Font font, Component message, int center, int y, int span, int color,
+    static void label(GuiGraphics g, Font font, Component message, int center, int y, int span, int color,
                               float maxScale) {
         float scale = Math.min(maxScale, span / (float) Math.max(1, font.width(message)));
         g.pose().pushPose();

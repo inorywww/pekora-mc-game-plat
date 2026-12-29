@@ -12,6 +12,7 @@ import dev.gameplat.common.client.ring.RingTrack;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.texasholdem.network.HoldemDrivers;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
+import dev.gameplat.engine.CardTiming;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -94,14 +95,18 @@ final class HoldemRing {
         boolean won = HoldemAwards.winner(s.view(), frame.pool(), slot.seat());
         int x = slot.x(), y = slot.y();
         int size = ring.faceSize(), half = size / 2;
-        if (actor) RingTrack.highlight(g, x, y, size);
+        if (actor) {
+            int glow = (int) (46 + 18 * Math.cos(frame.elapsed() * Math.PI / 840));
+            g.fill(x - half - 8, y - half - 8, x + half + 8, y + half + 8, glow << 24 | MINT & 0xffffff);
+            RingTrack.highlight(g, x, y, size);
+        }
         RingFace.frame(g, slot, size);
         int border = actor || slot.local() ? MINT : won ? GOLD : TRIM;
         g.renderOutline(x - half - 1, y - half - 1, size + 2, size + 2, border);
         portrait(g, font, s, row, x, y, size);
         if (row.folded()) g.fill(x - half, y - half, x + half, y + half, 0xAD071414);
         if (actor) {
-            RingTimer.drawOuter(g, ring, slot, fraction(frame.remainingMillis()), frame.remainingMillis());
+            RingTimer.drawOuter(g, ring, slot, fraction(s.drivers(), slot.seat(), frame.remainingMillis()), frame.remainingMillis());
         }
         String role = role(s.view(), slot.seat());
         var chair = Component.literal(Integer.toString(row.chairIndex() + 1));
@@ -113,8 +118,18 @@ final class HoldemRing {
         tag(g, font, x, y - half - 19, chair, color, actor ? JADE : INK, ring.slots().size() == 2 ? 78 : 42);
         int balance = balance(row, chips, frame);
         var amount = allIn(row, balance) ? text("shoved", balance) : Component.literal(Integer.toString(balance));
+        int paid = HoldemFeed.debit(frame, slot.seat());
+        if (paid > 0) amount = amount.copy().append(Component.literal(" -" + paid)
+                .withStyle(style -> style.withColor(GOLD & 0xFFFFFF)));
         tag(g, font, x, y + half + (slot.local() ? 10 : 7), amount,
-                won ? GOLD : row.folded() ? DIM : CREAM, won ? JADE : INK, 42);
+                won ? GOLD : row.folded() ? DIM : CREAM, won ? JADE : INK, paid > 0 ? 54 : 42);
+    }
+
+    static float fraction(HoldemDrivers drivers, int seat, long remaining) {
+        boolean automatic = drivers.computers().containsKey(seat) || drivers.maids().contains(seat)
+                || drivers.managed().contains(seat);
+        return automatic ? Math.max(0, Math.min(1, remaining / (float) CardTiming.AUTO_ACTION_MS))
+                : HoldemHud.fraction(remaining);
     }
 
     static Component status(HoldemDrivers drivers, int seat) {

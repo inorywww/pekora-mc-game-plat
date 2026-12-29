@@ -22,7 +22,7 @@ public class HoldemFrameTest {
     @Test
     public void boardFacesAgreeExactlyWithWorldFlipAndWaitForCollection() {
         var motion = new HoldemMotion(false, 0, 1, 10, Map.of(0, 20, 1, 20), -1, 0);
-        for (int ms = 0; ms <= 1500; ms += 10) {
+        for (int ms = 0; ms <= motion.displayMillis(3) + 20; ms += 10) {
             var frame = new HoldemFrame(motion, 3, ms, 0, -1, 0);
             int count = 0;
             for (int i = 0; i < 3; i++) if (frame.flip(i) >= .5) count++;

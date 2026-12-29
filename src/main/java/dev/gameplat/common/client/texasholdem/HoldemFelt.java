@@ -47,17 +47,33 @@ final class HoldemFelt {
         return new Place(hand, x / len, z / len);
     }
 
+    private static int index(HoldemView view, int seat) {
+        for (int i = 0; i < view.seats().size(); i++) {
+            if (view.seats().get(i).seatId() == seat) return i;
+        }
+        throw new IllegalArgumentException("Unknown seat");
+    }
+
     // 规则视图只列在场次中的席位，按实椅顺时针排列。单挑也是非庄先拿第一张。
+    static int order(HoldemView view, int seat, int pass) {
+        int count = view.seats().size();
+        return Math.floorMod(index(view, seat) - index(view, view.dealer()) - 1, count) + count * pass;
+    }
+
     static float deal(HoldemView view, float dealt, int seat, int pass) {
         if (dealt >= 1) return 1;
-        int count = view.seats().size(), button = 0, index = 0;
-        for (int i = 0; i < count; i++) {
-            int id = view.seats().get(i).seatId();
-            if (id == view.dealer()) button = i;
-            if (id == seat) index = i;
-        }
-        int order = Math.floorMod(index - button - 1, count) + count * pass;
-        return Math.max(0, Math.min(1, (dealt * (count * 2 + 4) - order) / 5));
+        float cursor = dealt * (view.seats().size() * 2 + 4);
+        return Math.max(0, Math.min(1, (cursor - order(view, seat, pass)) / 5));
+    }
+
+    static Point dealerAt(HoldemView view, float progress) {
+        int current = index(view, view.dealer());
+        var button = place(view.seats().get(current).chairIndex()).local(-.36, .07);
+        if (progress >= 1) return button;
+        int before = Math.floorMod(current - 1, view.seats().size());
+        var source = view.handNumber() == 1 ? CENTER
+                : place(view.seats().get(before).chairIndex()).local(-.36, .07);
+        return source.toward(button, progress);
     }
 
     static HoldemState forTable(HoldemState board, HoldemState personal) {
@@ -84,6 +100,55 @@ final class HoldemFelt {
 
     record Pile(Point at, int amount, float travel) {}
 
+    /** 一笔筹码只能位于余额、座前、推注途中和退回途中之一。总奖池不包含已退余额。 */
+    record Wager(int reserve, int front, List<Pile> moving, int returning, int label, boolean allIn) {
+        static int outside(HoldemView.Seat seat, HoldemFrame frame) {
+            if (!frame.swept()) return seat.paidThisRound();
+            return frame.collected() < 1 ? frame.collecting().getOrDefault(seat.seatId(), 0) : 0;
+        }
+
+        static Wager at(HoldemView.Seat seat, HoldemFrame frame, Chips chips, Point origin, Point destination) {
+            int id = seat.seatId();
+            int refund = id == frame.refundSeat() && frame.refunded() < 1 ? frame.refundAmount() : 0;
+            int reserve = seat.balance() - chips.pending().getOrDefault(id, 0) - refund;
+            int front = outside(seat, frame);
+            if (frame.refunded() == 0) {
+                front += refund;
+                refund = 0;
+            }
+            if (frame.swept() && frame.collected() > 0) return new Wager(reserve, front, List.of(), refund, 0, false);
+
+            int label = front;
+            boolean allIn = false;
+            List<Pile> moving = List.of();
+            // 同一席可能在上一堆尚未落稳时又有新投入。先分给最新一笔，余下才是原有座前筹码。
+            var actions = frame.motion().actions();
+            for (int i = actions.size() - 1; i >= 0 && front > 0; i--) {
+                var row = actions.get(i);
+                if (row.seat() != id || row.paid() == 0) continue;
+                float progress = frame.pushed(row);
+                if (progress >= 1) continue;
+                int amount = Math.min(front, row.paid());
+                front -= amount;
+                allIn |= row.allIn();
+                if (progress == 0) {
+                    reserve += amount;
+                    if (frame.elapsed() < row.at()) label -= amount;
+                } else {
+                    if (moving.isEmpty()) moving = new ArrayList<>(2);
+                    moving.add(new Pile(origin.toward(destination, progress), amount, progress));
+                }
+            }
+            // 旧档只保存这一笔推注，不尝试按余额差推断动作。
+            if (actions.isEmpty() && frame.pusher() == id && frame.pushed() < 1 && front > 0) {
+                int amount = Math.min(front, frame.added());
+                front -= amount;
+                moving = List.of(new Pile(origin.toward(destination, frame.pushed()), amount, frame.pushed()));
+            }
+            return new Wager(reserve, front, moving, refund, label, allIn);
+        }
+    }
+
     /** 规则已经入账。桌心减去还在席前的投入，余额减去尚未送达的奖金和退款。 */
     record Chips(int center, Map<Integer, Integer> awards, Map<Integer, Integer> pending) {
         static Chips at(HoldemView view, int pool, float payout, int inFront) {
@@ -105,7 +170,8 @@ final class HoldemFelt {
         List<Pile> piles(HoldemState state, HoldemFrame frame) {
             var result = state.view().result().orElse(null);
             int index = frame.pool() < 0 ? 0 : frame.pool() + (frame.payout() == 1 ? 1 : 0);
-            if (result == null || index >= result.pools().size()) return ordinaryPiles();
+            // 快速弃牌时收注可能与预分堆重叠。仍在席前或在途的投入不能先按整池再画一遍。
+            if (result == null || index >= result.pools().size() || frame.collected() < 1) return ordinaryPiles();
             float separation = frame.separation(state, index);
             // 分筹前按金额画堆，不提前透露有多少赢家。
             if (separation == 0) return ordinaryPiles();

@@ -3,10 +3,10 @@ package dev.gameplat.common.client.texasholdem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.gameplat.common.client.texasholdem.HoldemFelt.Point;
+import dev.gameplat.common.client.texasholdem.HoldemFelt.Wager;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableBlockEntity;
-import dev.gameplat.engine.games.texasholdem.HoldemView;
 import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.forge.GamePlat;
 import net.minecraft.client.Minecraft;
@@ -50,19 +50,15 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         var labels = new ArrayList<Label>();
         stakes(new HoldemChips(pose.last(), buffers, light, overlay), state, frame, labels);
         cards(pose, buffers, light, overlay, state, frame);
+        HoldemTableLight.draw(pose.last(), buffers, overlay, state, frame);
         for (var label : labels) label(mc, pose, buffers, label, rotation);
         pose.popPose();
-    }
-
-    private static int inFront(HoldemView.Seat seat, HoldemFrame frame) {
-        if (!frame.swept()) return seat.paidThisRound();
-        return frame.collected() < 1 ? frame.collecting().getOrDefault(seat.seatId(), 0) : 0;
     }
 
     private static void stakes(HoldemChips mesh, HoldemState state, HoldemFrame frame, List<Label> labels) {
         var view = state.view();
         int outside = 0;
-        for (var seat : view.seats()) outside += inFront(seat, frame);
+        for (var seat : view.seats()) outside += Wager.outside(seat, frame);
         var chips = HoldemFelt.Chips.at(view, frame.pool(), frame.payout(), outside);
         for (var pile : chips.piles(state, frame)) {
             mesh.pile(pile.at(), arc(pile.travel()), pile.amount(), true);
@@ -71,33 +67,28 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
             int id = seat.seatId();
             var place = HoldemFelt.place(seat.chairIndex());
             if (view.dealer() == id) {
-                var button = place.local(-.36, .07);
-                mesh.dealer(button);
-                labels.add(new Label(button, .105, HoldemHud.text("dealer").getString(), 0xffffce68));
+                var button = HoldemFelt.dealerAt(view, frame.dealerTravel());
+                double lift = arc(frame.dealerTravel());
+                mesh.dealer(button, lift);
+                labels.add(new Label(button, .105 + lift, HoldemHud.text("dealer").getString(), 0xffffce68));
             }
             var reserve = place.local(.36, .07);
             var bet = place.local(.32, .39);
-            int refund = id == frame.refundSeat() && frame.refunded() < 1 ? frame.refundAmount() : 0;
-            mesh.pile(reserve, 0, seat.balance() - chips.pending().getOrDefault(id, 0) - refund, false);
-            int paid = inFront(seat, frame);
-            if (paid > 0) {
-                if (frame.pusher() == id && frame.pushed() < 1) {
-                    // 原先的盲注或跟注留在原处，只有本次补的筹码从余额堆移出。
-                    int extra = Math.min(frame.added(), paid);
-                    mesh.pile(bet, 0, paid - extra, false);
-                    mesh.pile(reserve.toward(bet, frame.pushed()), arc(frame.pushed()), extra, false);
-                } else {
-                    float t = frame.swept() ? frame.collected() : 0;
-                    mesh.pile(bet.toward(POT, t), arc(t), paid, false);
-                }
-                if (!frame.swept() || frame.collected() == 0) {
-                    labels.add(new Label(bet, HoldemChips.layers(paid) * .021 + .077, Integer.toString(paid), 0xfffff1cc));
-                }
+            var wager = Wager.at(seat, frame, chips, reserve, bet);
+            mesh.pile(reserve, 0, wager.reserve(), false);
+            float t = frame.swept() ? frame.collected() : 0;
+            mesh.pile(bet.toward(POT, t), arc(t), wager.front(), false);
+            for (var pile : wager.moving()) {
+                mesh.pile(pile.at(), .42 * arc(pile.travel()), pile.amount(), false);
             }
-            if (refund > 0) {
+            if (wager.label() > 0) {
+                labels.add(new Label(bet, HoldemChips.layers(wager.label()) * .021 + .077,
+                        Integer.toString(wager.label()), wager.allIn() ? 0xffffac70 : 0xfffff1cc));
+            }
+            if (wager.returning() > 0) {
                 var returning = bet.toward(reserve, frame.refunded());
-                mesh.pile(returning, .17 + arc(frame.refunded()), refund, false);
-                labels.add(new Label(returning, .39, "↩" + refund, 0xff99e6ff));
+                mesh.pile(returning, .17 + arc(frame.refunded()), wager.returning(), false);
+                labels.add(new Label(returning, .39, "↩" + wager.returning(), 0xff99e6ff));
             }
             int won = chips.awards().getOrDefault(id, 0);
             if (won > 0 && frame.payout() >= .94f && frame.timeline(state).opening() < 0) {
@@ -122,8 +113,12 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
             card(pose, buffers, light, overlay, id, new Point(frame.boardX(i), 0), arc(t), .273f, 0, roll);
         }
         for (var seat : view.seats()) {
-            if (seat.folded()) continue;
             var place = HoldemFelt.place(seat.chairIndex());
+            if (seat.folded()) {
+                float progress = frame.fold(seat.seatId());
+                if (progress < 1) fold(pose, buffers, light, overlay, place, progress);
+                continue;
+            }
             for (int pass = 0; pass < 2; pass++) {
                 float t = HoldemFelt.deal(view, frame.dealt(), seat.seatId(), pass);
                 if (t <= 0) continue;
@@ -132,6 +127,22 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
                 card(pose, buffers, light, overlay, hole.texture(), at, .23 * Math.sin(t * Math.PI) + hole.lift(),
                         .196f, place.yaw() * t, hole.roll());
             }
+        }
+    }
+
+    // 弃牌先将两张牌背叠齐，再推向内圈。压低到毡面下收走，避免透过底面看见私牌。
+    private static void fold(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                             HoldemFelt.Place place, float t) {
+        float gather = Math.min(1, t * 3);
+        float inward = Math.max(0, (t - .25f) / .75f);
+        var target = place.local(-.19, .49);
+        for (int i = 0; i < 2; i++) {
+            var start = place.local(i == 0 ? -.109 : .109, 0);
+            var packed = start.toward(place.hand(), gather);
+            double lift = .052 * Math.sin(Math.PI * inward) - .04 * Math.max(0, (t - .88) / .12);
+            float yaw = place.yaw() + (.22f + i * .16f) * t;
+            card(pose, buffers, light, overlay, "back", packed.toward(target, inward),
+                    lift + i * (.025 * Math.sin(Math.PI * gather) + .004 * gather), .196f, yaw, 0);
         }
     }
 

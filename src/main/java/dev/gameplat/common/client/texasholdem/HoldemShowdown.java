@@ -54,7 +54,7 @@ final class HoldemShowdown {
         this.frame = frame;
         start = Start.from(state, layout);
         info = state.view().result().isPresent() ? HoldemClient.settlement(state) : null;
-        runout = info == null || frame.motion().fromBoard() < frame.boardSize();
+        runout = info == null || frame.motion().runout() || frame.motion().fromBoard() < frame.boardSize();
         sides = info == null ? ShowdownCards.sides(state.view(), state.self()) : info.cards.sides();
         motion = info == null ? new ShowdownMotion.At(0, -1, false) : frame.timeline(state);
     }

@@ -24,6 +24,8 @@ final class HoldemGuide {
     private int focus = -1;
 
     void clearHit() { button = -1; }
+    boolean open() { return open; }
+
     void close() { open = false; entered = -1; focus = -1; }
 
     static boolean overButton(int left, double x, double y) {

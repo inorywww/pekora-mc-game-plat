@@ -58,11 +58,12 @@ public class HoldemFeltTest {
             }
         }
         var motion = HoldemMotion.still(3);
-        for (int elapsed = 0; elapsed <= 425; elapsed++) {
+        int end = motion.flipStart(4) + motion.flipDuration();
+        for (int elapsed = 0; elapsed <= end; elapsed++) {
             var frame = new HoldemFrame(motion, 5, elapsed, 0, -1, 0);
             assertEquals(.32, frame.boardX(1) - frame.boardX(0), 1e-6);
             if (elapsed == 0) assertEquals(0, frame.boardX(1), 1e-6);
-            if (elapsed == 425) assertEquals(0, frame.boardX(2), 1e-6);
+            if (elapsed == end) assertEquals(0, frame.boardX(2), 1e-6);
             if (elapsed != 0) {
                 var prev = new HoldemFrame(motion, 5, elapsed - 1, 0, -1, 0);
                 double shift = prev.boardX(0) - frame.boardX(0);
@@ -145,10 +146,15 @@ public class HoldemFeltTest {
                 }
             }
         }
-        var sweep = new HoldemMotion(false, 0, 12, 20, Map.of(12, 20), -1, 0);
-        assertEquals(0, new HoldemFrame(sweep, 3, 300, 0, -1, 0).showdownFlip(allIn, 12, 0), 0);
-        assertEquals(.5, new HoldemFrame(sweep, 3, 550, 0, -1, 0).showdownFlip(allIn, 12, 0), .001);
-        assertEquals(1, new HoldemFrame(sweep, 3, 850, 0, -1, 0).showdownFlip(allIn, 18, 1), 0);
+        var sweep = new HoldemMotion(false, 0, 12, 20, Map.of(12, 20), -1, 0, 3, true, List.of());
+        int reveal = sweep.revealStart();
+        assertEquals(0, new HoldemFrame(sweep, 0, reveal - 1, 0, -1, 0).showdownFlip(allIn, 12, 0), 0);
+        assertEquals(.5, new HoldemFrame(sweep, 0, reveal + 320, 0, -1, 0).showdownFlip(allIn, 12, 0), .001);
+        assertEquals(.5, new HoldemFrame(sweep, 0, reveal + 320, 0, -1, 0).showdownFlip(allIn, 18, 1), .001);
+        assertEquals(1, new HoldemFrame(sweep, 0, reveal + 640, 0, -1, 0).showdownFlip(allIn, 18, 1), 0);
+        var complete = HoldemMotion.still(5).withEvents(3, true, List.of());
+        assertEquals(1, new HoldemFrame(complete, 5, 0, result.displayMillis(), -1, 0)
+                .showdownFlip(participant, 12, 1), 0);
         assertEquals(1, new HoldemFrame(HoldemMotion.still(3), 4, 0, 0, -1, 0).showdownFlip(allIn, 18, 1), 0);
         var half = Hole.at(participant, sample.at(participant, 1100), 12, 0, 1);
         assertEquals(-90, half.roll(), .001);

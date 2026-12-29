@@ -28,7 +28,8 @@ import java.util.Optional;
 
 public final class HoldemClient {
     private record Location(ResourceLocation dimension, BlockPos center) {}
-    private record Board(HoldemState state, HoldemFrame.Sample sample) {}
+    private record Board(HoldemState state, HoldemFrame.Sample sample, HoldemAudio audio) {}
+    static final HoldemAudio LOCAL_AUDIO = new HoldemAudio();
     private static HoldemFrame.Sample personal;
     private static HoldemHud.Exit exit;
     private static HoldemLayout lastLayout;
@@ -37,6 +38,7 @@ public final class HoldemClient {
     private static final TableRecenter AIM = new TableRecenter();
     private static final Map<Location, Board> TABLES = new HashMap<>();
     private static final DecisionFold FOLD = new DecisionFold();
+    static final HoldemSubmission SUBMISSION = new HoldemSubmission();
     private static Optional<HoldemState> current = Optional.empty();
     private static boolean managing;
 
@@ -47,9 +49,11 @@ public final class HoldemClient {
     public static void receive(HoldemUpdate update) {
         var before = current.orElse(null);
         var now = Util.getMillis();
+        if (!SUBMISSION.receive(update, now)) return;
         exit = HoldemHud.Exit.between(before, update.state().orElse(null), personal, now, exit, lastLayout);
         if (before == null || update.state().isEmpty() || exit != null) lastLayout = null;
         current = update.state();
+        if (current.isEmpty()) LOCAL_AUDIO.clear();
         settlement = null;
         personal = new HoldemFrame.Sample(update.time(), now);
         var s = current.orElse(null);
@@ -72,8 +76,13 @@ public final class HoldemClient {
 
     public static void table(HoldemTableUpdate update) {
         var key = new Location(update.dimension(), update.center().immutable());
+        var previous = TABLES.get(key);
+        var audio = previous == null ? new HoldemAudio() : previous.audio();
         update.state().ifPresentOrElse(s -> TABLES.put(key, new Board(s,
-                new HoldemFrame.Sample(update.time(), Util.getMillis()))), () -> TABLES.remove(key));
+                new HoldemFrame.Sample(update.time(), Util.getMillis()), audio)), () -> {
+            audio.clear();
+            TABLES.remove(key);
+        });
     }
 
     public static Optional<HoldemState> publicAt(ResourceLocation dimension, BlockPos center) {
@@ -101,7 +110,11 @@ public final class HoldemClient {
     }
 
     public static void unload(ResourceLocation dimension) {
-        TABLES.keySet().removeIf(key -> key.dimension().equals(dimension));
+        TABLES.entrySet().removeIf(entry -> {
+            if (!entry.getKey().dimension().equals(dimension)) return false;
+            entry.getValue().audio().clear();
+            return true;
+        });
         if (current.filter(s -> s.dimension().equals(dimension)).isPresent()) {
             receive(new HoldemUpdate(Optional.empty(), false));
         }
@@ -110,6 +123,7 @@ public final class HoldemClient {
 
     public static void clear() {
         AIM.cancel();
+        TABLES.values().forEach(board -> board.audio().clear());
         TABLES.clear();
         receive(new HoldemUpdate(Optional.empty(), false));
     }
@@ -188,6 +202,9 @@ public final class HoldemClient {
     }
 
     public static void checkFocus(Minecraft mc) {
+        long now = Util.getMillis();
+        for (var board : TABLES.values()) board.audio().tick(mc, board.state(), board.sample(), now, false);
+        LOCAL_AUDIO.tick(mc, current.orElse(null), personal, now, true);
         if (inspecting() && (!focused(mc) || !CardShortcut.stillHeld(mc.getWindow().getWindow(), inspectKey))) {
             stopInspect();
         }

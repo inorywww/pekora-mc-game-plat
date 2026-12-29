@@ -28,7 +28,7 @@ final class HoldemInput {
     private HoldemAmount amount;
     private boolean menu;
     private boolean allIn;
-    private boolean submitted;
+    private boolean readySubmitted;
     private long blockUntil;
 
     boolean matches(HoldemState next) {
@@ -50,7 +50,7 @@ final class HoldemInput {
             amount = null;
             menu = false;
             allIn = false;
-            submitted = false;
+            readySubmitted = false;
         }
         shown = next;
     }
@@ -79,7 +79,7 @@ final class HoldemInput {
 
     void openMenu() {
         if (shown == null || shown.self() < 0 || !shown.canClear() || shown.managementDialog()
-                || shown.view().score().isPresent() || allIn || submitted) return;
+                || shown.view().score().isPresent() || allIn || submitted()) return;
         if (amount != null) amount.blur();
         menu = true;
     }
@@ -94,21 +94,24 @@ final class HoldemInput {
         return true;
     }
 
-    boolean submitted() { return submitted; }
+    boolean submitted() { return readySubmitted || HoldemClient.SUBMISSION.pending(shown); }
 
     Optional<HoldemRequest> ready(HoldemState live, long now) {
         if (!acceptsClick(now) || !matches(live) || menu || live.managementDialog() || live.paused()
                 || live.ready().total() == 0 || live.ready().self() || live.token() == 0) return Optional.empty();
-        submitted = true;
+        readySubmitted = true;
         guardClick(now);
         return Optional.of(HoldemRequest.ready(live));
     }
 
     void guardClick(long now) { blockUntil = now + ScreenPresses.DOUBLE_CLICK_MS; }
-    boolean acceptsClick(long now) { return !submitted && now >= blockUntil; }
+    boolean acceptsClick(long now) {
+        return !readySubmitted && now >= blockUntil && !HoldemClient.SUBMISSION.blocks(shown, now);
+    }
 
     Optional<HoldemRequest> submit(HoldemState live, Action action, int target, long now) {
-        if (menu || !acceptsClick(now) || !matches(live) || live.managementDialog() || live.decision().isEmpty()
+        if (menu || !acceptsClick(now) || !matches(live) || live.managementDialog() || live.token() == 0
+                || live.decision().isEmpty()
                 || allIn != (action == ALL_IN) || !live.decision().orElseThrow().accepts(action, target)) {
             return Optional.empty();
         }
@@ -116,8 +119,13 @@ final class HoldemInput {
         if (!allIn && (raise != null || action == BET || action == RAISE) && action != raise) {
             return Optional.empty();
         }
-        submitted = true;
+        var request = HoldemRequest.bet(live, action, target);
+        HoldemClient.SUBMISSION.begin(live, request, now);
+        // 提交期间回到统一的操作行，拒绝后必须重新选金额、重新确认梭哈。
+        raise = null;
+        amount = null;
+        allIn = false;
         guardClick(now);
-        return Optional.of(HoldemRequest.bet(live, action, target));
+        return Optional.of(request);
     }
 }

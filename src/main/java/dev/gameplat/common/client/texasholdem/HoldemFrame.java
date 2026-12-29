@@ -2,9 +2,11 @@ package dev.gameplat.common.client.texasholdem;
 
 import dev.gameplat.common.client.effect.EffectFrame;
 import dev.gameplat.common.client.texasholdem.showdown.ShowdownMotion;
+import dev.gameplat.common.game.texasholdem.network.HoldemAction;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTime;
+import dev.gameplat.engine.games.texasholdem.HandResult;
 import net.minecraft.Util;
 
 import java.util.Map;
@@ -14,7 +16,12 @@ import static dev.gameplat.engine.games.texasholdem.HandResult.PANEL_MILLIS;
 
 /** 每次按最近一次服务端采样定位，不累加帧差，也不排队重播落后的阶段。 */
 record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remainingMillis,
-                   int pool, float payout) {
+                   int pool, float payout, int sweepStart) {
+    HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remainingMillis,
+                int pool, float payout) {
+        this(motion, boardSize, elapsed, remainingMillis, pool, payout, motion.sweepStart());
+    }
+
     record Sample(HoldemTime time, long received) {
         HoldemFrame at(HoldemState state, long now) {
             long delta = state.paused() ? 0 : Math.max(0, now - received);
@@ -23,15 +30,22 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
             long shown = result == null ? 0 : result.displayMillis() - remaining;
             // 用服务端剩余时间定位当前池，晚到的包和暂停恢复不从第一池重播。
             int size = state.view().board().size();
-            boolean pending = time.elapsed() + delta < state.motion().displayMillis(size)
-                    && (state.motion().fromBoard() < size || state.motion().sweepEnd() > 0);
+            var motion = state.motion();
+            int sweepStart = motion.sweepStart();
+            if (motion.sweepEnd() > 0 && !motion.runout() && state.view().seats().stream()
+                    .filter(seat -> !seat.folded()).limit(2).count() == 1) {
+                // 有人刚梭哈就收池时，先让出在途筹码的时间，不能挤掉第一个奖池的分配。
+                sweepStart = Math.min(sweepStart, Math.max(0, HandResult.FOLD_PAYOUT_MILLIS
+                        - (motion.sweepEnd() - motion.sweepStart())));
+            }
+            boolean pending = motion.fromBoard() < size && time.elapsed() + delta < motion.displayMillis(size);
             int index = -1;
             float payout = 0;
             if (result != null && !pending) {
                 while (index + 1 < result.pools().size() && shown >= result.payoutStartMillis(index + 1)) index++;
                 if (index >= 0) payout = progress(shown - result.payoutStartMillis(index), PAYOUT_MILLIS);
             }
-            return new HoldemFrame(state.motion(), size, time.elapsed() + delta, remaining, index, payout);
+            return new HoldemFrame(motion, size, time.elapsed() + delta, remaining, index, payout, sweepStart);
         }
     }
 
@@ -62,10 +76,11 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
         if (!state.view().showdown().containsKey(seatId)) return 0;
         // 全下补牌前已摊开，河牌派发及成绩包均不得重翻。
         if (state.view().score().isPresent()) return 1;
-        if (state.view().result().isEmpty() || motion.fromBoard() < boardSize) {
-            if (!swept()) return 1;
-            return ShowdownMotion.ease((int) Math.min(1000, elapsed) - 370 - pass * 45
-                    - (seatId == state.self() ? 0 : 65), 360);
+        if (motion.runout() || state.view().result().isEmpty() || motion.fromBoard() < boardSize) {
+            // 补牌包不重建亮牌动画。锁定的首包既可能无人再跟，也可能是盲注即全下。
+            if (!swept() || motion.fromBoard() < boardSize || state.view().result().isPresent()) return 1;
+            long age = elapsed - motion.revealStart();
+            return ShowdownMotion.ease((int) Math.min(700, age), 640);
         }
         return timeline(state).turn(seatId == state.self(), pass);
     }
@@ -75,22 +90,70 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
         return ShowdownMotion.ease(timeline(state).afterBet() - result.payoutStartMillis(poolIndex) + 640, 640);
     }
 
-    float dealt() { return motion.dealing() ? progress(elapsed, 800) : 1; }
+    float dealt() {
+        return motion.dealing() ? progress(elapsed - motion.dealStart(), motion.dealDuration()) : 1;
+    }
+
+    // 单挑时两张到手仅隔 375 ms，第一张须在第二张到达前落定。
+    static final int HOLE_FLIP_MILLIS = 360;
+
+    /** 庄家左侧第一张编号为零。本人底牌到达座位才翻，顺序与世界发牌相同。 */
+    static int holeFlipStart(HoldemState state, int pass) {
+        var view = state.view();
+        int order = HoldemFelt.order(view, state.self(), pass);
+        return state.motion().dealStart() + (int) Math.ceil(
+                (order + 5.) * state.motion().dealDuration() / (2 * view.seats().size() + 4));
+    }
+
+    float holeFlip(HoldemState state, int pass) {
+        if (!motion.dealing()) return 1;
+        long age = elapsed - holeFlipStart(state, pass);
+        return age < 0 ? -1 : ShowdownMotion.ease((int) Math.min(HOLE_FLIP_MILLIS, age), HOLE_FLIP_MILLIS);
+    }
+
+    float dealerTravel() {
+        return motion.dealing() ? progress(elapsed, 480) : 1;
+    }
+
+    float fold(int seat) {
+        for (var action : motion.actions()) {
+            if (action.seat() == seat && action.kind() == HoldemAction.Kind.FOLD) {
+                return progress(elapsed - action.at(), action.duration());
+            }
+        }
+        return 1;
+    }
+
     int pusher() { return motion.pusher(); }
     int added() { return motion.added(); }
     float pushed() { return added() == 0 ? 1 : progress(elapsed, motion.pushEnd()); }
+    float pushed(HoldemAction action) {
+        int duration = action.duration();
+        if (swept()) duration = Math.min(duration, sweepStart - action.at());
+        // 未跟到的部分必须先到座前，再沿原路退还。
+        if (action.seat() == refundSeat() && refundAmount() > 0) {
+            duration = Math.min(duration, motion.refundStart() - action.at());
+        }
+        return duration <= 0 ? 1 : progress(elapsed - action.at(), duration);
+    }
+
     int refundSeat() { return motion.refundSeat(); }
     int refundAmount() { return motion.refundAmount(); }
-    float refunded() { return refundAmount() == 0 ? 1 : progress(elapsed - motion.pushEnd(), 260); }
+    float refunded() {
+        return refundAmount() == 0 ? 1
+                : progress(elapsed - motion.refundStart(), motion.refundEnd() - motion.refundStart());
+    }
     Map<Integer, Integer> collecting() { return motion.collecting(); }
     boolean swept() { return !collecting().isEmpty(); }
-    float collected() { return swept() ? progress(elapsed - motion.refundEnd(), 330) : 1; }
+    float collected() {
+        return swept() ? progress(elapsed - sweepStart, motion.sweepEnd() - motion.sweepStart()) : 1;
+    }
 
     float flip(int index) {
         if (index >= boardSize) return -1;
         if (index < motion.fromBoard()) return 1;
         long offset = elapsed - motion.flipStart(index);
-        return offset < 0 ? -1 : progress(offset, 300);
+        return offset < 0 ? -1 : progress(offset, motion.flipDuration());
     }
 
     // 翻牌以三张为一组。转牌、河牌翻入时，整排平移半个牌距，连发也不预占后续牌位。

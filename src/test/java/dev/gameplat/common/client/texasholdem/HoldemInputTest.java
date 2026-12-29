@@ -4,6 +4,7 @@ import dev.gameplat.common.game.texasholdem.network.HoldemDrivers;
 import dev.gameplat.common.game.texasholdem.network.HoldemMotion;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemTableUpdate;
+import dev.gameplat.common.game.texasholdem.network.HoldemTime;
 import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
@@ -11,6 +12,8 @@ import dev.gameplat.engine.games.texasholdem.HoldemView;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.betting.BetOptions;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.After;
 import org.junit.Test;
@@ -22,6 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
+import static dev.gameplat.common.client.texasholdem.HoldemSubmission.Phase.*;
 import static org.junit.Assert.*;
 
 public class HoldemInputTest {
@@ -242,6 +246,108 @@ public class HoldemInputTest {
         assertTrue(input.submit(live, CALL, 0, 900).isEmpty());
         assertTrue(input.submit(live, ALL_IN, 35, 900).isEmpty());
         assertTrue(input.submit(live, ALL_IN, 45, 900).isPresent());
+    }
+
+    @Test
+    public void submissionTimeAndActualCallCostSurviveReopeningAndCountdownPackets() {
+        var live = state(12, 20, 53);
+        HoldemClient.receive(new HoldemUpdate(Optional.of(live), false));
+        var first = new HoldemInput();
+        first.sync(live);
+        var request = first.submit(live, CALL, 0, 100).orElseThrow();
+        assertTrue(request.sequence() > 0);
+        assertEquals(990, HoldemClient.current().orElseThrow().view().seats().get(0).balance());
+        assertTrue(HoldemClient.current().orElseThrow().motion().actions().isEmpty());
+        first.sync(null);
+        var next = state(12, 19, 53);
+        HoldemClient.receive(new HoldemUpdate(Optional.of(next), true));
+        var reopened = new HoldemInput();
+        reopened.sync(next);
+        var tracker = HoldemClient.SUBMISSION;
+        assertEquals(SENDING, tracker.feedback(next, 599).phase());
+        assertEquals(PENDING, tracker.feedback(next, 600).phase());
+        var pending = tracker.feedback(next, 2099);
+        assertEquals(PENDING, pending.phase());
+        var message = (TranslatableContents) HoldemHelp.submission(pending, DECISION.amounts()).getContents();
+        assertTrue(message.getKey().endsWith(".pending"));
+        var call = (TranslatableContents) ((Component) message.getArgs()[0]).getContents();
+        assertEquals(50, call.getArgs()[0]);
+        assertEquals(DELAYED, tracker.feedback(next, 2100).phase());
+        assertTrue(reopened.submitted());
+        assertTrue(reopened.submit(next, FOLD, 0, 12000).isEmpty());
+    }
+
+    @Test
+    public void fastRejectionStillGuardsDoubleClickAndRequiresFreshAllInConfirmation() {
+        var live = state(12, 20, 53);
+        var input = new HoldemInput();
+        input.sync(live);
+        input.edit(RAISE);
+        input.amount().pick(1000);
+        input.confirmAllIn();
+        var request = input.submit(live, ALL_IN, 1000, 100).orElseThrow();
+        assertFalse(input.allIn());
+        assertNull(input.amount());
+        var tracker = HoldemClient.SUBMISSION;
+        var rejection = new HoldemUpdate(Optional.of(live), false, HoldemTime.ZERO, request.sequence());
+        assertTrue(tracker.receive(rejection, 112));
+        assertFalse(input.submitted());
+        assertEquals(REJECTED, tracker.feedback(live, 112).phase());
+        assertFalse(tracker.receive(rejection, 150));
+        var reopened = new HoldemInput();
+        reopened.sync(live);
+        assertTrue(reopened.submit(live, CALL, 0, 349).isEmpty());
+        assertTrue(reopened.acceptsClick(350));
+        assertTrue(reopened.submit(live, ALL_IN, 1000, 350).isEmpty());
+        assertEquals(REJECTED, tracker.feedback(live, 3111).phase());
+        assertNull(tracker.feedback(live, 3112));
+        assertTrue(reopened.submit(live, CALL, 0, 3112).isPresent());
+        assertFalse(tracker.receive(rejection, 3113));
+        assertTrue(reopened.submitted());
+    }
+
+    @Test
+    public void staleRejectionCannotRollBackANewDecisionOrRestoreAPrivateView() {
+        var live = state(12, 20, 53);
+        HoldemClient.receive(new HoldemUpdate(Optional.of(live), false));
+        var input = new HoldemInput();
+        input.sync(live);
+        var request = input.submit(live, CALL, 0, 100).orElseThrow();
+        var rejection = new HoldemUpdate(Optional.of(live), false, HoldemTime.ZERO, request.sequence());
+        HoldemClient.receive(rejection);
+        assertFalse(input.submitted());
+        assertTrue(input.submit(live, FOLD, 0, 350).isPresent());
+        var later = state(12, 18, 53);
+        HoldemClient.receive(new HoldemUpdate(Optional.of(later), false));
+        HoldemClient.receive(rejection);
+        assertSame(later, HoldemClient.current().orElseThrow());
+        assertTrue(input.submitted());
+        var fresh = state(12, 17, 54);
+        HoldemClient.receive(new HoldemUpdate(Optional.of(fresh), false));
+        input.sync(fresh);
+        assertFalse(input.submitted());
+        assertNull(HoldemClient.SUBMISSION.feedback(fresh, 800));
+        var last = input.submit(fresh, CALL, 0, 800).orElseThrow();
+        HoldemClient.clear();
+        HoldemClient.receive(new HoldemUpdate(Optional.of(fresh), false, HoldemTime.ZERO, last.sequence()));
+        assertTrue(HoldemClient.current().isEmpty());
+        assertFalse(input.submitted());
+    }
+
+    @Test
+    public void updatedDecisionOrLostSeatClearsWaitEvenWithoutASeparateReceipt() {
+        var live = state(12, 20, 53);
+        var input = new HoldemInput();
+        input.sync(live);
+        input.submit(live, CALL, 0, 100).orElseThrow();
+        var next = state(12, 20, 53, new BetDecision(785, 12, DECISION.amounts()));
+        HoldemClient.receive(new HoldemUpdate(Optional.of(next), false));
+        input.sync(next);
+        assertFalse(input.submitted());
+        input.submit(next, CALL, 0, 500).orElseThrow();
+        HoldemClient.receive(new HoldemUpdate(Optional.of(state(23, 20, 0)), false));
+        HoldemClient.receive(new HoldemUpdate(Optional.of(next), true));
+        assertTrue(input.submit(next, CALL, 0, 900).isPresent());
     }
 
     @Test
