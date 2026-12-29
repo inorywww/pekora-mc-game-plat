@@ -46,7 +46,11 @@ final class HoldemHud {
         // 短码可能交完盲注就无人能下注，仍须按顺序发完两圈，不能提前摊牌。
         int ready = frame.refundAmount() > 0 ? s.motion().refundStart() : s.motion().revealStart();
         if (!s.view().showdown().isEmpty() && (!s.motion().dealing() || frame.elapsed() >= ready)) {
-            HoldemShowdown.runout(g, font, s, frame, layout);
+            if (frame.waitingForRefund()) {
+                board(g, font, s, frame, s.view().pot(), layout);
+            } else {
+                HoldemShowdown.runout(g, font, s, frame, layout);
+            }
             HoldemFeedback.ending(g, font, s, frame, layout, hideLog, modal);
             return;
         }

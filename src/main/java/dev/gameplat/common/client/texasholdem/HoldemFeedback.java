@@ -60,8 +60,7 @@ final class HoldemFeedback {
         if (s.paused() || modal) return;
         int limit = Math.min(layout.bottom() - 6, Math.round(layout.height() * .69f));
         // 顶部已经完整解释退款，给桌面上一来一回的筹码留出视野。
-        var tip = f.refundAmount() > 0 && f.elapsed() >= f.motion().refundStart()
-                && f.elapsed() < f.motion().refundEnd() ? null : HoldemFeed.ending(s, f);
+        var tip = f.refunding() ? null : HoldemFeed.ending(s, f);
         if (tip != null) {
             int room = layout.width() - right >= 90 ? layout.width() - 18 : layout.width() - 214;
             int width = Math.min(room, font.width(tip) + 18);

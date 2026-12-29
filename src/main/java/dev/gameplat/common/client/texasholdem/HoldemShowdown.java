@@ -70,8 +70,7 @@ final class HoldemShowdown {
 
     void draw() {
         // 全下补牌前的退款和最后一次下注结束后的退款只播其中一次。
-        boolean refund = frame.refundAmount() > 0 && frame.elapsed() >= frame.motion().refundStart()
-                && frame.elapsed() < frame.motion().refundEnd();
+        boolean refund = frame.refunding();
         int pool = frame.activePool(state);
         if (refund || info != null && (motion.fold() || pool >= 0)) {
             new HoldemAwards(this).draw(refund, pool);

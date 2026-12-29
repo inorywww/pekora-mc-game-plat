@@ -147,6 +147,11 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
 
     int refundSeat() { return motion.refundSeat(); }
     int refundAmount() { return motion.refundAmount(); }
+
+    // 梭哈跟注尚未推完时先保留公共牌，不能让退款页打断一次提前出现的亮牌。
+    boolean waitingForRefund() { return refundAmount() > 0 && elapsed < motion.refundStart(); }
+    boolean refunding() { return !waitingForRefund() && elapsed < motion.refundEnd(); }
+
     float refunded() {
         return refundAmount() == 0 ? 1
                 : progress(elapsed - motion.refundStart(), motion.refundEnd() - motion.refundStart());

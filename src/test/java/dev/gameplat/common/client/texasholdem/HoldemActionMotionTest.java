@@ -122,6 +122,26 @@ public class HoldemActionMotionTest {
     }
 
     @Test
+    public void pendingRefundHoldsTheLastCallUntilTheTwoSecondReturn() {
+        var call = new HoldemAction(2, 0, 55, ALL_IN_CALL, 880, 880, PLAYER);
+        var motion = new HoldemMotion(false, 0, 55, 880, Map.of(19, 900, 55, 900), 19, 900,
+                2, true, List.of(call));
+        int start = motion.refundStart();
+        assertEquals(940, start);
+        assertEquals(start + 2000, motion.revealStart());
+        for (int ms : List.of(0, start - 1, start, start + 1999, start + 2000)) {
+            var f = frame(motion, ms);
+            assertEquals(ms < start, f.waitingForRefund());
+            assertEquals(ms >= start && ms < start + 2000, f.refunding());
+            assertSame(call, HoldemFeed.at(f).notice(0));
+        }
+        var noRefund = new HoldemMotion(false, 0, 55, 880, Map.of(19, 900, 55, 900), -1, 0,
+                2, true, List.of(call));
+        assertFalse(frame(noRefund, 0).waitingForRefund());
+        assertFalse(frame(noRefund, 0).refunding());
+    }
+
+    @Test
     public void returnedChipsOnlyOnceAndNeverCollectedBeforeTheShortCallArrives() {
         var shove = new HoldemAction(1, -2400, 19, ALL_IN, 1400, 1390, PLAYER);
         var shortCall = new HoldemAction(2, 0, 55, ALL_IN_CALL, 580, 580, PLAYER);
