@@ -85,7 +85,7 @@ public class HoldemSessionTest {
         assertFalse(session.submit(A, session.token(), RAISE, 160));
         assertFalse(session.tick());
         assertEquals(21, session.match().bettingEnd().orElseThrow().soleWinner().orElseThrow());
-        assertEquals(15_740, session.match().resultRemainingMillis());
+        assertEquals(17_220, session.match().resultRemainingMillis());
     }
 
     @Test
@@ -139,6 +139,10 @@ public class HoldemSessionTest {
         assertEquals(140, session.motion().refundAmount());
         assertEquals(42, session.motion().refundSeat());
         assertEquals(Map.of(42, 20, 21, 20), session.motion().collecting());
+        assertEquals(2_000, session.motion().refundEnd());
+        assertEquals(2_000, session.motion().sweepStart());
+        assertEquals(session.motion().sweepEnd(),
+                session.match().viewFor(A).result().orElseThrow().payoutStartMillis(0));
         clock.addAndGet(session.match().resultRemainingMillis());
         assertTrue(session.tick());
         clock.addAndGet(4_200);
@@ -163,7 +167,12 @@ public class HoldemSessionTest {
         assertTrue(session.tick());
         // 洗牌不固定，短码可能出局、平分或赢回筹码。
         var result = session.match().viewFor(A).result().orElseThrow();
-        long expected = result.readingMillis() == 0 ? 5_270L : 6_210L + result.readingMillis();
+        assertTrue(result.revealed());
+        assertEquals(0, result.refundMillis());
+        var pool = result.pools().get(0);
+        int comparison = pool.pot().awards().size() > 1 ? 3_000 : pool.sameCategory() ? 3_500 : 2_000;
+        long expected = 2_000 + comparison + 1_500 + 140 +
+                (result.readingMillis() == 0 ? 0 : 940 + result.readingMillis());
         assertEquals(expected, session.match().resultRemainingMillis());
         assertEquals(session.match().finalScore().isPresent(), result.readingMillis() == 0);
     }

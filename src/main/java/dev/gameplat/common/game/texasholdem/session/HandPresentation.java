@@ -20,15 +20,33 @@ final class HandPresentation {
     private boolean flipped;
     private boolean refunded;
 
-    HandPresentation(HoldemMatch match, long now, boolean restored) {
+    HandPresentation(HoldemMatch match, long now, HoldemSnapshot restored) {
         previous = match.viewFor(null);
         locked = match.bettingEnd().isPresent();
-        start = now;
-        motion = restored ? HoldemMotion.still(previous.board().size()) : deal(match, previous);
-        if (!restored) {
-            actions.deal(previous, motion);
-            motion = motion.withEvents(previous.seats().size(), locked, actions.rows());
+        start = now - match.resultElapsedMillis();
+        motion = restored == null ? deal(match, previous) : HoldemMotion.still(previous.board().size());
+        if (restored == null) actions.deal(previous, motion);
+        else if (restored.phase() == HoldemSnapshot.Phase.RESULT && !match.runout()) {
+            // 直达结果时的退款与收池共用服务端结果时钟，读回只续播尚未完成的部分。
+            var end = match.bettingEnd().orElseThrow();
+            var bets = new HashMap<Integer, Integer>();
+            int back = -1, returned = 0;
+            for (var entry : restored.round().stakes().entrySet()) {
+                int id = entry.getKey(), refund = end.refund(id);
+                int paid = entry.getValue().paid() - refund;
+                if (paid > 0) bets.put(id, paid);
+                if (refund > 0) {
+                    back = id;
+                    returned = refund;
+                }
+            }
+            var saved = new HoldemMotion(false, restored.boardSize(), -1, 0, bets, back, returned);
+            if (elapsed(now) < saved.sweepEnd()) motion = saved;
+            refunded = true;
         }
+        // 没有补牌展示记录的旧档直接过渡，不能在再次存档时凭空生成一轮收池。
+        boolean runout = match.runout() && (restored == null || restored.phase() != HoldemSnapshot.Phase.SHOWDOWN);
+        motion = motion.withEvents(previous.seats().size(), runout, actions.rows());
     }
 
     private static HoldemMotion deal(HoldemMatch match, HoldemView view) {
@@ -53,12 +71,10 @@ final class HandPresentation {
         var next = match.viewFor(null);
         int spent = motion.dealing() ? Math.max(elapsed(now), motion.displayMillis(0)) : elapsed(now);
         boolean newDeal = next.handNumber() != previous.handNumber();
-        boolean runout = match.bettingEnd().filter(end -> end.soleWinner().isEmpty()).isPresent()
-                && (next.board().size() < 5 || !newDeal && motion.runout());
         motion = newDeal ? deal(match, next) : between(next, match);
         if (newDeal) actions.deal(next, motion);
         else actions.advance(spent, decision, action, target, source);
-        motion = motion.withEvents(next.seats().size(), runout, actions.rows());
+        motion = motion.withEvents(next.seats().size(), match.runout(), actions.rows());
         flipped = false;
         refunded = false;
         publish(next.board().size(), 0);
@@ -161,7 +177,7 @@ final class HandPresentation {
 
     void restoreRecent(java.util.List<HoldemAction> rows) {
         actions.restore(rows);
-        motion = motion.withEvents(previous.seats().size(), false, actions.rows());
+        motion = motion.withEvents(previous.seats().size(), motion.runout(), actions.rows());
     }
 
     HoldemMotion motion() { return motion; }

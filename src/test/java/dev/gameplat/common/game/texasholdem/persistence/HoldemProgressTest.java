@@ -75,6 +75,28 @@ public class HoldemProgressTest {
     }
 
     @Test
+    public void refundOnFoldResumesInPlaceWithoutASecondRecordOrExposingCards() throws SnapshotException {
+        var s = duel();
+        assertTrue(s.submit(A, s.token(), RAISE, 60));
+        assertTrue(s.submit(B, s.token(), FOLD, 0));
+        advance(s, 1_234, false);
+        s = reload(s);
+        assertFalse(s.motion().runout());
+        assertEquals(1_234, s.time().elapsed());
+        assertEquals(40, s.motion().refundAmount());
+        assertEquals(2_000, s.motion().refundEnd());
+        assertEquals(Map.of(0, 20, 1, 20), s.motion().collecting());
+        assertTrue(s.match().viewFor(B).showdown().isEmpty());
+        advance(s, 1_406, false);
+        assertEquals(List.of(Kind.RAISE, Kind.FOLD, Kind.REFUND), kinds(s));
+        s = reload(s);
+        assertEquals(0, s.motion().refundAmount());
+        assertTrue(s.motion().collecting().isEmpty());
+        assertEquals(2_640, s.time().elapsed());
+        assertEquals(0, s.match().viewFor(A).result().orElseThrow().poolAt(s.time().elapsed()));
+    }
+
+    @Test
     public void postingLessThanSmallBlindKeepsActualBlindAndRefundEvenAfterReload() throws SnapshotException {
         // 第二手 A 只剩三枚，B 起注二十后退回十七。两人都无须再操作。
         var round = new Round(0, 1, -1, 20, Map.of(0, new Stake(3, 3, 3, false, false),
@@ -115,6 +137,9 @@ public class HoldemProgressTest {
         assertEquals(1200, s.match().viewFor(null).pot());
         assertTrue(s.motion().runout());
         int refundAt = s.motion().refundStart();
+        assertEquals(refundAt + 2_000, s.motion().refundEnd());
+        assertTrue(s.motion().sweepStart() >= s.motion().refundEnd());
+        assertTrue(s.motion().revealStart() >= s.motion().refundEnd());
         advance(s, refundAt - 1, false);
         s = reload(s);
         assertEquals(List.of(Kind.ALL_IN, Kind.ALL_IN_CALL), kinds(s));
@@ -143,6 +168,41 @@ public class HoldemProgressTest {
         var result = s.match().viewFor(A).result().orElseThrow();
         assertEquals(800, result.changes().get(0).refund());
         assertEquals(1200, result.pools().get(0).pot().amount());
+        assertTrue(result.revealed());
+        assertEquals(0, result.refundMillis());
+        advance(s, 890, false);
+        s = reload(s);
+        assertTrue(s.motion().runout());
+        assertEquals(890, s.time().elapsed());
+        assertEquals(0, s.motion().refundAmount());
+        assertEquals(complete, kinds(s));
+    }
+
+    @Test
+    public void riverShortCallReturnsExcessBeforeItsFirstRevealAndNeverUsesRunout() throws SnapshotException {
+        var s = duel();
+        assertTrue(s.submit(A, s.token(), CALL, 0));
+        assertTrue(s.submit(B, s.token(), CHECK, 0));
+        for (int size : List.of(3, 4, 5)) {
+            advance(s, s.motion().displayMillis(size), true);
+            assertTrue(s.submit(B, s.token(), CHECK, 0));
+            if (size < 5) assertTrue(s.submit(A, s.token(), CHECK, 0));
+        }
+        assertTrue(s.submit(A, s.token(), ALL_IN, 1_380));
+        assertTrue(s.submit(B, s.token(), ALL_IN, 580));
+        var result = s.match().viewFor(A).result().orElseThrow();
+        assertFalse(result.revealed());
+        assertFalse(s.motion().runout());
+        assertEquals(800, s.motion().refundAmount());
+        assertEquals(2_000, result.refundMillis());
+        assertEquals(result.refundMillis(), s.motion().revealStart());
+        assertEquals(3_500, result.timing(0).pickStart());
+        advance(s, 2_200, false);
+        s = reload(s);
+        assertFalse(s.motion().runout());
+        assertEquals(2_200, s.time().elapsed());
+        assertEquals(2_640, s.motion().sweepEnd());
+        assertEquals(3_500, s.match().viewFor(B).result().orElseThrow().timing(0).pickStart());
     }
 
     @Test

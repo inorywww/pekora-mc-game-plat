@@ -20,8 +20,14 @@ public class HoldemResultTimingTest {
         assertEquals(1, sameCategory.pools().get(0).pot().awards().size());
         assertEquals(18_000, ordinary.readingMillis());
         assertEquals(20_000, sameCategory.readingMillis());
-        assertEquals(24_210, ordinary.displayMillis());
-        assertEquals(26_210, sameCategory.displayMillis());
+        assertFalse(ordinary.revealed());
+        assertEquals(new HandResult.Timing(1_500, 1_500, 3_500, 5_500, 5_500), ordinary.timing(0));
+        assertEquals(new HandResult.Timing(1_500, 1_500, 3_500, 7_000, 7_000), sameCategory.timing(0));
+        assertEquals(-1, ordinary.poolAt(1_499));
+        assertEquals(0, ordinary.poolAt(1_500));
+        assertEquals(7_000, ordinary.timing(0).payoutEnd());
+        assertEquals(26_080, ordinary.displayMillis());
+        assertEquals(29_580, sameCategory.displayMillis());
     }
 
     private static HandResult showdown(String flop) {
@@ -53,8 +59,18 @@ public class HoldemResultTimingTest {
             clock.millis++;
             assertTrue(match.tick());
         }
-        assertEquals(41_410, match.resultRemainingMillis());
-        clock.millis += 9_409;
+        var result = match.viewFor(member(0, 0).playerId()).result().orElseThrow();
+        assertTrue(result.revealed());
+        assertEquals(new HandResult.Timing(0, 2_500, 4_500, 7_500, 7_500), result.timing(0));
+        assertEquals(new HandResult.Timing(9_000, 11_500, 13_500, 15_500, 15_500), result.timing(1));
+        assertEquals(new HandResult.Timing(17_000, 19_500, 21_500, 25_000, 25_000), result.timing(2));
+        assertEquals(0, result.poolAt(0));
+        assertEquals(0, result.poolAt(8_999));
+        assertEquals(1, result.poolAt(9_000));
+        assertEquals(2, result.poolAt(17_000));
+        assertEquals(2, result.poolAt(59_580));
+        assertEquals(59_580, match.resultRemainingMillis());
+        clock.millis += 27_579;
         assertFalse(match.readingResult());
         clock.millis++;
         assertTrue(match.readingResult());
@@ -67,7 +83,7 @@ public class HoldemResultTimingTest {
         var match = headsUp(clock);
         assertFalse(match.advanceReady(1));
         play(match, 0, FOLD);
-        clock.millis = 3_739;
+        clock.millis = 5_219;
         assertFalse(match.readingResult());
         assertFalse(match.advanceReady(1));
         clock.millis++;
@@ -87,7 +103,7 @@ public class HoldemResultTimingTest {
         assertEquals(1000, row(restored, 1).balance());
         assertFalse(restored.advanceReady(1));
         play(restored, 1, FOLD);
-        clock.millis += 3_740;
+        clock.millis += 5_220;
         assertFalse(restored.advanceReady(1));
         clock.millis += 12_000;
         assertFalse(restored.readingResult());
@@ -110,7 +126,7 @@ public class HoldemResultTimingTest {
             assertTrue(match.tick());
             play(match, hand % 2, FOLD);
         }
-        assertEquals(1_800, legacy(match, clock, 5_000).resultRemainingMillis());
+        assertEquals(3_280, legacy(match, clock, 5_000).resultRemainingMillis());
         var last = legacy(match, clock, 1_000);
         assertEquals(0, last.resultRemainingMillis());
         assertFalse(last.readingResult());

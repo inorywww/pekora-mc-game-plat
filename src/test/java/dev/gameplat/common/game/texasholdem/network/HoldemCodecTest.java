@@ -161,6 +161,26 @@ public class HoldemCodecTest {
     }
 
     @Test
+    public void alreadyRevealedEqualCategoryKeepsItsTimingFromOnlyPublicShowdownCards() {
+        var board = Stream.of("clubs_3", "diamonds_6", "hearts_7", "spades_8", "hearts_j")
+                .map(HoldemCard::fromId).toList();
+        var first = List.of(HoldemCard.fromId("hearts_k"), HoldemCard.fromId("clubs_k"));
+        var second = List.of(HoldemCard.fromId("hearts_q"), HoldemCard.fromId("clubs_q"));
+        var best = BestFive.evaluate(Stream.concat(board.stream(), first.stream()).toList());
+        var pool = new HandResult.Pool(new Pot(220, List.of(13, 29), Map.of(13, 220)), Map.of(13, best), true);
+        var result = new HandResult(List.of(pool), Map.of(
+                13, new HandResult.Change(100, 0, 220, 120, 1120),
+                29, new HandResult.Change(100, 0, 0, -100, 900),
+                77, new HandResult.Change(20, 0, 0, -20, 980)), 20_000, true);
+        var view = new HoldemView(1, 6, 13, 29, 77, 0, SEATS, board, first, Map.of(13, first, 29, second),
+                Optional.of(result), Optional.empty());
+        var s = new HoldemState(WORLD, CENTER, TABLE, ROUND, view, NAMES, 13, -1, 0, false,
+                false, true, 982, 0, Optional.empty(), false, HoldemMotion.still(5).withEvents(3, true, List.of()));
+        assertEquals(5_500, result.payoutStartMillis(0));
+        personal(new HoldemUpdate(Optional.of(s), false), Stream.of(board, first, second).flatMap(List::stream).toList());
+    }
+
+    @Test
     public void uncalledHandDoesNotEncodeTheWinnerCardsOrRankForAFoldedPlayer() {
         var rows = List.of(new HoldemView.Seat(13, 2, 1_030, 20, 0, false),
                 new HoldemView.Seat(29, 5, 990, 10, 0, true),

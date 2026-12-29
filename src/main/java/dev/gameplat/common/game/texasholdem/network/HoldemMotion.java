@@ -1,5 +1,7 @@
 package dev.gameplat.common.game.texasholdem.network;
 
+import dev.gameplat.engine.games.texasholdem.HandResult;
+
 import java.util.List;
 import java.util.Map;
 
@@ -50,7 +52,7 @@ public record HoldemMotion(boolean dealing, int fromBoard, int pusher, int added
     }
 
     public int refundStart() { return runout ? Math.max(0, pushEnd() - 900) : 0; }
-    public int refundEnd() { return refundAmount == 0 ? 0 : refundStart() + 800; }
+    public int refundEnd() { return refundAmount == 0 ? 0 : refundStart() + HandResult.REFUND_MILLIS; }
 
     public int sweepStart() {
         // 快速跟注后已有上一席的筹码在途。换轮时一起收，不能按最后一席过牌推断为零。
@@ -61,7 +63,7 @@ public record HoldemMotion(boolean dealing, int fromBoard, int pusher, int added
         return Math.max(0, start);
     }
 
-    public int sweepEnd() { return sweepStart() + (collecting.isEmpty() ? 0 : 640); }
+    public int sweepEnd() { return sweepStart() + (collecting.isEmpty() ? 0 : HandResult.SWEEP_MILLIS); }
     public int revealStart() { return Math.max(pushEnd(), refundEnd()); }
     public int flipDuration() { return 480; }
 

@@ -142,7 +142,7 @@ public final class HoldemSession implements SeatSession {
         match = state == null ? new HoldemMatch(this.members, seed, () -> lastTick)
                 : new HoldemMatch(this.members, state, () -> lastTick, legacy);
         if (notified && match.finalScore().isEmpty()) throw new IllegalArgumentException("Premature result");
-        presentation = new HandPresentation(match, lastTick, state != null);
+        presentation = new HandPresentation(match, lastTick, state);
         // 桌档里的通知位只做一致性检查。账本可能尚未落盘，每次重载都按原 ID 重新核账。
         this.notified = false;
         renewToken();

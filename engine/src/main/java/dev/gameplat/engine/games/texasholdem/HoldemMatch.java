@@ -229,6 +229,15 @@ public final class HoldemMatch {
         return result == null || finished ? 0 : clock.remaining(clockMillis.getAsLong());
     }
 
+    public int resultElapsedMillis() {
+        return result == null || finished ? 0 : (int) (result.displayMillis() - resultRemainingMillis());
+    }
+
+    /** 锁定下注时尚有牌要补，摊牌和退款由补牌前的展示负责。读档后仍以锁定街为准。 */
+    public boolean runout() {
+        return betting.end() != null && betting.end().soleWinner().isEmpty() && betting.snapshot().boardSize() < 5;
+    }
+
     public boolean readingResult() {
         long remaining = resultRemainingMillis();
         return remaining > 0 && remaining <= result.readingMillis();
@@ -287,7 +296,7 @@ public final class HoldemMatch {
     }
 
     private void settle(long now) {
-        result = HandResult.resolve(seats, hand, betting.end());
+        result = HandResult.resolve(seats, hand, betting.end(), runout());
         hand.distribute(result);
         betting.collectBets();
         clock.startResult(now, result);

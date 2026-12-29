@@ -151,7 +151,7 @@ final class HoldemCodec {
         var decision = in.readOptional(buf -> readDecision(buf, self));
         var own = cards(in, 2);
         var shown = bySeat(in, () -> cards(in, 2));
-        var result = in.readOptional(buf -> readResult(buf, v.board(), shown));
+        var result = in.readOptional(buf -> readResult(buf, v.board(), shown, s.motion().runout()));
         var score = in.readOptional(buf -> new MatchScore(buf.readVarInt(), buf.readEnum(MatchScore.Reason.class),
                 bySeat(buf, buf::readVarInt), bySeat(buf, buf::readVarInt)));
         var view = new HoldemView(v.handNumber(), v.handLimit(), v.dealer(), v.smallBlind(), v.bigBlind(),
@@ -195,27 +195,31 @@ final class HoldemCodec {
         });
     }
 
-    private static HandResult readResult(FriendlyByteBuf in, List<HoldemCard> board, Map<Integer, List<HoldemCard>> shown) {
+    private static HandResult readResult(FriendlyByteBuf in, List<HoldemCard> board,
+                                         Map<Integer, List<HoldemCard>> shown, boolean revealed) {
         int reading = in.readVarInt();
         var pools = new ArrayList<HandResult.Pool>();
+        var values = new HashMap<Integer, BestFive>();
         for (int n = count(in, MAX_SEATS); n > 0; n--) {
             int amount = in.readVarInt();
             var eligible = new ArrayList<Integer>();
             for (int m = count(in, MAX_SEATS); m > 0; m--) eligible.add(in.readVarInt());
             var pot = new Pot(amount, eligible, bySeat(in, in::readVarInt));
-            // 获奖金额和资格以服务端为准。只从已经摊开的七张还原展示牌，不另传任何底牌或牌型。
-            var hands = new HashMap<Integer, BestFive>();
+            // 只用公开亮牌定位同牌型比较时长，每席只算一次。获奖金额和资格始终来自服务端。
             if (eligible.size() > 1) {
-                for (var winner : pot.awards().keySet()) {
+                for (int seat : eligible) {
+                    if (values.containsKey(seat)) continue;
+                    var hole = shown.get(seat);
+                    if (hole == null || hole.size() != 2) throw new IllegalArgumentException("Missing showdown");
                     var seven = new ArrayList<>(board);
-                    seven.addAll(shown.getOrDefault(winner, List.of()));
-                    hands.put(winner, BestFive.evaluate(seven));
+                    seven.addAll(hole);
+                    values.put(seat, BestFive.evaluate(seven));
                 }
             }
-            pools.add(new HandResult.Pool(pot, hands));
+            pools.add(HandResult.Pool.from(pot, values));
         }
         return new HandResult(pools, bySeat(in, () -> new HandResult.Change(in.readVarInt(), in.readVarInt(),
-                in.readVarInt(), in.readVarInt(), in.readVarInt())), reading);
+                in.readVarInt(), in.readVarInt(), in.readVarInt())), reading, revealed);
     }
 
     private static void cards(FriendlyByteBuf out, List<HoldemCard> cards) {

@@ -52,9 +52,9 @@ public class HoldemSettlementTest {
         assertEquals(Map.of(12, 940, 5, 1040, 21, 980, 37, 1040), match.hand().balances());
         assertThrows(IllegalStateException.class, () -> match.hand().distribute(result));
         assertEquals(20_000, result.readingMillis());
-        assertEquals(4_080, result.payoutStartMillis(0));
-        assertEquals(26_210, match.resultRemainingMillis());
-        clock.millis = 26_209;
+        assertEquals(6_500, result.payoutStartMillis(0));
+        assertEquals(29_080, match.resultRemainingMillis());
+        clock.millis = 29_079;
         assertFalse(match.tick());
         assertEquals(12, match.hand().dealer());
         assertEquals(0, match.hand().pot());
@@ -110,14 +110,17 @@ public class HoldemSettlementTest {
         assertEquals(Map.of(0, 900, 1, 900, 2, 1200), match.hand().balances());
         assertTrue(match.finalScore().isEmpty());
         assertEquals(26_000, result.readingMillis());
-        assertEquals(5_680, result.payoutStartMillis(1));
-        assertEquals(33_810, match.resultRemainingMillis());
+        assertTrue(result.revealed());
+        assertEquals(0, result.refundMillis());
+        assertEquals(0, result.timing(0).eligibilityStart());
+        assertEquals(14_500, result.payoutStartMillis(1));
+        assertEquals(43_080, match.resultRemainingMillis());
         clock.millis += 2000;
         match.pause();
         clock.millis += 8000;
-        assertEquals(31_810, match.resultRemainingMillis());
+        assertEquals(41_080, match.resultRemainingMillis());
         match.resume();
-        clock.millis += 31_809;
+        clock.millis += 41_079;
         assertFalse(match.tick());
         clock.millis++;
         assertTrue(match.tick());
@@ -150,6 +153,9 @@ public class HoldemSettlementTest {
         assertFalse(view(match, 3).showdown().containsKey(0));
         var result = folded.result().orElseThrow();
         assertEquals(Map.of(1, 172, 2, 171), result.pools().get(0).pot().awards());
+        // 三人争主池，平分后额外解释余数。未提前亮牌，首池资格从 1500 毫秒开始。
+        assertEquals(new HandResult.Timing(1_500, 4_000, 6_000, 9_000, 12_000), result.timing(0));
+        assertEquals(13_500, result.timing(1).eligibilityStart());
         assertEquals(Map.of(2, 200), result.pools().get(1).pot().awards());
         assertEquals(Set.of(2), result.pools().get(1).winningHands().keySet());
         assertEquals(List.of(71, 170, -201, -40),
@@ -175,6 +181,10 @@ public class HoldemSettlementTest {
         assertEquals(60, result.changes().get(0).refund());
         assertEquals(Map.of(0, 120), result.pools().get(1).pot().awards());
         assertTrue(result.pools().get(1).winningHands().isEmpty());
+        var side = result.timing(1);
+        assertEquals(result.timing(0).payoutEnd(), side.eligibilityStart());
+        assertEquals(side.eligibilityStart() + 2_500, side.payoutStart());
+        assertEquals(side.pickStart(), side.payoutStart());
     }
 
     @Test
@@ -189,8 +199,8 @@ public class HoldemSettlementTest {
         var pools = view(match, 3).result().orElseThrow().pools();
         assertEquals(List.of(400, 300, 200), pools.stream().map(pool -> pool.pot().amount()).toList());
         assertEquals(0, view(match, 3).result().orElseThrow().readingMillis());
-        assertEquals(8_470, match.resultRemainingMillis());
-        clock.millis += 8_469;
+        assertEquals(25_140, match.resultRemainingMillis());
+        clock.millis += 25_139;
         assertFalse(match.tick());
         clock.millis++;
         assertTrue(match.tick());
@@ -225,8 +235,11 @@ public class HoldemSettlementTest {
         assertEquals(new Change(60, 40, 50, 30, 1030), result.changes().get(37));
         assertTrue(result.pools().get(0).winningHands().isEmpty());
         assertEquals(12_000, result.readingMillis());
-        assertEquals(1_610, result.payoutStartMillis(0));
-        assertEquals(15_740, result.displayMillis());
+        assertEquals(2_000, result.refundMillis());
+        assertEquals(-1, result.poolAt(2_639));
+        assertEquals(0, result.poolAt(2_640));
+        assertEquals(2_640, result.payoutStartMillis(0));
+        assertEquals(17_220, result.displayMillis());
         assertPublicOnly(match);
     }
 
@@ -245,7 +258,7 @@ public class HoldemSettlementTest {
         var before = snapshot(match);
         var result = view(match, 1).result().orElseThrow();
         assertEquals(0, result.readingMillis());
-        assertEquals(5_270, result.displayMillis());
+        assertEquals(5_640, result.displayMillis());
         clock.millis += result.payoutStartMillis(0) + HandResult.PAYOUT_MILLIS;
         assertEquals(140, match.resultRemainingMillis());
         assertFalse(match.tick());
@@ -272,7 +285,7 @@ public class HoldemSettlementTest {
             play(match, (hand - 1) % 2, FOLD);
             assertEquals(hand == 4, match.finalScore().isPresent());
             assertEquals(hand == 4 ? 0 : 12_000, view(match, 1).result().orElseThrow().readingMillis());
-            clock.millis += hand == 4 ? 2_800 : 15_740;
+            clock.millis += hand == 4 ? 4_280 : 17_220;
             assertTrue(match.tick());
             assertEquals(hand == 4, match.finished());
         }

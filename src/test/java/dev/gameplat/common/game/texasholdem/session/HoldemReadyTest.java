@@ -33,7 +33,7 @@ public class HoldemReadyTest {
             int actor = s.match().actor().orElseThrow();
             assertTrue(s.submit(members.get(actor - 20).playerId(), s.token(), FOLD, 0));
         }
-        assertEquals(15_740, s.match().resultRemainingMillis());
+        assertEquals(17_220, s.match().resultRemainingMillis());
         return s;
     }
 
@@ -42,7 +42,7 @@ public class HoldemReadyTest {
         for (int count : List.of(2, 8)) {
             var s = folded(count, ComputerRoster.EMPTY);
             long token = s.token();
-            clock.addAndGet(3_739);
+            clock.addAndGet(5_219);
             assertFalse(s.ready(a, token));
             assertEquals(HoldemReady.NONE, s.ready(20));
             clock.incrementAndGet();
@@ -70,7 +70,7 @@ public class HoldemReadyTest {
         for (var roster : List.of(new ComputerRoster(Map.of(21, ComputerAppearance.CAT)),
                 new ComputerRoster(Map.of(), Map.of(21, b)))) {
             var s = folded(2, roster);
-            clock.addAndGet(3_740);
+            clock.addAndGet(5_220);
             assertFalse(s.ready(b, s.token()));
             assertEquals(HoldemReady.NONE, s.ready(21));
             assertEquals(new HoldemReady(0, 1, false), s.ready(20));
@@ -82,7 +82,7 @@ public class HoldemReadyTest {
     @Test
     public void leavingClearsOwnReadinessAndLastUnreadyDepartureAdvancesOnce() {
         var s = folded(2, ComputerRoster.EMPTY);
-        clock.addAndGet(3_740);
+        clock.addAndGet(5_220);
         long first = s.token();
         assertTrue(s.ready(a, first));
         assertTrue(s.updatePresence(a, Presence.AWAY));
@@ -102,7 +102,7 @@ public class HoldemReadyTest {
     @Test
     public void emptyTableFreezesReadingAndDeadlineWinsOverALateClick() {
         var s = folded(2, ComputerRoster.EMPTY);
-        clock.addAndGet(4_540);
+        clock.addAndGet(6_020);
         assertTrue(s.ready(a, s.token()));
         assertTrue(s.updatePresence(a, Presence.OFFLINE));
         assertTrue(s.updatePresence(b, Presence.AWAY));

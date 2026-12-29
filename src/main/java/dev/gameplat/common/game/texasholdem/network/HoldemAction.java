@@ -1,5 +1,6 @@
 package dev.gameplat.common.game.texasholdem.network;
 
+import dev.gameplat.engine.games.texasholdem.HandResult;
 import net.minecraft.network.FriendlyByteBuf;
 
 /** 本手已确认的公开动作。at 相对当前展示起点，换段时平移，暂停时不变。 */
@@ -34,7 +35,7 @@ public record HoldemAction(long id, int at, int seat, Kind kind, int amount, int
             case RAISE -> 1300;
             case FOLD -> 1200;
             case ALL_IN, ALL_IN_CALL -> 1840;
-            case REFUND -> 800;
+            case REFUND -> HandResult.REFUND_MILLIS;
             default -> 0;
         };
     }
