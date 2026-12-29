@@ -117,10 +117,10 @@ public class HoldemExperienceLayoutTest {
                 assertTrue(pose.center() - half >= edge);
                 edge = pose.center() + half + pose.scale(); // 牌影与牌面一起缩放
                 assertTrue(edge <= layout.boardRight() - 3);
-                if (i < 4 || ms >= motion.flipDuration() / 2) {
-                    int cx = layout.width() / 2 + (int) Math.round(frame.boardX(i) * (size + 2) / .32);
-                    assertEquals(HoldemLayout.CardPose.turn(cx, frame.flip(i)), pose);
-                }
+                int cx = layout.width() / 2 + (i - 2) * (size + 2);
+                assertEquals(cx, pose.center());
+                assertEquals(frame.flip(i), pose.flip(), 0);
+                if (i < 4 || ms == 0 || ms == motion.flipDuration()) assertEquals(1, pose.scale(), 0);
                 if (i == 4) {
                     assertTrue(pose.scale() > 0);
                     assertTrue(ms <= motion.flipDuration() / 2 ? pose.scale() <= previous : pose.scale() >= previous);
@@ -129,6 +129,33 @@ public class HoldemExperienceLayoutTest {
             }
         }
         assertEquals(1, previous, 0);
+    }
+
+    @Test
+    public void fourCardsMoveTogetherBeforeTheFullSizeRiverArrives() {
+        var layout = HoldemLayout.waiting(960, 540, 0);
+        var motion = HoldemMotion.still(4);
+        int size = layout.boardCard();
+        assertEquals(48, size);
+        int step = size + 2;
+        int start = layout.width() / 2 - 3 * step / 2;
+        int previous = start;
+        for (int ms = -motion.flipDuration(); ms <= 0; ms++) {
+            var frame = new HoldemFrame(motion, 5, motion.flipStart(4) + ms, 0, -1, 0);
+            int first = layout.boardPose(frame, 0, size).center();
+            if (ms <= -motion.flipDuration() / 2) assertEquals(start, first);
+            assertTrue(first <= previous && previous - first <= 1);
+            for (int i = 0; i < 4; i++) {
+                var pose = layout.boardPose(frame, i, size);
+                assertEquals(first + i * step, pose.center());
+                assertEquals(1, pose.scale(), 0);
+            }
+            assertEquals(ms < 0 ? -1 : 0, layout.boardPose(frame, 4, size).flip(), 0);
+            assertEquals(4, frame.visibleCards());
+            assertEquals(-1.5 * .32, frame.boardX(0), 1e-6);
+            previous = first;
+        }
+        assertEquals(start - step / 2, previous);
     }
 
     @Test

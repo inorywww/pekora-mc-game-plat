@@ -181,13 +181,27 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
     }
 
     // 翻牌以三张为一组。转牌、河牌翻入时，整排平移半个牌距，连发也不预占后续牌位。
-    double boardX(int index) {
+    private double boardMiddle() {
         double count = Math.max(motion.fromBoard(), Math.min(3, boardSize));
         for (int i = (int) count; i < boardSize; i++) {
             float t = Math.max(0, flip(i));
             count += t * t * (3 - 2 * t);
         }
-        return (index - (count - 1) * .5) * .32;
+        return (count - 1) * .5;
+    }
+
+    double boardX(int index) {
+        return (index - boardMiddle()) * .32;
+    }
+
+    // 顶部框宽度固定，河牌出现前先平移前四张，给完整牌背留位。桌面仍在翻转时横移。
+    double hudBoardMiddle() {
+        if (boardSize != 5 || motion.fromBoard() == 5) return boardMiddle();
+        int lead = motion.flipDuration() / 2;
+        long until = motion.flipStart(4) - elapsed;
+        if (until <= 0) return 2;
+        double middle = boardMiddle();
+        return middle + (2 - middle) * ShowdownMotion.ease(lead - (int) until, lead);
     }
 
     int visibleCards() {

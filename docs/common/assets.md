@@ -183,7 +183,7 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 - 正式长桌沿用上面的中央模型、端盖、物品和配套游戏椅。[HoldemFelt](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFelt.java) 按 T1 桌心和实椅换算坐标，公共牌宽 0.273 格，底牌宽 0.196 格，复用 `textures/gui/doudizhu/cards/` 的 52 张 64×96 正牌与 `back.png`。仅参赛者在摊牌时看到未弃牌者正面。斗地主仍用全 54 张。
 - [HoldemChips](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemChips.java) 用原版 `textures/misc/white.png` 着色并绘制堆底阴影。十二边形庄牌半径 0.105 格，筹码半径 0.071 格，每堆上限 7 层，蓝、红、紫区分金额，金色表示收池。金额和庄位用随相机转向的原版文本。
 - [个人界面](../../src/main/java/dev/gameplat/common/client/texasholdem) 以 640×360 GUI 为复拍基准。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 居中排列底牌、可见操作按钮和金额栏。按钮宽 78，间距 4，隐藏项不占位。顶部手数、轮次、底池和计时文字放大至 1.25 倍，长文按可用宽度收小。已翻牌下方留 8 个 GUI 单位，含阴影、留白和边框。查看和回房时为快捷栏与状态条留位，绘制和点击统一使用同一布局。左上席位环中央留空。多池分配沿用顶部结算框，宽 420 GUI 单位。[HoldemStyle](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemStyle.java) 统一绘制深绿底、切角木框、金线及按钮状态，头像、计时和右上角 20×20 齿轮复用项目素材，缺图时显示「牌局管理」。首次下注与加注面板含边框宽 248，与快捷金额说明框对齐。内容宽 240，两端的 ±10 按钮各宽 28，滑块中心行程为 176，绘制与命中共用同一组坐标。项目原创绘制，沿用项目授权。牌面、原版材质与中英文本可按路径覆盖或撤下后 F3 + T，替换共享牌面时一起查斗地主。几何、坐姿和交互回退按对应提交重建，两端须用同版协议。
-- 顶部河牌翻入时，`HoldemLayout.boardPose` 保留牌背左沿的原轨迹，按框内余宽收窄牌背和阴影，翻正后恢复原牌位。右侧[图鉴](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemGuide.java)的九行列表若会盖住公共框或外阴影，改用原有三列布局。均复用现有牌图与面板，调整或回退只涉及德州界面绘制。
+- 顶部河牌出现前，[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 在原有等待时间内用 240 毫秒将前四张平移半个牌距。`HoldemLayout.boardPose` 保持五张牌同尺寸，河牌只随正常翻转改变可见宽度。右侧[图鉴](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemGuide.java)的九行列表若会盖住公共框或外阴影，改用原有三列布局。均复用现有牌图与面板，调整或回退只涉及德州界面绘制。
 
 ### 德州行动反馈
 

@@ -155,7 +155,7 @@ final class HoldemHud {
         header(g, font, text(street(count)), x + width / 2, top + 7, width / 3 - 4, MINT);
         header(g, font, text("pot_total", total), x + 5 * width / 6 - 3, top + 7, width / 3 - 5, GOLD);
         int cardsY = top + HoldemLayout.CARDS_TOP;
-        // 和世界桌面共用翻牌与横移进度。牌到达前不铺空槽，翻过一半才换正面。
+        // 和世界桌面共用翻牌进度。河牌让位期间不铺空槽，翻过一半才换正面。
         for (int i = 0; i < slots; i++) {
             turning(g, v.board().get(i), layout.boardPose(frame, i, size), cardsY, size);
         }
@@ -225,7 +225,7 @@ final class HoldemHud {
             float flip = frame.holeFlip(s, pass);
             if (flip < 0) continue;
             int x = pass == 0 ? mid - size - 2 : mid + 2;
-            var turn = HoldemLayout.CardPose.turn(x + size / 2, flip);
+            var turn = new HoldemLayout.CardPose(x + size / 2, flip);
             turning(g, s.view().ownCards().get(pass), turn, y, size);
             if (self.folded()) g.fill(x, y, x + size, y + 3 * size / 2, 0x930A1917);
         }
@@ -236,7 +236,7 @@ final class HoldemHud {
         float flip = turn.flip();
         if (flip < 0) return;
         if (flip == 1) {
-            card(g, card, (int) turn.center() - size / 2, y, size);
+            card(g, card, turn.center() - size / 2, y, size);
             return;
         }
         var pose = g.pose();

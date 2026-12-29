@@ -93,30 +93,17 @@ record HoldemLayout(int width, int height, int hudHeight, boolean expanded, bool
         return Math.min(TableHud.cardWidth(width, height), fit / 2 * 2);
     }
 
-    record CardPose(double center, float scale, float flip) {
-        private static final float EDGE = .025f;
-
-        static CardPose turn(int center, float flip) {
-            float scale = flip <= 0 || flip >= 1 ? 1 : (float) Math.abs(Math.cos(Math.PI * flip));
-            return new CardPose(center, Math.max(EDGE, scale), flip);
+    record CardPose(int center, float flip) {
+        float scale() {
+            if (flip <= 0 || flip >= 1) return 1;
+            return Math.max(.025f, (float) Math.abs(Math.cos(Math.PI * flip)));
         }
     }
 
     CardPose boardPose(HoldemFrame frame, int index, int size) {
         int mid = boardLeft() + boardWidth() / 2;
-        int step = size + 2;
-        int center = mid + (int) Math.round(frame.boardX(index) * step / .32);
-        float flip = frame.flip(index);
-        var normal = CardPose.turn(center, flip);
-        if (index != 4 || flip < 0 || flip >= .5f) return normal;
-
-        // 四张居中时，从第四张右侧再留一个牌缝，按剩余宽度让河牌侧身入框。
-        // 沿用正常翻转的左缘，翻到侧面时自然接回原轨迹，避免逐帧限宽造成先变宽再变窄。
-        int startLeft = mid + 2 * step + 1;
-        int space = boardRight() - BOARD_PAD - startLeft;
-        if (space >= size) return normal;
-        float scale = Math.max(CardPose.EDGE, normal.scale() * space / size);
-        return new CardPose(center - (normal.scale() - scale) * size / 2, scale, flip);
+        int center = mid + (int) Math.round((index - frame.hudBoardMiddle()) * (size + 2));
+        return new CardPose(center, frame.flip(index));
     }
 
     int boardBottom() { return TableHud.TOP + boardHeight(5, boardCard()); }
