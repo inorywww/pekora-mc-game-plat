@@ -24,6 +24,20 @@ public class HoldemRoomGuideTest {
     }
 
     @Test
+    public void bothPanelsConsumeClicksOverCoveredRoomTextButLeavePrepareAvailable() {
+        var guide = new HoldemRoomGuide();
+        var layout = GuideLayout.fit(445, 254, 213, 180);
+        for (boolean ranks : new boolean[]{false, true}) {
+            guide.open(ranks);
+            assertTrue(guide.click(layout, 269, 45));
+            assertTrue(guide.click(layout, 269, 63));
+            assertFalse(guide.click(layout, 269, 190));
+            assertTrue(guide.close());
+            assertFalse(guide.click(layout, 269, 63));
+        }
+    }
+
+    @Test
     public void canGoBackSkipSwitchOrFinishWithoutCatchingClicksInTheRoom() {
         var guide = new HoldemRoomGuide();
         var layout = GuideLayout.fit(640, 360, 468, 201);

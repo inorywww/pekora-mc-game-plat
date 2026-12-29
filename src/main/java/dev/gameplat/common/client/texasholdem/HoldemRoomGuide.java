@@ -80,7 +80,8 @@ public final class HoldemRoomGuide {
         }
         var hover = layout.target(page, mx, my);
         g.pose().pushPose();
-        g.pose().translate(layout.left(), layout.top(), 0);
+        // 房间的带阴影文字比同层底色略靠前。两种弹窗连同底色一起抬高，避免小窗重叠时透字。
+        g.pose().translate(layout.left(), layout.top(), 20);
         g.pose().scale(layout.scale(), layout.scale(), 1);
         panel(g, 0, 0, GuideLayout.WIDTH, GuideLayout.HEIGHT);
         label(g, font, t(page == 5 ? "ranks" : "intro"), 66, 15, 106, GOLD);
