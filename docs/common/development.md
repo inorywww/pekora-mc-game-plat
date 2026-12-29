@@ -227,7 +227,7 @@ python3 -B scripts/playtest/holdem.py player01 --play
 
 给上面四条命令都加 `-PtrioTest=新用例名 -PtrioHoldem`，用例名使用 1～32 位英文字母、数字、下划线或连字符。每次换名，先等服端完成摆桌，再逐个等 A、B、C 的 `[H5] ONLINE`。沿用回环限制和已有 EULA，[专用驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio)只复用三端脚本的目录及标记检查。不要与其他专项参数合用。
 
-自动联调的简体中文客户端默认隐藏，目标画面为 1920×1080 像素。[德州联机驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio/HoldemProbe.java)按 GLFW 实测窗口与帧缓冲比例换算逻辑尺寸，进入房间前核对帧缓冲和游戏渲染目标。检查各端 `[H5] ONLINE` 的 `window`、`render`、GUI、FOV 和语言。Retina 两倍缩放时应为 `window=960x540 render=1920x1080`。人工试玩加 `-PtrioHoldemPlay` 时，A 使用[可调整窗口](#游戏截图验证)，只检查帧缓冲与渲染目标是否一致。隐藏的脚本端保留 1K 与 GUI 3，保证点击位置正确。
+自动联调的简体中文客户端默认隐藏，目标画面为 1920×1080 像素。[德州联机驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio/HoldemProbe.java)按 GLFW 实测窗口与帧缓冲比例换算逻辑尺寸，进入房间前核对帧缓冲和游戏渲染目标。检查各端 `[H5] ONLINE` 的 `window`、`render`、GUI、FOV 和语言。Retina 两倍缩放时应为 `window=960x540 render=1920x1080`。人工试玩加 `-PtrioHoldemPlay` 时，A 使用[可调整窗口](#游戏截图验证)，只检查帧缓冲与渲染目标是否一致。隐藏的脚本端默认保留 1K 与 GUI 3，保证点击位置正确。德州[回合布局复验](../games/texas_holdem/experience.md#四点修订与回合布局复验)的紧凑用例单独调整 GUI 缩放，按实际宽高换算鼠标位置。
 
 A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试副本内模拟同队，短暂授予测试身份 C 管理权限后撤回。核对 `run/trio/<角色>/automation-<用例名>/logs/latest.log` 中的 `[H5]`、A/B 的 `screenshots/decision.png` 和服务端 `PASS pair+trio+reload+clear`。客户端自动退出，服务端控制台输入 `stop` 等待保存。出现 `aborted` 时查四端首个错误并保留现场。
 
