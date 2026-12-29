@@ -2,10 +2,12 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 46/58 项。**玩家确认第 4 组和首次下注、加注面板通过。第 5 组 0/12，T5-A～T5-D 未执行。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 47/58 项。**第 5 组 1/12，T5-A 双人整场通过。5.1 待修复复测，5.2 待补多人对照。**
 
-- 当前基线 `bcfcc7f`。本轮仅关闭原试玩游戏、登记验收和调整第 5 组计划。主 Agent 负责退出核对和计划，子 Agent 只读核对文档入口。真人验收统一放到最后，在真实服务器游玩。未授权执行第 5 组、发包或操作服务器。
-- [本次玩家验收与退出记录](docs/games/texas_holdem/experience.md#第-4-组与金额面板玩家验收)已归档。`Playground` 全部维度已保存，客户端正常退出。下一步获准后从[第 5 组 5.1](docs/games/texas_holdem/experience.md#第-5-组验证第一次能独立玩完)开始，在隔离环境完成 T5-A～T5-C 和联机恢复，完成回归、修复与候选审查后再安排 T5-D 实服游玩和 5.3 新手反馈。
+- 本次授权仅限 [5-A](docs/games/texas_holdem/experience.md#双人流程与八席界面实测)，基线 `7640461`，测试 `9bc213e`。主 Agent 负责隔离实测、证据、审查和交接，子 Agent 协助布局与固定场景、首手推演、编码。德州定向 276 项通过。双人四把和八席固定局面已实拍，隔离客户端和本机服均已退出。未改正式代码、原试玩世界或实服。
+- 待授权 [5-B](docs/games/texas_holdem/experience.md#第-5-组验证第一次能独立玩完)，从 5.5 四人固定复杂牌例开始，接 5.6 八人整场，补齐 5.2 三名与七名陪玩的节奏。5.1 的河牌牌背越框、桌面筹码数字遮挡留给 5-D 修复重拍。5-E 最后在真实服务器集中游玩。恢复时先核对 Git 和 `python3 -B .local/holdem-experience/g5a/live/encode.py 01 --info`。不推送，清理前先列范围并确认。
+- 上轮基线 `bcfcc7f`，第 4 组和首次下注、加注面板已验收，试玩已关闭。
+- [上轮玩家验收与退出记录](docs/games/texas_holdem/experience.md#第-4-组与金额面板玩家验收)已归档。`Playground` 全部维度已保存，客户端正常退出。先在隔离环境完成 T5-A～T5-C 和联机恢复，完成回归、修复与候选审查后再安排 T5-D 实服游玩和 5.3 新手反馈。
 
 - 基线 `91b7342`，按玩家反馈只收窄首次下注与加注面板。主 Agent 完成[金额面板收窄复验](docs/games/texas_holdem/experience.md#第-2-组金额面板收窄复验)。外宽 248，德州定向 183 项、独立双端通过。只交付 `run/trio/a/automation-g2step05/screenshots/` 的 `bet-plus.png` 和 `raise-plus.png`。复拍用 `python3 -B .local/holdem-experience/g2/live/step.py 06` 或其他未占用编号。
 - 基线 `8fb8e6e`，玩家确认弃牌获胜修订。德州首次下注和加注均为 ±10，同时取消手输，其他交互不变。主 Agent 完成[金额微调复验](docs/games/texas_holdem/experience.md#第-2-组首次下注和加注微调复验)，子 Agent 调整依赖手输的两个旧测试驱动。德州定向 183 项和隔离双端通过，只交付 `run/trio/a/automation-g2step03/screenshots/` 的 `bet-plus.png`、`raise-plus.png` 两张原图。原试玩世界未操作。
