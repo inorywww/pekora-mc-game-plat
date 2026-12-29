@@ -12,11 +12,13 @@ import dev.gameplat.common.client.input.TablePresentation.Layer;
 import dev.gameplat.common.client.room.RoomPanel;
 import dev.gameplat.common.client.room.RoomPanelScreen;
 import dev.gameplat.common.client.texasholdem.HoldemClient;
+import dev.gameplat.common.client.texasholdem.HoldemScreen;
 import dev.gameplat.common.network.RoomUpdate;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.common.world.seat.GameChairBlock;
 import dev.gameplat.common.world.table.TableBlock;
 import dev.gameplat.common.world.table.TableSpaceBlock;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.network.ColorCardsNetwork;
 import dev.gameplat.forge.network.RoomNetwork;
@@ -103,10 +105,14 @@ public final class RoomClientEvents {
     @SubscribeEvent
     public static void drawReadyHint(RenderGuiEvent.Post event) {
         var mc = Minecraft.getInstance();
-        if (mc.screen != null || mc.getOverlay() != null || mc.options.hideGui
+        if (mc.screen != null && !(mc.screen instanceof HoldemScreen) || mc.getOverlay() != null || mc.options.hideGui
                 || mc.player == null || mc.level == null || !mc.player.isAlive()) return;
         var display = CardScreens.current(mc);
-        if (display.layer() == Layer.HUD) {
+        // 私人包可能在两个客户端 tick 之间到达。德州结算切层的这几帧仍由 HUD 连续绘制，
+        // 只有真正打开的操作界面可以接收点击。其他游戏仍要求当前无前台界面。
+        boolean holdem = TexasHoldem.GAME.id().equals(display.game());
+        if (mc.screen != null && !holdem) return;
+        if (display.layer() == Layer.HUD || holdem && mc.screen == null && display.layer() == Layer.SCREEN) {
             CardScreens.drawHud(mc, event.getGuiGraphics(), display);
             return;
         }

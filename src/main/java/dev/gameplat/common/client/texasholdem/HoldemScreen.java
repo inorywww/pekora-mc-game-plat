@@ -91,6 +91,7 @@ public final class HoldemScreen extends TableScreen {
             if (state != null && state.view().score().isPresent()) {
                 ClientRoom.returnToTable(state.tableId());
                 dismiss(state);
+                HoldemClient.dismissScore(state);
             }
         }
     }
@@ -145,8 +146,7 @@ public final class HoldemScreen extends TableScreen {
         mouseY = look.looking() ? -1 : y;
         boolean dialog = s.managementDialog() || input.allIn();
         layout = HoldemLayout.screen(width, height, hudHeight.applyAsInt(minecraft), s.decision().isPresent());
-        boolean settlement = s.ready().total() > 0 || s.view().score().isPresent();
-        if (settlement) {
+        if (HoldemClient.settlementOpen(s)) {
             var frame = HoldemFrame.of(s);
             if (returning >= 0) {
                 float leave = ShowdownMotion.ease((int) (Util.getMillis() - returning), 450);

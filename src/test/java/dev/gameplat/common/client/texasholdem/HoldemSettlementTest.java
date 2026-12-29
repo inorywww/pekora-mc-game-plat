@@ -7,6 +7,7 @@ import dev.gameplat.common.game.texasholdem.network.HoldemReady;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.game.texasholdem.network.HoldemRequest;
 import dev.gameplat.common.game.texasholdem.network.HoldemTime;
+import dev.gameplat.common.game.texasholdem.network.HoldemUpdate;
 import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HandResult.Change;
@@ -87,6 +88,49 @@ public class HoldemSettlementTest {
             assertFalse(HoldemSettlement.hit(layout, layout.width() / 2., p.centerY() + 14 * p.scale()));
         }
         assertTrue(HoldemSettlement.hit(HoldemLayout.screen(640, 360, 50, false), 320, 262));
+    }
+
+    @Test
+    public void resultHasOnePainterEvenIfTheTickHasNotSwitchedScreensYet() {
+        var result = new HandResult(List.of(pool(40, List.of(2), Map.of(2, 40))), Map.of(
+                1, new Change(20, 0, 0, -20, 980), 2, new Change(20, 0, 40, 20, 1020)));
+        var hand = view(List.of(), Map.of(), result, null);
+        var before = info(hand, 1).state;
+        var reading = info(hand, 1, HoldemDrivers.EMPTY, new HoldemReady(0, 2, false)).state;
+        var ready = info(hand, 1, HoldemDrivers.EMPTY, new HoldemReady(1, 2, true)).state;
+        for (var state : List.of(before, reading, ready)) {
+            for (boolean open : List.of(false, true)) {
+                boolean screenDraws = open && HoldemClient.pointer(state);
+                assertNotEquals(screenDraws, HoldemClient.drawAsHud(state, open));
+            }
+        }
+        assertTrue(HoldemClient.drawAsHud(reading, false));
+        assertFalse(HoldemClient.drawAsHud(ready, true));
+        assertTrue(HoldemClient.drawAsHud(before, true));
+    }
+
+    @Test
+    public void returningToRoomSuppressesLateScoresUntilDisconnect() {
+        var result = new HandResult(List.of(pool(80, List.of(1), Map.of(1, 80))), Map.of(
+                1, new Change(40, 0, 80, 40, 1040), 2, new Change(40, 0, 0, -40, 960)), 0);
+        var score = new MatchScore(4, MatchScore.Reason.HAND_LIMIT, Map.of(1, 1040, 2, 960), Map.of(1, 40, 2, -40));
+        var state = info(view(List.of(), Map.of(), result, score), 2).state;
+        var packet = new HoldemUpdate(Optional.of(state), false);
+        HoldemClient.clear();
+        try {
+            HoldemClient.receive(packet);
+            assertTrue(HoldemClient.drawAsHud(state, false));
+            assertFalse(HoldemClient.drawAsHud(state, true));
+            HoldemClient.dismissScore(state);
+            assertTrue(HoldemClient.current().isEmpty());
+            HoldemClient.receive(packet);
+            assertTrue(HoldemClient.current().isEmpty());
+            HoldemClient.clear();
+            HoldemClient.receive(packet);
+            assertSame(state, HoldemClient.current().orElseThrow());
+        } finally {
+            HoldemClient.clear();
+        }
     }
 
     @Test

@@ -24,6 +24,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class HoldemClient {
     private record Location(ResourceLocation dimension, BlockPos center) {}
@@ -33,6 +34,7 @@ public final class HoldemClient {
     private static HoldemHud.Exit exit;
     private static HoldemLayout lastLayout;
     private static HoldemSettlementText settlement;
+    private static UUID dismissedRound;
     private static Integer inspectKey;
     private static final TableRecenter AIM = new TableRecenter();
     private static final Map<Location, Board> TABLES = new HashMap<>();
@@ -46,6 +48,8 @@ public final class HoldemClient {
     public static Optional<HoldemState> current() { return current; }
 
     public static void receive(HoldemUpdate update) {
+        if (dismissedRound != null && update.state().filter(s -> s.roundId().equals(dismissedRound)
+                && s.view().score().isPresent()).isPresent()) return;
         var before = current.orElse(null);
         var now = Util.getMillis();
         if (!SUBMISSION.receive(update, now)) return;
@@ -121,6 +125,7 @@ public final class HoldemClient {
     }
 
     public static void clear() {
+        dismissedRound = null;
         AIM.cancel();
         TABLES.values().forEach(board -> board.audio().clear());
         TABLES.clear();
@@ -159,9 +164,20 @@ public final class HoldemClient {
                 && Math.abs(pos.getZ() - center.getZ()) <= area.halfDepth();
     }
 
+    static boolean settlementOpen(HoldemState s) {
+        return s.ready().total() > 0 || s.view().score().isPresent();
+    }
+
+    // 整场回房时淡出只执行一次。关闭回执之前，同场在途的成绩不能把旧面板重新打开。
+    static void dismissScore(HoldemState s) {
+        if (current.orElse(null) != s || s.view().score().isEmpty()) return;
+        dismissedRound = s.roundId();
+        receive(new HoldemUpdate(Optional.empty(), false));
+    }
+
     static boolean pointer(HoldemState s) {
         if (s.self() < 0) return s.canClear();
-        return s.ready().total() > 0 || inspecting() || s.managementDialog() || managing || s.view().score().isPresent()
+        return settlementOpen(s) || inspecting() || s.managementDialog() || managing
                 || !FOLD.folded() && (s.canResume() || s.decision().isPresent());
     }
 
@@ -243,8 +259,12 @@ public final class HoldemClient {
                 playing(s), s.decision().isPresent())).orElse(TablePresentation.WORLD);
     }
 
+    static boolean drawAsHud(HoldemState s, boolean screenOpen) {
+        return s.self() >= 0 && (!pointer(s) || !screenOpen && settlementOpen(s));
+    }
+
     public static void drawWaiting(Minecraft mc, GuiGraphics g, int hudHeight) {
-        visible(mc).filter(s -> s.self() >= 0 && !pointer(s)).ifPresent(s ->
+        visible(mc).filter(s -> drawAsHud(s, mc.screen != null)).ifPresent(s ->
                 HoldemHud.draw(g, mc.font, s,
                         HoldemLayout.waiting(g.guiWidth(), g.guiHeight(), hudHeight), FOLD.folded()));
     }

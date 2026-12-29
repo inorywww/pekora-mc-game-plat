@@ -53,6 +53,15 @@ public class HoldemInputTest {
     @After
     public void reset() { HoldemClient.clear(); }
 
+    @Test
+    public void hudHandoffDoesNotExposeDecisionsOrUnseatedViews() {
+        for (boolean open : List.of(false, true)) {
+            assertTrue(HoldemClient.drawAsHud(state(23, 20, 0), open));
+            assertFalse(HoldemClient.drawAsHud(state(12, 20, 1), open));
+            assertFalse(HoldemClient.drawAsHud(state(-1, 20, 0), open));
+        }
+    }
+
     private HoldemState paused(boolean replacing, boolean clearing) {
         var drivers = new HoldemDrivers(Map.of(), Set.of(23), Map.of(23, new UUID(7, 1)), Set.of(),
                 Set.of(23), Set.of());
