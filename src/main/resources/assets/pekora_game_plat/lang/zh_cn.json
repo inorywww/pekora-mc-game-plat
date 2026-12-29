@@ -336,7 +336,7 @@
   "gui.pekora_game_plat.texas_holdem.settle.share": "你分到了筹码",
   "gui.pekora_game_plat.texas_holdem.settle.nothing": "你未赢得奖池",
   "gui.pekora_game_plat.texas_holdem.settle.others_split": "%1$s 人平分奖池",
-  "gui.pekora_game_plat.texas_holdem.settle.many_split": "你和其他人平分奖池",
+  "gui.pekora_game_plat.texas_holdem.settle.many_split": "你们 %1$s 人平分奖池",
   "gui.pekora_game_plat.texas_holdem.settle.two_split": "你和%1$s平分奖池",
   "gui.pekora_game_plat.texas_holdem.settle.fold_win": "其他人都弃牌，%1$s赢了",
   "gui.pekora_game_plat.texas_holdem.settle.win": "%1$s赢了这把",
