@@ -2,12 +2,14 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 53/58 项。**第 5 组 7/12，5.1、5.2、5.4～5.6、5.8、5.9 已完成，隔离验证 T5-A～T5-C 通过。5-D2 待玩家确认。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 54/58 项。**第 5 组 8/12，5.1、5.2、5.4～5.6、5.8～5.10 已完成，隔离验证 T5-A～T5-C 通过。5-D2 已验收，5-D3 待玩家确认。**
 
+- **当前仅授权 [5-D3 余数提示与持物视野](docs/games/texas_holdem/experience.md#平分余数提示与持物视野复验)**。基线 `34ba84c`，实现和测试 `7eb6ec0`。主 Agent 负责修复、四席实拍、集成、回归和本地 Bugbot 审查，子 Agent 准备混合场临时驱动并核对旧游戏。四席 3 例、八席持物和空手各 2 例、德州 287 项测试通过。隔离实例已退出，未动原试玩。仅交付实机对比原图。5.11 独立干净构建及候选审查待授权，5-E 最后集中进行真实服务器游玩和新手独立体验验收。
+- 恢复先查 `git status -sb -uall`、`git log -2 --oneline`、`git diff HEAD --stat`。JDK 17 在项目根执行 `java -Djava.awt.headless=true .local/holdem-experience/g5d3/live/ReviewWindow.java Four71 Four72`，混合场参数改为 `Mixed71`。原图见 `run/trio/a/automation-g5bFour71/screenshots/` 及同路径 Four72、Mixed71。仅本地提交，不推送，清理前列范围并确认。
 - [5-C 联机恢复与跨游戏回归](docs/games/texas_holdem/experience.md#联机恢复与跨游戏回归)已按授权完成。基线 `a9c51d1`，测试驱动 `36c317a`。主 Agent 负责双端操作、重启、实例调度、取证、回归和审查，子 Agent 分别负责旧档、投影和日志对账、旧游戏测试准备。5 份旧档、两次重启、两端四把和新局、四色牌及斗地主均通过。三款游戏和共用组件定向 1,787 项通过。隔离实例已退出，原试玩、真实服务器未动。
 - **5-D1 [等大牌面复验](docs/games/texas_holdem/experience.md#河牌等大入场复验)玩家验收通过**。基线 `4096753`，修订 `38144e9`。主 Agent 完成顶部四张先让位、河牌等大入场、实拍、定向回归及本地 Bugbot 审查，子 Agent 负责读图测量。五个场景首帧和翻正帧均等大。279 项通过，隔离实例已退出。仅截图、仅本地提交，不推送，清理前列范围并确认。
 - [初版河牌翻入和窄高窗口](docs/games/texas_holdem/experience.md#河牌翻入与窄高窗口复测)基线 `df04ea1`，实现与测试 `d7460e4`。保留图鉴避让，牌背收窄方案已替换。
-- **当前仅授权 [5-D2 桌面标记避让](docs/games/texas_holdem/experience.md#桌面标记避让复验)**。基线 `84706d6`，实现和测试 `d2c9065`。主 Agent 负责客户端修复、集成、实拍和本地 Bugbot 审查，子 Agent 负责临时局面脚本、投影与原图复核。5.1 隔离复测通过。德州 285 项回归通过，隔离实例已退出。依要求仅交付对比原图。5.10 尚余单人余数文案及持物视野复查，之后为 5.11 独立干净构建和候选审查，待授权。5-E 最后集中进行真实服务器游玩和新手独立体验验收。
+- **[5-D2 桌面标记避让](docs/games/texas_holdem/experience.md#桌面标记避让复验)玩家验收通过**。基线 `84706d6`，实现和测试 `d2c9065`。主 Agent 负责客户端修复、集成、实拍和本地 Bugbot 审查，子 Agent 负责临时局面脚本、投影与原图复核。5.1 隔离复测通过。德州 285 项回归通过，隔离实例已退出。依要求仅交付对比原图。余数提示和持物视野复查见 5-D3。
 - 在项目根使用 JDK 17 运行 `java -Djava.awt.headless=true .local/holdem-experience/g5d2/live/CheckLayout.java 61 64`。原图在 `run/trio/a/automation-g5aLayout61/screenshots/` 及相同路径的 Layout64。需复拍时用 `python3 -B .local/holdem-experience/g5d2/live/launch.py Layout65`，编号已使用则递增。仅本地提交，不推送，清理前列范围并确认。
 - 恢复先核对 `git status -sb -uall`、`git log -2 --oneline`、`git diff HEAD --stat`。5-D1 对照原图在 `run/trio/a/automation-g5aLayout52/screenshots/` 和 `run/trio/a/automation-g5aLayout53/screenshots/`，JDK 17 下运行 `java -Djava.awt.headless=true .local/holdem-experience/g5d1/live/MeasureCards.java 53`。沿用本地提交策略，不推送，清理前列范围并确认。
 - 恢复先核对 `git status -sb -uall`、`git log -2 --oneline`、`git diff HEAD --stat`。本机证据根 `.local/holdem-experience/g5c/`。项目根运行 `python3 -B .local/holdem-experience/g5c/audit.py g5cPair01` 和同目录 `video.py g5cPair01`，旧游戏在 `legacy/run.py` 后分别加 `Listen 03 --check`、`Penalty 04 --check`、`Farm 04 --check`。沿用本地提交策略，不推送，清理前列范围并确认。
