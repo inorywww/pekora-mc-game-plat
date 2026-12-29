@@ -2,11 +2,12 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 46/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。第 4 组取证后，玩家确认只修订退款和亮牌顺序、亮牌停留、梭哈自动补牌节奏。第 5 组未授权。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 46/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。第 4 组玩家确认继续修订退回筹码的速度和落地衔接，保留退款页 2 秒与亮牌、补牌节奏。第 5 组未授权。**
 
+- 本轮基线 `aed2b6d`，客户端与回归 `cb08866`。[4.8、4.9 退款落地复验](docs/games/texas_holdem/experience.md#第-4-组退回筹码落地复验)待玩家确认。退回 900 和 60 在切页前分别稳停 0.781 和 0.786 秒。定向 271 项、隔离全量 1,846 项及双端八例通过。先看 `.local/holdem-experience/g4/live/capture06/highlights.mp4`，第 5.51 秒切到弃牌局。复核命令为 `python3 -B .local/holdem-experience/g4/live/settled_check.py 06 three fold`。第 05、06 轮两端和专用服均已退出，未动原试玩世界。保留全部证据和存档。
 - Mac `feature/texas-holdem`，基线 `361051b`，授权记录 `426bd14`。第 4 组 4.1～4.10、4.12 共 11 项完成。[正式实现与联机验证](docs/games/texas_holdem/experience.md#第-4-组正式实现与联机验证)包含服务端时间轴 `3740c07`、桌面 `39c4d68`、同框结算 `93442f1`、双端用例 `bc97bb4`。德州定向 264 项、隔离全量 1,839 项及八个联机牌例通过。两端和本机测试服均已退出，未启动原试玩世界。
 - [第四组静态效果图与复现命令](docs/games/texas_holdem/experience.md#第-4-组静态效果图)以 `1645d9a` 为基线。原图和索引在 `.local/holdem-experience/g4/v1/preview/`，优先核对 03、07、15～18。
-- 本轮基线 `a10c3a0`，计时与恢复 `56fd46b`，退款画面 `a82c11e`。[退款和亮牌节奏复验](docs/games/texas_holdem/experience.md#第-4-组退款与亮牌节奏复验)已通过自动验证，等玩家确认。定向 268 项、隔离全量 1,843 项及双端八例通过。下次先看 `.local/holdem-experience/g4/live/capture04/highlights.mp4`，14.3 秒切到四人局。重点看三人先退 900 再统一亮牌、转牌和河牌各 1.2 秒、普通亮牌 2.5 秒。复核原图与两端记录用 `python3 -B .local/holdem-experience/g4/live/pace_capture.py 04 --shots`。双端及测试服已退出，原试玩世界未启动。保留第 03 轮对照、第 04 轮复拍、所有世界与证据。
+- 上轮基线 `a10c3a0`，计时与恢复 `56fd46b`，退款画面 `a82c11e`。[退款和亮牌节奏复验](docs/games/texas_holdem/experience.md#第-4-组退款与亮牌节奏复验)已通过当轮自动验证。定向 268 项、隔离全量 1,843 项及双端八例通过。旧版对照用 `.local/holdem-experience/g4/live/capture04/highlights.mp4`，14.3 秒切到四人局。重点看三人先退 900 再统一亮牌、转牌和河牌各 1.2 秒、普通亮牌 2.5 秒。复核原图与两端记录用 `python3 -B .local/holdem-experience/g4/live/pace_capture.py 04 --shots`。双端及测试服已退出，原试玩世界未启动。保留第 03 轮对照、第 04 轮复拍、所有世界与证据。
 - [第 4 组动态原型与复查](docs/games/texas_holdem/experience.md#第-4-组动态原型)在 `.local/holdem-experience/g4/demo/`。先看 `take01/holdem-group4.mp4`，补充片 `detail01/examples.mp4`。本机 JDK 17 可在项目根目录按该节复查静态稿一致性与金额。保留时间轴、帧、音轨、核对记录和原型。
 - 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。文档验证用 `python3 -B scripts/docs/check.py --compare 08b0c80`。按可独立验证的改动本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
 - [2.13 与第 3 组玩家验收](docs/games/texas_holdem/experience.md#213-与第-3-组玩家验收)通过。准备房层级、回合布局、快捷金额和通知加号的[四点修订与实录](docs/games/texas_holdem/experience.md#四点修订与回合布局复验)已归档。隔离全量 1825 项通过，见 `.local/checks/20261229-163347-19e92b00/`。保留前三组 `.local/holdem-experience/` 下的原图、录像与来源、各轮专用世界及原试玩存档。原世界试玩用 `./scripts/gradle17 --offline -Pplay -PwithMaid runClient`，保留女仆依赖。
