@@ -384,6 +384,7 @@
   "gui.pekora_game_plat.texas_holdem.settle.share_pool": "%1$s split %2$s ways, %3$s each before odd chips",
   "gui.pekora_game_plat.texas_holdem.settle.gets": "%1$s gets %2$s",
   "gui.pekora_game_plat.texas_holdem.settle.order": "Starting left of the dealer (%1$s), odd chips go clockwise to tied winners.",
+  "gui.pekora_game_plat.texas_holdem.settle.odd_one": "The odd chip goes to %1$s.",
   "gui.pekora_game_plat.texas_holdem.settle.odd": "%1$s odd chip(s) go to %2$s, one each.",
   "gui.pekora_game_plat.texas_holdem.settle.income": "%1$s   This pot +%2$s   Balance %3$s",
   "gui.pekora_game_plat.texas_holdem.settle.now": "Balance %1$s",

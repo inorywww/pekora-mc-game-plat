@@ -384,6 +384,7 @@
   "gui.pekora_game_plat.texas_holdem.settle.share_pool": "%1$s 由 %2$s 人平分，每人先得 %3$s",
   "gui.pekora_game_plat.texas_holdem.settle.gets": "%1$s 得 %2$s",
   "gui.pekora_game_plat.texas_holdem.settle.order": "从庄家%1$s左手起，顺时针只给并列赢家分余数。",
+  "gui.pekora_game_plat.texas_holdem.settle.odd_one": "多出的 1 枚给%1$s。",
   "gui.pekora_game_plat.texas_holdem.settle.odd": "多出的 %1$s 枚给 %2$s，每人多得 1 枚。",
   "gui.pekora_game_plat.texas_holdem.settle.income": "%1$s本池得 %2$s   余额 %3$s",
   "gui.pekora_game_plat.texas_holdem.settle.now": "余额 %1$s",

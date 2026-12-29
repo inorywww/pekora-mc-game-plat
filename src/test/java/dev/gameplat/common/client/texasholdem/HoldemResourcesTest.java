@@ -5,6 +5,8 @@ import com.google.gson.JsonParser;
 import dev.gameplat.engine.games.doudizhu.cards.PokerCard;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
 import dev.gameplat.engine.games.texasholdem.TexasHoldem;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.Test;
 
 import javax.imageio.ImageIO;
@@ -84,6 +86,28 @@ public class HoldemResourcesTest {
                 assertFalse(locale + " " + key, lang.get("gui." + MOD_ID + "." + key).getAsString().isBlank());
             }
         }
+    }
+
+    @Test
+    public void oddChipCaptionNamesOneRecipientWithoutPromisingAnExtraChipToEveryone() throws IOException {
+        var name = Component.literal("Alex");
+        var line = (TranslatableContents) HoldemSettlementText.oddChips(1, name).getContents();
+        assertArrayEquals(new Object[]{name}, line.getArgs());
+        assertEquals("多出的 1 枚给Alex。",
+                json("lang/zh_cn").get(line.getKey()).getAsString().formatted(name.getString()));
+        assertEquals("The odd chip goes to Alex.",
+                json("lang/en_us").get(line.getKey()).getAsString().formatted(name.getString()));
+    }
+
+    @Test
+    public void multipleOddChipsStillExplainOnePerRecipient() throws IOException {
+        var names = Component.literal("Alex  ·  Sam");
+        var line = (TranslatableContents) HoldemSettlementText.oddChips(2, names).getContents();
+        assertArrayEquals(new Object[]{2, names}, line.getArgs());
+        assertEquals("多出的 2 枚给 Alex  ·  Sam，每人多得 1 枚。",
+                json("lang/zh_cn").get(line.getKey()).getAsString().formatted(2, names.getString()));
+        assertTrue(json("lang/en_us").get(line.getKey()).getAsString().formatted(2, names.getString())
+                .contains("Alex  ·  Sam, one each"));
     }
 
     private JsonObject json(String path) throws IOException {

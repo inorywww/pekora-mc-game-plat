@@ -169,8 +169,9 @@ final class HoldemAwards {
                     x, 96, 374 / n - 4, 1.15f, extra && flight == 1 ? GOLD : MINT);
         }
         hud.label(t("order", info.who(view.dealer())), 320, 114, 380, 1.08f, CREAM);
-        if (hud.frame.pool() != index) hud.label(t("odd", pot.amount() % n,
-                recipients(index, true)), 320, 133, 380, 1.16f, GOLD);
+        if (hud.frame.pool() != index) {
+            hud.label(oddChips(pot.amount() % n, recipients(index, true)), 320, 133, 380, 1.16f, GOLD);
+        }
     }
 
     private Component recipients(int index, boolean extraOnly) {

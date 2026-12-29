@@ -66,6 +66,11 @@ final class HoldemSettlementText {
     static String signed(int value) { return (value > 0 ? "+" : "") + num(value); }
     static Component t(String key, Object... args) { return text("settle." + key, args); }
 
+    // 每位接收者只多得一枚，余数为 1 时只需交代归属。
+    static Component oddChips(int count, Component recipients) {
+        return count == 1 ? t("odd_one", recipients) : t("odd", count, recipients);
+    }
+
     Component who(int id) {
         if (id == state.self()) return t("you");
         String name = HoldemRing.scoreName(state, id);
