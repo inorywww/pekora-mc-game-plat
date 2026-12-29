@@ -50,7 +50,7 @@ final class HoldemFeedback {
                 || f.panelProgress(s) > 0 || s.view().score().isPresent())) return;
         var feed = HoldemFeed.at(f);
         var place = HoldemSettlement.place(layout);
-        int end = (int) Math.ceil(place.y() + 126 * place.scale()) + 5;
+        int end = (int) Math.ceil(place.y() + HoldemAwards.HEIGHT * place.scale()) + 5;
         int right = layout.width() - (int) place.x();
         if (!hideLog) {
             boolean side = layout.width() - right >= 90;
@@ -59,7 +59,9 @@ final class HoldemFeedback {
         }
         if (s.paused() || modal) return;
         int limit = Math.min(layout.bottom() - 6, Math.round(layout.height() * .69f));
-        var tip = HoldemFeed.ending(s, f);
+        // 顶部已经完整解释退款，给桌面上一来一回的筹码留出视野。
+        var tip = f.refundAmount() > 0 && f.elapsed() >= f.motion().refundStart()
+                && f.elapsed() < f.motion().refundEnd() ? null : HoldemFeed.ending(s, f);
         if (tip != null) {
             int room = layout.width() - right >= 90 ? layout.width() - 18 : layout.width() - 214;
             int width = Math.min(room, font.width(tip) + 18);

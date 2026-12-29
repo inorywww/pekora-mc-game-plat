@@ -154,26 +154,20 @@ public class HoldemHudTest {
     }
 
     @Test
-    public void awardsCenterOnTableAndStayBetweenBoardAndHandAtCompactSizes() {
+    public void eachAwardFitsTheSameSettlementFrameAtCompactSizes() {
         for (int width : List.of(320, 427, 570, 640, 960)) {
             for (int height : List.of(240, 320, 360, 540)) {
-                var layout = new HoldemLayout(width, height);
-                int ring = Math.min(HoldemAwards.ringLimit(width), 238);
-                int top = HoldemLayout.BOARD_TEXT_HEIGHT + 3 * layout.boardCard() / 2;
                 for (int inset : List.of(0, 24, 42, height / 3)) {
-                    int bottom = new HoldemLayout(width, height, inset, inset == 0, inset == 0).handY() - 18;
-                    for (int rows : List.of(68, 88, 172, 232)) {
-                        var panel = HoldemAwards.placement(width, height, ring, top, bottom, rows);
-                        assertTrue(panel.scale() > 0 && panel.scale() <= 1);
-                        assertEquals(width / 2f, panel.x() + 166 * panel.scale(), .001);
-                        assertTrue(panel.x() > ring && panel.y() > top);
-                        assertTrue(panel.y() + rows * panel.scale() < bottom);
+                    var layout = new HoldemLayout(width, height, inset, inset == 0, inset == 0);
+                    var panel = HoldemSettlement.place(layout);
+                    assertEquals(width / 2f, panel.x() + 210 * panel.scale(), .001);
+                    for (int i = -1; i < 8; i++) {
+                        assertTrue(panel.y() + HoldemAwards.height(i) * panel.scale() < layout.bottom());
+                        assertTrue(HoldemAwards.height(i) <= HoldemAwards.HEIGHT);
                     }
                 }
             }
         }
-        var panel = HoldemAwards.placement(640, 360, 148, 98, 268, 172);
-        assertEquals(180, panel.y() + 86 * panel.scale(), .001);
     }
 
     @Test
@@ -250,8 +244,7 @@ public class HoldemHudTest {
                         2, new HandResult.Change(900, 0, 1200, 300, 1200),
                         3, new HandResult.Change(1800, 900, 0, -900, 900)));
         var table = view(seats, 3, result);
-        assertFalse(HoldemAwards.last(table));
-        assertTrue(HoldemAwards.last(view(seats, 6, result)));
+        assertEquals(26_000, result.readingMillis());
         assertFalse(HoldemAwards.winner(table, -1, 1));
         assertTrue(HoldemAwards.winner(table, 0, 1));
         assertFalse(HoldemAwards.winner(table, 0, 2));

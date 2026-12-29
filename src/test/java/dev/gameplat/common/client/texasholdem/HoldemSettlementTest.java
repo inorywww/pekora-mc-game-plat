@@ -271,9 +271,57 @@ public class HoldemSettlementTest {
         var info = info(view(BOARD, shown, result, null), 4);
         assertEquals(t("hand", 1, 8, t("pots", 2, "240")), info.header());
         assertEquals(t("main_split", t("you"), info.handType(4), 1), info.reason());
+        assertEquals(t("split_and_win"), info.title());
         assertEquals(t("split"), info.outcome(info.view.seats().get(1)));
         assertEquals(t("both"), info.outcome(info.view.seats().get(3)));
         assertEquals(t("auto", 26L), info.countdown(26300));
+    }
+
+    @Test
+    public void eightWayBoardTieKeepsAllWinnersAndNoUnusedHoleCardInTheSummary() {
+        var board = cards("clubs_a", "clubs_k", "clubs_q", "clubs_j", "clubs_10");
+        var deck = HoldemCard.deck().stream().filter(card -> !board.contains(card)).toList();
+        var changes = new HashMap<Integer, Change>();
+        var payouts = new HashMap<Integer, Integer>();
+        var shown = new HashMap<Integer, List<HoldemCard>>();
+        for (int id = 1; id <= 8; id++) {
+            changes.put(id, new Change(30, 0, 30, 0, 1000));
+            payouts.put(id, 30);
+            shown.put(id, deck.subList(2 * id, 2 * id + 2));
+        }
+        var order = List.of(4, 5, 6, 7, 8, 1, 2, 3);
+        var hand = new HandResult(List.of(pool(240, order, payouts)), changes);
+        var info = info(view(board, shown, hand, null), 6);
+        assertEquals(List.of(6, 4, 5, 7, 8, 1, 2, 3), info.comparisons.get(0).seats());
+        assertEquals(5, info.comparisons.get(0).first());
+        assertEquals(6, info.cards.winner());
+        assertEquals(2, info.unused(6).size());
+        assertTrue(info.cards.moves().stream().noneMatch(move -> move.path().hole()));
+        assertEquals(Set.copyOf(board), info.cards.lit());
+    }
+
+    @Test
+    public void paidAndScannedSoundsAreNotReplayedByAnotherSnapshot() {
+        var result = new HandResult(List.of(pool(200, List.of(2, 4), Map.of(2, 100, 4, 100))), Map.of(
+                2, new Change(100, 0, 100, 0, 1000), 4, new Change(100, 0, 100, 0, 1000)));
+        var view = view(BOARD, SPLIT, result, null);
+        var state = info(view, 2).state;
+        var sounds = new HoldemSounds();
+        var time = result.timing(0);
+        int[] when = {time.pickStart(), time.compareStart() + 365, time.compareStart() + 1365,
+                time.compareStart() + 1640, time.payoutStart() + 80, time.payoutEnd() - 280};
+        String[] expected = {"deal", "click", "click", "flip", "collect", "bet"};
+        for (int i = 0; i < when.length; i++) {
+            int elapsed = when[i];
+            var sample = new HoldemFrame.Sample(new HoldemTime(elapsed,
+                    (int) result.displayMillis() - elapsed), elapsed);
+            var frame = sample.at(state, elapsed);
+            assertEquals(expected[i], sounds.personal(state, frame, elapsed));
+            assertNull(sounds.personal(info(view, 2).state, frame, elapsed + 100));
+        }
+        int after = time.payoutEnd() + 50;
+        var late = new HoldemFrame(HoldemMotion.still(5), 5, after, result.displayMillis() - after, 0, 1);
+        assertNull(new HoldemSounds().personal(state, late, after));
     }
 
     @Test

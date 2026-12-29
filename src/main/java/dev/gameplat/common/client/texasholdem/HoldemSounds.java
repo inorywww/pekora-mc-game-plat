@@ -81,6 +81,9 @@ final class HoldemSounds {
                 if (frame.remainingMillis() > 0) pending = "warning";
             }
         }
+        if (s.view().result().isPresent() && frame.panelProgress(s) == 0 && !s.paused()) {
+            showdown(s, frame);
+        }
         if (!result && frame.panelProgress(s) > 0) {
             result = true;
             var change = s.view().result().orElseThrow().changes().get(s.self());
@@ -88,6 +91,25 @@ final class HoldemSounds {
         }
         joined = true;
         return consume(now);
+    }
+
+    private void showdown(HoldemState state, HoldemFrame frame) {
+        var result = state.view().result().orElseThrow();
+        int pool = frame.activePool(state);
+        if (pool < 0 || state.self() < 0) return;
+        int key = -100 - 16 * pool;
+        var time = result.timing(pool);
+        int shown = frame.timeline(state).afterBet();
+        if (time.compareStart() > time.pickStart()) {
+            var plan = HoldemClient.settlement(state).comparisons.get(pool);
+            cue(key, shown - time.pickStart(), "deal");
+            int compare = shown - time.compareStart();
+            for (int i = 0; i < plan.first(); i++) cue(key - 1 - i, compare - plan.scan(i), "click");
+            cue(key - 6, compare - plan.decision(), "flip");
+            if (time.payoutStart() > time.splitStart()) cue(key - 7, shown - time.splitStart() - 1500, "call");
+        }
+        cue(key - 8, shown - time.payoutStart() - 80, "collect");
+        cue(key - 9, shown - time.payoutEnd() + 280, "bet");
     }
 
     private String consume(long now) {

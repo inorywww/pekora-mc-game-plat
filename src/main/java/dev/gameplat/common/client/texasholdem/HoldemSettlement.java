@@ -72,10 +72,6 @@ final class HoldemSettlement {
         layer(g, motion.buttons(), 4 * (1 - motion.buttons()), () ->
                 hud.controls(frame.remainingMillis(), frame.panelProgress(state) >= 1 && hit(layout, mouseX, mouseY), pending));
         pose.popPose();
-        if (hud.info.multiple() && frame.pool() >= 0) {
-            int top = Math.round(place.y() + 126 * place.scale());
-            layer(g, motion.clear(), 0, () -> HoldemAwards.draw(g, font, state, frame, 0, top, layout.bottom()));
-        }
     }
 
     private void handNumber() {
@@ -98,6 +94,10 @@ final class HoldemSettlement {
     }
 
     private void chips(int x, int y, int count) {
+        chips(g, x, y, count);
+    }
+
+    static void chips(GuiGraphics g, int x, int y, int count) {
         for (int i = 0; i < count; i++, y -= 4) {
             g.fill(x - 15, y - 6, x + 15, y, 0xFF673810);
             g.fill(x - 11, y - 5, x - 7, y - 1, GOLD);
@@ -135,6 +135,19 @@ final class HoldemSettlement {
     private void rows() {
         boolean last = info.last(), fold = info.fold();
         int n = info.view.seats().size(), head = dense ? 130 : 138;
+        if (info.multiple()) {
+            int count = info.comparisons.size();
+            for (int i = 0; i < count; i++) {
+                int left = 123 + i * 394 / count, right = 123 + (i + 1) * 394 / count;
+                var pool = info.comparisons.get(i);
+                int got = pool.pot().awards().getOrDefault(state.self(), 0);
+                var note = count <= 3 ? t("share_of", info.poolTitle(i), num(got))
+                        : t("compact_entry", shortPool(i), num(got));
+                g.fill(left, head - 9, right - 2, head + 5, got > 0 ? JADE : INK);
+                center(note, (left + right) / 2, head - 2, right - left - 6, 1, got > 0 ? MINT : DIM);
+            }
+            head += 15;
+        }
         int step = Math.min(25, (253 - head - 10) / n);
         int[] col = last ? new int[]{150, 207, 286, 360, 414, 484} : new int[]{155, 232, 298, 365, 423, 484};
         String[] keys = last ? new String[]{"rank", "seat", fold ? "outcome" : "shown", "net", "final", "match"}

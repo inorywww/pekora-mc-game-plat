@@ -1,5 +1,6 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.texasholdem.showdown.PoolComparison;
 import dev.gameplat.common.client.texasholdem.showdown.ShowdownCards;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.BestFive;
@@ -25,6 +26,7 @@ final class HoldemSettlementText {
     final HandResult result;
     final HandResult.Change mine;
     final ShowdownCards cards;
+    final List<PoolComparison> comparisons;
     final List<HoldemScores.Row> ranks;
     private final Map<Integer, BestFive> hands = new HashMap<>();
 
@@ -37,6 +39,8 @@ final class HoldemSettlementText {
         view.showdown().forEach((id, cards) -> hands.put(id,
                 BestFive.evaluate(Stream.concat(view.board().stream(), cards.stream()).toList())));
         cards = ShowdownCards.of(view, state.self(), hands);
+        comparisons = java.util.stream.IntStream.range(0, result.pools().size())
+                .mapToObj(i -> PoolComparison.of(result, i, state.self(), hands)).toList();
     }
 
     boolean last() { return view.score().isPresent(); }
@@ -76,17 +80,15 @@ final class HoldemSettlementText {
         return count == 1 ? type : t(count == 2 ? "same_type" : "shared_type", type);
     }
 
-    Component comparison() {
-        var awards = result.pools().get(0).pot().awards();
-        if (multiple()) return outcome();
-        if (awards.size() > 1) return t("split_type", winningType());
-        int winner = cards.winner();
-        int other = opponent(winner);
-        if (hands.get(winner).category() == hands.get(other).category()
-                && hands.get(winner).cards().get(0).rank() == hands.get(other).cards().get(0).rank()) {
-            return outcome();
-        }
-        return t("compared", handType(winner), handType(other), who(winner));
+    BestFive hand(int seat) { return hands.get(seat); }
+
+    static Component poolName(int index) { return index == 0 ? t("main") : t("extra", index); }
+
+    static Component shortPool(int index) { return index == 0 ? t("short_main") : t("short_extra", index); }
+
+    Component poolTitle(int index) {
+        int amount = comparisons.get(index).pot().amount();
+        return multiple() ? t("pool_label", poolName(index), num(amount)) : t("pot", num(amount));
     }
 
     Component header() {
@@ -106,7 +108,9 @@ final class HoldemSettlementText {
         var winners = result.pools().get(0).pot().awards();
         Component title;
         if (multiple()) {
-            title = t(mine.won() > 0 ? "share" : "nothing");
+            boolean splitAndWin = comparisons.size() == 2 && winners.size() > 1 && winners.containsKey(state.self())
+                    && comparisons.get(1).pot().awards().size() == 1 && comparisons.get(1).winner() == state.self();
+            title = t(splitAndWin ? "split_and_win" : mine.won() > 0 ? "share" : "nothing");
         } else if (winners.size() > 1) {
             if (!winners.containsKey(state.self())) title = t("others_split", winners.size());
             else if (winners.size() > 2) title = t("many_split", winners.size());
@@ -126,12 +130,6 @@ final class HoldemSettlementText {
         if (!last() || view.score().orElseThrow().reason() != MatchScore.Reason.BUST) return outcome;
         var broke = ranks.stream().filter(r -> r.balance() == 0).toList();
         return broke.size() == 1 ? t("broke", outcome, who(broke.get(0).seat().seatId())) : t("broke_many", outcome, broke.size());
-    }
-
-    private int opponent(int winner) {
-        return hands.containsKey(state.self()) && winner != state.self() ? state.self()
-                : hands.keySet().stream().filter(id -> id != winner)
-                        .max(Comparator.<Integer, BestFive>comparing(hands::get).thenComparingInt(i -> i)).orElseThrow();
     }
 
     private Component outcome() {
@@ -159,7 +157,7 @@ final class HoldemSettlementText {
             return t("equal", type(best));
         }
         // 本人输牌时比较自己的牌，赢家或弃牌者则比较最强对手。
-        int other = opponent(winner);
+        int other = comparisons.get(0).other();
         var second = hands.get(other);
         if (best.category() == second.category()) {
             for (int i = 0; i < 5; i++) {
@@ -173,11 +171,11 @@ final class HoldemSettlementText {
         return t("beats", who(winner), type(best), who(other), type(second));
     }
 
-    private List<HoldemCard> unused(int seat) {
+    List<HoldemCard> unused(int seat) {
         return view.showdown().get(seat).stream().filter(card -> !hands.get(seat).cards().contains(card)).toList();
     }
 
-    private static String point(HoldemCard card) {
+    static String point(HoldemCard card) {
         return switch (card.rank()) {
             case ACE -> "A";
             case KING -> "K";
@@ -187,7 +185,7 @@ final class HoldemSettlementText {
         };
     }
 
-    private static Component category(BestFive hand) {
+    static Component category(BestFive hand) {
         return text("best." + hand.category().name().toLowerCase(Locale.ROOT));
     }
 

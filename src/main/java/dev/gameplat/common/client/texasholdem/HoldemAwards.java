@@ -1,39 +1,31 @@
 package dev.gameplat.common.client.texasholdem;
 
-import dev.gameplat.common.client.ui.UiText;
+import dev.gameplat.common.client.texasholdem.showdown.PoolComparison;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
-import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-import java.util.Locale;
-
 import static dev.gameplat.common.client.texasholdem.HoldemHud.*;
+import static dev.gameplat.common.client.texasholdem.HoldemSettlementText.*;
 import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
+import static dev.gameplat.common.client.texasholdem.showdown.ShowdownMotion.ease;
 
-/** 只消费参赛者实际收到的摊牌和结果。各池切换时保留每席的行位置。 */
+/** 亮牌框内逐池讲解，退款可先于补牌，此时不读取整手结果。 */
 final class HoldemAwards {
-    private static final int WIDTH = 332;
+    static final int HEIGHT = 158;
+    private final HoldemShowdown hud;
+    private final GuiGraphics g;
+    private final HoldemSettlementText info;
+    private final HoldemView view;
+    private final int age;
 
-    private HoldemAwards() {}
-
-    static int ringLimit(int width) {
-        // 窄窗口保留席位环，结果表等比缩放，左右留白始终相等。
-        return Math.max(72, (width - WIDTH) / 2 - 6);
-    }
-
-    record Placement(float x, float y, float scale) {}
-
-    static Placement placement(int width, int height, int ringRight, int top, int bottom, int rowsHeight) {
-        float room = Math.min(height - 2f * top, 2f * bottom - height) - 8;
-        // 优先对准屏幕中心。状态栏过高时改用公共牌和手牌之间的空间，避免过度缩小文字。
-        float available = Math.max(room, Math.min(rowsHeight * .75f, bottom - top - 8f));
-        float scale = Math.min(1, Math.min((width - 2 * ringRight - 8f) / WIDTH, available / rowsHeight));
-        float h = scale * rowsHeight;
-        float y = Math.max(top + 4, Math.min((height - h) / 2, bottom - 4 - h));
-        return new Placement((width - scale * WIDTH) / 2, y, scale);
+    HoldemAwards(HoldemShowdown hud) {
+        this.hud = hud;
+        g = hud.g;
+        info = hud.info;
+        view = hud.state.view();
+        age = hud.motion.afterBet();
     }
 
     static String seatLabel(HoldemState state, HoldemView.Seat seat) {
@@ -44,72 +36,174 @@ final class HoldemAwards {
         return pool >= 0 && view.result().orElseThrow().pools().get(pool).pot().awards().containsKey(seat);
     }
 
-    static boolean last(HoldemView view) {
-        return view.handNumber() == view.handLimit()
-                || view.result().orElseThrow().changes().values().stream().anyMatch(change -> change.balance() == 0);
+    static int height(int index) { return index <= 0 ? 134 : index <= 3 ? 150 : HEIGHT; }
+
+    void draw(boolean refund, int index) {
+        int h = height(index);
+        hud.background(110, 16, h + Math.round((299 - h) * hud.motion.height()));
+        layer(g, hud.entering() * hud.motion.clear(), 0, () -> {
+            if (refund) refund();
+            else if (info.fold()) fold();
+            else explain(index);
+        });
+        if (hud.motion.opening() >= 0 && index >= 0 && !info.fold()) {
+            new HoldemComparison(hud, index).assemble();
+        }
     }
 
-    static void draw(GuiGraphics g, Font font, HoldemState s, HoldemFrame frame, int left, int top, int bottom) {
-        var view = s.view();
-        int height = 40 + 14 * view.seats().size() + 10 * view.showdown().size();
-        var panel = placement(g.guiWidth(), g.guiHeight(), left, top, bottom, height);
-        var result = view.result().orElseThrow();
-        var pool = result.pools().get(frame.pool());
-        g.pose().pushPose();
-        g.pose().translate(panel.x(), panel.y(), 0);
-        g.pose().scale(panel.scale(), panel.scale(), 1);
-        panel(g, 0, 0, WIDTH, height);
-        var heading = frame.pool() == 0 ? text("main_pool", pool.pot().amount())
-                : text("side_pool", frame.pool(), pool.pot().amount());
-        label(g, font, heading, 58, 8, 98, GOLD);
-        var reason = view.showdown().isEmpty() ? text("others_folded")
-                : text("pool_progress", frame.pool() + 1, result.pools().size());
-        label(g, font, reason, 166, 8, 112, CREAM);
-        var next = s.paused() ? text("paused") : last(view) ? text("last_hand")
-                : HoldemSettlementText.t(pool.pot().awards().size() > 1 ? "split" : "winner");
-        label(g, font, next, 277, 8, 94, MINT);
-        g.fill(8, 21, 324, 22, LINE);
-        label(g, font, text("seat"), 38, 24, 58, DIM);
-        if (!pool.winningHands().isEmpty()) label(g, font, text("best"), 171, 24, 110, DIM);
-        label(g, font, text("won"), 245, 24, 31, GOLD);
-        label(g, font, text("refund"), 278, 24, 31, DIM);
-        label(g, font, text("net"), 310, 24, 31, DIM);
-        int y = 35;
-        for (var seat : view.seats()) {
-            int id = seat.seatId();
-            int span = view.showdown().containsKey(id) ? 24 : 14;
-            int mid = y + span / 2;
-            int award = pool.pot().awards().getOrDefault(id, 0);
-            if (award > 0) {
-                g.fill(6, y, WIDTH - 6, y + span, JADE);
-                g.fill(6, y, 8, y + span, GOLD);
-            }
-            String name = seatLabel(s, seat);
-            g.drawString(font, UiText.fit(font, name, 60), 10, mid - 4,
-                    s.self() == id ? MINT : award > 0 ? GOLD : CREAM);
-            var pair = view.showdown().get(id);
-            if (pair != null) {
-                card(g, pair.get(0), 72, mid - 10, 14);
-                card(g, pair.get(1), 88, mid - 10, 14);
-            }
-            values(g, font, pool, id, mid, award, result.changes().get(id));
-            y += span;
-        }
-        g.pose().popPose();
+    private void title(Component text) {
+        hud.label(hud.state.paused() ? text("paused") : text, 320, 33, 370, 1.48f, GOLD);
     }
 
-    private static void values(GuiGraphics g, Font font, HandResult.Pool pool, int id, int mid,
-                               int amount, HandResult.Change change) {
-        var best = pool.winningHands().get(id);
-        if (best != null) {
-            label(g, font, text("best." + best.category().name().toLowerCase(Locale.ROOT)), 132,
-                    mid - 4, 52, GOLD);
-            for (int i = 0; i < 5; i++) card(g, best.cards().get(i), 160 + i * 14, mid - 9, 12);
+    private void refund() {
+        var frame = hud.frame;
+        int id = frame.refundSeat(), back = frame.refundAmount();
+        var name = id == hud.state.self() ? t("you") : Component.literal(HoldemRing.scoreName(hud.state, id));
+        int matched = info == null ? seat(view, id).invested() : info.result.changes().get(id).invested() - back;
+        title(t("return_to", num(back), name));
+        int[] amounts = {matched + back, matched, back};
+        Component[] labels = {t("stake_of", name), t("covered"), t("back")};
+        for (int i = 0; i < 3; i++) {
+            int x = 195 + i * 125;
+            g.fill(x - 59, 51, x + 59, 109, i == 2 ? JADE : INK);
+            hud.label(labels[i], x, 62, 106, 1.14f, i == 2 ? MINT : DIM);
+            HoldemSettlement.chips(g, x - 33, 102, i == 0 ? 5 : 3);
+            hud.label(Component.literal(num(amounts[i])), x + 17, 90, 64, 1.55f, i == 2 ? MINT : CREAM);
         }
-        int y = mid - 4;
-        if (amount > 0) g.drawCenteredString(font, "+" + amount, 245, y, GOLD);
-        if (change.refund() > 0) g.drawCenteredString(font, Integer.toString(change.refund()), 278, y, CREAM);
-        int net = change.net();
-        g.drawCenteredString(font, (net > 0 ? "+" : "") + net, 310, y, net > 0 ? MINT : net < 0 ? 0xFFFFA48B : DIM);
+        hud.label(t("return_explain", num(back)), 320, 129, 378, 1.16f, GOLD);
+    }
+
+    private void fold() {
+        int id = info.comparisons.get(0).winner();
+        title(t("fold_win", info.who(id)));
+        HoldemSettlement.chips(g, 291, 96, 5);
+        HoldemSettlement.chips(g, 315, 99, 3);
+        hud.label(info.poolTitle(0), 373, 81, 88, 1.5f, GOLD);
+        if (hud.frame.pool() < 0) hud.label(t("no_show"), 320, 130, 368, 1.12f, CREAM);
+        else payment(0);
+    }
+
+    private void explain(int index) {
+        var time = info.result.timing(index);
+        var plan = info.comparisons.get(index);
+        if (age < time.pickStart() || plan.seats().size() == 1) {
+            eligibility(index, plan, age - time.eligibilityStart());
+        } else if (time.splitStart() < time.payoutStart() && age >= time.splitStart()) {
+            split(index, plan, age - time.splitStart());
+        } else {
+            var compare = new HoldemComparison(hud, index);
+            if (age < time.compareStart()) compare.pick(age - time.pickStart());
+            else compare.compare(age - time.compareStart(), age < time.payoutStart());
+        }
+        if (age >= time.payoutStart()) payment(index);
+        if (index > 0) ledger(index);
+    }
+
+    private void eligibility(int index, PoolComparison plan, int ms) {
+        var pot = plan.pot();
+        boolean sole = pot.eligible().size() == 1;
+        title(sole ? t("only", info.poolTitle(index), info.who(plan.winner()))
+                : t("contest", info.poolTitle(index), pot.eligible().size()));
+        int width = 392 / view.seats().size();
+        int folded = 0;
+        for (int i = 0; i < view.seats().size(); i++) {
+            var row = view.seats().get(i);
+            int id = row.seatId();
+            boolean live = pot.eligible().contains(id);
+            int x = 320 + (2 * i + 1 - view.seats().size()) * width / 2;
+            int span = width - 5;
+            g.fill(x - span / 2, 48, x + span / 2, 119, live ? JADE : INK);
+            int w = Math.round(ease(ms - i * 55, 380) * span * .5f);
+            if (live) g.fill(x - w, 48, x + w, 50, MINT);
+            var name = id == hud.state.self() ? t("you") : Component.literal(seatLabel(hud.state, row));
+            hud.label(name, x, 59, span - 4, 1.12f, live ? CREAM : DIM);
+            var cards = view.showdown().get(id);
+            int piece = plan.contribution(info.result.changes().get(id));
+            if (cards == null) {
+                folded += piece;
+                hud.label(t("folded_seat"), x, 81, span - 4, 1, DIM);
+            } else {
+                int size = width < 60 ? 15 : 18;
+                for (int j = 0; j < 2; j++) hud.card(cards.get(j), x + (j * 2 - 1) * (size + 3) / 2f,
+                        81, size, 1, false, live ? 0 : 1);
+            }
+            hud.label(t("in_pool", num(piece)), x, 101, span - 3, 1, live ? CREAM : DIM);
+            hud.label(t(live ? "eligible" : cards == null ? "out" : "short"), x, 112, span - 3, 1, live ? MINT : DIM);
+        }
+        if (hud.frame.pool() == index) return;
+        Component note = sole ? t("alone") : folded > 0 ? t("dead", num(plan.cap() - plan.floor()), num(folded))
+                : index > 0 ? t("above", num(plan.floor()), num(plan.cap() - plan.floor()))
+                : t("each_put", num(plan.cap()));
+        hud.label(note, 320, 133, 378, 1.12f, GOLD);
+    }
+
+    private void split(int index, PoolComparison plan, int ms) {
+        var pot = plan.pot();
+        int n = pot.awards().size(), share = pot.amount() / n;
+        title(t("share_pool", info.poolTitle(index), n, num(share)));
+        float open = ease(ms - 110, 590), flight = ease(ms - 1050, 720);
+        int i = 0;
+        for (var entry : pot.awards().entrySet()) {
+            int x = 320 + (2 * i++ + 1 - n) * 188 / n;
+            int target = Math.round(320 + (x - 320) * open);
+            boolean extra = entry.getValue() > share;
+            HoldemSettlement.chips(g, target, 84, 4);
+            if (extra && ms >= 700) {
+                HoldemSettlement.chips(g, Math.round(320 + (x - 320) * flight),
+                        Math.round(62 - 5 * (float) Math.sin(Math.PI * flight)), 1);
+            }
+            hud.label(t("gets", info.who(entry.getKey()), num(flight == 1 ? entry.getValue() : share)),
+                    x, 96, 374 / n - 4, 1.15f, extra && flight == 1 ? GOLD : MINT);
+        }
+        hud.label(t("order", info.who(view.dealer())), 320, 114, 380, 1.08f, CREAM);
+        if (hud.frame.pool() != index) hud.label(t("odd", pot.amount() % n,
+                recipients(index, true)), 320, 133, 380, 1.16f, GOLD);
+    }
+
+    private Component recipients(int index, boolean extraOnly) {
+        var pot = info.comparisons.get(index).pot();
+        var text = Component.empty();
+        for (var entry : pot.awards().entrySet()) {
+            if (extraOnly && entry.getValue() <= pot.amount() / pot.awards().size()) continue;
+            if (!text.getSiblings().isEmpty()) text.append("  ·  ");
+            var name = info.who(entry.getKey());
+            text.append(extraOnly ? name : t("gets", name, num(entry.getValue())));
+        }
+        return text;
+    }
+
+    private void payment(int index) {
+        var frame = hud.frame;
+        var chips = HoldemFelt.Chips.at(view, frame.pool(), frame.payout(), 0);
+        var winners = info.comparisons.get(index).pot().awards();
+        int n = winners.size(), i = 0;
+        g.fill(123, 122, 517, 143, JADE);
+        for (var entry : winners.entrySet()) {
+            int id = entry.getKey();
+            int x = 320 + (2 * i++ + 1 - n) * 195 / n;
+            int balance = chips.balance(seat(view, id), frame);
+            var amount = t("income", info.who(id), num(entry.getValue()), num(balance));
+            if (n <= 3) hud.label(amount, x, 132, 386 / n, 1.12f, MINT);
+            else {
+                hud.label(t("gets", info.who(id), num(entry.getValue())), x, 127, 382 / n, 1, MINT);
+                hud.label(t("now", num(balance)), x, 137, 382 / n, 1, CREAM);
+            }
+        }
+    }
+
+    private void ledger(int count) {
+        int columns = count > 3 ? (count + 1) / 2 : count;
+        for (int i = 0; i < count; i++) {
+            var plan = info.comparisons.get(i);
+            var reason = plan.seats().size() == 1 ? t("alone_short") : info.handType(plan.winner());
+            int x = 320 + (2 * (i % columns) + 1 - columns) * 195 / columns;
+            int y = count > 3 ? 151 + (i / columns) * 10 : 153;
+            // 三列时避免重复列出整池金额和独赢家所得，仍保留每池的胜因。
+            var line = columns < 3 ? t("paid_pool", info.poolTitle(i), reason, recipients(i, false))
+                    : plan.pot().awards().size() == 1
+                    ? t("paid_one", shortPool(i), reason, info.who(plan.winner()), num(plan.pot().amount()))
+                    : t("paid_brief", shortPool(i), reason, recipients(i, false));
+            hud.label(line, x, y, 380 / columns, 1, DIM);
+        }
     }
 }
