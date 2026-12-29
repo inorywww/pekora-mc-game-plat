@@ -9,6 +9,9 @@ import java.util.Map;
 public record HoldemMotion(boolean dealing, int fromBoard, int pusher, int added,
                            Map<Integer, Integer> collecting, int refundSeat, int refundAmount,
                            int seats, boolean runout, List<HoldemAction> actions) {
+    public static final int RUNOUT_CARD_MILLIS = 1_200;
+    private static final int RUNOUT_FLOP_MILLIS = 2_500;
+
     public HoldemMotion(boolean dealing, int fromBoard, int pusher, int added,
                         Map<Integer, Integer> collecting, int refundSeat, int refundAmount) {
         this(dealing, fromBoard, pusher, added, collecting, refundSeat, refundAmount, 0, false, List.of());
@@ -69,7 +72,7 @@ public record HoldemMotion(boolean dealing, int fromBoard, int pusher, int added
 
     public int flipStart(int index) {
         int span = fromBoard == 0 ? 3 : 1;
-        int end = runout ? (span == 3 ? 2500 : 2000) : 2840;
+        int end = runout ? (span == 3 ? RUNOUT_FLOP_MILLIS : RUNOUT_CARD_MILLIS) : 2840;
         int first = end - flipDuration() - (span - 1) * 320;
         // 翻牌行可能挤掉一条较慢的推注，此后仍按已经公开的时间定位。
         for (var action : actions) {
@@ -82,7 +85,11 @@ public record HoldemMotion(boolean dealing, int fromBoard, int pusher, int added
 
     public int displayMillis(int boardSize) {
         if (runout) {
-            if (boardSize > fromBoard) return boardSize == 3 ? 2500 : boardSize == 4 ? 2000 : 4000;
+            if (boardSize > fromBoard) {
+                // 留足最后一张翻正后的观察时间，转牌与河牌共享同一发牌节奏。
+                int street = boardSize == 3 ? RUNOUT_FLOP_MILLIS : RUNOUT_CARD_MILLIS;
+                return street + (boardSize == 5 ? 2_000 : 0);
+            }
             if (boardSize < 5) return revealStart() + 2000;
         }
         if (dealing) return observationEnd();

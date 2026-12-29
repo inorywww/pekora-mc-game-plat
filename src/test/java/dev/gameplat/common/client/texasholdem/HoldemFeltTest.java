@@ -123,6 +123,22 @@ public class HoldemFeltTest {
     }
 
     @Test
+    public void ordinaryShowdownHoldsAllSixCardsFaceUpBeforeTheFirstPool() {
+        var result = new HandResult(List.of(new HandResult.Pool(
+                new Pot(240, List.of(34, 12, 18), Map.of(12, 240)), Map.of())), Map.of());
+        var s = state(view(1, true, result), UUID.randomUUID(), 12);
+        var sample = sample(result);
+        for (int ms : List.of(1535, 2000, 2499)) {
+            var frame = sample.at(s, ms);
+            assertEquals(-1, frame.activePool(s));
+            for (var seat : SEATS) for (int i = 0; i < 2; i++) {
+                assertEquals(1, frame.showdownFlip(s, seat.seatId(), i), 0);
+            }
+        }
+        assertEquals(0, sample.at(s, 2500).activePool(s));
+    }
+
+    @Test
     public void showdownUsesOnlyDisclosedCardsAndTurnsAtTheSameInstantAsTheHud() {
         var round = UUID.randomUUID();
         var result = new HandResult(List.of(new HandResult.Pool(

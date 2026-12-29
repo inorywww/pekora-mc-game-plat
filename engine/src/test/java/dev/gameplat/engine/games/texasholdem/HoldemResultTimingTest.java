@@ -21,13 +21,13 @@ public class HoldemResultTimingTest {
         assertEquals(18_000, ordinary.readingMillis());
         assertEquals(20_000, sameCategory.readingMillis());
         assertFalse(ordinary.revealed());
-        assertEquals(new HandResult.Timing(1_500, 1_500, 3_500, 5_500, 5_500), ordinary.timing(0));
-        assertEquals(new HandResult.Timing(1_500, 1_500, 3_500, 7_000, 7_000), sameCategory.timing(0));
-        assertEquals(-1, ordinary.poolAt(1_499));
-        assertEquals(0, ordinary.poolAt(1_500));
-        assertEquals(7_000, ordinary.timing(0).payoutEnd());
-        assertEquals(26_080, ordinary.displayMillis());
-        assertEquals(29_580, sameCategory.displayMillis());
+        assertEquals(new HandResult.Timing(2_500, 2_500, 4_500, 6_500, 6_500), ordinary.timing(0));
+        assertEquals(new HandResult.Timing(2_500, 2_500, 4_500, 8_000, 8_000), sameCategory.timing(0));
+        assertEquals(-1, ordinary.poolAt(2_499));
+        assertEquals(0, ordinary.poolAt(2_500));
+        assertEquals(8_000, ordinary.timing(0).payoutEnd());
+        assertEquals(27_080, ordinary.displayMillis());
+        assertEquals(30_580, sameCategory.displayMillis());
     }
 
     private static HandResult showdown(String flop) {

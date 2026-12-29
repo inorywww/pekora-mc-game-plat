@@ -52,9 +52,9 @@ public class HoldemSettlementTest {
         assertEquals(Map.of(12, 940, 5, 1040, 21, 980, 37, 1040), match.hand().balances());
         assertThrows(IllegalStateException.class, () -> match.hand().distribute(result));
         assertEquals(20_000, result.readingMillis());
-        assertEquals(6_500, result.payoutStartMillis(0));
-        assertEquals(29_080, match.resultRemainingMillis());
-        clock.millis = 29_079;
+        assertEquals(7_500, result.payoutStartMillis(0));
+        assertEquals(30_080, match.resultRemainingMillis());
+        clock.millis = 30_079;
         assertFalse(match.tick());
         assertEquals(12, match.hand().dealer());
         assertEquals(0, match.hand().pot());
@@ -153,9 +153,9 @@ public class HoldemSettlementTest {
         assertFalse(view(match, 3).showdown().containsKey(0));
         var result = folded.result().orElseThrow();
         assertEquals(Map.of(1, 172, 2, 171), result.pools().get(0).pot().awards());
-        // 三人争主池，平分后额外解释余数。未提前亮牌，首池资格从 1500 毫秒开始。
-        assertEquals(new HandResult.Timing(1_500, 4_000, 6_000, 9_000, 12_000), result.timing(0));
-        assertEquals(13_500, result.timing(1).eligibilityStart());
+        // 三人争主池，平分后额外解释余数。未提前亮牌，首池资格从 2500 毫秒开始。
+        assertEquals(new HandResult.Timing(2_500, 5_000, 7_000, 10_000, 13_000), result.timing(0));
+        assertEquals(14_500, result.timing(1).eligibilityStart());
         assertEquals(Map.of(2, 200), result.pools().get(1).pot().awards());
         assertEquals(Set.of(2), result.pools().get(1).winningHands().keySet());
         assertEquals(List.of(71, 170, -201, -40),

@@ -89,7 +89,8 @@ public record HandResult(List<Pool> pools, Map<Integer, Change> changes, int rea
     private int firstStart() {
         // 补牌前已退回并摊牌。弃牌获胜需要给最后一笔筹码留出收池时间。
         if (revealed) return 0;
-        if (pools.get(0).pot().eligible().size() > 1) return refundMillis() + 1_500;
+        // 普通亮牌含面板展开与翻转，最后一张翻正后仍留约一秒观察。
+        if (pools.get(0).pot().eligible().size() > 1) return refundMillis() + 2_500;
         return Math.max(FOLD_PAYOUT_MILLIS, refundMillis() + SWEEP_MILLIS);
     }
 

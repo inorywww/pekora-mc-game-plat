@@ -161,7 +161,7 @@ public class HoldemSessionTest {
             assertEquals(0, session.motion().refundAmount());
         }
         assertTrue(session.match().viewFor(A).result().isEmpty());
-        clock.addAndGet(3_999);
+        clock.addAndGet(3_199);
         assertFalse(session.tick());
         clock.incrementAndGet();
         assertTrue(session.tick());

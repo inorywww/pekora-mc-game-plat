@@ -33,6 +33,23 @@ public class HoldemFrameTest {
         }
     }
 
+    @Test
+    public void onlyAutomaticTurnAndRiverUseTheShorterInterval() {
+        for (int from : List.of(3, 4)) {
+            var normal = HoldemMotion.still(from);
+            var auto = normal.withEvents(3, true, List.of());
+            assertEquals(2360, normal.flipStart(from));
+            assertEquals(720, auto.flipStart(from));
+            for (int ms : List.of(719, 720, 959, 960, 1200)) {
+                var frame = new HoldemFrame(auto, from + 1, ms, 0, -1, 0);
+                assertEquals(ms < 960 ? from : from + 1, frame.visibleCards());
+                assertEquals(ms < 720, frame.flip(from) < 0);
+                if (ms == 1200) assertEquals(1, frame.flip(from), 0);
+            }
+            assertEquals(from == 3 ? 1200 : 3200, auto.displayMillis(from + 1));
+        }
+    }
+
     private HoldemState river(boolean paused) {
         var rows = List.of(new HoldemView.Seat(0, 2, 120, 0, 0, false),
                 new HoldemView.Seat(1, 6, 40, 0, 0, false), new HoldemView.Seat(2, 7, 0, 0, 0, false));

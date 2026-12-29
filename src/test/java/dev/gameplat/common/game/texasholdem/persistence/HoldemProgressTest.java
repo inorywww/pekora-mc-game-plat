@@ -152,10 +152,13 @@ public class HoldemProgressTest {
         advance(s, 2_500, true);
         assertEquals(4, s.match().boardSize());
         assertEquals(List.of(Kind.ALL_IN, Kind.ALL_IN_CALL, Kind.REFUND, Kind.FLOP), kinds(s));
-        advance(s, 2_000, true);
+        assertEquals(720, s.motion().flipStart(3));
+        assertEquals(480, s.motion().flipDuration());
+        advance(s, 1_200, true);
         assertEquals(5, s.match().boardSize());
         assertEquals(List.of(Kind.ALL_IN_CALL, Kind.REFUND, Kind.FLOP, Kind.TURN), kinds(s));
-        advance(s, 2_000, false);
+        assertEquals(720, s.motion().flipStart(4));
+        advance(s, 1_200, false);
         var complete = List.of(Kind.REFUND, Kind.FLOP, Kind.TURN, Kind.RIVER);
         assertEquals(complete, kinds(s));
         assertEquals(6, s.motion().actions().get(3).id());
@@ -196,13 +199,13 @@ public class HoldemProgressTest {
         assertEquals(800, s.motion().refundAmount());
         assertEquals(2_000, result.refundMillis());
         assertEquals(result.refundMillis(), s.motion().revealStart());
-        assertEquals(3_500, result.timing(0).pickStart());
+        assertEquals(4_500, result.timing(0).pickStart());
         advance(s, 2_200, false);
         s = reload(s);
         assertFalse(s.motion().runout());
         assertEquals(2_200, s.time().elapsed());
         assertEquals(2_640, s.motion().sweepEnd());
-        assertEquals(3_500, s.match().viewFor(B).result().orElseThrow().timing(0).pickStart());
+        assertEquals(4_500, s.match().viewFor(B).result().orElseThrow().timing(0).pickStart());
     }
 
     @Test
@@ -226,10 +229,52 @@ public class HoldemProgressTest {
         assertEquals(5, s.match().boardSize());
         advance(s, 1_000, false);
         s = reload(s);
-        advance(s, 2_999, false);
+        advance(s, 2_199, false);
         assertEquals(List.of(Kind.TURN, Kind.ALL_IN, Kind.CALL, Kind.RIVER), kinds(s));
         advance(s, 1, true);
         assertTrue(s.match().viewFor(B).result().isPresent());
+    }
+
+    @Test
+    public void oldRunoutKeepsTurnAndRiverFlipBoundariesAndFinalObservation() throws SnapshotException {
+        var s = duel();
+        assertTrue(s.submit(A, s.token(), ALL_IN, 1400));
+        assertTrue(s.submit(B, s.token(), ALL_IN, 600));
+        advance(s, s.motion().displayMillis(0), true);
+        advance(s, 2_500, true);
+        assertEquals(4, s.match().boardSize());
+        s = oldRunout(s, 1_759);
+        assertEquals(959, s.time().elapsed());
+        assertFalse(kinds(s).contains(Kind.TURN));
+        advance(s, 1, false);
+        assertEquals(Kind.TURN, kinds(s).get(3));
+        s = oldRunout(s, 1_999);
+        assertEquals(1_199, s.time().elapsed());
+        assertEquals(720, s.motion().flipStart(3));
+        advance(s, 1, true);
+        assertEquals(5, s.match().boardSize());
+        advance(s, 960, false);
+        s = oldRunout(s, 3_999);
+        assertEquals(3_199, s.time().elapsed());
+        assertEquals(720, s.motion().flipStart(4));
+        assertEquals(960, s.motion().actions().get(3).at());
+        s = reload(s);
+        advance(s, 1, true);
+        assertEquals(List.of(Kind.REFUND, Kind.FLOP, Kind.TURN, Kind.RIVER), kinds(s));
+        assertTrue(s.match().viewFor(A).result().orElseThrow().revealed());
+    }
+
+    private HoldemSession oldRunout(HoldemSession s, int elapsed) throws SnapshotException {
+        var saved = HoldemNbt.write(s);
+        var progress = saved.getCompound("Presentation");
+        assertEquals(1_200, progress.getInt("RunoutCardMs"));
+        progress.remove("RunoutCardMs");
+        progress.putInt("ElapsedMs", elapsed);
+        // 旧时钟在 1760 毫秒才翻到正面，此前尚无当街的系统行动。
+        if (elapsed >= 1_760) saved.getList("RecentActions", Tag.TAG_COMPOUND).getCompound(3).putInt("At", 1_760);
+        var restored = HoldemNbt.read(TABLE, saved, clock::get, () -> fail(), () -> {});
+        seatBoth(restored);
+        return restored;
     }
 
     @Test

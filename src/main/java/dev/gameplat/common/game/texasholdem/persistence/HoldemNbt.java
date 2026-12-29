@@ -51,7 +51,9 @@ public final class HoldemNbt {
             var motion = session.motion();
             // 旧档没有当时的收池与翻牌过程，再次保存时也不虚构进度。
             if (motion.dealing() || motion.fromBoard() < state.boardSize() || motion.runout() || !motion.collecting().isEmpty()) {
-                tag.put("Presentation", presentation(motion, session.time().elapsed()));
+                var progress = presentation(motion, session.time().elapsed());
+                if (singleRunoutCard(state)) progress.putInt("RunoutCardMs", HoldemMotion.RUNOUT_CARD_MILLIS);
+                tag.put("Presentation", progress);
             }
         }
         if (!session.motion().actions().isEmpty()) {
@@ -169,8 +171,19 @@ public final class HoldemNbt {
                         settled, dirty, tag.getIntArray("ReadySeats"), legacy);
             } else if (tag.contains("Presentation")) {
                 var progress = tag.getCompound("Presentation");
+                int elapsed = integer(progress, "ElapsedMs");
+                if (singleRunoutCard(state)) {
+                    // 旧档每张用 2 秒。只缩短翻牌前的空档，同步平移行动时刻，保留翻转与末尾观察进度。
+                    int duration = progress.contains("RunoutCardMs") ? integer(progress, "RunoutCardMs") : 2_000;
+                    if (duration != 2_000 && duration != HoldemMotion.RUNOUT_CARD_MILLIS) throw invalid("RunoutCardMs");
+                    int trim = Math.min(Math.max(0, elapsed), duration - HoldemMotion.RUNOUT_CARD_MILLIS);
+                    if (trim > 0) {
+                        elapsed -= trim;
+                        recent.replaceAll(row -> row.earlier(trim));
+                    }
+                }
                 return HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty,
-                        motion(progress).withEvents(members.size(), false, recent), integer(progress, "ElapsedMs"));
+                        motion(progress).withEvents(members.size(), false, recent), elapsed);
             } else {
                 session = HoldemSession.restore(tableId, id, members, names, roster, state, notified, clock, settled, dirty);
             }
@@ -179,6 +192,11 @@ public final class HoldemNbt {
         } catch (IllegalArgumentException | IllegalStateException ex) {
             throw invalid(ex.getMessage());
         }
+    }
+
+    private static boolean singleRunoutCard(HoldemSnapshot state) {
+        return state.phase() == Phase.SHOWDOWN && state.boardSize() >= 4
+                && state.boardSize() > state.round().boardSize();
     }
 
     private static CompoundTag presentation(HoldemMotion motion, int elapsed) {
