@@ -50,7 +50,7 @@ public final class HoldemServer {
         mark("started", true);
         var level = server.overworld();
         table = HoldemPlacement.place(level, CENTER, TexasHoldem.GAME, Direction.NORTH,
-                SettlementFixture.BASIC ? BasicFixture.CHAIRS : -1);
+                SettlementFixture.BASIC ? BasicFixture.CHAIRS : SettlementFixture.FOUR ? ComplexFixture.CHAIRS : -1);
         if (HoldemFilmSet.ENABLED || SettlementFixture.ENABLED) {
             HoldemFilmSet.build(level);
             return;

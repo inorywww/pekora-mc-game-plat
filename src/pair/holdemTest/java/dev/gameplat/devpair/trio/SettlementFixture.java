@@ -32,6 +32,9 @@ import static dev.gameplat.engine.control.ComputerAppearance.*;
 final class SettlementFixture {
     static final boolean ENABLED = Boolean.getBoolean("pekora.holdem.settlement");
     private static final String TEST = System.getProperty("pekora.trio.test", "");
+    static final boolean FOUR = ENABLED && TEST.matches("g5bFour[0-9]{2,6}");
+    static final boolean MIXED = ENABLED && TEST.matches("g5bMixed[0-9]{2,6}");
+    static final boolean FULL = MIXED || ENABLED && TEST.matches("g5bEight[0-9]{2,6}");
     static final boolean LAYOUT = ENABLED && TEST.matches("g5aLayout[0-9]{2,6}");
     static final boolean BASIC = ENABLED && TEST.matches("g5a[0-9]{2,6}");
     static final boolean COMPACT = ENABLED && TEST.startsWith("g3review");
@@ -41,7 +44,9 @@ final class SettlementFixture {
     static final boolean AMOUNT_STEP = ENABLED && TEST.startsWith("g2step");
     static final boolean TOOLBAR = ENABLED && TEST.startsWith("g2toolbar");
     static final boolean PAYOUTS = ENABLED && TEST.startsWith("g4formal");
-    static final List<String> SCENES = LAYOUT ? LayoutFixture.SCENES
+    static final List<String> SCENES = FOUR ? ComplexFixture.SCENES
+            : FULL ? List.of(MIXED ? "mixed" : "ordinary")
+            : LAYOUT ? LayoutFixture.SCENES
             : BASIC ? List.of("basic")
             : PAYOUTS && TEST.startsWith("g4formalFold") ? List.of("fold")
             : PAYOUTS ? PayoutFixture.SCENES
@@ -57,6 +62,14 @@ final class SettlementFixture {
 
     static void tick(TableBlockEntity table, MinecraftServer server) {
         if (has("complete") || has("aborted")) return;
+        if (FOUR) {
+            ComplexFixture.tick(table, server);
+            return;
+        }
+        if (FULL) {
+            FullTableFixture.tick(table, server, MIXED);
+            return;
+        }
         if (LAYOUT) {
             LayoutFixture.tick(table, server);
             return;

@@ -52,7 +52,7 @@ public final class HoldemProbe {
                 mc.stop();
                 return;
             }
-            check(++ticks < 7200 || HoldemUiServer.MANUAL, "timeout");
+            check(++ticks < (SettlementFixture.FULL ? 48_000 : 7200) || HoldemUiServer.MANUAL, "timeout");
             if (!HoldemUi.PLAYER && windowWait == 0 && !windowReady(mc)) return;
             if ((HoldemCompanions.ENABLED || HoldemResults.ENABLED) && HoldemCompanionClient.reconnecting(mc)) return;
             if (mc.getConnection() == null || mc.player == null || mc.level == null || mc.getOverlay() != null) return;

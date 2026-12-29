@@ -39,6 +39,7 @@ public final class SettlementFilm {
     private long readAt, exitAt;
     private boolean bet, clicked, acknowledged, recording;
     private int frames, amountStep;
+    private final TableFilm table = SettlementFixture.FOUR || SettlementFixture.FULL ? new TableFilm() : null;
     private final LayoutFilm layout = SettlementFixture.LAYOUT ? new LayoutFilm() : null;
     private final BasicFilm basic = SettlementFixture.BASIC ? new BasicFilm() : null;
     private final ActionFilm actions;
@@ -80,7 +81,7 @@ public final class SettlementFilm {
                 }
                 return;
             }
-            if (SettlementFixture.BASIC) {
+            if (SettlementFixture.BASIC || SettlementFixture.FULL) {
                 if (!PRIMARY || !(mc.screen instanceof RoomPanelScreen) || ClientRoom.current().isEmpty()) return;
             } else if (SettlementFixture.GUIDE && name.equals("room")) {
                 if (!(mc.screen instanceof RoomPanelScreen) || ClientRoom.current().filter(
@@ -100,7 +101,9 @@ public final class SettlementFilm {
     }
 
     private boolean advance(Minecraft mc, HoldemState s, long now) {
-        check(now - start < (basic != null ? 280_000 : actions == null && payouts == null ? 35_000 : 60_000), "timeout " + name + " " + mc.screen);
+        int timeout = SettlementFixture.FULL ? 2_300_000 : basic != null ? 280_000
+                : table != null || actions != null || payouts != null ? 60_000 : 35_000;
+        check(now - start < timeout, "timeout " + name + " " + mc.screen);
         boolean last = name.equals("final");
         boolean fold = name.equals("fold");
         if (exitAt != 0) {
@@ -112,6 +115,10 @@ public final class SettlementFilm {
                         name, millis(lastFrame), lastFrame, lastBytes, frames);
             }
             return pending.get() == 0;
+        }
+        if (table != null) {
+            if (table.advance(name, mc, s, now - start)) exitAt = now;
+            return false;
         }
         if (layout != null) {
             if (!layout.advance(name, mc, s, now - start)) return false;
