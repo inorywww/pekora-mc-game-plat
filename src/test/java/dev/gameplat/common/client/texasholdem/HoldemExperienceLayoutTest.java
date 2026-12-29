@@ -95,6 +95,62 @@ public class HoldemExperienceLayoutTest {
     }
 
     @Test
+    public void riverAndShadowStayInsideTheBoardThroughEveryMillisecond() {
+        for (int w : new int[]{320, 391, 449, 480, 487, 488, 519, 640, 960, 1920}) {
+            for (int h : new int[]{240, 270, 360, 420, 540, 1080}) {
+                checkRiver(HoldemLayout.waiting(w, h, 0));
+                checkRiver(HoldemLayout.screen(w, h, 59, false));
+            }
+        }
+    }
+
+    private static void checkRiver(HoldemLayout layout) {
+        var motion = HoldemMotion.still(4);
+        int size = layout.boardCard();
+        float previous = 1;
+        for (int ms = 0; ms <= motion.flipDuration(); ms++) {
+            var frame = new HoldemFrame(motion, 5, motion.flipStart(4) + ms, 0, -1, 0);
+            double edge = layout.boardLeft() + 3;
+            for (int i = 0; i < 5; i++) {
+                var pose = layout.boardPose(frame, i, size);
+                double half = size * .5 * pose.scale();
+                assertTrue(pose.center() - half >= edge);
+                edge = pose.center() + half + pose.scale(); // 牌影与牌面一起缩放
+                assertTrue(edge <= layout.boardRight() - 3);
+                if (i < 4 || ms >= motion.flipDuration() / 2) {
+                    int cx = layout.width() / 2 + (int) Math.round(frame.boardX(i) * (size + 2) / .32);
+                    assertEquals(HoldemLayout.CardPose.turn(cx, frame.flip(i)), pose);
+                }
+                if (i == 4) {
+                    assertTrue(pose.scale() > 0);
+                    assertTrue(ms <= motion.flipDuration() / 2 ? pose.scale() <= previous : pose.scale() >= previous);
+                    previous = pose.scale();
+                }
+            }
+        }
+        assertEquals(1, previous, 0);
+    }
+
+    @Test
+    public void narrowTallGuideAndHistoryClearTheBoardShadow() {
+        for (int w = 320; w <= 540; w++) {
+            for (int h : new int[]{240, 270, 305, 320, 360, 420, 540}) {
+                var view = HoldemLayout.screen(w, h, 0, false);
+                int edge = view.boardRight() + 2;
+                assertTrue(HoldemFeedback.historyBox(view).left() >= edge);
+                assertTrue(HoldemGuide.Bounds.fit(view, false).x() >= edge);
+                assertTrue(HoldemGuide.Bounds.fit(HoldemLayout.screen(w, h, 0, true), true).x() >= edge);
+            }
+        }
+        for (boolean editing : new boolean[]{false, true}) {
+            assertTrue(HoldemGuide.Bounds.fit(new HoldemLayout(480, 420), editing).compact());
+            for (int w : new int[]{480, 640, 960, 1920}) {
+                assertFalse(HoldemGuide.Bounds.fit(new HoldemLayout(w, w * 9 / 16), editing).compact());
+            }
+        }
+    }
+
+    @Test
     public void allInCancellationKeepsTheEditorButLeavingTheScreenClearsIt() {
         var input = new HoldemInput();
         input.sync(river(45));

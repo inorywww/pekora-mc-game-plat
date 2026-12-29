@@ -157,8 +157,7 @@ final class HoldemHud {
         int cardsY = top + HoldemLayout.CARDS_TOP;
         // 和世界桌面共用翻牌与横移进度。牌到达前不铺空槽，翻过一半才换正面。
         for (int i = 0; i < slots; i++) {
-            int cx = x + width / 2 + (int) Math.round(frame.boardX(i) * (size + 2) / .32);
-            turning(g, v.board().get(i), cx - size / 2, cardsY, size, frame.flip(i));
+            turning(g, v.board().get(i), layout.boardPose(frame, i, size), cardsY, size);
         }
         int bottom = slots > 0 ? top + boardHeight : cardsY;
         int span = layout.captionWidth();
@@ -226,22 +225,24 @@ final class HoldemHud {
             float flip = frame.holeFlip(s, pass);
             if (flip < 0) continue;
             int x = pass == 0 ? mid - size - 2 : mid + 2;
-            turning(g, s.view().ownCards().get(pass), x, y, size, flip);
+            var turn = HoldemLayout.CardPose.turn(x + size / 2, flip);
+            turning(g, s.view().ownCards().get(pass), turn, y, size);
             if (self.folded()) g.fill(x, y, x + size, y + 3 * size / 2, 0x930A1917);
         }
         return top;
     }
 
-    private static void turning(GuiGraphics g, HoldemCard card, int x, int y, int size, float flip) {
+    private static void turning(GuiGraphics g, HoldemCard card, HoldemLayout.CardPose turn, int y, int size) {
+        float flip = turn.flip();
         if (flip < 0) return;
         if (flip == 1) {
-            card(g, card, x, y, size);
+            card(g, card, (int) turn.center() - size / 2, y, size);
             return;
         }
         var pose = g.pose();
         pose.pushPose();
-        pose.translate(x + size * .5, y - 2 * Math.sin(Math.PI * flip), 0);
-        pose.scale(Math.max(.025f, (float) Math.abs(Math.cos(Math.PI * flip))), 1, 1);
+        pose.translate(turn.center(), y - 2 * Math.sin(Math.PI * flip), 0);
+        pose.scale(turn.scale(), 1, 1);
         face(g, flip < .5f ? "back" : card.id(), -size / 2, 0, size);
         pose.popPose();
     }

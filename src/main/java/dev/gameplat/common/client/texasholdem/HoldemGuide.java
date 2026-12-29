@@ -65,10 +65,11 @@ final class HoldemGuide {
     record Bounds(int x, int y, float scale, boolean compact) {
         static Bounds fit(HoldemLayout layout, boolean editing) {
             int free = layout.width() / 2 - (editing ? layout.editorSpan() / 2 : 127) - 10;
-            // 最小 GUI 不把九行缩到无法阅读。右上用三列，详情留在底牌右侧。
-            if (free < 70) return new Bounds(layout.width() - 102, 30, 1, true);
             float scale = Math.min(1f, Math.min(free / 112f, (layout.bottom() - 34) / (float) EXPANDED_HEIGHT));
-            return new Bounds(layout.width() - 8 - Math.round(112 * scale), 32, scale, false);
+            int left = layout.width() - 8 - Math.round(112 * scale);
+            // 窄高窗口里九行列表会随高度放大，需要同时避让公共框的右侧阴影。
+            if (free < 70 || left < layout.boardRight() + 2) return new Bounds(layout.width() - 102, 30, 1, true);
+            return new Bounds(left, 32, scale, false);
         }
     }
 
