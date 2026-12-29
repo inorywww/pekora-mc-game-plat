@@ -2,13 +2,11 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 1/5 组，完成 34/58 项，T5-A～T5-D 未执行。**第 1 组已验收，第 2 组 11/12 项，2.13 待验收。第 3 组正式实现和联机验证 14/14 项，已收到试玩反馈。四点修订已本地提交，2.13 和第 3 组待玩家复验。未启动第 4 组。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 35/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。第 4 组仅授权制作静态效果图，待确认后再做动态原型。**
 
-- Mac `feature/texas-holdem`，从 `2bc3296` 接入第 3 组。服务端和协议 `3af6ed7`、音效 `6749e76`、客户端 `22aa48f`、联机用例 `c35562d`、回执测试 `610c59a`、多人平分简中人数 `d5a7ba0`。隔离构建 1821 项通过，见 `.local/checks/20261229-155521-9b54c505/`。主 Agent 集成与验证，世界表现、界面与联机用例并行。看[三段实机视频与验证](docs/games/texas_holdem/experience.md#第-3-组正式实现与联机验证)，文件在 `.local/holdem-experience/g3/live/clips02/`。保留两轮录制的原始帧、音轨、专用世界和前两组证据，勿动原试玩世界。
-- 玩家已在 `2826daa` 原世界试玩 2.13 和第 3 组，正常保存退出。基线 `4139e7c`，已按授权修复准备房层级、回合布局、快捷金额叠字和通知加号。弹窗 `04b4f60`，用例 `0836b64`，公共布局与金额解释 `4d2bf79`。见[实机对照与复验](docs/games/texas_holdem/experience.md#四点修订与回合布局复验)。隔离全量 1825 项通过，见 `.local/checks/20261229-163347-19e92b00/`。新证据位于 `.local/holdem-experience/g3/live/` 的 `clipswide02/` 和 `clipsreview02/`，先对照 own.png 与 waiting.png，再看 four.mp4 及 room.mp4。保留其余肯定反馈，暂不勾选 2.13 或整组玩家验收。
-- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。复核 `python3 -B scripts/maintenance/verify.py test` 和 `python3 -B scripts/docs/check.py --compare 08b0c80`。联机复拍按记录取新编号，禁用原世界。小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
-- 第 1 组实现 `08d7f9a`，取证 `c53536b`，见[玩家验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)与[实录和测试](docs/games/texas_holdem/experience.md#第-1-组正式同框转场复验)。保留 `.local/holdem-experience/g1/live/clips05/`。
-- **2.13 仍待玩家验收，玩家已明确继续推进第 3 组。** 第 2 组[静态图](docs/games/texas_holdem/experience.md#第-2-组静态效果图)、[动态原型](docs/games/texas_holdem/experience.md#第-2-组动态原型)已确认，计时 `ef25850`、界面 `24bb640`、用例 `f6eebba`。[四场景实录](docs/games/texas_holdem/experience.md#第-2-组正式实现与联机验证)后调整图鉴与齿轮对齐，`b88e997` [单图复验](docs/games/texas_holdem/experience.md#图鉴与齿轮对齐)通过。保留 `.local/holdem-experience/g2/`、原始帧、音轨和各轮世界。待复核上述修订和首次操作反馈。原世界试玩沿用 `./scripts/gradle17 -Pplay -PwithMaid runClient`，保留原存档和女仆依赖。
+- Mac `feature/texas-holdem`，基线 `815882a`。原试玩世界已保存退出。主 Agent 负责交接、制图与检查，独立核算示例牌局。首个未完成项为 [4.1](docs/games/texas_holdem/experience.md#第-4-组看懂比牌和每一笔筹码)。先看最佳五张、比牌依据、逐池归属和整把收支，不动正式代码。
+- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。文档验证用 `python3 -B scripts/docs/check.py --compare 08b0c80`。按可独立验证的改动本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
+- [2.13 与第 3 组玩家验收](docs/games/texas_holdem/experience.md#213-与第-3-组玩家验收)通过。准备房层级、回合布局、快捷金额和通知加号的[四点修订与实录](docs/games/texas_holdem/experience.md#四点修订与回合布局复验)已归档。隔离全量 1825 项通过，见 `.local/checks/20261229-163347-19e92b00/`。保留前三组 `.local/holdem-experience/` 下的原图、录像与来源、各轮专用世界及原试玩存档。原世界试玩用 `./scripts/gradle17 --offline -Pplay -PwithMaid runClient`，保留女仆依赖。
 
 ## 独立待反馈与暂缓事项
 
