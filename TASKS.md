@@ -2,6 +2,8 @@
 
 ## 当前步骤与交接
 
+2026-12-29 · 基线 `7d887f0`，[本把记录移到右下与结算闪烁修正](docs/games/texas_holdem/experience.md#小地图避让与结算闪烁修正)已完成隔离实测，待玩家确认。主 Agent 负责结算交接、回房、联调和审查，记录区布局测试与隔离小地图配置并行核对。恢复先查 `git status -sb -uall`、`git log -3 --oneline`、`.local/holdem-polish/duel/live/capture92/`，定向复查用 `./scripts/gradle17 --offline :test --tests 'dev.gameplat.common.client.texasholdem.*'`。本轮未更新 5-D4 候选，5-E 仍暂时跳过。不推送、不投放，清理前先列范围并确认。
+
 2026-12-29 · [德州扑克桌生存合成](docs/games/texas_holdem/rules.md#生存合成)已按确认方案补齐，[全量回归和隔离实机验证](docs/games/texas_holdem/stage11.md#验收后补充牌桌生存合成)通过。基线 `c95ab06`，主 Agent 负责配方、配方书、测试与交接，另行只读核对自动化入口。实测客户端已退出。恢复时查 `.local/checks/20261229-221128-7c491c18/result.json`，定向复查用 `./scripts/gradle17 --offline :test --tests '*FurnitureRecipeTest'`。新配方仅在本地，原 5-D4 候选不含此改动。
 
 2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 55/58 项。**第 5 组 9/12，5.1、5.2、5.4～5.6、5.8～5.11 已完成，隔离验证 T5-A～T5-C 通过。5-D1～5-D4 玩家验收通过。5-E 待验收，按玩家要求暂时跳过。**
