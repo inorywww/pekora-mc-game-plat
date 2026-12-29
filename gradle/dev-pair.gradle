@@ -118,6 +118,7 @@ if (automated) {
 }
 tasks.named('jar') {
     exclude 'dev/gameplat/devpair/**'
+    exclude 'dev/gameplat/common/game/texasholdem/sync/RecoveryProjection*.class'
     exclude 'dev/gameplat/engine/games/texasholdem/HoldemReference*.class'
     exclude 'dev/gameplat/forge/network/TrioCardProbe*.class'
 }
@@ -150,7 +151,8 @@ pauseOnLostFocus:false
                     }
                     if (settlement) {
                         settings += 'soundCategory_music:0.0\n'
-                        settings += role == 'a' ? 'soundCategory_master:1.0\n' : 'soundCategory_master:0.0\n'
+                        def both = testId ==~ /g5cPair[0-9]{2,6}/
+                        settings += (role == 'a' || both) ? 'soundCategory_master:1.0\n' : 'soundCategory_master:0.0\n'
                     }
                     options.setText(settings, 'UTF-8')
                 } else {

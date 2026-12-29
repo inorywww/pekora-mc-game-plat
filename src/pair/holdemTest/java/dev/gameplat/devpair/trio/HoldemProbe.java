@@ -47,14 +47,14 @@ public final class HoldemProbe {
             return;
         }
         try {
-            if (has("complete") || has("aborted")) {
+            if (has("complete") || has("aborted") || RecoveryClient.stopping()) {
                 done = true;
                 mc.stop();
                 return;
             }
             check(++ticks < (SettlementFixture.FULL ? 48_000 : 7200) || HoldemUiServer.MANUAL, "timeout");
             if (!HoldemUi.PLAYER && windowWait == 0 && !windowReady(mc)) return;
-            if ((HoldemCompanions.ENABLED || HoldemResults.ENABLED) && HoldemCompanionClient.reconnecting(mc)) return;
+            if ((RecoveryViews.ENABLED || HoldemCompanions.ENABLED || HoldemResults.ENABLED) && HoldemCompanionClient.reconnecting(mc)) return;
             if (mc.getConnection() == null || mc.player == null || mc.level == null || mc.getOverlay() != null) return;
             var connection = mc.getConnection().getConnection();
             check(connection.getRemoteAddress() instanceof InetSocketAddress peer && peer.getAddress().isLoopbackAddress()
@@ -63,15 +63,20 @@ public final class HoldemProbe {
             if (!(mc.level.getBlockState(CENTER).getBlock() instanceof TableBlock table)
                     || !table.game().equals(TexasHoldem.GAME)) return;
             if (!HoldemUi.PLAYER) mc.setWindowActive(true);
-            if (!has("online-" + ROLE)) {
+            String online = (RecoveryViews.ENABLED ? "online-" + RecoveryClient.STEP + "-" : "online-") + ROLE;
+            if (!has(online)) {
                 if (!windowReady(mc) || (HoldemUiServer.UI || HoldemFilmSet.ENABLED || SettlementFixture.ENABLED)
                         && !HoldemUi.ready(mc)) return;
                 var w = mc.getWindow();
                 var target = mc.getMainRenderTarget();
-                mark("online-" + ROLE, true);
+                mark(online, true);
                 LogUtils.getLogger().info("[H5] ONLINE {} {}x{} window={}x{} render={}x{} gui={} fov={} lang={}",
                         ROLE, w.getWidth(), w.getHeight(), w.getScreenWidth(), w.getScreenHeight(),
                         target.width, target.height, w.getGuiScale(), mc.options.fov().get(), mc.options.languageCode);
+            }
+            if (RecoveryViews.ENABLED) {
+                RecoveryClient.tick(mc);
+                return;
             }
             if (SettlementFixture.ENABLED) {
                 SettlementFilm.tick(mc);

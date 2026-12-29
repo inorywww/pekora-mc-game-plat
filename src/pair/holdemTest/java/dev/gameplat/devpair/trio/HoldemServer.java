@@ -40,6 +40,10 @@ public final class HoldemServer {
     public static void start(ServerStartedEvent event) {
         verify();
         var server = event.getServer();
+        if (RecoveryViews.ENABLED) {
+            RecoveryServer.start(server);
+            return;
+        }
         if (HoldemRestart.STEP >= 0) {
             HoldemRestart.start(server);
             return;
@@ -51,6 +55,17 @@ public final class HoldemServer {
         var level = server.overworld();
         table = HoldemPlacement.place(level, CENTER, TexasHoldem.GAME, Direction.NORTH,
                 SettlementFixture.BASIC ? BasicFixture.CHAIRS : SettlementFixture.FOUR ? ComplexFixture.CHAIRS : -1);
+        if (System.getProperty("pekora.trio.test", "").matches("g5cOld[0-9]{2,6}")) {
+            try {
+                LegacyHoldemCheck.verify();
+                mark("complete", true);
+            } catch (java.io.IOException | RuntimeException | AssertionError ex) {
+                mark("aborted", ex);
+                LogUtils.getLogger().error("[G5C] Legacy check failed", ex);
+            }
+            stage = -1;
+            return;
+        }
         if (HoldemFilmSet.ENABLED || SettlementFixture.ENABLED) {
             HoldemFilmSet.build(level);
             return;
@@ -81,6 +96,10 @@ public final class HoldemServer {
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        if (RecoveryViews.ENABLED) {
+            table = RecoveryServer.tick(event.getServer());
+            return;
+        }
         if (HoldemRestart.STEP >= 0) {
             HoldemRestart.tick();
             return;
