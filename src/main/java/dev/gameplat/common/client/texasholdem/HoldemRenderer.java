@@ -99,10 +99,13 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
                         Integer.toString(wager.label()), wager.allIn() ? 0xffffac70 : 0xfffff1cc));
             }
             if (wager.returning() > 0) {
-                var returning = bet.toward(reserve, frame.refunded());
-                mesh.returned(returning, .17 + arc(frame.refunded()), wager.returning());
-                labels.add(new Label(returning, .39, HoldemHud.text("refund").getString() + " "
-                        + num(wager.returning()), 0xff99e6ff));
+                float travel = frame.refundTravel();
+                var returning = place.returning(travel);
+                var stack = HoldemChips.ReturnStack.at(wager.reserve(), wager.returning(), travel, frame.refundLanding());
+                mesh.returned(returning, stack);
+                // 文字跟在筹码外侧，给留在桌上的下注金额和顶部说明框让出空间。
+                labels.add(new Label(place.returnLabel(returning), stack.labelHeight(),
+                        HoldemHud.text("refund").getString() + " " + num(wager.returning()), 0xff99e6ff, .235, ""));
             }
         }
     }

@@ -105,7 +105,7 @@ record HoldemFeed(List<HoldemAction> rows, long elapsed) {
     static Component ending(HoldemState s, HoldemFrame f) {
         if (s.paused()) return null;
         if (f.refundAmount() > 0 && f.elapsed() < f.motion().refundEnd() + 1200L) {
-            return text(f.refunded() < 1 ? "feed.returning" : "feed.returned",
+            return text(f.refundLanding() < 1 ? "feed.returning" : "feed.returned",
                     who(s, f.refundSeat()), f.refundAmount());
         }
         if (s.view().result().isPresent()) {

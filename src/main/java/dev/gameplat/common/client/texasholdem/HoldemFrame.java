@@ -152,10 +152,21 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
     boolean waitingForRefund() { return refundAmount() > 0 && elapsed < motion.refundStart(); }
     boolean refunding() { return !waitingForRefund() && elapsed < motion.refundEnd(); }
 
-    float refunded() {
+    // 退款页仍完整显示两秒。分出青色筹码后再起飞，落稳和余额到账共用最后一段进度。
+    private static final int REFUND_HIGHLIGHT = 200;
+    private static final int REFUND_TRAVEL = 800;
+    private static final int REFUND_LANDING = 200;
+
+    float refundTravel() {
         return refundAmount() == 0 ? 1
-                : progress(elapsed - motion.refundStart(), motion.refundEnd() - motion.refundStart());
+                : progress(elapsed - motion.refundStart() - REFUND_HIGHLIGHT, REFUND_TRAVEL);
     }
+
+    float refundLanding() {
+        long age = elapsed - motion.refundStart() - REFUND_HIGHLIGHT - REFUND_TRAVEL;
+        return refundAmount() == 0 ? 1 : ShowdownMotion.ease((int) Math.min(age, REFUND_LANDING), REFUND_LANDING);
+    }
+
     Map<Integer, Integer> collecting() { return motion.collecting(); }
     boolean swept() { return !collecting().isEmpty(); }
     float collected() {

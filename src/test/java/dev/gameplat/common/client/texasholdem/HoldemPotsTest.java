@@ -62,12 +62,72 @@ public class HoldemPotsTest {
         var seat = new Seat(15, 3, 900, 1800, 0, false);
         var motion = new HoldemMotion(false, 5, -1, 0, Map.of(), 15, 900);
         var chips = new Chips(2100, Map.of(), Map.of(3, 900, 6, 1200));
-        for (int ms : List.of(0, 670, 1270, 1870, 2000, 6000)) {
+        for (int ms : List.of(0, 200, 670, 1000, 1100, 1200, 1999, 2000, 6000)) {
             var f = new HoldemFrame(motion, 5, ms, 0, -1, 0);
-            assertEquals(ms <= 670 ? 0 : ms == 1270 ? 450 : 900, chips.balance(seat, f));
+            assertEquals(ms <= 1000 ? 0 : ms == 1100 ? 450 : 900, chips.balance(seat, f));
             var wager = Wager.at(seat, f, chips, place(3).reserve(), place(3).bet());
             assertEquals(900, wager.front() + wager.returning() + wager.reserve());
-            assertEquals(ms >= 2000 ? 900 : 0, wager.reserve());
+            assertEquals(ms >= 1200 ? 900 : 0, wager.reserve());
+            assertEquals(ms < 1200 ? 900 : 0, wager.returning());
+            assertEquals(ms < 2000, f.refunding());
+        }
+    }
+
+    @Test
+    public void refundTakesTheLowRouteAndSettlesBeforeThePanelChanges() {
+        var motion = new HoldemMotion(false, 0, 6, 880, Map.of(15, 900, 6, 900), 15, 900,
+                3, true, List.of());
+        int start = motion.refundStart();
+        assertTrue(start > 0);
+        for (int ms = -10; ms <= 2000; ms += 10) {
+            var f = new HoldemFrame(motion, 0, start + ms, 0, -1, 0);
+            assertEquals(Math.max(0, Math.min(1, (ms - 200) / 800f)), f.refundTravel(), 0);
+            assertEquals(ms >= 1200, f.refundLanding() == 1);
+            assertEquals(ms <= 1000, f.refundLanding() == 0);
+            var stack = HoldemChips.ReturnStack.at(0, 900, f.refundTravel(), f.refundLanding());
+            assertTrue(stack.lift() >= 0 && stack.lift() < .05);
+            if (ms >= 1200) assertEquals(0, stack.lift(), 1e-8);
+            assertEquals(ms >= 0 && ms < 2000, f.refunding());
+            for (int chair = 0; chair < 8; chair++) {
+                var seat = place(chair);
+                var p = seat.returning(f.refundTravel());
+                if (ms >= 1000) assertEquals(seat.reserve(), p);
+                var label = seat.returnLabel(p);
+                double gap = (label.x() - p.x()) * seat.cos() - (label.z() - p.z()) * seat.sin();
+                assertTrue(gap > .071 + .235 / 2);
+                assertTrue(stack.labelHeight() < .19);
+                for (int i = 0; i < 8; i++) {
+                    var other = place(i);
+                    var button = other.local(-.36, .07);
+                    assertTrue(Math.hypot(p.x() - button.x(), p.z() - button.z()) > .071 + .105);
+                    assertTrue(Math.hypot(p.x() - other.bet().x(), p.z() - other.bet().z()) > .142);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void aSingleChipIsNotCreditedBeforeTouchdown() {
+        var motion = new HoldemMotion(false, 0, -1, 0, Map.of(), 15, 1);
+        var seat = new Seat(15, 3, 1, 20, 0, false);
+        var chips = new Chips(0, Map.of(), Map.of());
+        assertEquals(0, chips.balance(seat, new HoldemFrame(motion, 0, 1199, 0, -1, 0)));
+        assertEquals(1, chips.balance(seat, new HoldemFrame(motion, 0, 1200, 0, -1, 0)));
+    }
+
+    @Test
+    public void foldRefundMergesIntoFullStackWithoutCreditingThePrize() {
+        var seat = new Seat(15, 3, 1020, 80, 0, false);
+        var motion = new HoldemMotion(false, 0, -1, 0, Map.of(15, 20), 15, 60);
+        var chips = new Chips(0, Map.of(), Map.of(15, 40));
+        for (int ms : List.of(0, 1000, 1100, 1200, 1950, 2000)) {
+            var f = new HoldemFrame(motion, 0, ms, 0, -1, 0);
+            var stack = HoldemChips.ReturnStack.at(920, 60, f.refundTravel(), f.refundLanding());
+            var wager = Wager.at(seat, f, chips, place(3).reserve(), place(3).bet());
+            assertEquals(ms <= 1000 ? 920 : ms == 1100 ? 950 : 980, chips.balance(seat, f));
+            assertEquals(980, wager.reserve() + wager.returning());
+            assertEquals(ms >= 1200, stack.step() == 0);
+            if (ms >= 1000) assertTrue(stack.lift() >= .021 * HoldemChips.layers(920));
         }
     }
 

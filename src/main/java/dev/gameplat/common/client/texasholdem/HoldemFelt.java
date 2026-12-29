@@ -36,6 +36,13 @@ final class HoldemFelt {
         Point reserve() { return local(.36, .07); }
         Point bet() { return local(.32, .39); }
 
+        // 从下注堆右侧分出退款，避开保留的跟注额、底牌和端位旁的庄牌。
+        Point returning(float travel) { return local(.54, .31).toward(reserve(), travel); }
+
+        Point returnLabel(Point stack) {
+            return new Point(stack.x + .23 * cos, stack.z - .23 * sin);
+        }
+
         float yaw() {
             return (float) Math.atan2(sin, cos);
         }
@@ -120,10 +127,10 @@ final class HoldemFelt {
 
         static Wager at(HoldemView.Seat seat, HoldemFrame frame, Chips chips, Point origin, Point destination) {
             int id = seat.seatId();
-            int refund = id == frame.refundSeat() && frame.refunded() < 1 ? frame.refundAmount() : 0;
+            int refund = id == frame.refundSeat() && frame.refundLanding() < 1 ? frame.refundAmount() : 0;
             int reserve = seat.balance() - chips.pending().getOrDefault(id, 0) - refund;
             int front = outside(seat, frame);
-            if (frame.refunded() == 0) {
+            if (frame.waitingForRefund()) {
                 front += refund;
                 refund = 0;
             }
@@ -182,9 +189,9 @@ final class HoldemFelt {
         int balance(HoldemView.Seat row, HoldemFrame frame) {
             int seat = row.seatId();
             int shown = row.balance() - pending.getOrDefault(seat, 0);
-            if (frame.refundSeat() == seat && frame.refunded() < 1) {
-                shown -= frame.refundAmount();
-                shown += rolling(frame.refundAmount(), frame.refunded() * HandResult.REFUND_MILLIS - 670);
+            if (frame.refundSeat() == seat) {
+                // 只显示已经到账的整数，最后一枚和桌面合堆同帧出现。
+                shown -= frame.refundAmount() - (int) (frame.refundAmount() * frame.refundLanding());
             }
             if (frame.payout() < 1) {
                 shown += rolling(awards.getOrDefault(seat, 0), (frame.payout() - 1) * HandResult.PAYOUT_MILLIS + 1200);

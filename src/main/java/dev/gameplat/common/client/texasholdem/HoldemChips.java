@@ -61,8 +61,25 @@ final class HoldemChips {
         stack(at, prizeLift(travel), prizeLayers(amount, travel), 0xf0ae36);
     }
 
-    void returned(Point at, double lift, int amount) {
-        stack(at, lift, layers(amount), 0x3aa58c);
+    record ReturnStack(double lift, int count, double step) {
+        static ReturnStack at(int reserve, int amount, float travel, float landing) {
+            int base = layers(reserve);
+            int added = layers(reserve + amount) - base;
+            // 已到限高的余额堆也要看见退款。着陆时把多出的示意层收进堆顶。
+            int count = Math.max(added, Math.min(2, layers(amount)));
+            double step = .021 * (1 - landing * (count - added) / count);
+            double top = base == 0 ? 0 : .021 * base + .004;
+            double rise = Math.min(1, 2 * travel);
+            double lift = top * rise * rise * (3 - 2 * rise)
+                    + .032 * Math.sin(Math.PI * travel) + .022 * travel * (1 - landing);
+            return new ReturnStack(lift, count, step);
+        }
+
+        double labelHeight() { return Math.max(.065, lift + count * step - .012); }
+    }
+
+    void returned(Point at, ReturnStack stack) {
+        stack(at, stack.lift(), stack.count(), 0x3aa58c, stack.step());
     }
 
     void highlight(Point at) {
@@ -85,16 +102,20 @@ final class HoldemChips {
     }
 
     private void stack(Point at, double lift, int count, int color) {
-        if (count == 0) return;
+        stack(at, lift, count, color, .021);
+    }
+
+    private void stack(Point at, double lift, int count, int color, double step) {
+        if (count == 0 || step < .0001) return;
         cylinder(new Point(at.x() + .008, at.z() + .008), .001, .081, .001, 0x103e38, 0x103e38, false);
-        double y = lift + .003;
+        double y = lift + .003, edge = step * (4. / 21);
         for (int i = 0; i < count; i++) {
-            cylinder(at, y, .071, .004, 0x332137, 0, false);
-            cylinder(at, y + .004, .071, .017, color, i == count - 1 ? color : 0, true);
-            y += .021;
+            cylinder(at, y, .071, edge, 0x332137, 0, false);
+            cylinder(at, y + edge, .071, step - edge, color, i == count - 1 ? color : 0, true);
+            y += step;
         }
-        cylinder(at, y, .050, .002, 0xfff1d1, 0xfff1d1, false);
-        cylinder(at, y + .002, .037, .002, color, color, false);
+        cylinder(at, y, .050, edge / 2, 0xfff1d1, 0xfff1d1, false);
+        cylinder(at, y + edge / 2, .037, edge / 2, color, color, false);
     }
 
     private void cylinder(Point at, double y, double radius, double height, int wall, int lid, boolean striped) {
