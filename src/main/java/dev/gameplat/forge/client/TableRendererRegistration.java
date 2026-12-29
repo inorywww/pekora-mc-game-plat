@@ -4,10 +4,12 @@ import dev.gameplat.common.client.colorcards.tabletop.effects.LightningEffects;
 import dev.gameplat.common.client.colorcards.tabletop.render.TabletopRenderer;
 import dev.gameplat.common.client.computer.ComputerRenderer;
 import dev.gameplat.common.client.doudizhu.DoudizhuRenderer;
+import dev.gameplat.common.client.texasholdem.HoldemRenderer;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.forge.GamePlat;
 import dev.gameplat.forge.registry.FurnitureRegistry;
@@ -30,7 +32,8 @@ public final class TableRendererRegistration {
             BlockEntityRendererProvider.Context context, LightningEffects lightning) {
         return BuiltInGames.REGISTRY.bind(Map.of(
                 ColorCards.GAME, new TabletopRenderer(context, lightning),
-                Doudizhu.GAME, new DoudizhuRenderer(context)));
+                Doudizhu.GAME, new DoudizhuRenderer(context),
+                TexasHoldem.GAME, new HoldemRenderer(context)));
     }
 
     @SubscribeEvent

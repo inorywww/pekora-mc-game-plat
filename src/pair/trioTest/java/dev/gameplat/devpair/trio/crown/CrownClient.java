@@ -220,6 +220,7 @@ public final class CrownClient {
             int x = button.x() + button.width() / 2, y = button.y() + button.height() / 2;
             screen.mouseMoved(x, y);
             screen.mouseClicked(x, y, 0);
+            screen.mouseReleased(x, y, 0);
         }
         closed = true;
         check(!ClientColorCards.hasVisibleSettlement(), "return");

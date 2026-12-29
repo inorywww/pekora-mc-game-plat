@@ -64,6 +64,12 @@ tasks.matching { it.name == 'runServer' }.configureEach {
     standardInput = System.in
 }
 
+// 独立回归会重定向两个工程的输出，包边界测试只检查本轮编译的字节码。
+tasks.named('test', Test) {
+    systemProperty 'gameplat.mainClasses', sourceSets.main.java.classesDirectory.get().asFile.absolutePath
+    systemProperty 'gameplat.engineClasses', engineSources.java.classesDirectory.get().asFile.absolutePath
+}
+
 tasks.named('processResources') {
     def metadata = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version,
                     minecraft_version: minecraft_version]

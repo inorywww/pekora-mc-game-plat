@@ -14,8 +14,8 @@ public class PackageBoundaryTest {
     @Test
     public void nonClientClassesDoNotReferenceClientPackages() throws IOException {
         List<Path> roots = List.of(
-                Path.of("build/classes/java/main"),
-                Path.of("engine/build/classes/java/main"));
+                Path.of(System.getProperty("gameplat.mainClasses", "build/classes/java/main")),
+                Path.of(System.getProperty("gameplat.engineClasses", "engine/build/classes/java/main")));
         int checked = 0;
         for (Path root : roots) {
             assertTrue("缺少编译输出：" + root, Files.isDirectory(root));

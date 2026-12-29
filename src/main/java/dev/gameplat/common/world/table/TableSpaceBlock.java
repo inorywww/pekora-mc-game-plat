@@ -13,56 +13,73 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** 桌面由中心方块统一绘制，外围八格只负责占位、碰撞和定位桌心。 */
+/** 外围各格负责占位、碰撞和定位桌心。长桌两端还负责绘制端盖。 */
 public final class TableSpaceBlock extends Block {
-    private static final TableFootprint AREA = TableFootprint.CARD;
-    private static final IntegerProperty X = IntegerProperty.create("x", 0, AREA.halfWidth() * 2);
-    private static final IntegerProperty Z = IntegerProperty.create("z", 0, AREA.halfDepth() * 2);
+    private static final BooleanProperty LONG = BooleanProperty.create("long_table");
+    private static final IntegerProperty X = IntegerProperty.create("x", 0, TableFootprint.LONG.halfWidth() * 2);
+    private static final IntegerProperty Z = IntegerProperty.create("z", 0, TableFootprint.LONG.halfWidth() * 2);
 
     public TableSpaceBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_AXIS, Direction.Axis.Z));
+        registerDefaultState(defaultBlockState().setValue(LONG, false)
+                .setValue(BlockStateProperties.HORIZONTAL_AXIS, Direction.Axis.Z));
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult hit) {
-        return TableBlock.inspectTable(level, center(pos, state), player);
+        var cell = cell(state);
+        var center = cell.center(pos);
+        return belongsTo(cell, level.getBlockState(center))
+                ? TableBlock.inspectTable(level, center, player) : InteractionResult.PASS;
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        // 新方桌四向共用碰撞，仍保留原先写入存档的轴向属性。
-        builder.add(X, Z, BlockStateProperties.HORIZONTAL_AXIS);
+        // 旧方桌没有 long_table，读档时沿用默认 false，x/z/axis 含义不变。
+        builder.add(X, Z, LONG, BlockStateProperties.HORIZONTAL_AXIS);
     }
 
-    // 将相对桌心的偏移 -1、0、1 编码为 0、1、2。center() 反向换算，避免误认邻桌。
-    BlockState atOffset(int dx, int dz, Direction.Axis axis) {
-        return defaultBlockState().setValue(X, AREA.halfWidth() + dx).setValue(Z, AREA.halfDepth() + dz)
-                .setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
+    BlockState atOffset(TableFootprint footprint, int dx, int dz, Direction.Axis axis) {
+        var cell = TableCell.atOffset(footprint, axis, dx, dz);
+        if (!cell.valid()) throw new IllegalArgumentException("Outside table footprint");
+        return defaultBlockState().setValue(LONG, footprint.equals(TableFootprint.LONG))
+                .setValue(X, cell.x()).setValue(Z, cell.z()).setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
+    }
+
+    private static TableCell cell(BlockState state) {
+        var footprint = state.getValue(LONG) ? TableFootprint.LONG : TableFootprint.CARD;
+        return new TableCell(footprint.oriented(state.getValue(BlockStateProperties.HORIZONTAL_AXIS)),
+                state.getValue(X), state.getValue(Z));
+    }
+
+    private static boolean belongsTo(TableCell cell, BlockState state) {
+        return cell.valid() && state.getBlock() instanceof TableBlock table
+                && cell.area().equals(table.layout().footprint().oriented(state.getValue(TableBlock.FACING)));
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return CardTableShape.cell(state.getValue(X), state.getValue(Z));
+        return cell(state).shape();
     }
 
     static BlockPos center(BlockPos pos, BlockState state) {
-        return pos.offset(AREA.halfWidth() - state.getValue(X), 0, AREA.halfDepth() - state.getValue(Z));
+        return cell(state).center(pos);
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.INVISIBLE;
+        return cell(state).rendersEnd() ? RenderShape.MODEL : RenderShape.INVISIBLE;
     }
 
     @Override
@@ -87,7 +104,7 @@ public final class TableSpaceBlock extends Block {
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
         if (!level.isClientSide && !level.restoringBlockSnapshots && !next.is(this)) {
             BlockPos center = center(pos, state);
-            if (level.getBlockState(center).getBlock() instanceof TableBlock) {
+            if (belongsTo(cell(state), level.getBlockState(center))) {
                 level.removeBlock(center, false);
             }
         }

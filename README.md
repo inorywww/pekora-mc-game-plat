@@ -2,7 +2,7 @@
 
 Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多人桌游模组。玩家在世界里放下桌子，和朋友围桌入座，在桌面上看公共牌，在自己的界面里看手牌。
 
-**现在能玩什么**　[四色牌](docs/games/color_cards/README.md)支持 2～8 人个人战，按胜场排名。[斗地主](docs/games/doudizhu/README.md)固定三人，按累计净积分排名。两款游戏都可以中途离席、断线续局或找朋友接替。
+**现在能玩什么**　[四色牌](docs/games/color_cards/README.md)支持 2～8 人个人战，按胜场排名。[斗地主](docs/games/doudizhu/README.md)固定三人，按累计净积分排名。这两款游戏都可以中途离席、断线续局或找朋友接替。[德州扑克](docs/games/texas_holdem/README.md)支持 2～8 人，按累计净收益排名，真人离席后保留原座位。
 
 **开第一局**　摆好专属牌桌和配套椅子，右键椅子入座。第一位真人是房主。等其他真人准备好，点「开始游戏」只用已坐下的成员。想单人玩，摆够椅子后点[补齐并开局](docs/common/gameplay.md#房主与准备)，无需安装其他模组。
 
@@ -18,6 +18,7 @@ Pekora Game Plat（模组 ID `pekora_game_plat`）是 Minecraft Java 版的多�
 | --- | --- |
 | 玩四色牌 | [四色牌桌与通用桌游椅](docs/games/color_cards/play.md#生存合成) · [四色牌规则](docs/games/color_cards/rules.md) |
 | 玩斗地主 | [斗地主牌桌合成](docs/games/doudizhu/rules.md#生存合成) · [叫地主示例](docs/games/doudizhu/rules.md#叫地主与抢地主) · [本机三人联机](docs/common/development.md#本机三人联机测试) · [讨论与计划](docs/games/doudizhu/README.md) |
+| 玩德州扑克 | [德州扑克桌合成](docs/games/texas_holdem/rules.md#生存合成) · [八席摆法](docs/games/texas_holdem/README.md#八席长圆桌) · [一手完整牌例](docs/games/texas_holdem/README.md#一手完整牌例) |
 | 查看项目进度 | [进度总览](PROGRESS.md) · [当前任务](TASKS.md) · [更新日志](CHANGELOG.md) |
 | 安装和实测 | [候选包交付](docs/common/development.md#阶段-7-的候选-jar-交付) · [兼容性与回退](docs/compatibility/README.md) |
 | 参与开发 | [本地构建与试玩](docs/common/development.md) · [开发计划](DEVELOPMENT_PLAN.md) · [Agent 接手指南](AGENTS.md) |

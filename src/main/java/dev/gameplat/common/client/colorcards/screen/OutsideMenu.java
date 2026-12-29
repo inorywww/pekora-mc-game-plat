@@ -72,24 +72,34 @@ final class OutsideMenu {
         presented = false;
     }
 
-    Optional<ColorCardsManageRequest> click(int width, int height, double x, double y, long now) {
+    // 确认键还要匹配原先选的席位。只有面板外的空白区没有按钮，必须在外面按下并松开才关闭。
+    record Press(Button pending, Button button) {}
+
+    Optional<Press> press(int width, int height, double x, double y, long now) {
         // 两层按钮可能重合，须实际展示确认框，且不能由同一次双击直接确认。
         if (!presented || now < lastClick + ScreenPresses.DOUBLE_CLICK_MS) return Optional.empty();
-        lastClick = now;
         if (pending == null) {
             var box = layout(width, height);
-            if (!box.contains(x, y)) return close();
-            pending = ColorCardsUiLayout.hitButton(box.buttons(), x, y).orElse(null);
-            if (pending == null) return Optional.empty();
-            if (pending.kind() == ButtonKind.CANCEL_MANAGE) return close();
+            if (!box.contains(x, y)) return Optional.of(new Press(null, null));
+            return ColorCardsUiLayout.hitButton(box.buttons(), x, y).map(row -> new Press(null, row));
+        }
+        var box = ColorCardsUiLayout.confirmBox(width, height);
+        return ColorCardsUiLayout.hitButton(List.of(box.cancelButton(), box.confirmButton()), x, y)
+                .map(button -> new Press(pending, button));
+    }
+
+    Optional<ColorCardsManageRequest> release(Press down, int width, int height, double x, double y, long now) {
+        if (press(width, height, x, y, now).filter(down::equals).isEmpty()) return Optional.empty();
+        lastClick = now;
+        if (down.button() == null) return close();
+        if (pending == null) {
+            if (down.button().kind() == ButtonKind.CANCEL_MANAGE) return close();
+            pending = down.button();
             presented = false;
-        } else {
-            var box = ColorCardsUiLayout.confirmBox(width, height);
-            if (box.cancelButton().contains(x, y)) back();
-            else if (box.confirmButton().contains(x, y)) {
-                Kind kind = pending.kind() == ButtonKind.CLEAR_MATCH ? Kind.CLEAR : Kind.TAKE_OVER;
-                return consume(kind, pending.targetSeat());
-            }
+        } else if (down.button().kind() == ButtonKind.CANCEL_MANAGE) back();
+        else {
+            Kind kind = pending.kind() == ButtonKind.CLEAR_MATCH ? Kind.CLEAR : Kind.TAKE_OVER;
+            return consume(kind, pending.targetSeat());
         }
         return Optional.empty();
     }

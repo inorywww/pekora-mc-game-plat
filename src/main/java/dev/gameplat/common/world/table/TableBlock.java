@@ -97,13 +97,17 @@ public final class TableBlock extends HorizontalDirectionalBlock implements Enti
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        // 原版放置后还会应用物品的 BlockStateTag。净空检查和外围摆放必须使用相同朝向。
+        var front = context.getHorizontalDirection().getOpposite();
+        var tag = context.getItemInHand().getTagElement("BlockStateTag");
+        if (tag != null) front = FACING.getValue(tag.getString(FACING.getName())).orElse(front);
+        return defaultBlockState().setValue(FACING, front);
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return CardTableShape.cell(layout.footprint().halfWidth(), layout.footprint().halfDepth());
+        return TableCell.atOffset(layout.footprint(), state.getValue(FACING).getAxis(), 0, 0).shape();
     }
 
     @Override

@@ -7,9 +7,11 @@ import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate.Board;
 import dev.gameplat.common.game.doudizhu.network.PokerLeaderboardUpdate;
+import dev.gameplat.common.game.texasholdem.network.HoldemLeaderboardUpdate;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -25,7 +27,7 @@ import static dev.gameplat.common.client.ui.UiText.MUTED;
 /** 在房间界面内绘制，返回时保留房间订阅和准备状态。 */
 final class LeaderboardPanel {
     private static final Map<GameId, String> PREFIX = BuiltInGames.REGISTRY.bind(Map.of(
-            ColorCards.GAME, "", Doudizhu.GAME, "poker."));
+            ColorCards.GAME, "", Doudizhu.GAME, "poker.", TexasHoldem.GAME, "holdem."));
 
     private LeaderboardPanel() {}
 
@@ -59,7 +61,9 @@ final class LeaderboardPanel {
         UiButton.SECONDARY.draw(g, font, label("back"), w - 65, 5, 58, 17, true, box.onBack(mouseX, mouseY));
         var board = ClientLeaderboard.current();
         var ranking = ClientLeaderboard.ranking();
-        if (ranking.isPresent()) drawPoker(g, font, ranking.get());
+        var holdem = ClientLeaderboard.holdem();
+        if (holdem.isPresent()) drawHoldem(g, font, holdem.get());
+        else if (ranking.isPresent()) drawPoker(g, font, ranking.get());
         else if (board.isPresent()) drawBoard(g, font, board.get());
         else UiText.title(g, font, label(ClientLeaderboard.loading() ? "loading" : "failed"), 0, 100, w);
         g.pose().popPose();
@@ -78,23 +82,63 @@ final class LeaderboardPanel {
     private static void header(GuiGraphics g, Font font, String metric, boolean empty) {
         g.drawString(font, "#", 10, 29, MUTED, false);
         g.drawString(font, label("player"), 36, 29, MUTED, false);
-        right(g, font, label(metric).getString(), 157, 29, MUTED);
-        right(g, font, label("games").getString(), 207, 29, MUTED);
-        right(g, font, label("rate").getString(), 264, 29, MUTED);
+        if (metric.equals("holdem.net")) {
+            scaledAmount(g, font, label(metric).getString(), 199, 29, 79, MUTED);
+            right(g, font, label("games").getString(), 264, 29, MUTED);
+        } else {
+            right(g, font, label(metric).getString(), 157, 29, MUTED);
+            right(g, font, label("games").getString(), 207, 29, MUTED);
+            right(g, font, label("rate").getString(), 264, 29, MUTED);
+        }
         if (empty) UiText.title(g, font, label("empty"), 0, 98, LeaderboardLayout.WIDTH);
         g.fill(8, 174, 266, 175, 0x84796140);
     }
 
-    private static void row(GuiGraphics g, Font font, int y, int rank, String name, boolean self,
-                            String metric, long wins, long games) {
+    private static void player(GuiGraphics g, Font font, int y, int rank, String name, boolean self) {
         g.fill(6, y - 2, 268, y + 10, self ? 0xDAAFF1E9 : 0x166F4021);
         var medal = medal(rank);
         if (medal != null) medal.draw(g, 19, y - 2, 11);
         g.drawString(font, Integer.toString(rank), 10, y, MUTED, false);
         g.drawString(font, UiText.fit(font, name, 76), 36, y, INK, false);
+    }
+
+    private static void row(GuiGraphics g, Font font, int y, int rank, String name, boolean self,
+                            String metric, long wins, long games) {
+        player(g, font, y, rank, name, self);
         right(g, font, metric, 157, y, INK);
         right(g, font, Long.toString(games), 207, y, INK);
         right(g, font, percent((double) wins / games), 264, y, INK);
+    }
+
+    private static void drawHoldem(GuiGraphics g, Font font, HoldemLeaderboardUpdate.Board board) {
+        header(g, font, "holdem.net", board.rows().isEmpty());
+        int y = 42;
+        for (var r : board.rows()) {
+            player(g, font, y, r.rank(), r.name(), r.self());
+            int color = r.net() > 0 ? 0xFF146146 : r.net() < 0 ? UiText.RED : INK;
+            scaledAmount(g, font, signed(r.net()), 199, y, 79, color);
+            scaledAmount(g, font, Long.toString(r.games()), 264, y, 57, INK);
+            y += 13;
+        }
+        board.personal().ifPresentOrElse(r -> {
+            stat(g, font, label("holdem.mine", "#" + r.rank(), r.games()), 182);
+            stat(g, font, label("holdem.summary", signed(r.net())), 197);
+        }, () -> stat(g, font, label("holdem.mine", "—", 0), 182));
+    }
+
+    static String signed(long net) {
+        return (net > 0 ? "+" : "") + net;
+    }
+
+    // 累计净额可能超过一局的筹码位数，缩小数字，不用省略号截断低位。
+    private static void scaledAmount(GuiGraphics g, Font font, String value, int right, int y, int span, int color) {
+        int width = font.width(value);
+        float scale = Math.min(1f, span / (float) Math.max(1, width));
+        g.pose().pushPose();
+        g.pose().translate(right, y + (1 - scale) * font.lineHeight / 2, 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawString(font, value, -width, 0, color, false);
+        g.pose().popPose();
     }
 
     private static void drawPoker(GuiGraphics g, Font font, PokerLeaderboardUpdate.Board board) {

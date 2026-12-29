@@ -4,6 +4,7 @@ import dev.gameplat.common.world.table.layout.TableFootprint;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
@@ -17,7 +18,9 @@ public final class TableRenderBounds {
             // 八席上方的雷云、传递弧线和云尾。
             ColorCards.GAME, center -> new AABB(center).inflate(5.5, 0, 5.5).expandTowards(0, 7.0, 0),
             // 席前标记和牌桌周围的动画。
-            Doudizhu.GAME, center -> tabletop(center).inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0)));
+            Doudizhu.GAME, center -> tabletop(center).inflate(1.25, 0, 1.25).expandTowards(0, 0.75, 0),
+            // 两种朝向都包含长轴两端的座位与发牌高度。
+            TexasHoldem.GAME, center -> new AABB(center).inflate(3, 0, 3).expandTowards(0, 1.25, 0)));
 
     private TableRenderBounds() {}
 

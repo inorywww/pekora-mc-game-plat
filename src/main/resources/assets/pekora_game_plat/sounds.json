@@ -477,5 +477,136 @@
         "preload": true
       }
     ]
+  },
+  "texas_holdem.deal": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/deal",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.flip": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/flip",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.fold": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/fold",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.check": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/check",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.dealer": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/dealer",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.call": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/call",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.bet": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/bet",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.raise": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/raise",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.allin": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/allin",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.collect": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/collect",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.refund": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/refund",
+        "attenuation_distance": 8,
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.turn": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/turn",
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.warning": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/warning",
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.click": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/click",
+        "preload": true
+      }
+    ]
+  },
+  "texas_holdem.upgrade": {
+    "sounds": [
+      {
+        "name": "pekora_game_plat:texas_holdem/upgrade",
+        "preload": true
+      }
+    ]
   }
 }

@@ -21,7 +21,7 @@
 | 对象 | 项目文件 | 更换时注意 |
 | --- | --- | --- |
 | 四色牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/color_cards_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/color_cards_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/color_cards_table.json) | 小切角方桌。桌心绘制整张桌，木架和顶面分别换材质，正面绣绿叶。保留模型中的 `display`，复查手持和物品栏缩放 |
-| 斗地主牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/doudizhu_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/doudizhu_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/doudizhu_table.json) | 继承项目内四色牌桌几何，使用浅橡木、蓝灰亚麻、麦穗与专属物品图案。按独立模型路径换肤。两桌外围共用 `table_space`，名称为「牌桌」 |
+| 斗地主牌桌 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/doudizhu_table.json) · [四向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/doudizhu_table.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/doudizhu_table.json) | 继承项目内四色牌桌几何，使用浅橡木、蓝灰亚麻、麦穗与专属物品图案。按独立模型路径换肤。各桌外围共用 `table_space`，名称为「牌桌」 |
 | 桌游椅 | [方块模型](../../src/main/resources/assets/pekora_game_plat/models/block/game_chair.json) · [斜椅模型](../../src/main/resources/assets/pekora_game_plat/models/block/game_chair_diagonal.json) · [八向状态](../../src/main/resources/assets/pekora_game_plat/blockstates/game_chair.json) · [物品模型](../../src/main/resources/assets/pekora_game_plat/models/item/game_chair.json) | [通用椅源工程](../../artwork/common/furniture/game_chair.bbmodel)。镂空靠背和椅腿共用桌架木纹，红白格坐垫用 `game_chair_cushion.png`（32×32）。独立椅和正座用原模型。四色牌角座由同一源模型导出，水平缩至 80%，绕中心偏转 45°，不改椅面高度、贴图或授权。替换源模型后同时导出正斜两版，缺失时恢复随包模型 |
 | 桌面外围八格 | [占位模型](../../src/main/resources/assets/pekora_game_plat/models/block/table_space.json) · [状态](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json) | 保持不可见，模型只指定粒子材质。换木材时检查边缘破坏粒子，避免重复绘制桌面 |
 | 名称与提示 | [简体中文](../../src/main/resources/assets/pekora_game_plat/lang/zh_cn.json) · [英语](../../src/main/resources/assets/pekora_game_plat/lang/en_us.json) | `assets/pekora_game_plat/lang/{zh_cn,en_us}.json` 的键名和占位参数须一致。按钮文字单独翻译，避免烘焙进贴图 |
@@ -70,7 +70,7 @@
 | 文件名（省略 .png） | 像素 | 绘制与回退 |
 | --- | --- | --- |
 | `linen`、`cocoa` | 11×11 | [UiFrame](../../src/main/java/dev/gameplat/common/client/ui/UiFrame.java) 用浅亚麻画房间、菜单与成绩单，深棕画手牌与说明。四侧各固定 5 单位，拉伸中央 1 单位。区域太小或缺图画底色和轮廓 |
-| `honey`、`wood`、`apple`、`disabled` | 11×11 | [UiButton](../../src/main/java/dev/gameplat/common/client/ui/UiButton.java) 用蜂蜜黄表示准备、开局、出牌和确认，深棕表示摸牌、重选、取消和返回，苹果红表示清空和让座，灰棕降低亮度与饱和度表示禁用。切角带立体边，悬停提亮，按下微沉 1 单位。缺图沿用面板回退 |
+| `honey`、`wood`、`apple`、`disabled` | 11×11 | [UiButton](../../src/main/java/dev/gameplat/common/client/ui/UiButton.java) 用蜂蜜黄表示准备、开局、出牌和确认，深棕表示摸牌、重选、取消和返回，苹果红表示清空和让座，灰棕降低亮度与饱和度表示禁用。切角带立体边，悬停提亮，在原按钮内按住微沉 1 单位，松开回弹。缺图沿用面板回退 |
 | `crown`、`ready`、`waiting`、`gear` | 11×11 | 房主、已准备、未准备、管理，对应皇冠、绿勾、灰点、齿轮。缺图用状态文字或自绘图形，斗地主的管理入口改用文字按钮 |
 | `turn_track` | 92×92 | `textures/gui/common/turn_track.png` 是半透明深棕轨道，中央透明。缺图画点线，箭头、状态、数字、外框和计时独立 |
 | `gold`、`silver`、`bronze` | 11×11 | 按服务端名次显示前三奖牌，名次数字常留 |
@@ -159,6 +159,47 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 新增或替换素材时，更新对应条目，记录用途、临时或正式性质、实际文件、制作规格、替换步骤和回退行为。外部素材另记作者、来源链接、许可、署名要求与允许分发的范围。源工程、设计稿和原始大图放在运行资源目录之外。
 
+### 德州 T1 临时资源
+
+仅供 [长桌原型](../games/texas_holdem/interaction.md#t1-静态方案) 测量。以下程序绘制部分为本项目自制，使用项目内既有资源和游戏运行时可用的原版素材，不引入外部下载、额外授权或音轨。
+
+| 用途 | 规格、来源与替换位置 |
+| --- | --- |
+| 桌面、庄牌与筹码 | [FeltMesh](../../src/holdemScene/java/dev/gameplat/scene/holdem/FeltMesh.java) 以 5×3 格长圆面、木边、软包和双色绒面绘制。筹码半径 0.071 格，最多 7 层，颜色按金额分档，金色用于收池。改几何和配色后复查 [Felt](../../src/holdemScene/java/dev/gameplat/scene/holdem/Felt.java) 的定位与遮挡。原型采样检查墨绿桌布，换色时须同步更新检查 |
+| 牌面与 HUD | [Hud](../../src/holdemScene/java/dev/gameplat/scene/holdem/Hud.java) 与世界层复用[斗地主扑克牌](../games/doudizhu/assets.md#8-f2-扑克牌)的 52 张 64×96 牌面及背面，不含王。牌面按既有资源包路径替换。圆环复用共用轨道、头像与原版默认皮肤。面板、数字和按钮用 640×360 GUI 坐标和原版字体绘制，临时中文仅在原型使用 |
+| 机位和环境 | [Pavilion](../../src/holdemScene/java/dev/gameplat/scene/holdem/Pavilion.java) 在隔离世界摆放项目内游戏椅、原版木板、灯笼和树叶。世界内只放椅子与环境，桌面为客户端几何，没有新增注册或发布材质 |
+
+换回常规启动参数即可停用。需要回看旧版时用对应提交和新的场景名复现，保留原图和旧副本。
+
+### 德州第五组基础资源
+
+- [中央模型](../../src/main/resources/assets/pekora_game_plat/models/block/texas_holdem_table.json)和[两侧端盖](../../src/main/resources/assets/pekora_game_plat/models/block/texas_holdem_table_end.json)按[桌心](../../src/main/resources/assets/pekora_game_plat/blockstates/texas_holdem_table.json)及[外围](../../src/main/resources/assets/pekora_game_plat/blockstates/table_space.json)状态旋转。[物品](../../src/main/resources/assets/pekora_game_plat/models/item/texas_holdem_table.json)缩至一半。三份 JSON 的 `elements` 保留原阶梯轮廓供碰撞对照。正式 Forge 画面由 [HoldemTableModel](../../src/main/java/dev/gameplat/forge/client/texasholdem/HoldemTableModel.java) 读取 `part`，烘焙 [HoldemTableMesh](../../src/main/java/dev/gameplat/forge/client/texasholdem/HoldemTableMesh.java) 的直段、两端各 16 段半弧和双柱。长宽 5×3 格，毡高 1、扶手高 1.058。沿用项目 T1 原创几何、双色绒面、细纹、金线与木边。
+- [holdem_canvas.png](../../src/main/resources/assets/pekora_game_plat/textures/block/holdem_canvas.png) 是项目用 Java ImageIO 生成的 16×16 纯白 RGB 底图，取中心色乘顶点色，避免原版白色混凝土压暗绒面。调单层色改网格，换整桌可覆盖三份 JSON，移除自定义 loader 即使用方盒模型。撤包后 F3 + T，回退几何代码需重建。替换时保持坐标和朝向，变更轮廓须同步[碰撞](../../src/main/java/dev/gameplat/common/world/table/LongTableShape.java)及逐格测试。
+- 第五组[世界渲染](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRenderer.java)只画牌背与公开牌。[基础界面](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemHud.java)和[操作面板](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemScreen.java)使用项目自制绘制逻辑、共用面板和按钮、原版字体与[斗地主牌面](../games/doudizhu/assets.md#8-f2-扑克牌)中的 52 张 64×96 牌和牌背。替换共用牌面须回测斗地主。文字在同命名空间的 `lang/zh_cn.json` 和 `lang/en_us.json`。
+- 沿用项目资源授权，未加入外部贴图或声音。资源包换肤按原路径覆盖，撤下覆盖包并按 F3 + T 恢复。程序绘制与碰撞回退需恢复对应版本并重建。
+
+### 德州第六组桌面与操作
+
+- 正式长桌沿用上面的中央模型、端盖、物品和配套游戏椅。[HoldemFelt](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFelt.java) 按 T1 桌心和实椅换算坐标，公共牌宽 0.273 格，底牌宽 0.196 格，复用 `textures/gui/doudizhu/cards/` 的 52 张 64×96 正牌与 `back.png`。仅参赛者在摊牌时看到未弃牌者正面。斗地主仍用全 54 张。
+- [HoldemChips](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemChips.java) 用原版 `textures/misc/white.png` 着色并绘制堆底阴影。十二边形庄牌半径 0.105 格，筹码半径 0.071 格，每堆上限 7 层，蓝、红、紫区分金额，金色表示收池。金额和庄位用随相机转向的原版文本。
+- [HoldemRenderer](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRenderer.java) 在普通牌局通过 [HoldemLabelLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLabelLayout.java) 把文字底框投影到界面，优先排投入金额，再排庄位。金额面板与右栏之间过窄时，夹在中间的文字等比缩至最低 70%。不改牌面、筹码堆、实体庄牌和结算标牌。项目自绘排版，沿用原版字体，无新增外部素材。回退时一起恢复桌面标记的排布和界面占位。
+- [个人界面](../../src/main/java/dev/gameplat/common/client/texasholdem) 以 640×360 GUI 为复拍基准。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 居中排列底牌、可见操作按钮和金额栏。按钮宽 78，间距 4，隐藏项不占位。顶部手数、轮次、底池和计时文字放大至 1.25 倍，长文按可用宽度收小。已翻牌下方留 8 个 GUI 单位，含阴影、留白和边框。查看和回房时为快捷栏与状态条留位，绘制和点击统一使用同一布局。左上席位环中央留空。多池分配沿用顶部结算框，宽 420 GUI 单位。[HoldemStyle](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemStyle.java) 统一绘制深绿底、切角木框、金线及按钮状态，头像、计时和右上角 20×20 齿轮复用项目素材，缺图时显示「牌局管理」。首次下注与加注面板含边框宽 248，与快捷金额说明框对齐。内容宽 240，两端的 ±10 按钮各宽 28，滑块中心行程为 176，绘制与命中共用同一组坐标。项目原创绘制，沿用项目授权。牌面、原版材质与中英文本可按路径覆盖或撤下后 F3 + T，替换共享牌面时一起查斗地主。几何、坐姿和交互回退按对应提交重建，两端须用同版协议。
+- 顶部河牌出现前，[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 在原有等待时间内用 240 毫秒将前四张平移半个牌距。`HoldemLayout.boardPose` 保持五张牌同尺寸，河牌只随正常翻转改变可见宽度。右侧[图鉴](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemGuide.java)采用三行三列，标准框为 120×66 个 GUI 单位。显示最佳五张时高度为 108，牌宽 17，用金色下划线标记底牌。按可用空间等比缩放，同时避开公共框、齿轮与右下记录。均复用现有牌图与面板，调整或回退只涉及德州界面绘制。
+
+### 德州行动反馈
+
+- [HoldemFeedback](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFeedback.java) 在 640×360 GUI 基准下用现有头像与切角面板画右下角记录和中下方通知。记录框按四行预留，基准宽 120，距右边和底部各 8。矮窗收紧行距，极窄时在快捷栏右侧省略标题，保留四行。通知最多两条。通知右端只留内边距。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 固定公共区中轴和轮盘边界，调整时需复核金额栏、席前投入和转入结算的起点。[HoldemTableLight](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemTableLight.java) 以原版 `minecraft:textures/misc/white.png` 着色绘制桌沿高亮和相隔 240 毫秒的双波纹。均为项目自绘，不分发原版纹理。修改几何或回退到旧显示时一并核对 HoldemHud、HoldemRenderer 及两端协议。
+- [合成源](../../scripts/assets/sounds/holdem.py) 用固定种子合成 15 个原创非音乐短音效，无外部采样。沿用项目许可。[导出工具](../../scripts/assets/sounds/export.py) 使用 `--game texas_holdem` 生成 `assets/pekora_game_plat/sounds/texas_holdem/*.ogg` 与 [sounds.json](../../src/main/resources/assets/pekora_game_plat/sounds.json) 事件。加 `--check` 校验。规格为 Ogg Vorbis、44.1 kHz、单声道、预加载。资源包按同一路径覆盖，移除覆盖后重新加载即可恢复。正式资源回退时连同合成源、事件和调用方一起回退。
+- [HoldemAudio](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemAudio.java) 通过方块音量播放 11 个公开事件，按桌心距离衰减至 8 格。个人提示按玩家音量播放，包含点击、轮到本人、牌型提升、倒计时警告，个人输赢复用四色牌的 `win` 和 `end`。事件不可用或静音时保留视觉反馈。
+
+### 德州第七组席位标记
+
+[HoldemRing](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRing.java) 在座次环（2～4 席 20×20，5～8 席 18×18，按可用空间缩放）和成绩单（14×14）复用玩家、[电脑和女仆头像](../../src/main/java/dev/gameplat/common/client/computer)，实体暂不可见时回退到文字。桌边使用共用的七种原版生物坐姿。原版与女仆素材由运行环境提供，不另行打包。托管、暂离和缺椅状态沿用项目字体与按钮风格，项目原创排版。中英文本覆盖 `lang/zh_cn.json`、`lang/en_us.json` 后按 F3 + T，回退时撤下覆盖，程序绘制与协议一起按提交重建。
+
+### 德州第八组成绩单与榜单
+
+[HoldemScores](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemScores.java) 负责整场排序，原独立成绩单由下方体验专项合并面板取代。本人金色标记，正、负、零收益分别用薄荷绿、珊瑚红、灰色。[LeaderboardPanel](../../src/main/java/dev/gameplat/common/client/room/LeaderboardPanel.java) 复用房间榜框、奖牌和字体，德州两列为累计净收益与场数。均为项目原创程序排版，无新增外部素材。可用语言资源包覆盖中英文后 F3 + T，撤掉覆盖恢复文本，排版按对应代码和通道版本一起回退重建。
+
 ## 替换验收清单
 
 阶段 4～5 原型已验证单张覆盖与双端不同外观。下列为复验模板，历史结果见[阶段 6](../games/color_cards/history/stage-6.md)。
@@ -169,3 +210,15 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 - [ ] 覆盖单张贴图并移除重载，恢复原有内置贴图或程序回退。
 - [ ] 两个客户端使用不同外观，出牌结果、选中区域和手牌隐私保持一致。
 - [ ] 检查最终 JAR，确认未包含设计稿和源工程，记录替换前后的包体积。
+
+### 德州新手引导与操作
+
+[HoldemRoomGuide](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRoomGuide.java) 绘制 428×300 的准备房教程和图鉴。两种弹窗的底色、牌面与文字共同上移 20 个深度单位，保证覆盖房间标题和按钮。[HoldemGuide](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemGuide.java) 绘制局内速查与五张牌，[HoldemHelp](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemHelp.java) 和 HoldemScreen 绘制操作提示、金额与梭哈确认。沿用项目自制扑克牌、德州木边绒面和游戏字体。无外部素材。资源包覆盖原牌面或语言文件中的德州 guide、peek、help 键，F3 + T 重载，撤下覆盖恢复。布局回退同时恢复点击区域与对应测试。
+
+### 德州体验专项结算面板
+
+[HoldemSettlement](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemSettlement.java) 在 640×360 GUI 上绘制 420×299 面板与 110×26 主按钮，按可用高度和宽度等比缩小。超过四席用紧凑行。[HoldemShowdown](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemShowdown.java) 将公牌框展开到 420×126，左右按亮牌人数缩放，最终右上角牌宽 24，金框标出底牌。[移牌与时间轴](../../src/main/java/dev/gameplat/common/client/texasholdem/showdown) 和原型共用曲线与展开节奏。[HoldemAwards](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemAwards.java) 绘制退款、资格、余数、到账和已分池记录。弃牌获胜时沿用获胜面板，先淡入标题，再显示奖池，发奖时底行淡出提示再淡入所得和余额。宽 420，按池数选择 134、150 或 158 的高度。[HoldemComparison](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemComparison.java) 绘制选牌、同点扫描与首处差异。[HoldemPots](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemPots.java) 以实椅为基准定位独立金色筹码堆、标牌、资格金线和绕牌路径。分堆最多三层，显示精确金额。退回堆用青色，由 [HoldemChips.ReturnStack](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemChips.java) 按已有余额堆顶计算低弧和合并高度。退款标牌放在本席筹码外侧，宽度上限 0.235 格。修改轨迹或回退时同步核对 HoldemFelt 的落点、HoldemRenderer 的标牌和 HoldemFrame 的到账时间。[HoldemSounds](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemSounds.java) 复用现有发牌、点击、翻牌和筹码短音效，与个人比牌进度同步。项目自制排版、程序筹码和按钮，复用现有扑克牌和原版字体，无新增外部素材。文字可在语言资源包覆盖 `texas_holdem.settle.*` 并 F3 + T，移除覆盖恢复。改动几何时同步检查按钮命中。本轮转场回退时同步恢复 HandResult 展示时长和原型引用，未更改德州协议。
+
+### 德州体验专项结算预览
+
+[结算原型](../../src/holdemScene/java/dev/gameplat/scene/holdem/SettlementHud.java)在 640×360 GUI 上按项目图稿绘制 420×299 面板、按钮、筹码和演示指针。[同框亮牌](../../src/holdemScene/java/dev/gameplat/scene/holdem/ShowdownHud.java)将顶部 204×78 公共牌框展开到 420×126，再向下接入原面板。[获胜五张](../../src/holdemScene/java/dev/gameplat/scene/holdem/WinningFive.java)按引擎牌序从公共牌和亮出的底牌位置移到右上角，牌宽由 30 缩至 24，金框标识底牌。翻牌、桌面筹码与面板共用 [SettlementMotion](../../src/holdemScene/java/dev/gameplat/scene/holdem/SettlementMotion.java) 时间轴。项目原创排版和动效，复用 T1 框、原版字体和[已有扑克牌](#德州第五组基础资源)。仅在隔离预览使用，未引入新的发布资源。改样式在预览类中调整，移除 `-PholdemSettlement` 即恢复原 T1 分镜。

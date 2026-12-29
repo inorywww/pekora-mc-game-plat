@@ -21,11 +21,15 @@ public record DecisionBar(boolean automatic, long remainingMillis, float fractio
     }
 
     public void draw(GuiGraphics g, int usableBottom, int handTop) {
+        draw(g, usableBottom, handTop, color());
+    }
+
+    public void draw(GuiGraphics g, int usableBottom, int handTop, int tint) {
         int width = Math.min(240, g.guiWidth() / 2);
         int x = (g.guiWidth() - width) / 2;
         int y = top(usableBottom, handTop);
         g.fill(x - 1, y, x + width + 1, y + HEIGHT, RingTimer.TRACK);
         int len = RingTimer.filled(width, fraction);
-        if (len > 0) g.fill(x, y + 1, x + len, y + HEIGHT - 1, color());
+        if (len > 0) g.fill(x, y + 1, x + len, y + HEIGHT - 1, tint);
     }
 }

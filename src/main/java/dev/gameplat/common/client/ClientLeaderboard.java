@@ -2,11 +2,13 @@ package dev.gameplat.common.client;
 
 import dev.gameplat.common.game.colorcards.network.update.LeaderboardUpdate;
 import dev.gameplat.common.game.doudizhu.network.PokerLeaderboardUpdate;
+import dev.gameplat.common.game.texasholdem.network.HoldemLeaderboardUpdate;
 import dev.gameplat.common.network.LeaderboardRequest;
 import dev.gameplat.common.network.RoomView;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 
 import java.util.Optional;
@@ -18,6 +20,7 @@ public final class ClientLeaderboard {
     private static GameId game;
     private static RoomView source;
     private static Optional<PokerLeaderboardUpdate.Board> ranking = Optional.empty();
+    private static Optional<HoldemLeaderboardUpdate.Board> holdem = Optional.empty();
     private static Optional<LeaderboardUpdate.Board> current = Optional.empty();
 
     private ClientLeaderboard() {}
@@ -53,6 +56,14 @@ public final class ClientLeaderboard {
 
     public static Optional<PokerLeaderboardUpdate.Board> ranking() { return ranking; }
 
+    public static void receiveHoldem(HoldemLeaderboardUpdate update) {
+        if (!TexasHoldem.GAME.id().equals(game) || !loading || update.sequence() != sequence) return;
+        loading = false;
+        holdem = update.board();
+    }
+
+    public static Optional<HoldemLeaderboardUpdate.Board> holdem() { return holdem; }
+
     public static void receive(LeaderboardUpdate update) {
         if (!ColorCards.GAME.id().equals(game) || !loading || update.sequence() != sequence) return;
         loading = false;
@@ -71,6 +82,7 @@ public final class ClientLeaderboard {
         game = null;
         source = null;
         ranking = Optional.empty();
+        holdem = Optional.empty();
         loading = false;
         current = Optional.empty();
     }

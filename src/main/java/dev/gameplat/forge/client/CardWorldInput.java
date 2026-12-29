@@ -5,6 +5,7 @@ import dev.gameplat.common.client.ClientColorCards;
 import dev.gameplat.common.client.colorcards.input.DiscardAim;
 import dev.gameplat.common.client.doudizhu.DoudizhuClient;
 import dev.gameplat.common.client.effect.EffectFrame;
+import dev.gameplat.common.client.texasholdem.HoldemClient;
 import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.ScreenPresses;
 import dev.gameplat.common.client.input.TablePresentation.Layer;
@@ -44,7 +45,10 @@ public final class CardWorldInput {
     @SubscribeEvent
     public static void key(InputEvent.Key event) {
         var mc = Minecraft.getInstance();
-        if (event.getAction() == GLFW.GLFW_RELEASE) DoudizhuClient.releaseInspect(event.getKey());
+        if (event.getAction() == GLFW.GLFW_RELEASE) {
+            DoudizhuClient.releaseInspect(event.getKey());
+            HoldemClient.releaseInspect(event.getKey());
+        }
         if (event.getAction() != GLFW.GLFW_REPEAT) HANDOFF.keys.remove(event.getKey());
         if (mc.screen != null) return;
         if (event.getAction() == GLFW.GLFW_REPEAT) suppressHeld(mc);
@@ -55,7 +59,10 @@ public final class CardWorldInput {
 
     @SubscribeEvent
     public static void mouse(InputEvent.MouseButton.Pre event) {
-        if (event.getAction() == GLFW.GLFW_RELEASE) DoudizhuClient.releaseInspect(~event.getButton());
+        if (event.getAction() == GLFW.GLFW_RELEASE) {
+            DoudizhuClient.releaseInspect(~event.getButton());
+            HoldemClient.releaseInspect(~event.getButton());
+        }
         if (event.getAction() != GLFW.GLFW_PRESS) return;
         var mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getOverlay() != null) return;
@@ -134,6 +141,7 @@ public final class CardWorldInput {
         EffectFrame.begin(Util.getMillis());
         var mc = Minecraft.getInstance();
         DoudizhuClient.updateAim(mc);
+        HoldemClient.updateAim(mc);
         if (!AIM.active()) return;
         if (waiting(mc)) ClientColorCards.current().ifPresent(s -> AIM.update(mc, s.tableId(), s.roundId(),
                     () -> DiscardAim.target(mc, s)));

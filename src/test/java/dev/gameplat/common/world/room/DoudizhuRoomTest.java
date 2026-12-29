@@ -8,6 +8,7 @@ import dev.gameplat.engine.GameDefinition;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.Test;
@@ -27,7 +28,7 @@ public class DoudizhuRoomTest {
 
     @Test
     public void maidsCountAsReadyOnlyAfterMatchingActualSeatAndIdentity() {
-        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME)) {
+        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME, TexasHoldem.GAME)) {
             var room = new GameRoom(game, TableSeats.capacity(game));
             var maid = new RoomViews.Occupant(b, "小明", true);
             var other = new RoomViews.Occupant(c, "小明", true);
@@ -55,6 +56,19 @@ public class DoudizhuRoomTest {
     }
 
     @Test
+    public void holdemReservesOneOfEightChairsUntilFirstHumanArrives() {
+        var room = new GameRoom(TexasHoldem.GAME, 8);
+        for (int i = 0; i < 7; i++) {
+            assertEquals(GameRoom.JoinResult.JOINED, room.joinMaid(new UUID(0, i + 1), i, 255));
+        }
+        assertFalse(room.canJoinMaid(7, 255));
+        assertTrue(room.host().isEmpty());
+        assertEquals(NONE, RoomViews.hostAction(TexasHoldem.GAME, room, host, 255));
+        assertEquals(GameRoom.JoinResult.JOINED, room.join(host, 7));
+        assertEquals(START, RoomViews.hostAction(TexasHoldem.GAME, room, host, 255));
+    }
+
+    @Test
     public void boundPlayerRestoresOrReturnsAndNeverRequestsGuestManagement() {
         for (boolean sneaking : new boolean[] {false, true}) {
             assertEquals(RoomViews.Click.RESTORE, RoomViews.click(true, true, sneaking, true, true));
@@ -73,7 +87,7 @@ public class DoudizhuRoomTest {
     }
 
     private GameRoom readyRoom(GameDefinition game) {
-        var room = new GameRoom(game, 4);
+        var room = new GameRoom(game, game.equals(TexasHoldem.GAME) ? 8 : 4);
         room.join(host, 3);
         room.join(b, 0);
         room.join(c, 1);
@@ -113,7 +127,7 @@ public class DoudizhuRoomTest {
 
     @Test
     public void hostCannotStartWithPhantomChairsOrWhenAnOccupiedChairIsMissing() {
-        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME)) {
+        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME, TexasHoldem.GAME)) {
             var room = readyRoom(game);
             int high = 1 << TableSeats.capacity(game);
             assertEquals(NONE, RoomViews.hostAction(game, room, host, high | 15));
@@ -123,8 +137,8 @@ public class DoudizhuRoomTest {
     }
 
     @Test
-    public void soloHostNeedsTwoChairsForColorsAndThreeForPoker() {
-        for (var game : new GameDefinition[]{ColorCards.GAME, Doudizhu.GAME}) {
+    public void soloHostNeedsEnoughRealChairsToFill() {
+        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME, TexasHoldem.GAME)) {
             var room = new GameRoom(game, TableSeats.capacity(game));
             room.join(host, 3);
             for (int mask = 0b1000; mask <= 0b1111; mask++) {
@@ -139,13 +153,13 @@ public class DoudizhuRoomTest {
 
     @Test
     public void bothStartModesWaitForEveryGuest() {
-        for (var game : new GameDefinition[]{ColorCards.GAME, Doudizhu.GAME}) {
+        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME, TexasHoldem.GAME)) {
             var room = new GameRoom(game, TableSeats.capacity(game));
             room.join(host, 3);
             room.join(b, 1);
             assertEquals(NONE, RoomViews.hostAction(game, room, host, 0b1111));
             room.setReady(b, true);
-            var expected = game.equals(ColorCards.GAME) ? START : FILL_ONLY;
+            var expected = game.equals(Doudizhu.GAME) ? FILL_ONLY : START;
             assertEquals(expected, RoomViews.hostAction(game, room, host, 0b1111));
             room.setReady(b, false);
             assertEquals(NONE, RoomViews.hostAction(game, room, host, 0b1111));

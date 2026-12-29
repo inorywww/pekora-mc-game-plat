@@ -13,6 +13,7 @@ public final class TrioCardProbe {
         ClientboundHandlers.install(new ClientboundHandlers(handlers.room(), (source, delivery) -> {
             probe.accept(delivery);
             handlers.cards().accept(source, delivery);
-        }, handlers.leaderboard(), handlers.pokerRanking(), handlers.tabletop(), handlers.poker(), handlers.pokerTable()));
+        }, handlers.leaderboard(), handlers.pokerRanking(), handlers.holdemRanking(), handlers.tabletop(),
+                handlers.poker(), handlers.pokerTable(), handlers.holdem(), handlers.holdemTable()));
     }
 }

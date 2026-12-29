@@ -3,6 +3,7 @@ package dev.gameplat.common.world.seat;
 import dev.gameplat.common.world.table.TableBlockEntity;
 import dev.gameplat.common.world.table.TableSeats;
 import dev.gameplat.engine.Presence;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.room.GameRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -134,6 +135,7 @@ public final class ChairInteraction {
 
     /** 供 4C.4 替补接手时将新操作者落座到目标席位的物理椅子上。 */
     public static boolean seatReplacementAtChair(ServerPlayer player, TableBlockEntity table, int chairIndex) {
+        if (table.game().equals(TexasHoldem.GAME)) return false;
         if (player.isSpectator() || !player.isAlive() || player.isSleeping()) return false;
         SeatEntity current = player.getVehicle() instanceof SeatEntity mount ? mount : null;
         if (player.isPassenger() && current == null) return false;

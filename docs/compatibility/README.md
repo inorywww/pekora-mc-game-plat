@@ -15,7 +15,7 @@
 
 ## 当前版本与升级
 
-**服务端与所有客户端一起更换，使用同一份 JAR。** 即使只玩一种游戏或只续旧局，也要核对三个通道。两端逐个匹配网络协议。协议相同也可能有不同的动画或计时，不能只比较文件名和工程版本。
+**服务端与所有客户端一起更换，使用同一份 JAR。** 即使只玩一种游戏或只续旧局，也要核对全部通道。两端逐个匹配网络协议。协议相同也可能有不同的动画或计时，不能只比较文件名和工程版本。
 
 1. 先停服，备份**完整世界和原 JAR**。用独立副本验证读档、原席归位、结算和重开，再将相同构建用于实际环境。
 2. 核对服务端和每个客户端的[完整 SHA-256](../common/development.md#阶段-7-的候选-jar-交付)。例如[入座视角版交付记录](../games/color_cards/plans/last-card-storm.md#两款游戏入座视角)只标识那一次构建。同名文件重新打包后应重新核对。
@@ -26,8 +26,13 @@
 | 公共房间 | v9 | [RoomNetwork](../../src/main/java/dev/gameplat/forge/network/RoomNetwork.java) | [RoomProtocolTest](../../src/test/java/dev/gameplat/forge/network/RoomProtocolTest.java) |
 | 四色牌 | v24 | [ColorCardsNetwork](../../src/main/java/dev/gameplat/forge/network/ColorCardsNetwork.java) | [ColorCardsProtocolTest](../../src/test/java/dev/gameplat/forge/network/ColorCardsProtocolTest.java) |
 | 斗地主 | v7 | [DoudizhuNetwork](../../src/main/java/dev/gameplat/forge/network/DoudizhuNetwork.java) | [DoudizhuProtocolTest](../../src/test/java/dev/gameplat/forge/network/DoudizhuProtocolTest.java) |
+| 德州扑克（隔离测试） | v6 | [HoldemNetwork](../../src/main/java/dev/gameplat/forge/network/HoldemNetwork.java) | [HoldemProtocolTest](../../src/test/java/dev/gameplat/forge/network/HoldemProtocolTest.java) |
 
-[构建配置](../../gradle.properties)为 Minecraft 1.20.1、Forge 47.4.28、模组 `0.1.0-SNAPSHOT`。[加载声明](../../src/main/resources/META-INF/mods.toml)允许 Forge 47 系列，兼容目标为 47.2.x～47.4.x。最低实测支持版本尚未确定。干净 Forge 47.4.20 和整合包副本的通过范围按[版本与证据](#版本与证据)分别查阅。
+德州分支增加必需通道 `texas_holdem`，第八组增加净收益榜，体验专项加入准备状态和最近行动后使用 v6。弃牌退款修订沿用 v6，但两端要使用相同构建以对齐动画和结算时间。[第九组握手实测](../games/texas_holdem/stage11.md#候选范围和构建)中，Forge 拒绝连接时两栏都可能显示 `0.1.0-SNAPSHOT`。在客户端 `latest.log` 搜索 `pekora_game_plat:texas_holdem` 和 `rejected`，核对双方完整 JAR 的 SHA-256。
+
+[德州快照](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java)全真人沿用 v1（含掉线托管），普通电脑局用 v2，含女仆局用 v3。各版本新增可选的展示进度，旧档按静态牌面续局。德州体验专项第 2 组保留旧存档正在进行的决定剩余时间，新决定给 45 秒。旧版只接受至多 20 秒的决定快照，回退时使用配套旧备份。第 4 组节奏修订在自动补第 4、5 张时记录可选的 `Presentation.RunoutCardMs`。缺少此值时按旧版 2 秒换算，只扣除翻牌前已过去的空档，最多 800 毫秒。翻牌进度、已记录行动与最后观察期同步续播。弃牌获胜的旧结算按[德州联机边界](../common/architecture.md#德州联机边界)中的 `FoldRefundMs` 兼容处理，其他结算维持原有计时。独立账本与待补见[存档与一致性](../common/architecture.md#5-存档与一致性)，旧两款快照不变。长桌沿用占位块 ID 并新增桌型字段，旧方桌缺省沿用原偏移。第五至九组仅用隔离测试世界和[旧世界副本](../games/texas_holdem/stage11.md#旧桌旧档与回退)，回退用原世界备份和配套 JAR，勿让旧版加载已有长桌的副本。
+
+[构建配置](../../gradle.properties)为 Minecraft 1.20.1、Forge 47.4.28、模组 `0.1.1`。[加载声明](../../src/main/resources/META-INF/mods.toml)允许 Forge 47 系列，兼容目标为 47.2.x～47.4.x。最低实测支持版本尚未确定。干净 Forge 47.4.20 和整合包副本的通过范围按[版本与证据](#版本与证据)分别查阅。
 
 ## 四色牌存档与回退
 

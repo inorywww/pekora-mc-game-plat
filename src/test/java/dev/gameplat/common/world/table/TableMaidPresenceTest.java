@@ -1,6 +1,7 @@
 package dev.gameplat.common.world.table;
 
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
+import dev.gameplat.common.game.texasholdem.session.HoldemSession;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.control.SeatControl;
 import dev.gameplat.engine.room.GameRoom.Member;
@@ -25,6 +26,37 @@ public class TableMaidPresenceTest {
             List.of(new Member(player, 0, 7), new Member(maid, MAID_CHAIR, MAID_SEAT), new Member(bot, 1, BOT_SEAT)),
             Map.of(player, "房主", maid, "小白", bot, CAT.publicName()),
             new ComputerRoster(Map.of(BOT_SEAT, CAT), Map.of(MAID_SEAT, maid)), 12, () -> 0, () -> {}, () -> {});
+
+    @Test
+    public void holdemWaitsForTheOriginalMaidAndLocksOutLateMountsOnlyAfterReplacement() {
+        var session = HoldemSession.start(UUID.randomUUID(),
+                List.of(new Member(player, 0, 7), new Member(maid, MAID_CHAIR, MAID_SEAT), new Member(bot, 1, BOT_SEAT)),
+                Map.of(), game.computers(), 12, () -> 0, () -> {}, () -> {});
+        chairs.updateChairs(session, ALL, MOUNTED);
+        session.updatePresence(player, AWAY);
+        chairs.updateChairs(session, ALL, 0);
+        assertTrue(TableMaids.boundTo(session, maid, MAID_CHAIR));
+        assertEquals(AWAY, session.presence(MAID_SEAT).orElseThrow());
+        session.updatePresence(player, SEATED);
+        assertTrue(session.paused());
+        assertTrue(session.needsMaidReplacement());
+        chairs.updateChairs(session, ALL ^ MOUNTED, 0);
+        assertFalse(session.needsMaidReplacement());
+        assertFalse(session.resumeWithMaidReplacement(player));
+        assertTrue(TableMaids.boundTo(session, maid, MAID_CHAIR));
+        chairs.updateChairs(session, ALL, MOUNTED);
+        assertFalse(session.paused());
+        assertEquals(SEATED, session.presence(MAID_SEAT).orElseThrow());
+
+        session.updatePresence(player, AWAY);
+        chairs.updateChairs(session, ALL, 0);
+        session.updatePresence(player, SEATED);
+        assertTrue(session.resumeWithMaidReplacement(player));
+        chairs.updateChairs(session, ALL, 0);
+        assertFalse(TableMaids.boundTo(session, maid, MAID_CHAIR));
+        assertEquals(MAID_SEAT, session.seatOf(maid).orElseThrow());
+        assertEquals(session.computers().bySeat().get(MAID_SEAT), chairs.visible().get(MAID_CHAIR));
+    }
 
     private void returnWhileSeatIsMissing() {
         assertTrue(game.updatePresence(player, AWAY));

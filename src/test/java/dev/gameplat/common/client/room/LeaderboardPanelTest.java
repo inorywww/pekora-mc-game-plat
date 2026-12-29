@@ -7,6 +7,13 @@ import static org.junit.Assert.*;
 
 public class LeaderboardPanelTest {
     @Test
+    public void holdemNetKeepsSignAndAllDigits() {
+        assertEquals("+12345678901", LeaderboardPanel.signed(12345678901L));
+        assertEquals("0", LeaderboardPanel.signed(0));
+        assertEquals("-9223372036854775808", LeaderboardPanel.signed(Long.MIN_VALUE));
+    }
+
+    @Test
     public void onlyRankedTopThreeReceiveMedals() {
         assertEquals(UiIcon.GOLD, LeaderboardPanel.medal(1));
         assertEquals(UiIcon.SILVER, LeaderboardPanel.medal(2));

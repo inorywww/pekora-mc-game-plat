@@ -26,6 +26,29 @@ public class ManagePanelTest {
     }
 
     @Test
+    public void pressingGearRowsOrConfirmationOnlyIdentifiesTheTarget() {
+        var gear = panel.target(view, 320, 240, 300, 16);
+        assertEquals(ManagePanel.Action.OPEN, gear.action());
+        assertFalse(panel.open());
+        panel.click(view, 320, 240, 300, 16);
+        panel.reveal(ColorCardsUiLayout.manageButtons(320, view), 1);
+        var yieldSeat = panel.target(view, 320, 240, 250, 36);
+        var clear = panel.target(view, 320, 240, 250, 58);
+        assertNotEquals(gear, panel.target(view, 320, 240, 300, 16));
+        assertNotEquals(yieldSeat, clear);
+        assertFalse(panel.confirming());
+        panel.click(view, 320, 240, 250, 36);
+        var confirm = ColorCardsUiLayout.confirmBox(320, 240).confirmButton();
+        var first = panel.target(view, 320, 240, confirm.x(), confirm.y());
+        assertEquals(ManagePanel.Action.CONFIRM, first.action());
+        assertEquals(yieldSeat.row(), first.row());
+        panel.cancel();
+        panel.click(view, 320, 240, 250, 58);
+        assertNotEquals(first, panel.target(view, 320, 240, confirm.x(), confirm.y()));
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
     public void onlyClearingOrYieldingUsesDestructiveColors() {
         var choices = ColorCardsUiLayout.manageButtons(427, view);
         assertEquals(2, choices.size());
@@ -55,8 +78,7 @@ public class ManagePanelTest {
 
     @Test
     public void cancelStepsBackOneLayerAndOutsideClickNeverFallsThrough() {
-        panel.click(view, 320, 240, 300, 16);
-        panel.click(view, 320, 240, 250, 36);
+        openFirst(view);
         panel.cancel();
         assertFalse(panel.confirming());
         assertTrue(panel.open());
@@ -70,8 +92,7 @@ public class ManagePanelTest {
 
     @Test
     public void interruptionDiscardsBothLayersWithoutSubmitting() {
-        panel.click(view, 320, 240, 300, 16);
-        panel.click(view, 320, 240, 250, 36);
+        openFirst(view);
         panel.close();
         assertFalse(panel.confirming());
         assertFalse(panel.open());
@@ -80,6 +101,7 @@ public class ManagePanelTest {
 
     private void openFirst(ColorCardsSnapshot snapshot) {
         assertTrue(panel.click(snapshot, 320, 240, 300, 16));
+        panel.reveal(ColorCardsUiLayout.manageButtons(320, snapshot), 1);
         assertTrue(panel.click(snapshot, 320, 240, 250, 36));
         assertTrue(panel.confirming());
     }
@@ -174,6 +196,13 @@ public class ManagePanelTest {
         assertFalse(panel.click(view, 320, 240, 250, 36));
         assertTrue(panel.click(view, 320, 240, 300, 16));
         assertTrue(panel.open());
+        assertNull(panel.target(view, 320, 240, 250, 36));
+        var rows = ColorCardsUiLayout.manageButtons(320, view);
+        panel.reveal(rows, .4f);
+        assertNotNull(panel.target(view, 320, 240, 250, 36));
+        assertNull(panel.target(view, 320, 240, 250, 58));
+        panel.reveal(rows, 1);
+        assertNotNull(panel.target(view, 320, 240, 250, 58));
         assertTrue(panel.click(view, 320, 240, 250, 36));
         assertTrue(panel.confirming());
         assertTrue(sent.isEmpty());

@@ -71,4 +71,47 @@ public class ScreenPressesTest {
         assertTrue(presses.pressButton(0, 21));
         assertFalse(presses.pressButton(1, 21));
     }
+
+    @Test
+    public void slidingPanelKeepsPressFeedbackOnTheOriginalButton() {
+        presses.arm("start", 400, 212, (x, y) -> fail());
+        presses.slide(-9);
+        assertFalse(presses.startedIn(399, 210, 475, 230));
+        assertTrue(presses.startedIn(335, 210, 395, 230));
+        assertTrue(presses.down("start"));
+    }
+
+    @Test
+    public void originAndReleaseAreDistinctAndFinishingIsSingleUse() {
+        int[] count = {0};
+        assertTrue(presses.pressButton(0, 1));
+        presses.arm("ready", 20, 10, (x, y) -> {
+            assertFalse(presses.held());
+            assertEquals(24.5, x, 0);
+            assertEquals(13, y, 0);
+            count[0]++;
+        });
+        assertEquals(0, count[0]);
+        assertTrue(presses.down("ready"));
+        assertFalse(presses.down("start"));
+        assertTrue(presses.startedIn(20, 10, 26, 16));
+        assertFalse(presses.startedIn(0, 0, 20, 20));
+        presses.releaseButton(0);
+        presses.finish(24.5, 13);
+        presses.finish(24.5, 13);
+        assertEquals(1, count[0]);
+    }
+
+    @Test
+    public void interruptionsCancelPendingButtonsWithoutReplayingThem() {
+        for (Runnable stop : new Runnable[]{presses::interrupt, () -> presses.capture(0, k -> false, b -> false),
+                () -> presses.pressButton(1, 1000), () -> presses.pressKey(GLFW_KEY_ESCAPE), presses::cancel}) {
+            presses.capture(0, k -> false, b -> false);
+            assertTrue(presses.pressButton(0, 900));
+            presses.arm("pay", 12, 34, (x, y) -> fail("stale click"));
+            stop.run();
+            assertFalse(presses.held());
+            presses.finish(12, 34);
+        }
+    }
 }

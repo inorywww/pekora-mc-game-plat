@@ -4,7 +4,7 @@
 
 ## 我要试玩
 
-1. [核对双端版本](compatibility/README.md#当前版本与升级)，按下表合成桌椅。右键椅子坐下，先看[普通开始与电脑补齐的区别](common/gameplay.md#房主与准备)。也可以让[车万女仆入座](common/gameplay.md#车万女仆入座)。
+1. [核对双端版本](compatibility/README.md#当前版本与升级)，按下表或[德州扑克桌配方](games/texas_holdem/rules.md#生存合成)合成桌椅。右键椅子坐下，先看[普通开始与电脑补齐的区别](common/gameplay.md#房主与准备)。也可以让[车万女仆入座](common/gameplay.md#车万女仆入座)。
 2. 轮到自己时看[两款游戏的读条与自动操作](common/gameplay.md#自动操作与公开展示)。四色牌还有单独的[被跳过确认](games/color_cards/rules.md#四色牌被跳过)。
 3. 找不到操作区时看[收起与恢复](common/gameplay.md#对局中临时收起)。中途离席后按[原桌归位与接替](common/gameplay.md#4-离开让座与恢复)继续。
 
@@ -17,7 +17,7 @@
 | 计分与陪玩 | [结算](games/color_cards/rules.md#结算与再来一局) · [策略](games/color_cards/rules.md#四色牌陪玩策略) | [计分算例](games/doudizhu/scoring.md#算例) · [策略](games/doudizhu/rules.md#斗地主陪玩策略) |
 | 设计与验收 | [设计决定](games/color_cards/decisions.md) · [阶段记录](games/color_cards/README.md#计划与验收) | [8-A～8-F](games/doudizhu/README.md) · [阶段记录](games/doudizhu/stage8.md) |
 
-德州扑克尚未开发。[11-A、11-B 已确认规则](games/texas_holdem/rules.md) · [11-C 起待讨论](games/texas_holdem/README.md#后续讨论)
+[德州扑克完整设计方案](games/texas_holdem/README.md)与[九组 50 项任务](games/texas_holdem/plan.md)均已完成，[T1～T4 已验收](games/texas_holdem/stage11.md#玩家最终验收)。[规则与牌例](games/texas_holdem/rules.md) · [桌面与操作](games/texas_holdem/interaction.md) · [续局与战绩](games/texas_holdem/rules.md#多手续局与战绩) · [上手与反馈专项正式计划](games/texas_holdem/experience.md)（五组 58 项，前四组已验收，第 5 组最后在真实服务器游玩验收）
 
 ## 我要维护
 

@@ -3,6 +3,35 @@ import java.nio.file.Files
 // 双人、三人均限本机。三人测试有自己的角色目录，自动化再按用例隔离。
 def trio = project.hasProperty('trio')
 def automated = project.hasProperty('trioTest')
+def holdem = project.hasProperty('trioHoldem')
+def holdemUi = project.hasProperty('trioHoldemUi')
+def holdemPlay = project.hasProperty('trioHoldemPlay')
+def companions = project.hasProperty('trioHoldemCompanions')
+def mixed = companions && project.hasProperty('withMaid')
+if (companions && (!holdem || holdemUi || !(project.findProperty('pair') in (mixed ? ['server', 'a', 'b'] : ['server', 'a'])))) {
+    throw new GradleException('德州 T3 单独使用 -PtrioHoldem -PtrioHoldemCompanions。混合局两端加 -PwithMaid。')
+}
+if (holdemUi && !holdem || holdemPlay && !holdemUi && !companions) {
+    throw new GradleException('德州 T2 需要 -PtrioHoldem -PtrioHoldemUi，真人操作另加 -PtrioHoldemPlay。')
+}
+def restart = project.findProperty('trioHoldemRestart')
+def results = project.hasProperty('trioHoldemResults')
+if (restart != null && (!holdem || companions || holdemUi || results || project.findProperty('pair') != 'server'
+        || !(restart ==~ /[0-5]/))) {
+    throw new GradleException('德州重启专项只允许隔离服按顺序指定 -PtrioHoldemRestart=0 至 5。')
+}
+if (results && (!project.hasProperty('withMaid') || !holdem || companions || holdemUi || !(project.findProperty('pair') in ['server', 'a', 'b']))) {
+    throw new GradleException('德州成绩单专项仅使用独立的 -PtrioHoldem -PwithMaid 双端。')
+}
+def film = project.hasProperty('trioHoldemFilm')
+def settlement = project.hasProperty('trioHoldemSettlement')
+if (settlement && (!holdem || holdemUi || holdemPlay || companions || film || results || restart != null
+        || !(project.findProperty('pair') in ['server', 'a', 'b']))) {
+    throw new GradleException('德州结算录屏仅用于独立双端 -Ptrio -PtrioTest=新名称 -PtrioHoldem -PtrioHoldemSettlement。')
+}
+if (film && (!holdem || holdemUi || holdemPlay || mixed || results || restart != null)) {
+    throw new GradleException('正式桌录屏需要 -Ptrio -PtrioTest=新名称 -PtrioHoldem，可另加 -PtrioHoldemCompanions 录七电脑结算。')
+}
 def colorPair = project.hasProperty('trioColors')
 def practice = project.hasProperty('trioPractice')
 if (practice && !colorPair) throw new GradleException('-PtrioPractice 仅用于 -PtrioColors 的双人转盘陪练。')
@@ -10,6 +39,9 @@ def wheel = project.hasProperty('trioWheel')
 def wheelViews = project.hasProperty('trioWheelViews')
 if (wheelViews && !wheel) throw new GradleException('-PtrioWheelViews 仅用于 -PtrioWheel 三端转盘联调。')
 def recovery = project.hasProperty('trioRecovery')
+if (holdem && (!automated || wheel || recovery || colorPair || project.hasProperty('trioFarmers'))) {
+    throw new GradleException('-PtrioHoldem 仅用于独立的 -Ptrio -PtrioTest 德州测试。')
+}
 if ((wheel || recovery) && (!automated || colorPair || project.hasProperty('trioFarmers')
         || (recovery && (wheel || project.findProperty('pair') != 'server')))) {
     throw new GradleException('转盘专项仅用于独立的 -Ptrio -PtrioTest 用例，恢复测试仅启动服务端。')
@@ -28,10 +60,17 @@ if ((role != 'server' && !names.containsKey(role)) || ['play', 'automation', 'de
 }
 
 def server = role == 'server'
+// T2、T3 只有 A 交给玩家，隐藏端仍按固定 GUI 坐标操作。
+def manualWindow = holdemPlay && role == 'a'
 def taskName = server ? 'runServer' : 'runClient'
 def testId = project.findProperty('trioTest') ?: 'default'
 if (automated && !(testId ==~ /[a-zA-Z0-9_-]{1,32}/)) {
     throw new GradleException('三端自动化用例名只使用 1～32 个英文字母、数字、下划线或连字符。')
+}
+// 女仆由独立服按动物实体管理。混合场禁用动物时，入座下一刻实体就会被移除。
+def maidSettlement = settlement && (testId ==~ /g5bMixed[0-9]{2,6}/)
+if (maidSettlement && !project.hasProperty('withMaid')) {
+    throw new GradleException('德州八席女仆混合场两端需要 -PwithMaid。')
 }
 def relative = "run/${trio ? 'trio' : 'pair'}/$role" + (automated ? "/automation-$testId" : '')
 def dir = file(relative)
@@ -52,6 +91,22 @@ tasks.matching { it.name == (server ? 'runClient' : 'runServer') }.configureEach
 sourceSets.main.java.srcDir('src/pair/java')
 if (automated) {
     sourceSets.main.java.srcDir('src/pair/trioTest/java')
+    if (holdem) {
+        // 仅共享目录与标记校验，不让旧驱动同时接管同一批玩家。
+        sourceSets.main.java.exclude { entry ->
+            !entry.directory && entry.file.path.contains('/src/pair/trioTest/') && entry.name != 'TrioRun.java'
+        }
+        sourceSets.main.java.srcDir('src/pair/holdemTest/java')
+        launch.property 'pekora.holdem.companions', companions.toString()
+        launch.property 'pekora.holdem.mixed', mixed.toString()
+        launch.property 'pekora.holdem.restart', restart ?: '-1'
+        launch.property 'pekora.holdem.results', results.toString()
+        launch.property 'pekora.holdem.film', film.toString()
+        launch.property 'pekora.holdem.settlement', settlement.toString()
+        launch.property 'pekora.holdem.ui', holdemUi.toString()
+        launch.property 'pekora.holdem.play', holdemPlay.toString()
+        if (!server && !manualWindow) launch.args '--width', '1920', '--height', '1080'
+    }
     launch.property 'pekora.trio.test', testId
     launch.property 'pekora.trio.colors', colorPair.toString()
     launch.property 'pekora.trio.practice', practice.toString()
@@ -63,6 +118,8 @@ if (automated) {
 }
 tasks.named('jar') {
     exclude 'dev/gameplat/devpair/**'
+    exclude 'dev/gameplat/common/game/texasholdem/sync/RecoveryProjection*.class'
+    exclude 'dev/gameplat/engine/games/texasholdem/HoldemReference*.class'
     exclude 'dev/gameplat/forge/network/TrioCardProbe*.class'
 }
 
@@ -76,7 +133,7 @@ if (!server) {
                 def options = new File(dir, 'options.txt')
                 if (Files.isSymbolicLink(options.toPath())) throw new GradleException("拒绝改写链接：$options")
                 if (!options.exists()) {
-                    options.setText('''version:3465
+                    def settings = '''version:3465
 lang:zh_cn
 onboardAccessibility:true
 tutorialStep:none
@@ -87,7 +144,17 @@ graphicsMode:0
 maxFps:30
 mipmapLevels:0
 pauseOnLostFocus:false
-''', 'UTF-8')
+'''
+                    if (holdemUi || companions || results || film || settlement) {
+                        settings += settlement && testId.startsWith('g3review') ? 'guiScale:4\n' : 'guiScale:3\n'
+                        if (!manualWindow) settings += 'overrideWidth:1920\noverrideHeight:1080\n'
+                    }
+                    if (settlement) {
+                        settings += 'soundCategory_music:0.0\n'
+                        def both = testId ==~ /g5cPair[0-9]{2,6}/
+                        settings += (role == 'a' || both) ? 'soundCategory_master:1.0\n' : 'soundCategory_master:0.0\n'
+                    }
+                    options.setText(settings, 'UTF-8')
                 } else {
                     def old = options.getText('UTF-8')
                     def updated = (old =~ /(?m)^lang:/) ? old.replaceAll(/(?m)^lang:.*$/, 'lang:zh_cn')
@@ -129,7 +196,7 @@ tasks.matching { it.name == 'runServer' }.configureEach {
             if (automated) defaults.putAll([
                     'level-type': 'minecraft:flat', 'generate-structures': 'false',
                     'generator-settings': '{"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1}]}',
-                    'spawn-animals': 'false', 'spawn-npcs': 'false'])
+                    'spawn-animals': (mixed || results || maidSettlement).toString(), 'spawn-npcs': 'false'])
             config.withOutputStream { defaults.store(it, 'Local development only') }
         }
         // 离线开发身份不得对外开放。已有配置仅校验，不覆盖。
@@ -141,6 +208,10 @@ tasks.matching { it.name == 'runServer' }.configureEach {
         }
         def world = new File(dir, 'world')
         if (trio && world.canonicalFile != world.absoluteFile) throw new GradleException("测试世界不能使用符号链接：$world")
+        if (restart != null && ((restart == '0' && world.exists()) || (restart != '0' &&
+                (!world.isDirectory() || !new File(dir, "saved-$restart").isFile())))) {
+            throw new GradleException('重启专项第 0 步需要全新目录，后续步骤需要上一步存档。')
+        }
         if (automated) {
             def marker = new File(world, '.pekora-trio-test')
             if (!world.exists()) {

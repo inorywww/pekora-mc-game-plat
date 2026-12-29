@@ -147,9 +147,20 @@ python3 -B scripts/lan/candidate/publish.py
 
 ### 游戏截图验证
 
-按玩家日常全屏习惯，默认以 1K（1920×1080、16:9）验证游戏界面、桌面布局和特效。启动测试客户端前显式指定窗口尺寸，入场后核对实际窗口、渲染分辨率和截图原图尺寸，记录 FOV 和 GUI 缩放。优先使用 1080p 全屏或同尺寸游戏窗口。多客户端分开核对各自的采样窗口。
+**人工试玩**　所有游戏默认保留游戏原生窗口和标题栏，允许拖动、缩放和切换全屏。不指定启动分辨率、强制宽高比或写入固定宽高，不按截图基准调整玩家窗口。已有显示设置保留。检查画面时以玩家当前尺寸核实是否铺满。
+
+**自动截图验证**　默认以 1K（1920×1080、16:9）验证游戏界面、桌面布局和特效。启动测试客户端前显式指定窗口尺寸，入场后核对实际窗口、渲染分辨率和截图原图尺寸，记录 FOV 和 GUI 缩放。优先使用 1080p 全屏或同尺寸游戏窗口。多客户端分开核对各自的采样窗口。
 
 Mac 的 Retina 缩放可能让窗口和原图像素不同。应分别注明两者，不能仅凭导出图宽 1920 就认定是 1K 窗口。默认小窗口截图、裁切或放大的图片不代替基准验证。若受屏幕限制未达到基准，报告实际尺寸和未验项。其他分辨率、宽高比及视野作为额外覆盖，保留玩家日常配置。
+
+#### 截图与实机录屏交付
+
+每次完成涉及界面或交互变化的开发，必须把**截图和实机录屏两者**都给玩家看。适用于所有游戏及公共功能，包括修复、微调和复验，无需等玩家另提要求。
+
+1. 用本次最终代码和资源进入游戏。沿用上面的自动截图基准，核实实际游戏画面、原图和视频尺寸。已有通过验收的画面时，按同机位、同缩放对照。原型仅能验原型，正式交付需使用正式渲染和输入流程。
+2. 截图展示关键状态。录屏从操作前录到操作和反馈结束，按实测时间保留动态过程。可用隔离脚本代操作，注明环境、操作方式、机位和未覆盖范围。不能用静态截图拼接、历史录像或仅有自动测试结果代替。
+3. 在交付回复展示关键原图，附可播放的实机视频，并说明看哪里。阶段记录写明版本、场景、证据路径和检查结论。若又修改了画面或交互，重新拍摄受影响内容。缺少任一项时写明阻塞并保留待验证，不能标为已完成或代签玩家验收。
+4. 仅录制相关游戏窗口或游戏渲染目标。证据留在本地，和运行目录、测试驱动一样不进发布包。
 
 #### 两款游戏固定场景
 
@@ -168,6 +179,20 @@ python3 -B scripts/playtest/scenes.py both sample01 --check
 
 - 日志和清单的 `elapsed` 为本次发牌经过的毫秒数，`launched`、`landed` 在四色牌按张、斗地主按批计数。逐图查看头像角标与桌面牌背。四色牌各席角标之和应等于已落地张数，首张无报单金框，本人手牌在落地前开始淡入。斗地主两帧各席应分别为 0 和 9 张，决策时为 17 张。
 - 该场景静音，音效触发时机另查自动测试。五图场景和已有清单仍用原命令复查。
+
+### 德州长桌原型
+
+[德州 T1](../games/texas_holdem/plan.md#第四组-长桌动态原型) 复用上面的场景复制与模板锁。仅 Mac，JDK 17。自动录制用系统 Swift、ImageIO 与 AVFoundation。每次启动使用新的 1～32 位字母、数字、下划线或连字符名称，示例如下。
+
+```sh
+python3 -B scripts/playtest/holdem.py preview01
+python3 -B scripts/playtest/holdem.py preview01 --check
+python3 -B scripts/playtest/holdem.py player01 --play
+```
+
+- [录制工具](../../scripts/playtest/holdem.py) 用 `./scripts/gradle17 --offline --console=plain -Pautomation -Pscene=holdem-preview01 runClient` 进入有标记的副本。可见窗口可能短暂出现。固定时间采集双人金额、确认各一帧，八席每个机位 85 帧。保存退出后在 `run/automation/scenes/holdem-preview01/` 生成 `long.mp4`、`end.mp4`、`corner.mp4` 和 `captures.json`。只读复查用原名加 `--check`，不会启动游戏。
+- 手动体验用另一新名称加 `--play`，底层加 `-PholdemPlay`。使用原生可调整窗口，无自动输入、采图和限时退出。双人起播，Tab 循环切换双人、八人、四人，1/2/3 切长边、端位、斜角。空格暂停或继续，左右键逐步前后 200 毫秒，R 重播，Esc 退出本次客户端。悬停头像查长名和投入。下注按钮只演示，按键仅在预览界面生效。
+- 复测几何与样本用 `./scripts/gradle17 --offline -Pautomation -Pscene=holdem-check :test --tests 'dev.gameplat.scene.holdem.*'`，不启动游戏。工具单测用 `python3 -B -m unittest scripts/playtest/tests/test_holdem.py scripts/playtest/tests/test_scenes.py`。
 
 ### 本机双人联机测试
 
@@ -197,6 +222,44 @@ python3 -B scripts/playtest/scenes.py both sample01 --check
 服务端使用 `run/trio/server`，TableA、TableB、TableC 各用 `run/trio/a`、`b`、`c`。首次沿用本项目已确认的 EULA，缺少时由用户自行决定。服务端只允许本机离线连接，容量 3，关闭 Forge 局域网公告、RCON 和查询。每个游戏进程限制到 2 个逻辑处理器和 1 GiB Java 堆。新客户端初始视距 4、30 FPS。可在服务端控制台用 `list` 核对三名玩家。
 
 手动试玩时从创造栏放置斗地主牌桌及通用桌游椅，任选三边入座。两人准备，房主开局。结束时依次退出三个客户端，在服务端控制台输入 `stop`，等待保存完成。普通开发服、双人存档、固定试玩和单人自动化世界各自独立。
+
+#### 德州牌桌联调
+
+给上面四条命令都加 `-PtrioTest=新用例名 -PtrioHoldem`，用例名使用 1～32 位英文字母、数字、下划线或连字符。每次换名，先等服端完成摆桌，再逐个等 A、B、C 的 `[H5] ONLINE`。沿用回环限制和已有 EULA，[专用驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio)只复用三端脚本的目录及标记检查。不要与其他专项参数合用。
+
+自动联调的简体中文客户端默认隐藏，目标画面为 1920×1080 像素。[德州联机驱动](../../src/pair/holdemTest/java/dev/gameplat/devpair/trio/HoldemProbe.java)按 GLFW 实测窗口与帧缓冲比例换算逻辑尺寸，进入房间前核对帧缓冲和游戏渲染目标。检查各端 `[H5] ONLINE` 的 `window`、`render`、GUI、FOV 和语言。Retina 两倍缩放时应为 `window=960x540 render=1920x1080`。人工试玩加 `-PtrioHoldemPlay` 时，A 使用[可调整窗口](#游戏截图验证)，只检查帧缓冲与渲染目标是否一致。隐藏的脚本端默认保留 1K 与 GUI 3，保证点击位置正确。德州[回合布局复验](../games/texas_holdem/experience.md#四点修订与回合布局复验)的紧凑用例单独调整 GUI 缩放，按实际宽高换算鼠标位置。
+
+A、B 从准备到短码全下，C 先路过后入座弃牌。服务端在测试副本内模拟同队，短暂授予测试身份 C 管理权限后撤回。核对 `run/trio/<角色>/automation-<用例名>/logs/latest.log` 中的 `[H5]`、A/B 的 `screenshots/decision.png` 和服务端 `PASS pair+trio+reload+clear`。客户端自动退出，服务端控制台输入 `stop` 等待保存。出现 `aborted` 时查四端首个错误并保留现场。
+
+**正式德州三机位录制**　在上述四端使用同一全新名称和 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemFilm`，依次启动 server、A、B、C。不加其他专项参数。仅在隔离服固定凉亭日照并布置八把椅子。A 斜角⑦、B 长边⑥、C 端位④，三端同一手牌，由脚本点击正式操作界面。B 的快捷栏放置物品，在翻牌前等待时查看底牌，复核快捷栏、顶部留白和桌面公牌中线。等服务端 `[FILM] PASS` 和客户端退出，再输入 `stop`。核对每端相机、帧数、语言和游戏画面。用 Mac 编码器按原始时间戳输出，例如将下方用例名替换为实际名称，输出文件须不存在。
+
+```sh
+swift scripts/playtest/holdem_clip.swift --live long.mp4 run/trio/b/automation-新用例名/screenshots/live-*.png
+swift scripts/playtest/holdem_clip.swift --live end.mp4 run/trio/c/automation-新用例名/screenshots/live-*.png
+swift scripts/playtest/holdem_clip.swift --live corner.mp4 run/trio/a/automation-新用例名/screenshots/live-*.png
+```
+
+另取新名称，仅启动 server 和 A，使用 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemFilm -PtrioHoldemCompanions` 可录制生存模式下的七电脑分池。观察电脑名称、座位、手牌与物品栏。核对 `[FILM] awards` 与服务端 `[T3] PASS`，按上方 A 的命令换用对应路径与新输出名。测试物品仅放在隔离用例中。
+
+**第六组界面联调**　四端追加 `-PtrioHoldemUi`，另取新用例名。A 在发出就绪标记前重载资源。三端在 1920×1080、GUI 3 下通过已绘制的按钮操作。A、B 双人对局后各自点返回房间，C 从路过转为入座，三人完成下一场。核对 `[H6] RELOADED`、`RESTORE`、`BOARD`、`SCORE`、`RETURN`、服端 `PASS` 和三端截图。对照[第六组记录](../games/texas_holdem/stage11.md#第六组-操作与表现)。
+
+**T2 玩家试玩**　四端再加 `-PtrioHoldemPlay`，用新名称按 server、B、C、A 启动。只显示 A，B、C 为脚本操作的联机客户端。A 自己点开始、操作、返回房间。第二场等 C 入座再开局。若中途退出，检查其余进程并正常停服。试玩不自动截图，不接触常驻存档。
+
+**第七组陪玩联调和 T3**　在 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem` 上加 `-PtrioHoldemCompanions`，每轮独立取名，不加 `-PtrioHoldemUi`。先启动 server、A，脚本补齐七个电脑，检查顶部信息及本手结算 `awards.png`、`awards-late.png`。退出后向服端输入 `stop`，等待保存。另取新名称，server、A、B 均加 `-PwithMaid`。等真实女仆入座后普通开局。B 到决定时断线，A 看到托管后 B 重连归座，随后一名女仆换工作。两名真人均起身至少 5.5 秒再归座。比对 `[T3]` 记录、`PASS`、客户端截图和原始尺寸，再正常停服。
+
+只体验正式电脑的正常下注时，使用第一轮的 server、A 并加 `-PtrioHoldemPlay`，由 A 点「补齐并开局」。七个电脑使用正式陪玩策略，不启动 T2 脚本对手。
+
+玩家 T3 在上述两轮分别加 `-PtrioHoldemPlay`，混合局按 server、B、A 启动。只有 A 可见，由玩家点「补齐并开局」，混合局等 B 准备后改点普通开局。A 自行下注，断线、女仆换工作和短暂离席由测试驱动安排。手动模式不自动截图或退出，结束后让 A 退出并在该次测试服控制台正常停服。
+
+**第八组重启**　只启动独立服，使用已接受 EULA 的环境。命令为 `./scripts/gradle17 --offline -Ptrio -PtrioHoldem -PtrioTest=新用例名 -PtrioHoldemRestart=0 -Ppair=server runServer`。等日志出现 `[H8] READY` 后输入 `stop` 并等保存完成。保持同一用例名，把步骤依次换为 1、2、3、4、5，每次先等上一步停服，最后一次等 `[H8] PASS` 再停。用例目录保留每站的 `before-N.dat`、`after-N.dat` 和实际世界，读档只取实际世界，旁证文件用于比对。失败保留现场，另取新名重跑。
+
+**第八组成绩单与查榜**　另取新名，用 `-Ptrio -PtrioTest=新用例名 -PtrioHoldem -PtrioHoldemResults -PwithMaid` 依次启动 server、A、B。脚本在专用世界加入 22 个榜单测试身份，B 中途断线再归位，A 用按钮、B 用 Esc 回房。核对两端 `ranked.png`、`mixed.png` 及 A 的 `board.png`。服端出现 `[H8] PASS` 后确认两端退出并输入 `stop`。这两个专项不加玩家试玩参数。
+
+**第九组 T4 玩家试玩**　玩家确认启动后，将[锁定版本](../games/texas_holdem/stage11.md#第九组-综合验收)用 `git archive` 展开到全新本地副本，保留原有双人和三人目录。只复用项目本人已确认的 EULA。按[本机三人联机测试](#本机三人联机测试)先启动 server、A、B，使用 `-Ptrio -Ppair=角色`，不加自动用例参数。两台客户端均手动操作，启动前设简中，保留各自的窗口设置。第三席可由电脑补齐。
+
+1. 记录德州榜单，双人全真人开局。确认加注后记下余额、轮到的玩家和余时，两人都起身。输入 `stop` 等保存结束，在同一副本重启，重新连接并归位，核对时钟、牌面和投入。
+2. 打完整场，按最终筹码减 1,000 复算每席净收益，分别关成绩单。再次保存重启，核对场次仅加一，重开有电脑的混合局，确认每席从 1,000 开始，结束后榜单未变。
+3. 再到四色牌和斗地主桌开局、归位及查榜，确认座位和各榜互不影响。按[验收清单](../games/texas_holdem/plan.md#四次玩家试玩与验收)记录玩家反馈及局号。自动联调不能代签。
 
 #### 三端自动回归
 
@@ -269,9 +332,9 @@ python3 -B scripts/playtest/scenes.py both sample01 --check
 | 项目 | 当前值 |
 | --- | --- |
 | 版本 | Minecraft 1.20.1 · Forge 47.4.28 · Gradle 8.8 · ForgeGradle 6.0.42 · JDK 17 |
-| 产物 | `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` |
+| 常规构建产物 | `build/libs/pekora_game_plat-0.1.1.jar` |
 
-在 Mac 上可用 `shasum -a 256 build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` 核对本次构建与测试服使用的文件是否一致。
+在 Mac 上可用 `shasum -a 256 build/libs/pekora_game_plat-0.1.1.jar` 核对常规构建与测试服使用的文件是否一致。隔离构建请使用当轮 `result.json` 中的 `jar.path` 和 `jar.sha256`。
 
 ### 常见问题
 

@@ -1,10 +1,9 @@
 package dev.gameplat.common.client.ui;
 
-import net.minecraft.client.Minecraft;
+import dev.gameplat.common.client.input.TableScreen;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /** 按下只改变画面和文字基线，操作仍由各界面的原始命中逻辑提交。 */
 public enum UiButton {
@@ -35,10 +34,17 @@ public enum UiButton {
 
     public void draw(GuiGraphics g, Font font, Component label, int x, int y, int w, int h,
                      boolean enabled, boolean hovered, @javax.annotation.Nullable UiIcon icon) {
-        // 原版 MouseHandler 只在世界操作时更新按键。界面内读取窗口状态，仅用于绘制。
-        var mc = Minecraft.getInstance();
-        boolean down = enabled && hovered && mc.isWindowActive()
-                && GLFW.glfwGetMouseButton(mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = enabled && hovered && TableScreen.pressed(g, x, y, x + w, y + h);
+        draw(g, font, label, x, y, w, h, enabled, hovered, icon, down);
+    }
+
+    public void draw(GuiGraphics g, Font font, Component label, int x, int y, int w, int h,
+                     boolean enabled, boolean hovered, boolean down) {
+        draw(g, font, label, x, y, w, h, enabled, hovered, null, down);
+    }
+
+    private void draw(GuiGraphics g, Font font, Component label, int x, int y, int w, int h,
+                      boolean enabled, boolean hovered, @javax.annotation.Nullable UiIcon icon, boolean down) {
         var state = face(enabled, hovered, down);
         state.frame.draw(g, x, y + state.offset, w, h - state.offset);
         if (state.overlay != 0) g.fill(x + 2, y + 2, x + w - 2, y + h - 3, state.overlay);

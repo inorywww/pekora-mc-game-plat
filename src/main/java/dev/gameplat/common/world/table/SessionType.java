@@ -8,11 +8,15 @@ import dev.gameplat.common.game.colorcards.stats.ColorCardsAccounting;
 import dev.gameplat.common.game.doudizhu.persistence.DoudizhuNbt;
 import dev.gameplat.common.game.doudizhu.session.DoudizhuSession;
 import dev.gameplat.common.game.doudizhu.stats.DoudizhuAccounting;
+import dev.gameplat.common.game.texasholdem.stats.HoldemAccounting;
+import dev.gameplat.common.game.texasholdem.persistence.HoldemNbt;
+import dev.gameplat.common.game.texasholdem.session.HoldemSession;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
@@ -35,7 +39,10 @@ final class SessionType<S extends SeatSession> {
                     (server, result) -> ColorCardsAccounting.forServer(server).settle(result)),
             Doudizhu.GAME, new SessionType<>(DoudizhuSession.class, DoudizhuSession::start,
                     DoudizhuNbt::read, DoudizhuNbt::write, DoudizhuSession::whenResultReady,
-                    (server, result) -> DoudizhuAccounting.forServer(server).settle(result))));
+                    (server, result) -> DoudizhuAccounting.forServer(server).settle(result)),
+            TexasHoldem.GAME, new SessionType<>(HoldemSession.class, HoldemSession::start,
+                    HoldemNbt::read, HoldemNbt::write, HoldemSession::whenResultReady,
+                    (server, result) -> HoldemAccounting.forServer(server).settle(result))));
 
     static Optional<SessionType<?>> find(GameId id) {
         return Optional.ofNullable(TYPES.get(id));

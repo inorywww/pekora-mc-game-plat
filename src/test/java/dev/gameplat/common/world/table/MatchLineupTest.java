@@ -4,6 +4,7 @@ import dev.gameplat.engine.control.ComputerAppearance;
 import dev.gameplat.engine.control.ComputerRoster;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.room.GameRoom;
 import dev.gameplat.engine.room.GameRoom.Member;
 import net.minecraft.nbt.CompoundTag;
@@ -37,7 +38,7 @@ public class MatchLineupTest {
         assertEquals(Map.of(42, GUEST), direct.computers().maids());
         assertTrue(direct.computers().bySeat().isEmpty());
         assertFalse(direct.computers().ranked());
-        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME)) {
+        for (var game : List.of(ColorCards.GAME, Doudizhu.GAME, TexasHoldem.GAME)) {
             int mask = (1 << TableSeats.capacity(game)) - 1;
             var filled = MatchLineup.create(game, seated, names, mask, true, appearances, maids);
             assertEquals(game.maxPlayers(), filled.members().size());
@@ -75,6 +76,26 @@ public class MatchLineupTest {
                 MatchLineup.create(Doudizhu.GAME, List.of(SOLO), NAME, 255, true, appearances));
         assertThrows(IllegalArgumentException.class, () ->
                 MatchLineup.create(ColorCards.GAME, List.of(SOLO), NAME, 511, true, appearances));
+    }
+
+    @Test
+    public void holdemFillsOnlyRealChairsAndNeverExpandsANormalStart() {
+        var guest = new Member(GUEST, 7, 38);
+        var players = List.of(guest, SOLO);
+        var names = Map.of(HOST, "Alice", GUEST, "Maid");
+        var direct = MatchLineup.create(TexasHoldem.GAME, players, names, 0x99, false, appearances, Set.of(GUEST));
+        assertEquals(players, direct.members());
+        assertEquals(Map.of(38, GUEST), direct.computers().maids());
+        assertTrue(direct.computers().bySeat().isEmpty());
+        var four = MatchLineup.create(TexasHoldem.GAME, players, names, 0x99, true, appearances, Set.of(GUEST));
+        assertEquals(4, four.members().size());
+        assertEquals(2, four.computers().bySeat().size());
+        assertEquals(0x99, four.members().stream().mapToInt(m -> 1 << m.chairIndex()).sum());
+        assertThrows(IllegalArgumentException.class, () ->
+                MatchLineup.create(TexasHoldem.GAME, List.of(SOLO), NAME, 255, false, appearances));
+        var eight = MatchLineup.create(TexasHoldem.GAME, List.of(SOLO), NAME, 255, true, appearances);
+        assertEquals(8, eight.members().size());
+        assertEquals(EnumSet.allOf(ComputerAppearance.class), Set.copyOf(eight.computers().bySeat().values()));
     }
 
     @Test

@@ -20,9 +20,9 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/** 当前 3×3 桌型的物理椅位。游戏人数和行动顺序由各自的规则决定。 */
+/** 已注册桌型的物理椅位。游戏人数和行动顺序由各自的规则决定。 */
 public final class TableSeats {
-    // 只探测已注册布局中出现过的偏移。按朝向反查归属时，现有八向各只需读一个桌心。
+    // 只探测已注册布局中出现过的偏移。正位可能对应两种距离，须按候选桌自己的布局反查。
     private static final Map<Bearing, Set<BlockPos>> OFFSETS = indexOffsets();
     private static final List<BlockPos> ALL_OFFSETS = OFFSETS.values().stream().flatMap(Set::stream).distinct().toList();
 
@@ -57,7 +57,7 @@ public final class TableSeats {
             return new Bearing(Direction.from2DDataValue(octant / 2), octant % 2 != 0);
         }
 
-        /** 四角的相邻格都在桌面之外。先选椅背两侧，再选通往正位的两个空隙。 */
+        /** 斜椅先选椅背两侧。长桌内侧可能有桌沿，由寻路继续检查净空。 */
         public List<Direction> approaches() {
             return diagonal
                     ? List.of(facing.getOpposite(), facing.getCounterClockWise(), facing, facing.getClockWise())

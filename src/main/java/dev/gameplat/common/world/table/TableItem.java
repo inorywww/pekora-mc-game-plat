@@ -25,7 +25,9 @@ public final class TableItem extends BlockItem {
         super(table, properties);
         this.space = space;
         footprint = table.layout().footprint();
-        if (!footprint.equals(TableFootprint.CARD)) throw new IllegalArgumentException("Incompatible table space");
+        if (!footprint.equals(TableFootprint.CARD) && !footprint.equals(TableFootprint.LONG)) {
+            throw new IllegalArgumentException("Incompatible table space");
+        }
     }
 
     @Override
@@ -37,12 +39,13 @@ public final class TableItem extends BlockItem {
             reason = "blocked";
         }
         if (!context.getLevel().isClientSide && context.getPlayer() != null) {
+            if (footprint.equals(TableFootprint.LONG) && reason.equals("blocked")) reason = "long_blocked";
             context.getPlayer().displayClientMessage(Component.translatable("message.pekora_game_plat.table." + reason), true);
         }
         return InteractionResult.FAIL;
     }
 
-    /** 放置前检查两层净空，实际只占下层九格。返回失败提示的键名后缀，检查通过时返回 null。 */
+    /** 放置前检查两层净空，实际只占下层。返回失败提示的键名后缀，检查通过时返回 null。 */
     private String checkSpace(BlockPlaceContext context) {
         Level level = context.getLevel();
         BlockPos center = context.getClickedPos();
@@ -71,7 +74,7 @@ public final class TableItem extends BlockItem {
     }
 
     private BlockState part(BlockPos center, BlockPos pos, BlockState table) {
-        return space.atOffset(pos.getX() - center.getX(), pos.getZ() - center.getZ(),
+        return space.atOffset(footprint, pos.getX() - center.getX(), pos.getZ() - center.getZ(),
                 table.getValue(TableBlock.FACING).getAxis());
     }
 
@@ -91,7 +94,7 @@ public final class TableItem extends BlockItem {
         previous.put(center, level.getBlockState(center));
         if (!super.placeBlock(context, state)) return false;
 
-        // 只有九格全部放好并返回 true 后，原版 BlockItem 才会扣除物品。
+        // 只有整桌放好并返回 true 后，原版 BlockItem 才会扣除物品。
         for (BlockPos pos : area.cells(center)) {
             if (pos.equals(center)) continue;
             BlockState old = level.getBlockState(pos);

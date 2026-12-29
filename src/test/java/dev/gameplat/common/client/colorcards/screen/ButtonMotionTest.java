@@ -37,6 +37,8 @@ public class ButtonMotionTest {
         assertTrue(motion.sample(play, true, true, 1500).pulse() > 0);
         assertEquals(0, motion.sample(play, true, false, 1500).pulse());
         motion.press(play, 1600);
+        var replaced = new Button(ButtonKind.DRAW, 120, 80, 78, 20, true);
+        assertEquals(0, motion.sample(replaced, false, false, 1610).offset(), 0);
         assertEquals(0, motion.sample(play, false, true, 2200).offset(), 0);
     }
 }

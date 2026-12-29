@@ -4,6 +4,7 @@ import dev.gameplat.common.network.RoomView;
 import dev.gameplat.engine.GameId;
 import dev.gameplat.engine.games.colorcards.rules.ColorCards;
 import dev.gameplat.engine.games.doudizhu.Doudizhu;
+import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import dev.gameplat.engine.registry.BuiltInGames;
 
 import javax.annotation.Nullable;
@@ -17,6 +18,7 @@ final class RoomRows {
 
     private static final Map<GameId, Style> STYLES = BuiltInGames.REGISTRY.bind(Map.of(
             ColorCards.GAME, Style.OCCUPIED_CLOCKWISE,
+            TexasHoldem.GAME, Style.OCCUPIED_CLOCKWISE,
             Doudizhu.GAME, Style.HOST_COUNTERCLOCKWISE));
 
     private final RoomView.Member[] members;

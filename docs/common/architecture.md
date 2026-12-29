@@ -36,10 +36,10 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 | [桌面与椅位](../../src/main/java/dev/gameplat/common/world/table/layout/TableLayouts.java) | 按游戏注册占地和椅位。引擎用 [ChairOrder](../../engine/src/main/java/dev/gameplat/engine/room/ChairOrder.java) 在物理椅号和顺时针位置间换算，人数范围仍由 GameDefinition 指定。 |
 | [会话类型](../../src/main/java/dev/gameplat/common/world/table/SessionType.java) | 桌心决定会话工厂、快照读写和记账。读档器校验快照中的游戏 ID，不能借此切换桌型。未知或异常快照原样保留并阻止开局。原地重读和区块挂载都接回结果通知，每次会话只接一次。 |
 | [界面接线](../../src/main/java/dev/gameplat/forge/client/CardScreens.java) | 每款玩法提供界面工厂、当前展示状态、等待 HUD、世界快捷键和榜单请求。客户端统一判断前台归属，玩法保留自己的选择、决策、操作发送和结算流程。 |
-| [房间通知](../../src/main/java/dev/gameplat/common/world/room/GamePanels.java) | 四色牌开局显式展开，斗地主由首份视图展开。归位和局外管理分别走原通道。同步按会话类型取值，终局可继续展示，只有活跃会话接收操作。 |
+| [房间通知](../../src/main/java/dev/gameplat/common/world/room/GamePanels.java) | 四色牌开局显式展开，斗地主与德州由首份可操作视图展开。归位和局外管理分别走原通道。同步按会话类型取值，终局可继续展示，只有活跃会话接收操作。 |
 | [渲染范围](../../src/main/java/dev/gameplat/common/world/table/TableRenderBounds.java) 与 [客户端注册](../../src/main/java/dev/gameplat/forge/client/TableRendererRegistration.java) | 公共层只算空间范围，客户端在每次资源重载时创建渲染器。先画共用电脑，再画对应桌面，未知 ID 不绘制游戏内容。 |
 
-两款游戏仍按各自时机记账。四色牌终局时先记账再重建房间。斗地主末手定胜负即记账，读回终局展示中的快照时重新提交，账本按结算 ID 去重。存档版本与回退见[兼容性指南](../compatibility/README.md#四色牌存档与回退)。
+已有两款游戏按各自时机记账。四色牌终局时先记账再重建房间。斗地主末手定胜负即记账，读回终局展示中的快照时重新提交，账本按结算 ID 去重。存档版本与回退见[兼容性指南](../compatibility/README.md#四色牌存档与回退)。
 
 新增游戏时依次补齐以下内容。
 
@@ -66,7 +66,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 ### 桌型与座位布局
 
-[TableFootprint](../../src/main/java/dev/gameplat/common/world/table/layout/TableFootprint.java) 以桌心为原点，按正面朝向计算占地。净空检查、摆放、回滚和拆除共用同一范围。两款牌桌沿用 3×3 方桌模型和碰撞，边缘 `TableSpaceBlock` 保留轴向及 0～2 的 X、Z 编码，通过偏移找桌心，不另存标识。新尺寸接入时要配套占位方块、碰撞与渲染资源。
+[TableFootprint](../../src/main/java/dev/gameplat/common/world/table/layout/TableFootprint.java) 以桌心为原点，按正面朝向计算占地。净空检查、摆放、回滚和拆除共用同一范围。四色牌与斗地主沿用 3×3 方桌和原来的两轴偏移编码，桌心在 (1,1)。[占位格](../../src/main/java/dev/gameplat/common/world/table/TableCell.java)按 `long_table` 区分桌型，旧档缺省为 false。德州长桌朝南北占 5×3，朝东西占 3×5，中心分别为 (2,1) 和 (1,2)。各格从所属桌型的碰撞切片，长轴两端正中的占位块还绘制桌端。
 
 [TableLayout](../../src/main/java/dev/gameplat/common/world/table/layout/TableLayout.java) 从正面朝北时的椅位偏移、面向和斜向标记生成四个朝向。椅号与坐标分别定义。放椅时按位置和视线选桌，此后 [TableSeats](../../src/main/java/dev/gameplat/common/world/table/TableSeats.java) 按现有朝向反查归属。缺椅保留空号，拆桌后独立椅保持原朝向。
 
@@ -77,7 +77,9 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 房间同步、补位和女仆留座分别核对物理椅号和人数上限。第四把斗地主椅子可以入选，满三人后停止补位。行动顺序由规则按实际参局成员生成，不依赖面板排序。
 
-物理椅子、逻辑席位、庄家等规则角色、操作者是四个概念。轮庄只改角色。替补只换操作者并更新授权。重连按当前绑定找席位。同步时重新核对实际乘坐关系，避免把存档里的旧在线状态当成当前授权。
+物理椅子、逻辑席位、庄家等规则角色、操作者是四个概念。轮庄只改角色。四色牌和斗地主的真人替补只换操作者并更新授权。重连按当前绑定找席位。同步时重新核对实际乘坐关系，避免把存档里的旧在线状态当成当前授权。
+
+**新游戏的接入边界**　按[席位与旁观决定](gameplay.md#新游戏的席位与旁观)，从德州扑克起不接入局中让座、玩家接替和主动旁观。服务端拒绝相应请求，不因同队、管理权限或旧客户端请求而改绑或发送私人视图。清空与本人归位独立校验。保留附近公开桌面的同步范围。德州[第七组](../games/texas_holdem/plan.md#第七组-电脑与女仆)复用房主补齐、女仆入座和断线计时。现有两款游戏的协议、存档和授权行为保持原状。
 
 ## 4. 一次操作如何完成
 
@@ -153,11 +155,29 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 发给客户端的方块更新、菜单、调试信息和动画事件都应检查私密字段。严禁把完整存档复用为公开同步包。客户端重新进入时先取当前视图，无需重放操作历史。
 
+### 德州联机边界
+
+[HoldemSync](../../src/main/java/dev/gameplat/common/game/texasholdem/sync/HoldemSync.java) 从实际乘坐、原椅和本人绑定生成私人视图。每次决定换用独立凭据，换席状态、暂停、恢复与读档都会使旧凭据失效。只有行动席能提交本轮目标额。附近玩家只收公开字段，已弃牌者仍按参赛者接收摊牌。局外管理检查距离和当前授权，清空另需绑定本连接、场次和管理版本的一次性确认，200 游戏刻后过期。
+
+[HandPresentation](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HandPresentation.java) 根据前后公开投入和锁定的退款计算动画。德州通道从 v2 起在有状态变更时附上阶段已过和时钟剩余的毫秒数，去重仍按状态和整秒。开手与换轮由服务端放行后再开始 45 秒。旧桌档的进行中决定沿用原剩余时间，不补时。下一次决定使用新时限。普通推注不阻塞操作。全下补牌每次只推进一轮。[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 从最近采样插值，暂停时冻结，归位不补播历史。公开和私人通道使用同一套时间基准，只有本人视图能提供摊牌和分池明细。发牌、收池换轮和全下补牌时，桌档的可选 `Presentation` 保存公开筹码移动、已翻牌数及已过毫秒。旧档无此字段时保持原静态牌面。
+
+[HoldemControlPort](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HoldemControlPort.java) 在决定到达 3 秒目标时按本席取可见牌和合法操作。电脑和女仆使用各自随机源，连续离线 5 秒的真人仅过牌或弃牌，归座由原绑定收回控制权。两类动作和真人共用规则校验。从 v3 起公开包给出席位标记，女仆头像的实体标识仅随在座者个人包发送。提前恢复需要替补时另发确认凭据，与清空分开。
+
+[HoldemNbt](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java) 只在服务端保存本手牌序、席位、筹码、上次行动、加注幅度、展示阶段与剩余时间。读回从退款前投入重建决定或分池，先暂停，逐人确认原椅后恢复。末手结果通知与展示结束回房分开。`ResultNotified` 只表示发过通知。重载终局重新核账，未结束的桌档在挂入世界时查主账和待补，有同号结算或无法核实时保留原档并拦截。
+
+[HoldemAccounting](../../src/main/java/dev/gameplat/common/game/texasholdem/stats/HoldemAccounting.java) 在末手分池后按全真人开局的原绑定提交各席净收益。主世界 `data/pekora_game_plat_texas_holdem_stats.dat` 只存每场 ID 与各玩家净额、累计额、场数和名称。写入失败另存同目录 `pekora_game_plat_texas_holdem_stats_pending.dat`，启动补记后确认主账落盘再移除待补。德州通道 v4 新增查榜请求和回包，只给前十行和请求者本人的汇总。
+
+德州通道 **v6** 需要两端同步升级。公开与私人快照均携带本手最近四条公开动作。服务端按已生效的决定记录来源、动作、目标或再付金额及实际扣款。系统行在退款开始或该批最后一张翻到正面时写入。可选存档字段 `RecentActions` 只随当前手保存，缺失时不重构过去的行动。非展示期读回保留文字，不重播旧通知。下注请求另带序号，拒绝时只向发起连接返回该序号及按当前权限重新投影的视图。序号只关联反馈，服务端仍校验身份、决定凭据和合法金额。
+
+德州通道 v5 起个人包增加阅读时长、在座真人总数、准备人数及本人准备位。准备凭据只在阅读期发给未准备的在座真人，其他人准备不使它失效。服务端先处理超时，再检查当前绑定与凭据，换把后旧请求失效。公开桌面及局外管理不含准备状态或结算倒计时。
+
+`RESULT` 桌档用 `ReadySeats` 记录席号。加载后只统计重新入座的真人，保留原计时。无此字段的旧普通局沿用剩余时间直接阅读，旧末把按已展示时间折算入新流程。带有 `ReadySeats` 的结果用 `FoldRefundMs` 区分弃牌退款节奏。缺失时按旧版 2 秒读取，保留飞行进度，将落稳后的等待折算到收池起点。收池、发放和阅读期余时不变。新档写入 1,200 毫秒。两端从公开弃牌状态判断是否只剩一席，无需传输额外字段。核账和回房仍分开处理。
+
 ### 斗地主联机边界
 
 [第四组接入](../games/doudizhu/stage8.md#第四组-三人联机可玩)复用准备房间和真实乘坐校验。`SeatSession` 统一在线状态、归位和时钟入口，`TableMatchStorage` 位于 `common.world.table`，按桌型读写一份快照。斗地主沿用逻辑席，存档恢复和接替更新操作窗口。加倍三席共享窗口，单席提交只锁定本人。
 
-三个通道分别做[协议匹配](../compatibility/README.md#当前版本与升级)。服务端按连接分发，管理与替补另验权限。独立服不加载界面或渲染类。
+各通道分别做[协议匹配](../compatibility/README.md#当前版本与升级)。服务端按连接分发，管理与替补另验权限。独立服不加载界面或渲染类。
 
 - **计时**　桌面剩余秒数向上取整。仅本席可操作时，[DoudizhuUpdate](../../src/main/java/dev/gameplat/common/game/doudizhu/network/DoudizhuUpdate.java) 附当前秒内已过的毫秒数（0～999）。重连、恢复和他人加倍后继续剩余进度，毫秒变化本身不触发发包。
 - **身份**　两款游戏公开女仆标识与提前恢复确认状态。仅参赛者个人包按席位附可选女仆实体 UUID，区分同名头像。公开桌面、局外管理和替补确认不带这份映射。公开席位仅托管时追加原玩家 UUID，实际在座状态独立。四色牌以 `MANAGED` 标记托管。
@@ -170,7 +190,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 - **保存**　保留局号、规则版本、绑定、阶段、牌堆顺序或后续随机状态、分数、待处理响应及剩余时间。保存已发生的随机结果，恢复不重抽、不重发牌。
 - **恢复**　校验版本与合法性。解析失败保留原数据并阻止覆盖。重载先暂停，按[实际归位](gameplay.md#4-离开让座与恢复)重建绑定，暂停和停服时间不计入倒计时。
 - **清空与拆除**　清空需二次确认和权限复核。拆桌删除该桌对局，掉落物不携带进度。区块卸载不等于拆桌。已结算战绩独立保存在世界数据中。
-- **正式结算**　[四色牌](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/view/Settlement.java)和[斗地主](../../src/main/java/dev/gameplat/common/game/doudizhu/stats/DoudizhuAccounting.java)均以 `roundId` 作为结算 ID，按[资格与归属](gameplay.md#5-积分与战绩)冻结结果。[MatchLedger](../../engine/src/main/java/dev/gameplat/engine/stats/MatchLedger.java)按游戏隔离，同号同结果去重，同号异结果报冲突。补记仍用原 ID。重复加载与写入中断分开验证，恢复以最近成功保存的数据为限。
+- **正式结算**　[四色牌](../../engine/src/main/java/dev/gameplat/engine/games/colorcards/view/Settlement.java)、[斗地主](../../src/main/java/dev/gameplat/common/game/doudizhu/stats/DoudizhuAccounting.java)和[德州](../../src/main/java/dev/gameplat/common/game/texasholdem/stats/HoldemAccounting.java)均以 `roundId` 作为结算 ID，按[资格与归属](gameplay.md#5-积分与战绩)冻结结果。[MatchLedger](../../engine/src/main/java/dev/gameplat/engine/stats/MatchLedger.java)按游戏隔离，同号同结果去重，同号异结果报冲突。补记仍用原 ID。重复加载与写入中断分开验证，恢复以最近成功保存的数据为限。
 
 ## 6. 客户端与外部联动
 
@@ -194,7 +214,7 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 - [TablePresentation](../../src/main/java/dev/gameplat/common/client/input/TablePresentation.java) 统一选择展示层。其他前台界面、遮罩和失焦优先。本人有效对局优先于准备面板，等待或主动收起时只绘制该游戏的 HUD。两个私人视图意外重叠时不向任一游戏分发快捷键。只有当前已展开的计时操作界面可隐藏原版快捷栏。
 - [ClientTableSeat](../../src/main/java/dev/gameplat/common/client/input/ClientTableSeat.java) 按维度、乘坐实体、椅子归属、桌心与游戏核实在座状态。局外管理另查步行状态和距离。授权仍由服务端决定。
-- [TableScreen](../../src/main/java/dev/gameplat/common/client/input/TableScreen.java) 统一处理房间、局内操作和局外管理的按下与释放。接管和恢复时采样已按住的物理按键，恢复后 150 毫秒内屏蔽激活点击。失焦清除旧命中区域并结束环顾。返回世界时过滤 250 毫秒内的第二次左击。两款游戏按 [EscapeAction](../../src/main/java/dev/gameplat/common/client/input/EscapeAction.java) 选择退回层级，各自处理确认、拖选和结算。
+- [TableScreen](../../src/main/java/dev/gameplat/common/client/input/TableScreen.java) 统一处理房间、局内操作和局外管理的按下与释放。普通按钮按下时登记目标，左键松开时先清除登记，再由界面按最近一次绘制的命中范围、当前权限和决定校验原目标。连续手势保留独立处理。接管和恢复时采样已按住的物理按键，恢复后 150 毫秒内屏蔽激活点击。失焦清除旧命中区域并结束环顾。返回世界时过滤 250 毫秒内的第二次左击。两款游戏按 [EscapeAction](../../src/main/java/dev/gameplat/common/client/input/EscapeAction.java) 选择退回层级，各自处理确认、拖选和结算。
 - [ClientLeaderboard](../../src/main/java/dev/gameplat/common/client/ClientLeaderboard.java) 按游戏和请求序号收取数据。房间内的榜单跟随维度、桌心、桌实例与玩法，成员变动不重新请求。关闭或换桌即撤销旧请求，返回按钮使用最近实际绘制的布局。
 
 - 卡牌和麻将沿用世界视角。个人 UI 基于当前可操作状态控制指针，处理优先级见 [玩法设计](gameplay.md)。
