@@ -40,6 +40,7 @@ public final class SettlementFilm {
     private boolean bet, clicked, acknowledged, recording;
     private int frames;
     private final ActionFilm actions;
+    private final PayoutFilm payouts = SettlementFixture.PAYOUTS ? new PayoutFilm() : null;
     private final GuideFilm guide = SettlementFixture.GUIDE ? new GuideFilm() : null;
 
     private SettlementFilm(String name, long now) {
@@ -92,7 +93,7 @@ public final class SettlementFilm {
     }
 
     private boolean advance(Minecraft mc, HoldemState s, long now) {
-        check(now - start < (actions == null ? 35_000 : 60_000), "timeout " + name + " " + mc.screen);
+        check(now - start < (actions == null && payouts == null ? 35_000 : 60_000), "timeout " + name + " " + mc.screen);
         boolean last = name.equals("final");
         boolean fold = name.equals("fold");
         if (exitAt != 0) {
@@ -112,6 +113,10 @@ public final class SettlementFilm {
                 HoldemUi.image(mc, "toolbar");
             }
             exitAt = now;
+            return false;
+        }
+        if (payouts != null) {
+            if (payouts.advance(name, mc, s, PRIMARY, now - start)) exitAt = now;
             return false;
         }
         if (actions != null) {

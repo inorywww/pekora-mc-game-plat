@@ -37,7 +37,9 @@ final class SettlementFixture {
     static final boolean ACTIONS = REVIEW || ENABLED && TEST.startsWith("g3formal");
     static final boolean GUIDE = REVIEW || ENABLED && TEST.startsWith("g2formal");
     static final boolean TOOLBAR = ENABLED && TEST.startsWith("g2toolbar");
-    static final List<String> SCENES = REVIEW ? List.of("room", "four")
+    static final boolean PAYOUTS = ENABLED && TEST.startsWith("g4formal");
+    static final List<String> SCENES = PAYOUTS ? PayoutFixture.SCENES
+            : REVIEW ? List.of("room", "four")
             : ACTIONS ? List.of("four", "duel", "eight")
             : TOOLBAR ? List.of("side")
             : GUIDE ? List.of("room", "raise", "side", "short") : List.of("split", "fold", "final");
@@ -51,7 +53,7 @@ final class SettlementFixture {
         var a = server.getPlayerList().getPlayerByName("TableA");
         var b = server.getPlayerList().getPlayerByName("TableB");
         if (a == null || b == null || !has("online-a") || !has("online-b")) return;
-        check(++ticks < 3600, "settlement timeout " + scene);
+        check(++ticks < (PAYOUTS ? 6100 : 3600), "settlement timeout " + scene);
         if (ticks == 220) {
             var seats = TableSeats.at(a.level(), CENTER);
             if (!GUIDE) RoomViews.sit(a, seats.get(1).chair());
@@ -70,7 +72,7 @@ final class SettlementFixture {
             if (!has(previous + "-a") || !has(previous + "-b")) return;
         }
         if (scene == SCENES.size()) {
-            if (GUIDE || TOOLBAR || ACTIONS) {
+            if (GUIDE || TOOLBAR || ACTIONS || PAYOUTS) {
                 LogUtils.getLogger().info("[SETTLE] PASS {}", String.join(", ", SCENES));
                 mark("complete", true);
                 return;
@@ -93,9 +95,11 @@ final class SettlementFixture {
 
     private static void load(TableBlockEntity table, ServerPlayer a, ServerPlayer b, Map<UUID, String> names,
                              String name) {
-        int count = name.equals("fold") ? 8 : 4;
-        var members = lineup.stream().filter(m -> m.chairIndex() < count).toList();
-        var seats = new int[count];
+        var chairs = PAYOUTS ? PayoutFixture.chairs(name)
+                : name.equals("fold") ? List.of(0, 1, 2, 3, 4, 5, 6, 7) : List.of(0, 1, 2, 3);
+        int count = chairs.size();
+        var members = lineup.stream().filter(m -> chairs.contains(m.chairIndex())).toList();
+        var seats = new int[8];
         var bots = new HashMap<Integer, ComputerAppearance>();
         for (var member : members) {
             seats[member.chairIndex()] = member.seatId();
@@ -103,7 +107,7 @@ final class SettlementFixture {
             if (bot != null) bots.put(member.seatId(), bot);
         }
         check(members.size() == count && bots.size() == count - 2, "lineup");
-        var snapshot = snapshot(name, seats);
+        var snapshot = PAYOUTS ? PayoutFixture.snapshot(name, seats) : snapshot(name, seats);
         var fixture = HoldemSession.restore(table.tableId(), UUID.randomUUID(), members, names,
                 new ComputerRoster(bots), snapshot, false, SeatSession.MILLIS, () -> {}, () -> {});
         var nbt = table.saveWithFullMetadata();
