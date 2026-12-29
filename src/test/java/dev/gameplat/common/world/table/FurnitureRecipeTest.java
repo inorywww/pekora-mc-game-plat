@@ -33,6 +33,18 @@ public class FurnitureRecipeTest {
     }
 
     @Test
+    public void greenCarpetUnlocksTheTexasHoldemTable() throws IOException {
+        var key = checkRecipe("texas_holdem_table", "PCP", "WWW", "S S");
+        assertEquals(Set.of("P", "C", "W", "S"), key.keySet());
+        assertEquals("minecraft:paper", key.getAsJsonObject("P").get("item").getAsString());
+        assertEquals("minecraft:green_carpet", key.getAsJsonObject("C").get("item").getAsString());
+        var predicate = checkUnlock("texas_holdem_table", "has_green_carpet");
+        var items = predicate.getAsJsonArray("items");
+        assertEquals(1, items.size());
+        assertEquals("minecraft:green_carpet", items.get(0).getAsString());
+    }
+
+    @Test
     public void anyWoolCarpetUnlocksTheChair() throws IOException {
         var key = checkRecipe("game_chair", "W ", "WC", "SS");
         assertEquals(Set.of("C", "W", "S"), key.keySet());

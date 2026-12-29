@@ -387,3 +387,13 @@
 - 归档基线 `97a455c`，正式代码 `402096c`。最近交付为[四处界面反馈复验](#四处界面反馈复验)所列 `2b793148bedc` 候选，保留完整指纹、自动测试、原图、录像和日志。此前各节的待验收表述为当时状态，以本次确认收尾。
 - [T4](plan.md#四次玩家试玩与验收)覆盖完整联机、重启续局、战绩、混合局和两款旧桌。这里记录玩家的整体验收结论。未收到逐项操作日志、实际安装包指纹或具体整合包、光影版本，本轮未追加实测，保留原环境记录。
 - 后续新手上手和牌局反馈优化单独规划，不改变本阶段结论。合并、推送、发布和改服仍需单独授权。
+
+## 验收后补充牌桌生存合成
+
+2026-12-29 · 玩家确认[工作台摆法与配方书解锁](rules.md#生存合成)。分支 `feature/texas-holdem`，基线 `c95ab06`。独立补充，不改阶段 11 和体验专项的验收计数。
+
+- **资源和回归**　新增 [3×3 有序配方](../../../src/main/resources/data/pekora_game_plat/recipes/texas_holdem_table.json)和[获得绿色地毯时的解锁进度](../../../src/main/resources/data/pekora_game_plat/advancements/recipes/decorations/texas_holdem_table.json)。执行 `python3 -B scripts/maintenance/verify.py fresh`，引擎 496 项、主工程 1,367 项全部通过，包括 [FurnitureRecipeTest](../../../src/test/java/dev/gameplat/common/world/table/FurnitureRecipeTest.java) 的三桌一椅。
+- **本地构建**　`.local/checks/20261229-221128-7c491c18/result.json` 记录 `0.1.0-SNAPSHOT`，SHA-256 为 `ce4b7b9a0c562f9dc3a792b0c8b50e3886f6b8a3475404065a05d9b536e03858`。与 [5-D4 原候选](experience.md#5-d4-独立构建与候选审查)逐文件比较，仅新增上述两份 JSON。原候选未替换，未投放、未测 Windows、整合包或真实服务器。
+- **实机**　Mac Forge 47.4.28 开发客户端，简中、生存模式、第一人称、GUI 4。用 `python3 -B .local/holdem-recipe/launch.py 02` 在独立 Automation 副本运行，复测需换新编号。纸和红色地毯未解锁，换绿色地毯后解锁。脚本打开工作台，搜索「德州扑克」，点击配方自动填入橡木、白桦木和云杉木板，取出成品。服务端核实背包仅有 1 张桌子，合成格与鼠标均为空。配方管理器另验顶排中格换纸、小麦分别匹配四色牌桌、斗地主牌桌，红色或黄绿色地毯、底排多放木棍均不匹配。
+- **证据**　`run/automation/scenes/holdem-recipe02/screenshots/` 下 `live-006600.png` 为混用木板，`live-009553.png` 为取出成品。原图、帧缓冲和渲染目标均为 1920×1080。日志、原速录像与回读结果见 `.local/holdem-recipe/` 下 `holdem-recipe02.log`、`holdem-recipe02.mp4` 和 `export02.log`。仅采集游戏，10.28 秒、208 帧、48 kHz 双声道，逐帧时间戳通过。客户端正常退出。
+- **审查**　无专用 Bugbot 子 Agent，主 Agent 在本地按 Bugbot 流程复核基线以来的配方、进度、测试和文档，未发现缺陷。`python3 -B scripts/docs/check.py --compare c95ab06` 和 `git diff --cached --check` 通过。

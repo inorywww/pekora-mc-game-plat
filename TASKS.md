@@ -2,9 +2,11 @@
 
 ## 当前步骤与交接
 
+2026-12-29 · [德州扑克桌生存合成](docs/games/texas_holdem/rules.md#生存合成)已按确认方案补齐，[全量回归和隔离实机验证](docs/games/texas_holdem/stage11.md#验收后补充牌桌生存合成)通过。基线 `c95ab06`，主 Agent 负责配方、配方书、测试与交接，另行只读核对自动化入口。实测客户端已退出。恢复时查 `.local/checks/20261229-221128-7c491c18/result.json`，定向复查用 `./scripts/gradle17 --offline :test --tests '*FurnitureRecipeTest'`。新配方仅在本地，原 5-D4 候选不含此改动。
+
 2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 55/58 项。**第 5 组 9/12，5.1、5.2、5.4～5.6、5.8～5.11 已完成，隔离验证 T5-A～T5-C 通过。5-D1～5-D4 玩家验收通过。5-E 待验收，按玩家要求暂时跳过。**
 
-- **当前停在 5-D4 验收后**。本轮基线 `e9a120c`，仅记录验收和后续安排。保留 `feature/texas-holdem` 与原候选，暂不启动实服验收或归档。[后续路线](docs/games/roadmap.md#第四部分--扩展游戏类型)为日麻与川麻、飞行棋、中世纪地产棋。两种麻将共用桌子，先后待定，尚未开工。
+- **专项停在 5-D4 验收后**。保留 `feature/texas-holdem` 与原候选，暂不启动实服验收或归档。[后续路线](docs/games/roadmap.md#第四部分--扩展游戏类型)为日麻与川麻、飞行棋、中世纪地产棋。两种麻将共用桌子，先后待定，尚未开工。
 - **[5-D4 独立构建与候选审查](docs/games/texas_holdem/experience.md#5-d4-独立构建与候选审查)玩家验收通过**。基线与核验候选 `3395276`，专项正式代码基线 `402096c`，开工 `7771256`。主 Agent 负责核包、回归、实拍、全专项本地 Bugbot 审查与交接，另两项只读核对覆盖历史证据与录音录像。隔离全量 1,862 项通过，双人、四人、八席复拍场次均已退出。5.11 已通过。三段短片、两场完整录像和 30 张原图复核通过。
 - 恢复先查 `git status -sb -uall`、`git log -2 --oneline`、`git diff HEAD --stat`。项目根执行 `D4=.local/holdem-experience/g5d4`，`shasum -a 256 -c "$D4/candidate.sha256"` 和 `shasum -a 256 -c "$D4/media.sha256"`，查 `$D4/README.md` 与 `.local/checks/20261229-213241-b5f636ff/result.json`。重建用 `python3 -B scripts/maintenance/verify.py fresh`，核对新指纹后再沿用证据。仅本地提交，不推送、不发布、不动实服和原试玩，清理前列范围并确认。
 - **5-E 待验收，暂时跳过**。玩家明确恢复后，首项为 [5.7 真实服务器游玩](docs/games/texas_holdem/experience.md#最后在真实服务器进行真人游玩验收)，至少两名真人，服务端与所有客户端先对指纹。同场单记 5.3 至少一名新手无提示独立体验，最后 5.12 玩家确认与归档。隔离测试不能代替真人，实服不强制断线、重启或固定发牌。涉及投放或实服操作按单独授权处理。

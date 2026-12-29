@@ -4,7 +4,7 @@
 
 ## 我要试玩
 
-1. [核对双端版本](compatibility/README.md#当前版本与升级)，按下表合成桌椅。右键椅子坐下，先看[普通开始与电脑补齐的区别](common/gameplay.md#房主与准备)。也可以让[车万女仆入座](common/gameplay.md#车万女仆入座)。
+1. [核对双端版本](compatibility/README.md#当前版本与升级)，按下表或[德州扑克桌配方](games/texas_holdem/rules.md#生存合成)合成桌椅。右键椅子坐下，先看[普通开始与电脑补齐的区别](common/gameplay.md#房主与准备)。也可以让[车万女仆入座](common/gameplay.md#车万女仆入座)。
 2. 轮到自己时看[两款游戏的读条与自动操作](common/gameplay.md#自动操作与公开展示)。四色牌还有单独的[被跳过确认](games/color_cards/rules.md#四色牌被跳过)。
 3. 找不到操作区时看[收起与恢复](common/gameplay.md#对局中临时收起)。中途离席后按[原桌归位与接替](common/gameplay.md#4-离开让座与恢复)继续。
 
