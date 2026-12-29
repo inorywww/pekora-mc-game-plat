@@ -2,14 +2,16 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 52/58 项。**第 5 组 6/12，5.2、5.4～5.6、5.8、5.9 已完成，隔离验证 T5-A～T5-C 通过。5.1 待 5-D 修复复测。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 52/58 项。**第 5 组 6/12，5.2、5.4～5.6、5.8、5.9 已完成，隔离验证 T5-A～T5-C 通过。5.1 待 5-D2 修复复测。**
 
 - [5-C 联机恢复与跨游戏回归](docs/games/texas_holdem/experience.md#联机恢复与跨游戏回归)已按授权完成。基线 `a9c51d1`，测试驱动 `36c317a`。主 Agent 负责双端操作、重启、实例调度、取证、回归和审查，子 Agent 分别负责旧档、投影和日志对账、旧游戏测试准备。5 份旧档、两次重启、两端四把和新局、四色牌及斗地主均通过。三款游戏和共用组件定向 1,787 项通过。隔离实例已退出，原试玩、真实服务器未动。
-- **下一步待授权 5-D**，先做 5.10。按 [5-A](docs/games/texas_holdem/experience.md#双人流程与八席界面实测)、[5-B](docs/games/texas_holdem/experience.md#四人复杂牌例与八席整场实测)、[5-C](docs/games/texas_holdem/experience.md#联机恢复与跨游戏回归)核对河牌牌背越框、加注与暂停时筹码数字遮挡、庄家和小盲标记、新局操作栏遮庄家、单人余数文案及持物视野。修复后重新实拍，补验 5.1，5.11 再做独立干净构建及整个专项候选审查。5-E 最后才在真实服务器集中游玩和验收新手独立体验。
+- **本轮仅授权 [5-D1 河牌翻入和窄高窗口](docs/games/texas_holdem/experience.md#河牌翻入与窄高窗口复测)**。基线 `df04ea1`，实现与测试 `d7460e4`。主 Agent 负责翻牌布局、回归、实机前后原图和本地 Bugbot 审查，子 Agent 只读复核图鉴与记录边界。两轮隔离实机已正常退出，德州定向 278 项通过。本轮只交付截图，待玩家查看。未推送，未清理。
+- **下一步 5-D2 待授权**。继续 5.10，核对加注、暂停与新局操作栏对桌面筹码数字、庄家和小盲标记的遮挡，复测 5.1。余下 5-D 仍有单人余数文案、持物视野、5.11 独立干净构建及整个专项的候选审查。5-E 最后才在真实服务器集中游玩和验收新手独立体验。
+- 恢复先核对 `git status -sb -uall`、`git log -2 --oneline`、`git diff HEAD --stat`。5-D1 对照原图在 `run/trio/a/automation-g5aLayout51/screenshots/` 和 `run/trio/a/automation-g5aLayout52/screenshots/`，JDK 17 下运行 `java -Djava.awt.headless=true .local/holdem-experience/g5d1/live/CheckShots.java 52`。沿用本地提交策略，不推送，清理前列范围并确认。
 - 恢复先核对 `git status -sb -uall`、`git log -2 --oneline`、`git diff HEAD --stat`。本机证据根 `.local/holdem-experience/g5c/`。项目根运行 `python3 -B .local/holdem-experience/g5c/audit.py g5cPair01` 和同目录 `video.py g5cPair01`，旧游戏在 `legacy/run.py` 后分别加 `Listen 03 --check`、`Penalty 04 --check`、`Farm 04 --check`。沿用本地提交策略，不推送，清理前列范围并确认。
 - [5-B 四人复杂牌例与八席整场](docs/games/texas_holdem/experience.md#四人复杂牌例与八席整场实测)，基线 `7603c3f`，测试驱动 `196c5e5`。主 Agent 负责集成、操作、对账、复测与审查，子 Agent 分别负责四人固定牌例、八席阵容、编码工具和女仆离席复核。五例有声与静音、普通电脑 11 把、女仆混合 13 把均通过，德州回归 276 项通过。隔离实例已退出。保留 Mixed01 失败记录，修正新建测试服的动物配置后 Mixed02 通过。
 - 恢复先查 `git status -sb -uall`、`git log -2 --oneline`、`git diff HEAD --stat`。证据在 `.local/holdem-experience/g5b/live/`，复核用 `python3 -B .local/holdem-experience/g5b/live/audit.py Eight01 Mixed02` 和同目录 `mute.py Four01 Four02`。只用带标记的新隔离目录，不动原试玩世界或实服。沿用本地提交策略，不推送，清理前先列范围并确认。
-- [5-A](docs/games/texas_holdem/experience.md#双人流程与八席界面实测) 测试 `9bc213e`，德州定向 276 项通过。双人四把和八席固定局面已实拍。5.1 的河牌牌背越框、桌面筹码数字遮挡留给 5-D 修复重拍。5-E 最后在真实服务器集中游玩。未动原试玩世界或实服。
+- [5-A](docs/games/texas_holdem/experience.md#双人流程与八席界面实测) 测试 `9bc213e`，德州定向 276 项通过。双人四把和八席固定局面已实拍。河牌越框已于 5-D1 复测，桌面筹码数字遮挡待修。5-E 最后在真实服务器集中游玩。未动原试玩世界或实服。
 - 上轮基线 `bcfcc7f`，第 4 组和首次下注、加注面板已验收，试玩已关闭。
 - [上轮玩家验收与退出记录](docs/games/texas_holdem/experience.md#第-4-组与金额面板玩家验收)已归档。`Playground` 全部维度已保存，客户端正常退出。先在隔离环境完成 T5-A～T5-C 和联机恢复，完成回归、修复与候选审查后再安排 T5-D 实服游玩和 5.3 新手反馈。
 
