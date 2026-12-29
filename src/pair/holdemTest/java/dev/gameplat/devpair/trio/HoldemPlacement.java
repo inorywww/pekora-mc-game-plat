@@ -125,11 +125,16 @@ final class HoldemPlacement {
     }
 
     static TableBlockEntity place(ServerLevel level, BlockPos center, GameDefinition game, Direction facing) {
+        return place(level, center, game, facing, -1);
+    }
+
+    static TableBlockEntity place(ServerLevel level, BlockPos center, GameDefinition game, Direction facing, int mask) {
         var seats = TableSeats.positions(center, facing, game);
         int x = seats.stream().mapToInt(seat -> Math.abs(seat.chair().getX() - center.getX())).max().orElseThrow();
         int z = seats.stream().mapToInt(seat -> Math.abs(seat.chair().getZ() - center.getZ())).max().orElseThrow();
         platform(level, center, x + 1, z + 1);
         var table = placeCenter(level, center, game, facing);
+        seats = seats.stream().filter(seat -> (mask & 1 << seat.index()) != 0).toList();
         var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryBuild(GamePlat.MOD_ID, "game_chair"));
         if (!(item instanceof BlockItem chair)) throw new IllegalStateException("Missing chair item");
         for (var seat : seats) {

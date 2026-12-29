@@ -32,6 +32,8 @@ import static dev.gameplat.engine.control.ComputerAppearance.*;
 final class SettlementFixture {
     static final boolean ENABLED = Boolean.getBoolean("pekora.holdem.settlement");
     private static final String TEST = System.getProperty("pekora.trio.test", "");
+    static final boolean LAYOUT = ENABLED && TEST.matches("g5aLayout[0-9]{2,6}");
+    static final boolean BASIC = ENABLED && TEST.matches("g5a[0-9]{2,6}");
     static final boolean COMPACT = ENABLED && TEST.startsWith("g3review");
     static final boolean REVIEW = COMPACT || ENABLED && TEST.startsWith("g3wide");
     static final boolean ACTIONS = REVIEW || ENABLED && TEST.startsWith("g3formal");
@@ -39,7 +41,9 @@ final class SettlementFixture {
     static final boolean AMOUNT_STEP = ENABLED && TEST.startsWith("g2step");
     static final boolean TOOLBAR = ENABLED && TEST.startsWith("g2toolbar");
     static final boolean PAYOUTS = ENABLED && TEST.startsWith("g4formal");
-    static final List<String> SCENES = PAYOUTS && TEST.startsWith("g4formalFold") ? List.of("fold")
+    static final List<String> SCENES = LAYOUT ? LayoutFixture.SCENES
+            : BASIC ? List.of("basic")
+            : PAYOUTS && TEST.startsWith("g4formalFold") ? List.of("fold")
             : PAYOUTS ? PayoutFixture.SCENES
             : REVIEW ? List.of("room", "four")
             : ACTIONS ? List.of("four", "duel", "eight")
@@ -53,6 +57,14 @@ final class SettlementFixture {
 
     static void tick(TableBlockEntity table, MinecraftServer server) {
         if (has("complete") || has("aborted")) return;
+        if (LAYOUT) {
+            LayoutFixture.tick(table, server);
+            return;
+        }
+        if (BASIC) {
+            BasicFixture.tick(table, server);
+            return;
+        }
         var a = server.getPlayerList().getPlayerByName("TableA");
         var b = server.getPlayerList().getPlayerByName("TableB");
         if (a == null || b == null || !has("online-a") || !has("online-b")) return;

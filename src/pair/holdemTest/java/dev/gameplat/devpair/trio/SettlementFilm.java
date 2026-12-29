@@ -39,6 +39,8 @@ public final class SettlementFilm {
     private long readAt, exitAt;
     private boolean bet, clicked, acknowledged, recording;
     private int frames, amountStep;
+    private final LayoutFilm layout = SettlementFixture.LAYOUT ? new LayoutFilm() : null;
+    private final BasicFilm basic = SettlementFixture.BASIC ? new BasicFilm() : null;
     private final ActionFilm actions;
     private final PayoutFilm payouts = SettlementFixture.PAYOUTS ? new PayoutFilm() : null;
     private final GuideFilm guide = SettlementFixture.GUIDE ? new GuideFilm() : null;
@@ -47,11 +49,13 @@ public final class SettlementFilm {
         this.name = name;
         actions = SettlementFixture.ACTIONS && !name.equals("room") ? new ActionFilm() : null;
         start = now;
-        recording = PRIMARY && !SettlementFixture.TOOLBAR && !SettlementFixture.AMOUNT_STEP;
+        recording = PRIMARY && (layout == null || name.startsWith("river"))
+                && !SettlementFixture.TOOLBAR && !SettlementFixture.AMOUNT_STEP;
     }
 
     private static double scale(String scene) {
         // 480 宽时双人房弹窗与房间仍然并排。单独让紧凑房间落到 445 宽，牌局恢复原生 GUI 4。
+        if (SettlementFixture.LAYOUT) return Character.digit(scene.charAt(scene.length() - 1), 10);
         if (!SettlementFixture.COMPACT) return 3;
         return scene.equals("room") ? 4.32 : 4;
     }
@@ -62,7 +66,8 @@ public final class SettlementFilm {
         var state = HoldemClient.current().orElse(null);
         long now = System.nanoTime() / 1_000_000;
         if (current == null) {
-            if (PRIMARY && SettlementFixture.COMPACT && mc.getWindow().getGuiScale() != scale(name)) {
+            if (PRIMARY && (SettlementFixture.COMPACT || SettlementFixture.LAYOUT)
+                    && mc.getWindow().getGuiScale() != scale(name)) {
                 var window = mc.getWindow();
                 window.setGuiScale(scale(name));
                 if (mc.screen != null) mc.screen.resize(mc, window.getGuiScaledWidth(), window.getGuiScaledHeight());
@@ -75,7 +80,9 @@ public final class SettlementFilm {
                 }
                 return;
             }
-            if (SettlementFixture.GUIDE && name.equals("room")) {
+            if (SettlementFixture.BASIC) {
+                if (!PRIMARY || !(mc.screen instanceof RoomPanelScreen) || ClientRoom.current().isEmpty()) return;
+            } else if (SettlementFixture.GUIDE && name.equals("room")) {
                 if (!(mc.screen instanceof RoomPanelScreen) || ClientRoom.current().filter(
                         r -> r.center().equals(CENTER) && r.members().size() == 2).isEmpty()) return;
             } else {
@@ -93,7 +100,7 @@ public final class SettlementFilm {
     }
 
     private boolean advance(Minecraft mc, HoldemState s, long now) {
-        check(now - start < (actions == null && payouts == null ? 35_000 : 60_000), "timeout " + name + " " + mc.screen);
+        check(now - start < (basic != null ? 280_000 : actions == null && payouts == null ? 35_000 : 60_000), "timeout " + name + " " + mc.screen);
         boolean last = name.equals("final");
         boolean fold = name.equals("fold");
         if (exitAt != 0) {
@@ -105,6 +112,16 @@ public final class SettlementFilm {
                         name, millis(lastFrame), lastFrame, lastBytes, frames);
             }
             return pending.get() == 0;
+        }
+        if (layout != null) {
+            if (!layout.advance(name, mc, s, now - start)) return false;
+            if (!recording) return true;
+            exitAt = now;
+            return false;
+        }
+        if (basic != null) {
+            if (basic.advance(mc, s, now - start)) exitAt = now;
+            return false;
         }
         if (SettlementFixture.AMOUNT_STEP) {
             if (now - start < 1800) return false;
