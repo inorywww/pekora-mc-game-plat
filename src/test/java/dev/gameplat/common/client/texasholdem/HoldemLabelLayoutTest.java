@@ -52,10 +52,14 @@ public class HoldemLabelLayoutTest {
                 var sixty = place(labels, at(1478, 503, 4.9f), 12);
                 var twenty = place(labels, at(1472, 458, 4.3f), 12);
                 assertTrue(twenty.bottom() <= sixty.top());
+                if (!guide) {
+                    assertEquals(49f / scale, sixty.height(), .001);
+                    assertEquals(43f / scale, twenty.height(), .001);
+                }
                 for (var box : List.of(sixty, twenty)) {
                     assertTrue(box.left() >= layout.editorLeft() + layout.editorSpan() + 6);
-                    int edge = guide ? HoldemGuide.Bounds.fit(layout, true).x() : HoldemFeedback.historyBox(layout).left();
-                    assertTrue(box.right() <= edge);
+                    if (guide) assertTrue(box.right() <= HoldemGuide.Bounds.fit(layout, true).x());
+                    else assertTrue(box.bottom() <= HoldemFeedback.historyBox(layout).top());
                 }
             }
         }

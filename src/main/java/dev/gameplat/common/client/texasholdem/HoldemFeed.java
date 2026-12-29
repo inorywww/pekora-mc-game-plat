@@ -11,12 +11,14 @@ import static dev.gameplat.common.client.texasholdem.HoldemHud.text;
 
 /** 只读公开快照。切换操作人、重开界面或悬停时，不另起一套通知计时。 */
 record HoldemFeed(List<HoldemAction> rows, long elapsed) {
+    static final int HISTORY_ROWS = 4;
+
     static HoldemFeed at(HoldemFrame frame) {
         var rows = frame.motion().actions();
         int end = rows.size();
         // 开手盲注与桌面推出同步；三张翻牌由服务端一次写入。
         while (end > 0 && rows.get(end - 1).at() > frame.elapsed()) end--;
-        return new HoldemFeed(rows.subList(Math.max(0, end - 4), end), frame.elapsed());
+        return new HoldemFeed(rows.subList(Math.max(0, end - HISTORY_ROWS), end), frame.elapsed());
     }
 
     /** 先截取最近两个可通知的动作，再判断寿命。后来的短通知结束时不能复活被替掉的梭哈。 */

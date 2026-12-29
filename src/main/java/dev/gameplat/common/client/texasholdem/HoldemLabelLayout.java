@@ -104,7 +104,7 @@ final class HoldemLabelLayout {
         // 金额栏和侧栏之间只剩一条窄缝时，先等比适配文字，保持相邻两堆筹码的上下顺序。
         float scale = 1;
         if (editor != null && side != null && source.right > editor.right && source.left < side.left
-                && source.bottom > editor.top && source.top < side.bottom) {
+                && source.bottom > Math.max(editor.top, side.top) && source.top < side.bottom) {
             float available = side.left - editor.right - 1.5f;
             scale = Math.max(.7f, Math.min(1, available / source.width()));
         }

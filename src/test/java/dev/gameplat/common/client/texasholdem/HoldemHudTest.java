@@ -139,9 +139,8 @@ public class HoldemHudTest {
                     assertTrue(log.left() >= active.boardRight() + 4);
                     assertTrue(log.row() >= 6);
                     assertTrue(active.ringLimit() * 100 <= height * 42);
-                    int logBottom = log.top() + log.header() + 4 * log.row() + 4;
-                    assertTrue(logBottom < active.editorTop()
-                            || log.left() > active.editorLeft() + active.editorSpan() + 4);
+                    assertTrue(log.top() > active.editorTop() + 97
+                            || log.left() > active.editorLeft() + active.editorSpan() + 6);
                     for (var layout : List.of(active, waiting, inspect)) {
                         assertEquals(width / 2, layout.boardLeft() + layout.boardWidth() / 2);
                         assertEquals(active.boardWidth(), layout.boardWidth());
@@ -154,6 +153,55 @@ public class HoldemHudTest {
                         assertEquals(log, HoldemFeedback.historyBox(layout));
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    public void historyClearsTheRightSeatAndStaysInPlaceThroughShowdownAt1080p() {
+        for (int scale : new int[]{2, 3, 4}) {
+            int w = 1920 / scale, h = 1080 / scale;
+            var log = HoldemFeedback.historyBox(HoldemLayout.waiting(w, h, 0));
+            // 八席 1080p 原图右侧邻座牌背到约 710 像素，保留至少 20 像素的间隙。
+            assertTrue(log.top() * scale >= 730);
+            assertEquals(8, w - log.left() - log.width());
+            assertEquals(8, h - log.top() - log.height(4));
+            assertEquals(scale == 4 ? 92 : 120, log.width());
+            assertEquals(26, log.header());
+            assertTrue(log.row() >= 12);
+            assertTrue(log.left() >= w / 2 + 132 + 6);
+            assertFalse(log.visible(0));
+            for (int rows = 1; rows <= 4; rows++) {
+                assertTrue(log.visible(rows));
+                assertTrue(log.top() + log.height(rows) <= h - 8);
+            }
+            for (int hud : new int[]{0, 24, 49, h / 3}) {
+                for (var layout : List.of(HoldemLayout.screen(w, h, hud, true),
+                        HoldemLayout.waiting(w, h, hud), HoldemLayout.screen(w, h, hud, false))) {
+                    assertEquals(log, HoldemFeedback.historyBox(layout));
+                    var place = HoldemSettlement.place(layout);
+                    int end = (int) Math.ceil(place.y() + HoldemAwards.HEIGHT * place.scale()) + 5;
+                    assertTrue(log.top() >= end);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void narrowHistoryStaysBelowTheBalanceAndBesideTheHotbar() {
+        for (int w = 320; w <= 434; w++) {
+            for (int h : new int[]{240, 270, 360, 540}) {
+                var layout = HoldemLayout.waiting(w, h, h / 3);
+                var playing = HoldemFeedback.historyBox(layout);
+                assertTrue(playing.visible(4));
+                assertTrue(playing.row() >= 10);
+                assertTrue(playing.left() >= w / 2 + 94);
+                assertTrue(playing.top() + playing.height(4) <= h - 6);
+                var action = HoldemLayout.screen(w, h, 0, true);
+                assertEquals(playing, HoldemFeedback.historyBox(action));
+                assertTrue(playing.top() >= action.handY() + 2);
+                var place = HoldemSettlement.place(layout);
+                assertTrue(playing.top() >= place.y() + HoldemAwards.HEIGHT * place.scale() + 5);
             }
         }
     }

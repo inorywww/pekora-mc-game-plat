@@ -188,7 +188,7 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 
 ### 德州行动反馈
 
-- [HoldemFeedback](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFeedback.java) 在 640×360 GUI 基准下用现有头像与切角面板画右侧记录和中下方通知。最多四行记录、两条通知。通知右端只留内边距。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 固定公共区中轴和轮盘边界，调整时需复核金额栏、席前投入和转入结算的起点。[HoldemTableLight](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemTableLight.java) 以原版 `minecraft:textures/misc/white.png` 着色绘制桌沿高亮和相隔 240 毫秒的双波纹。均为项目自绘，不分发原版纹理。修改几何或回退到旧显示时一并核对 HoldemHud、HoldemRenderer 及两端协议。
+- [HoldemFeedback](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFeedback.java) 在 640×360 GUI 基准下用现有头像与切角面板画右下角记录和中下方通知。记录框按四行预留，基准宽 120，距右边和底部各 8。矮窗收紧行距，极窄时在快捷栏右侧省略标题，保留四行。通知最多两条。通知右端只留内边距。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 固定公共区中轴和轮盘边界，调整时需复核金额栏、席前投入和转入结算的起点。[HoldemTableLight](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemTableLight.java) 以原版 `minecraft:textures/misc/white.png` 着色绘制桌沿高亮和相隔 240 毫秒的双波纹。均为项目自绘，不分发原版纹理。修改几何或回退到旧显示时一并核对 HoldemHud、HoldemRenderer 及两端协议。
 - [合成源](../../scripts/assets/sounds/holdem.py) 用固定种子合成 15 个原创非音乐短音效，无外部采样。沿用项目许可。[导出工具](../../scripts/assets/sounds/export.py) 使用 `--game texas_holdem` 生成 `assets/pekora_game_plat/sounds/texas_holdem/*.ogg` 与 [sounds.json](../../src/main/resources/assets/pekora_game_plat/sounds.json) 事件。加 `--check` 校验。规格为 Ogg Vorbis、44.1 kHz、单声道、预加载。资源包按同一路径覆盖，移除覆盖后重新加载即可恢复。正式资源回退时连同合成源、事件和调用方一起回退。
 - [HoldemAudio](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemAudio.java) 通过方块音量播放 11 个公开事件，按桌心距离衰减至 8 格。个人提示按玩家音量播放，包含点击、轮到本人、牌型提升、倒计时警告，个人输赢复用四色牌的 `win` 和 `end`。事件不可用或静音时保留视觉反馈。
 

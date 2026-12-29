@@ -7,6 +7,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
+import static dev.gameplat.common.client.texasholdem.HoldemFeed.HISTORY_ROWS;
 import static dev.gameplat.common.client.texasholdem.HoldemHud.label;
 import static dev.gameplat.common.client.texasholdem.HoldemHud.seat;
 import static dev.gameplat.common.client.texasholdem.HoldemHud.text;
@@ -15,6 +16,7 @@ import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 /** 两处只读提示共享同一批动作。没有点击区域，也不参与图鉴的悬停计时。 */
 final class HoldemFeedback {
     private static final int HISTORY_WIDTH = 120;
+    private static final int HISTORY_HEADER = 26;
     private static final int ROW_HEIGHT = 19;
     private static final int NOTICE_HEIGHT = 24;
     private static final int GAP = 4;
@@ -49,18 +51,15 @@ final class HoldemFeedback {
         var feed = HoldemFeed.at(f);
         var place = HoldemSettlement.place(layout);
         int end = (int) Math.ceil(place.y() + HoldemAwards.HEIGHT * place.scale()) + 5;
-        int right = layout.width() - (int) place.x();
-        if (!hideLog) {
-            boolean side = layout.width() - right >= 90;
-            history(g, font, s, feed, new HistoryBox(layout.width(), side ? historyWidth(layout.width() - right) : 90,
-                    side ? 34 : end, layout.bottom()));
-        }
+        var box = historyBox(layout);
+        if (!hideLog) history(g, font, s, feed, box);
         if (s.paused() || modal) return;
         int limit = Math.min(layout.bottom() - 6, Math.round(layout.height() * .69f));
         // 顶部已经完整解释退款，给桌面上一来一回的筹码留出视野。
         var tip = f.refunding() ? null : HoldemFeed.ending(s, f);
         if (tip != null) {
-            int room = layout.width() - right >= 90 ? layout.width() - 18 : layout.width() - 214;
+            int room = hideLog || limit + 4 < box.top() ? layout.width() - 18
+                    : 2 * box.left() - layout.width() - 8;
             int width = Math.min(room, font.width(tip) + 18);
             panel(g, (layout.width() - width) / 2, limit - 17, width, 18);
             label(g, font, tip, layout.width() / 2, limit - 12, width - 12, f.refundAmount() > 0 ? GOLD : CREAM);
@@ -69,22 +68,26 @@ final class HoldemFeedback {
         notices(g, font, s, feed, layout, end, limit);
     }
 
-    private static int historyWidth(int space) { return Math.min(HISTORY_WIDTH, space - 12); }
-
-    record HistoryBox(int screenWidth, int width, int top, int limit) {
-        boolean visible(int rows) { return rows > 0 && width >= 72 && room() >= 32; }
-        int height(int rows) { return header() + row() * rows + 4; }
-        int room() { return limit - top - 4; }
-        int header() { return room() >= 72 ? 26 : 4; }
-        int row() { return Math.min(ROW_HEIGHT, (room() - header() - 4) / 4); }
-        int left() { return screenWidth - width() - 8; }
+    record HistoryBox(int left, int top, int width, int header, int row) {
+        boolean visible(int rows) { return rows > 0 && width >= 60; }
+        int height(int rows) { return header + row * rows + 4; }
     }
 
     static HistoryBox historyBox(HoldemLayout layout) {
-        // 记录能完整放在金额栏右边时无需限高。否则两种回合都按展开后的上沿算四行。
-        int width = historyWidth(layout.width() - layout.boardRight());
-        int limit = layout.editorLeft() >= width + 16 ? layout.height() : layout.reservedEditorTop();
-        return new HistoryBox(layout.width(), width, 34, limit);
+        int w = layout.width(), h = layout.height();
+        // 给最宽的居中提示（264）、阴影和右边距留位。极窄窗口在余额条下方贴着快捷栏右侧排四行。
+        int side = w - (w / 2 + 132 + 6) - 8;
+        if (side < 72) {
+            int width = Math.min(w - layout.boardRight() - 10, w - (w / 2 + 94) - 6);
+            int height = 4 + 10 * HISTORY_ROWS + 4;
+            return new HistoryBox(w - width - 6, h - height - 6, width, 4, 10);
+        }
+        // 按四行固定左上角。邻座牌背下沿约在屏高 2/3，矮窗只收行距。
+        int width = Math.min(HISTORY_WIDTH, Math.min(w - layout.boardRight() - 12, side));
+        int room = h - 8 - (h * 2 / 3 + 4) - HISTORY_HEADER - 4;
+        int row = Math.max(11, Math.min(ROW_HEIGHT, room / HISTORY_ROWS));
+        int top = h - 8 - (HISTORY_HEADER + row * HISTORY_ROWS + 4);
+        return new HistoryBox(w - width - 8, top, width, HISTORY_HEADER, row);
     }
 
     private static void history(GuiGraphics g, Font font, HoldemState s, HoldemFeed feed, HistoryBox box) {
@@ -111,7 +114,7 @@ final class HoldemFeedback {
             } else HoldemRing.portrait(g, font, s, seat(s.view(), e.seat()), x + 7 + size / 2, cy, size);
             var name = HoldemFeed.who(s, e.seat());
             var action = HoldemFeed.action(e);
-            int left = x + size + 10, right = x + width - 8;
+            int left = x + size + (width < 72 ? 8 : 10), right = x + width - (width < 72 ? 5 : 8);
             int roomForText = right - left - 3;
             // 亮牌框较宽时给短名字留足六个拉丁字符，避免两名玩家都只剩同一个前缀。
             int reserved = Math.min(31, roomForText / 2);
