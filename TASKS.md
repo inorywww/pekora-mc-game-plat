@@ -2,9 +2,11 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 46/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。第 4 组玩家确认继续修订退回筹码的速度和落地衔接，保留退款页 2 秒与亮牌、补牌节奏。第 5 组未授权。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 46/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。玩家确认第 4 组弃牌获胜直接显示获胜面板，退回、收池、发奖同框连续进行。多人摊牌保留原有退款说明。第 5 组未授权。**
 
-- 本轮基线 `aed2b6d`，客户端与回归 `cb08866`。[4.8、4.9 退款落地复验](docs/games/texas_holdem/experience.md#第-4-组退回筹码落地复验)待玩家确认。退回 900 和 60 在切页前分别稳停 0.781 和 0.786 秒。定向 271 项、隔离全量 1,846 项及双端八例通过。先看 `.local/holdem-experience/g4/live/capture06/highlights.mp4`，第 5.51 秒切到弃牌局。复核命令为 `python3 -B .local/holdem-experience/g4/live/settled_check.py 06 three fold`。第 05、06 轮两端和专用服均已退出，未动原试玩世界。保留全部证据和存档。
+- 本轮基线 `f3a78e7`，仅改第 4 组弃牌获胜。主 Agent 负责实现、旧档兼容与双端实拍，子 Agent 复核旧档并调整既有计时断言。[第 4 组弃牌获胜同框复验](docs/games/texas_holdem/experience.md#第-4-组弃牌获胜同框复验)核对同框退回 60、收池和发奖 40。第 07 轮双端八例通过，弃牌录像有 337 毫秒采集间隔。代码与测试 `47550e5`。修正弃牌方的提示后，第 08 轮双端复拍通过，常规和隔离全量各 1,848 项通过。待玩家看 `.local/holdem-experience/g4/live/capture08/fold.mp4` 第 1.5～5 秒，确认后再记第 4 组验收。复核用 `python3 -B .local/holdem-experience/g4/live/fold_only.py 08 --shots`。
+- 玩家要求不关原试玩游戏。原进程没有收到本轮的关停或重启指令。`.local/holdem-experience/g4/play-f3a78e7-01.log` 显示 18:59:33 退出，18:59:34 Playground 全部维度已保存，触发原因未知。未重启。续测只用独立目录，保留原档和所有证据。
+- 前轮基线 `aed2b6d`，客户端与回归 `cb08866`。[退款落地复验](docs/games/texas_holdem/experience.md#第-4-组退回筹码落地复验)中的多人退款说明沿用，弃牌局改按本轮。旧版对照在 `.local/holdem-experience/g4/live/capture06/highlights.mp4`，第 5.51 秒起为弃牌局。
 - Mac `feature/texas-holdem`，基线 `361051b`，授权记录 `426bd14`。第 4 组 4.1～4.10、4.12 共 11 项完成。[正式实现与联机验证](docs/games/texas_holdem/experience.md#第-4-组正式实现与联机验证)包含服务端时间轴 `3740c07`、桌面 `39c4d68`、同框结算 `93442f1`、双端用例 `bc97bb4`。德州定向 264 项、隔离全量 1,839 项及八个联机牌例通过。两端和本机测试服均已退出，未启动原试玩世界。
 - [第四组静态效果图与复现命令](docs/games/texas_holdem/experience.md#第-4-组静态效果图)以 `1645d9a` 为基线。原图和索引在 `.local/holdem-experience/g4/v1/preview/`，优先核对 03、07、15～18。
 - 上轮基线 `a10c3a0`，计时与恢复 `56fd46b`，退款画面 `a82c11e`。[退款和亮牌节奏复验](docs/games/texas_holdem/experience.md#第-4-组退款与亮牌节奏复验)已通过当轮自动验证。定向 268 项、隔离全量 1,843 项及双端八例通过。旧版对照用 `.local/holdem-experience/g4/live/capture04/highlights.mp4`，14.3 秒切到四人局。重点看三人先退 900 再统一亮牌、转牌和河牌各 1.2 秒、普通亮牌 2.5 秒。复核原图与两端记录用 `python3 -B .local/holdem-experience/g4/live/pace_capture.py 04 --shots`。双端及测试服已退出，原试玩世界未启动。保留第 03 轮对照、第 04 轮复拍、所有世界与证据。
