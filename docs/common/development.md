@@ -332,9 +332,9 @@ swift scripts/playtest/holdem_clip.swift --live corner.mp4 run/trio/a/automation
 | 项目 | 当前值 |
 | --- | --- |
 | 版本 | Minecraft 1.20.1 · Forge 47.4.28 · Gradle 8.8 · ForgeGradle 6.0.42 · JDK 17 |
-| 产物 | `build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` |
+| 常规构建产物 | `build/libs/pekora_game_plat-0.1.1.jar` |
 
-在 Mac 上可用 `shasum -a 256 build/libs/pekora_game_plat-0.1.0-SNAPSHOT.jar` 核对本次构建与测试服使用的文件是否一致。
+在 Mac 上可用 `shasum -a 256 build/libs/pekora_game_plat-0.1.1.jar` 核对常规构建与测试服使用的文件是否一致。隔离构建请使用当轮 `result.json` 中的 `jar.path` 和 `jar.sha256`。
 
 ### 常见问题
 

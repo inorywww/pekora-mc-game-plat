@@ -32,7 +32,7 @@
 
 [德州快照](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java)全真人沿用 v1（含掉线托管），普通电脑局用 v2，含女仆局用 v3。各版本新增可选的展示进度，旧档按静态牌面续局。德州体验专项第 2 组保留旧存档正在进行的决定剩余时间，新决定给 45 秒。旧版只接受至多 20 秒的决定快照，回退时使用配套旧备份。第 4 组节奏修订在自动补第 4、5 张时记录可选的 `Presentation.RunoutCardMs`。缺少此值时按旧版 2 秒换算，只扣除翻牌前已过去的空档，最多 800 毫秒。翻牌进度、已记录行动与最后观察期同步续播。弃牌获胜的旧结算按[德州联机边界](../common/architecture.md#德州联机边界)中的 `FoldRefundMs` 兼容处理，其他结算维持原有计时。独立账本与待补见[存档与一致性](../common/architecture.md#5-存档与一致性)，旧两款快照不变。长桌沿用占位块 ID 并新增桌型字段，旧方桌缺省沿用原偏移。第五至九组仅用隔离测试世界和[旧世界副本](../games/texas_holdem/stage11.md#旧桌旧档与回退)，回退用原世界备份和配套 JAR，勿让旧版加载已有长桌的副本。
 
-[构建配置](../../gradle.properties)为 Minecraft 1.20.1、Forge 47.4.28、模组 `0.1.0-SNAPSHOT`。[加载声明](../../src/main/resources/META-INF/mods.toml)允许 Forge 47 系列，兼容目标为 47.2.x～47.4.x。最低实测支持版本尚未确定。干净 Forge 47.4.20 和整合包副本的通过范围按[版本与证据](#版本与证据)分别查阅。
+[构建配置](../../gradle.properties)为 Minecraft 1.20.1、Forge 47.4.28、模组 `0.1.1`。[加载声明](../../src/main/resources/META-INF/mods.toml)允许 Forge 47 系列，兼容目标为 47.2.x～47.4.x。最低实测支持版本尚未确定。干净 Forge 47.4.20 和整合包副本的通过范围按[版本与证据](#版本与证据)分别查阅。
 
 ## 四色牌存档与回退
 
