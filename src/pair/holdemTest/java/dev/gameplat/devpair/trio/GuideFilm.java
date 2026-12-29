@@ -29,8 +29,8 @@ final class GuideFilm {
             check(CardShortcut.keyboard(GLFW.GLFW_KEY_LEFT_ALT, 0) == CardShortcut.INSPECT, "inspect binding");
             check(HoldemClient.startInspect(mc, INSPECT_KEY), "inspect waiting");
         }
-        if (at(ms, 2100, 2)) click(mc, 580, 16);
-        if (at(ms, 2900, 3)) move(mc, 576, 172);
+        if (at(ms, 2100, 2)) move(mc, 480, 196);
+        if (at(ms, 2900, 3)) move(mc, 572, 72);
         if (at(ms, 4400, 4)) {
             HoldemUi.image(mc, "waiting-guide");
             HoldemClient.releaseInspect(INSPECT_KEY);
@@ -70,10 +70,10 @@ final class GuideFilm {
                 check(step == 13 && self.paidThisRound() == 160 && self.balance() == 840, "raise to 160");
             }
             case "side" -> {
-                if (at(ms, 1100, 1)) click(mc, 580, 16);
-                if (at(ms, 2600, 2)) move(mc, 576, 172);
+                if (at(ms, 1100, 1)) move(mc, 490, 170);
+                if (at(ms, 2600, 2)) move(mc, 572, 72);
                 if (at(ms, 5550, 3)) move(mc, 490, 170);
-                if (at(ms, 6700, 4)) click(mc, 580, 16);
+                if (at(ms, 6700, 4)) HoldemUi.image(mc, "side-no-hover");
                 if (at(ms, 7400, 5)) key(mc, GLFW.GLFW_KEY_ESCAPE);
                 if (at(ms, 8750, 6)) {
                     check(mc.screen == null, "decision hidden");

@@ -1,14 +1,13 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
 import dev.gameplat.engine.games.texasholdem.HoldemMatch;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
@@ -204,10 +203,8 @@ final class HoldemSettlement {
         boolean ready = !last && !state.canResume() && state.ready().self();
         Component title = last ? text("return") : state.canResume() ? text("resume")
                 : ready ? t("ready") : pending ? t("sending") : t("prepare");
-        var mc = Minecraft.getInstance();
         hot &= !ready && !pending && (last || state.canResume() || !state.paused() && state.ready().total() > 0);
-        boolean down = hot && mc.isWindowActive() && GLFW.glfwGetMouseButton(
-                mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = hot && TableScreen.pressed(g, BUTTON_X, BUTTON_Y, BUTTON_X + BUTTON_W, BUTTON_Y + BUTTON_H);
         int y = BUTTON_Y + (down ? 2 : 0);
         g.fill(BUTTON_X, y, BUTTON_X + BUTTON_W, BUTTON_Y + BUTTON_H, INK);
         g.fill(266, y + 1, 374, y + 23, ready || pending ? JADE : hot ? 0xFF30876C : 0xFF23785F);

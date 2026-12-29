@@ -16,8 +16,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
@@ -34,19 +32,14 @@ import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*
 
 /** 仅命中上一帧的合法按钮。金额滑条同样绑定当前决定，切换窗口后不可沿用旧确认。 */
 public final class HoldemScreen extends TableScreen {
-    private record Button(int x, int y, int width, Runnable click) {
-        boolean contains(double px, double py) {
-            return px >= x && px < x + width && py >= y && py < y + 20;
-        }
-    }
+    private enum Special { SETTLEMENT, DISMISS_MENU }
 
     private final Consumer<HoldemRequest> send;
     private final ToIntFunction<Minecraft> hudHeight;
     private final TableInput look = new TableInput();
-    private final HoldemGuide guide = new HoldemGuide();
     private final HoldemHelp help = new HoldemHelp();
     private final HoldemInput input = new HoldemInput();
-    private final List<Button> buttons = new ArrayList<>();
+    private final HoldemButtons buttons = new HoldemButtons();
     private int mouseX, mouseY;
     private HoldemLayout layout;
     private boolean settlementButton;
@@ -67,8 +60,7 @@ public final class HoldemScreen extends TableScreen {
 
     @Override
     protected void interrupted() {
-        guide.clearHit();
-        guide.close();
+        cancelButton();
         help.clear();
         buttons.clear();
         returning = -1;
@@ -130,7 +122,6 @@ public final class HoldemScreen extends TableScreen {
 
     @Override
     public void render(GuiGraphics g, int x, int y, float partialTick) {
-        guide.clearHit();
         buttons.clear();
         settlementButton = false;
         if (!foreground()) return;
@@ -138,7 +129,7 @@ public final class HoldemScreen extends TableScreen {
         if (!input.matches(s)) {
             returning = -1;
             help.clear();
-            guide.close();
+            cancelButton();
         }
         input.sync(s);
         if (s == null) return;
@@ -163,7 +154,7 @@ public final class HoldemScreen extends TableScreen {
             }
         } else {
             HoldemHud.draw(g, font, s, layout, false, dialog ? -1 : mouseX, dialog ? -1 : mouseY,
-                    input.amount() != null, guide.open() || menuOpen(s) || dialog,
+                    input.amount() != null, menuOpen(s) || dialog,
                     dialog || menuOpen(s));
         }
 
@@ -188,31 +179,29 @@ public final class HoldemScreen extends TableScreen {
         } else {
             if (s.canClear()) gear(g, s);
             if (menuOpen(s)) return;
-            if (HoldemClient.inspecting()) {
-                guide.draw(g, font, s, layout, mouseX, mouseY, input.amount() != null);
-                return;
+            if (HoldemGuide.visible(s, HoldemClient.inspecting(), look.looking())) {
+                HoldemGuide.draw(g, font, s, layout);
             }
+            if (HoldemClient.inspecting()) return;
             if (s.canResume()) button(g, width / 2 - 58, height / 2, 116, text("resume"), PRIMARY,
                     () -> {
                         // 提前恢复与确认按钮有交叠，不能让第二次连击确认替补。
                         if (s.needsMaidReplacement()) input.guardClick(Util.getMillis());
                         send.accept(HoldemRequest.manage(s, RESUME));
                     });
-            else {
-                actions(g, s);
-                guide.draw(g, font, s, layout, mouseX, mouseY, input.amount() != null);
-            }
+            else actions(g, s);
         }
     }
 
     // 世界比 Screen 先绘制。只读当前决定和窗口，避免首帧沿用上一手的按钮或编辑状态。
     void reserveLabels(HoldemLabelLayout labels, HoldemState s, int rows) {
         if (!minecraft.isWindowActive() || minecraft.getOverlay() != null || !HoldemClient.pointer(s)
-                || s.managementDialog() || HoldemClient.inspecting()) return;
+                || s.managementDialog()) return;
         boolean same = input.matches(s);
         if (same && (input.menu() || input.allIn())) return;
         var bounds = HoldemLayout.screen(width, height, hudHeight.applyAsInt(minecraft), s.decision().isPresent());
-        labels.controls(bounds, s, same && input.amount() != null, same && guide.open(),
+        labels.controls(bounds, s, same && input.amount() != null,
+                HoldemGuide.visible(s, HoldemClient.inspecting(), look.looking()),
                 same && help.expanded(Util.getMillis()));
         labels.table(bounds, s, rows);
     }
@@ -238,11 +227,12 @@ public final class HoldemScreen extends TableScreen {
             }
         };
         if (UiIcon.GEAR.available()) {
-            var gear = new Button(width - 28, HoldemLayout.TOOLBAR_Y, 20, toggle);
+            var gear = buttons.add(width - 28, HoldemLayout.TOOLBAR_Y, 20, text("manage"), toggle);
             panel(g, gear.x(), gear.y(), 20, 20);
-            if (open || gear.contains(mouseX, mouseY)) g.renderOutline(gear.x() + 2, gear.y() + 2, 16, 16, GOLD);
-            UiIcon.GEAR.draw(g, gear.x() + 4, gear.y() + 4, 12);
-            buttons.add(gear);
+            boolean hover = gear.contains(mouseX, mouseY);
+            boolean down = hover && buttonDown(gear);
+            if (open || hover) g.renderOutline(gear.x() + 2, gear.y() + 2, 16, 16, down ? MINT : GOLD);
+            UiIcon.GEAR.draw(g, gear.x() + 4, gear.y() + (down ? 5 : 4), 12);
         } else button(g, width - 28, HoldemLayout.TOOLBAR_Y, 20, text("manage"), SECONDARY, toggle);
         if (open) button(g, width - 100, 32, 92, text("clear"), DANGER, () -> {
             input.guardClick(Util.getMillis());
@@ -262,8 +252,9 @@ public final class HoldemScreen extends TableScreen {
         boolean locked = feedback != null && feedback.phase() != HoldemSubmission.Phase.REJECTED;
         BetDecision.Action hovered = null;
         for (var face : faces) {
-            var bounds = new Button(face.x(), layout.actionY(), HoldemLayout.ACTION_WIDTH, null);
-            if (bounds.contains(mouseX, mouseY)) hovered = face.action();
+            if (HoldemButtons.hit(face.x(), layout.actionY(), HoldemLayout.ACTION_WIDTH, mouseX, mouseY)) {
+                hovered = face.action();
+            }
         }
         help.draw(g, font, layout, s.view(), decision, locked ? null : hovered, feedback, now);
         for (var face : faces) {
@@ -300,7 +291,7 @@ public final class HoldemScreen extends TableScreen {
             var name = text(all ? "shortcut_all" : choice.kind().name().toLowerCase(Locale.ROOT));
             int start = x + i * layout.editorSpan() / shortcuts.size();
             int w = x + (i + 1) * layout.editorSpan() / shortcuts.size() - start;
-            if (new Button(start, top - 48, w - 2, null).contains(mouseX, mouseY)) hovered = choice;
+            if (HoldemButtons.hit(start, top - 48, w - 2, mouseX, mouseY)) hovered = choice;
             button(g, start, top - 48, w - 2, name.copy().append(" " + choice.target()),
                     all ? DANGER : input.target() == choice.target() ? SELECTED : SECONDARY,
                     all ? () -> amount.pick(choice.target()) : () -> input.select(choice.target()));
@@ -318,7 +309,6 @@ public final class HoldemScreen extends TableScreen {
         g.fill(left - 1, top - 17, left + span + 1, top - 11, INK);
         g.fill(left - 1, top - 16, thumb, top - 12, MINT);
         g.fill(thumb - 3, top - 21, thumb + 3, top - 7, GOLD);
-        buttons.add(new Button(left - 3, top - 24, span + 6, () -> slide(mouseX)));
 
         int split = layout.editorSpan() / 3;
         button(g, x, top, split - 2, text("back"), BACK, input::back);
@@ -368,9 +358,8 @@ public final class HoldemScreen extends TableScreen {
     }
 
     private void button(GuiGraphics g, int x, int y, int w, Component label, ButtonStyle style, Runnable click) {
-        var button = new Button(x, y, w, click);
+        var button = buttons.add(x, y, w, label, click);
         style.draw(g, font, label, x, y, w, click != null, button.contains(mouseX, mouseY));
-        if (click != null) buttons.add(button);
     }
 
     private void close(HoldemState s) {
@@ -413,34 +402,57 @@ public final class HoldemScreen extends TableScreen {
         long now = Util.getMillis();
         var s = live();
         if (s == null || !input.acceptsClick(now)) return true;
-        if (guide.click(x, y)) return true;
         if (settlementButton && HoldemSettlement.hit(layout, x, y)) {
-            settlementButton = false;
-            if (s.view().score().isPresent()) close(s);
-            else if (s.canResume()) {
-                input.guardClick(now);
-                send.accept(HoldemRequest.manage(s, RESUME));
-            } else input.ready(s, now).ifPresent(send);
+            armButton(Special.SETTLEMENT, this::releaseSettlement);
             return true;
         }
-        boolean menu = menuOpen(s);
-        for (var target : buttons) {
-            if (!target.contains(x, y)) continue;
-            boolean before = input.allIn();
-            var action = input.raise();
-            mouseX = (int) x;
-            settlementButton = false;
-            HoldemClient.LOCAL_AUDIO.click(minecraft);
-            target.click().run();
-            // 从动作位切到金额栏、确认框及返回时，都要挡住第二次连击。
-            if (menu != menuOpen(s) || before != input.allIn() || action != input.raise()) input.guardClick(now);
+        // 滑条是持续手势，按下即定位，不能等到松开再开始拖动。
+        if (input.amount() != null && !input.allIn() && !menuOpen(s)
+                && HoldemButtons.hit(layout.sliderLeft() - 3, layout.actionY() - 24, layout.sliderSpan() + 6, x, y)) {
+            slide(x);
             buttons.clear();
             return true;
         }
-        if (menu) {
-            dismissMenu(s);
-            buttons.clear();
+        var target = buttons.at(x, y);
+        if (target != null) {
+            armButton(target, (upX, upY) -> releaseAction(target, upX, upY));
+        } else if (menuOpen(s)) {
+            armButton(Special.DISMISS_MENU, (upX, upY) -> {
+                var current = live();
+                if (current != null && menuOpen(current) && buttons.at(upX, upY) == null) {
+                    dismissMenu(current);
+                    buttons.clear();
+                }
+            });
         }
         return true;
+    }
+
+    private void releaseSettlement(double x, double y) {
+        var s = live();
+        long now = Util.getMillis();
+        if (s == null || !settlementButton || !input.acceptsClick(now) || !HoldemSettlement.hit(layout, x, y)) return;
+        settlementButton = false;
+        if (s.view().score().isPresent()) close(s);
+        else if (s.canResume()) {
+            input.guardClick(now);
+            send.accept(HoldemRequest.manage(s, RESUME));
+        } else input.ready(s, now).ifPresent(send);
+    }
+
+    private void releaseAction(HoldemButtons.Target target, double x, double y) {
+        var s = live();
+        long now = Util.getMillis();
+        if (s == null || !input.acceptsClick(now)) return;
+        var click = buttons.released(target, x, y);
+        if (click == null) return;
+        boolean menu = menuOpen(s), before = input.allIn();
+        var action = input.raise();
+        settlementButton = false;
+        buttons.clear();
+        HoldemClient.LOCAL_AUDIO.click(minecraft);
+        click.run();
+        // 从动作位切到金额栏、确认框及返回时，都要挡住第二次连击。
+        if (menu != menuOpen(s) || before != input.allIn() || action != input.raise()) input.guardClick(now);
     }
 }

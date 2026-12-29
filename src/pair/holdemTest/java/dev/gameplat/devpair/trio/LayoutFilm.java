@@ -22,7 +22,7 @@ final class LayoutFilm {
             check(s != null && s.view().seats().size() == 8 && s.view().board().size() == 5, "river");
             if (scene.equals("river3")) {
                 if (at(ms, 1100, 1)) check(HoldemClient.startInspect(mc, 0), "inspect on river");
-                if (at(ms, 1650, 2)) click(mc, 585, 18);
+                if (at(ms, 1650, 2)) image(mc, "river3-inspect");
                 if (at(ms, 2900, 3)) HoldemClient.releaseInspect(0);
             }
             if (ms < 3250) return false;
@@ -40,7 +40,7 @@ final class LayoutFilm {
             default -> throw new IllegalStateException("Unexpected layout width " + 2 * mid);
         };
         if (scene.equals("back3")) return restore(mc, s, ms);
-        if (at(ms, 200, 1)) click(mc, 2 * mid - 55, 18);
+        if (at(ms, 200, 1)) move(mc, mid, 25);
         if (at(ms, 450, 2)) click(mc, mid + (scene.equals("bet3") ? 41 : 82), y);
         if (scene.equals("confirm3")) {
             if (at(ms, 700, 3)) click(mc, mid + 90, y - 48);

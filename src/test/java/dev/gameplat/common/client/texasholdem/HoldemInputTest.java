@@ -405,4 +405,35 @@ public class HoldemInputTest {
         HoldemClient.clear();
         assertTrue(HoldemClient.current().isEmpty());
     }
+
+    @Test
+    public void guideFollowsThePlayerPointerAndDoesNotRequireHover() {
+        assertTrue(HoldemGuide.visible(state(12, 20, 1), false, false));
+        assertFalse(HoldemGuide.visible(state(12, 20, 1), false, true));
+        assertFalse(HoldemGuide.visible(state(23, 20, 0), false, false));
+        assertTrue(HoldemGuide.visible(state(23, 20, 0), true, false));
+        assertFalse(HoldemGuide.visible(state(-1, 20, 0), true, false));
+        assertFalse(HoldemGuide.visible(paused(false, false), true, false));
+    }
+
+    @Test
+    public void releaseMustHitTheSameEnabledControlAndUsesItsCurrentAction() {
+        var controls = new HoldemButtons();
+        var fold = net.minecraft.network.chat.Component.literal("fold");
+        var pass = net.minecraft.network.chat.Component.literal("check");
+        Runnable fresh = () -> {};
+        var original = controls.add(1, 5, 80, fold, () -> fail("stale button"));
+        controls.clear();
+        controls.add(1, 5, 80, fold, fresh);
+        controls.add(83, 5, 80, pass, fresh);
+        assertSame(fresh, controls.released(original, 80.9, 24.9));
+        assertNull(controls.released(original, 81, 10));
+        assertNull(controls.released(original, 100, 10));
+        controls.clear();
+        controls.add(1, 5, 80, pass, fresh);
+        assertNull(controls.released(original, 20, 10));
+        controls.clear();
+        controls.add(1, 5, 80, fold, null);
+        assertNull(controls.released(original, 20, 10));
+    }
 }

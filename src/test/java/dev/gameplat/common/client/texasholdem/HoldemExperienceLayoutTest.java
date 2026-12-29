@@ -59,13 +59,13 @@ public class HoldemExperienceLayoutTest {
             for (int h : List.of(240, 254, 270, 360, 420, 540, 1080)) {
                 for (int hud : List.of(0, 24, 46, 90)) {
                     var layout = HoldemLayout.screen(w, h, hud, true);
-                    var guide = HoldemGuide.Bounds.fit(layout, true);
+                    var guide = HoldemGuide.Bounds.fit(layout);
                     var ring = HoldemRing.layout(s.view(), s.self(), w, layout.ringLimit());
                     int size = layout.boardCard();
                     int last = w / 2 + (int) Math.round(frame.boardX(4) * (size + 2) / .32);
                     assertTrue(last + size / 2 + 1 <= guide.x());
-                    if (guide.compact()) assertTrue(guide.y() + 39 <= layout.editorTop());
-                    else assertTrue(guide.x() >= layout.editorLeft() + layout.editorSpan());
+                    assertTrue(guide.bottom(true) <= layout.editorTop()
+                            || guide.x() >= layout.editorLeft() + layout.editorSpan());
 
                     var help = new HoldemHelp();
                     var preview = amounts.previewRaiseTo(amounts.minRaiseTo());
@@ -165,15 +165,14 @@ public class HoldemExperienceLayoutTest {
                 var view = HoldemLayout.screen(w, h, 0, false);
                 int edge = view.boardRight() + 2;
                 assertTrue(HoldemFeedback.historyBox(view).left() >= edge);
-                assertTrue(HoldemGuide.Bounds.fit(view, false).x() >= edge);
-                assertTrue(HoldemGuide.Bounds.fit(HoldemLayout.screen(w, h, 0, true), true).x() >= edge);
+                assertTrue(HoldemGuide.Bounds.fit(view).x() >= edge);
+                assertTrue(HoldemGuide.Bounds.fit(HoldemLayout.screen(w, h, 0, true)).x() >= edge);
             }
         }
-        for (boolean editing : new boolean[]{false, true}) {
-            assertTrue(HoldemGuide.Bounds.fit(new HoldemLayout(480, 420), editing).compact());
-            for (int w : new int[]{480, 640, 960, 1920}) {
-                assertFalse(HoldemGuide.Bounds.fit(new HoldemLayout(w, w * 9 / 16), editing).compact());
-            }
+        for (int w : new int[]{480, 640, 960, 1920}) {
+            var layout = new HoldemLayout(w, w * 9 / 16);
+            var guide = HoldemGuide.Bounds.fit(layout);
+            assertTrue(guide.bottom(true) < HoldemFeedback.historyBox(layout).top());
         }
     }
 

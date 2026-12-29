@@ -40,38 +40,32 @@ public class HoldemGuideTest {
     }
 
     @Test
-    public void guideHitAreaMatchesGearHeightAndLeavesGap() {
-        assertFalse(HoldemGuide.overButton(-1, 0, 10));
-        assertFalse(HoldemGuide.overButton(560, 580, 7.99));
-        assertTrue(HoldemGuide.overButton(560, 560, 8));
-        assertTrue(HoldemGuide.overButton(560, 609.99, 27.99));
-        assertFalse(HoldemGuide.overButton(560, 580, 28));
-        assertFalse(HoldemGuide.overButton(560, 610, 18));
+    public void fullGuideFitsBetweenTheBoardAndHistoryWithoutCoveringTheGearOrBets() {
+        for (int w : new int[]{320, 340, 366, 400, 420, 427, 435, 480, 640, 960, 1920}) {
+            for (int h : new int[]{240, 250, 270, 360, 540, 1080}) {
+                var layout = HoldemLayout.screen(w, h, 45, true);
+                var b = HoldemGuide.Bounds.fit(layout);
+                assertEquals(b, HoldemGuide.Bounds.fit(HoldemLayout.screen(w, h, 0, false)));
+                assertTrue(b.x() >= layout.boardRight() + 3);
+                assertTrue(b.scale() >= .54f);
+                int edge = b.x() + Math.round(120 * b.scale());
+                assertTrue(edge <= w - 8);
+                assertTrue(edge < w - 30 || b.y() >= 32);
+                assertTrue(b.bottom(true) <= h * .4f);
+                assertTrue(b.bottom(true) > b.bottom(false));
+                assertTrue(b.bottom(true) < HoldemFeedback.historyBox(layout).top());
+                assertTrue(b.x() >= w / 2 + 134 || b.bottom(true) < layout.editorTop());
+            }
+        }
+        var box = HoldemGuide.Bounds.fit(new HoldemLayout(640, 360));
+        assertEquals(new HoldemGuide.Bounds(512, 32, 1), box);
     }
 
     @Test
-    public void thresholdsAndExpandedBounds() {
+    public void timerThresholds() {
         assertEquals(HoldemStyle.MINT, HoldemHud.tint(15001));
         assertEquals(0xFFFFC337, HoldemHud.tint(15000));
         assertEquals(0xFFFFC337, HoldemHud.tint(5001));
         assertEquals(0xFFFF6033, HoldemHud.tint(5000));
-        assertTrue(HoldemGuide.LIST_HEIGHT >= 52 + 22 * 8 + 15);
-        for (int w : new int[]{320, 427, 480, 640, 960, 1920}) {
-            for (boolean edit : new boolean[]{true, false}) {
-                var l = HoldemLayout.screen(w, Math.max(240, w * 9 / 16), 42, true);
-                var b = HoldemGuide.Bounds.fit(l, edit);
-                if (b.compact()) {
-                    assertTrue(b.x() >= l.width() - 104);
-                    assertTrue(b.y() + 39 <= l.editorTop());
-                    assertTrue(l.handY() + 47 <= l.bottom() - 8);
-                    continue;
-                }
-                assertTrue(b.scale() > 0);
-                assertTrue(b.x() + 112 * b.scale() <= w);
-                int edge = edit ? l.editorLeft() + l.editorSpan() : w / 2 + 127;
-                assertTrue(b.x() >= edge || b.y() + HoldemGuide.EXPANDED_HEIGHT * b.scale() <= (edit ? l.editorTop() : l.actionY() - 62));
-                assertTrue(b.y() + HoldemGuide.EXPANDED_HEIGHT * b.scale() < l.bottom());
-            }
-        }
     }
 }

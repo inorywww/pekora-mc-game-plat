@@ -1,11 +1,10 @@
 package dev.gameplat.common.client.texasholdem;
 
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -95,9 +94,7 @@ final class HoldemStyle {
 
         void draw(GuiGraphics g, Font font, Component label, int x, int y, int w, boolean enabled, boolean hovered) {
             // 与共用按钮一样，按下只改变绘制基线，命中仍由 HoldemScreen 处理。
-            var mc = Minecraft.getInstance();
-            boolean down = enabled && hovered && mc.isWindowActive() && GLFW.glfwGetMouseButton(
-                    mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+            boolean down = enabled && hovered && TableScreen.pressed(g, x, y, x + w, y + 20);
             var face = face(enabled, hovered, down);
             int top = y + face.offset();
             g.fill(x, top, x + w, y + 20, INK);

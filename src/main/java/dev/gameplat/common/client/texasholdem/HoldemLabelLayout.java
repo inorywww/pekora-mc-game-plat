@@ -43,7 +43,7 @@ final class HoldemLabelLayout {
         int caption = layout.captionWidth() / 2;
         occupied.add(new Box(layout.width() / 2 - caption, boardEnd, layout.width() / 2 + caption + 2,
                 boardEnd + HoldemLayout.CAPTION_HEIGHT + 2));
-        if (side == null && rows > 0) {
+        if (rows > 0) {
             var box = HoldemFeedback.historyBox(layout);
             if (box.visible(rows)) {
                 side = new Box(box.left(), box.top(), width, box.top() + box.height(rows) + 2);
@@ -60,10 +60,8 @@ final class HoldemLabelLayout {
             return;
         }
         if (guide) {
-            var b = HoldemGuide.Bounds.fit(layout, editing);
-            int end = b.compact() ? b.y() + 39 : b.y() + Math.round(HoldemGuide.EXPANDED_HEIGHT * b.scale());
-            side = new Box(b.x(), b.y(), width, end + 2);
-            occupied.add(side);
+            var b = HoldemGuide.Bounds.fit(layout);
+            occupied.add(new Box(b.x(), b.y(), width, b.bottom(state.view().board().size() >= 3)));
         }
         if (state.decision().isEmpty()) return;
         if (editing) {

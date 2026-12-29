@@ -3,7 +3,6 @@ package dev.gameplat.common.client.texasholdem;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.BestFive;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
-import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -18,27 +17,9 @@ import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 /** 仅用已经翻开的公共牌和本人的牌。翻牌尚未出齐时不提前揭示牌型。 */
 final class HoldemGuide {
     private static final BestFive.Category[] TYPES = BestFive.Category.values();
-    private boolean open;
-    private int button = -1;
-    private long entered = -1;
-    private int focus = -1;
+    private static final int WIDTH = 120, GRID = 66, FULL = 108;
 
-    void clearHit() { button = -1; }
-    boolean open() { return open; }
-
-    void close() { open = false; entered = -1; focus = -1; }
-
-    static boolean overButton(int left, double x, double y) {
-        return left >= 0 && x >= left && x < left + 50
-                && y >= HoldemLayout.TOOLBAR_Y && y < HoldemLayout.TOOLBAR_Y + 20;
-    }
-
-    boolean click(double x, double y) {
-        if (!overButton(button, x, y)) return false;
-        if (open) close();
-        else open = true;
-        return true;
-    }
+    private HoldemGuide() {}
 
     static BestFive evaluate(List<HoldemCard> own, List<HoldemCard> board, int visible) {
         if (own.size() != 2 || visible < 3) return null;
@@ -58,106 +39,82 @@ final class HoldemGuide {
         return best == null ? text("peek." + feature(own)) : text("best." + name(best.category()));
     }
 
-    // 高牌行中心在 228，底部还需留出高亮底色、边框与阴影。
-    static final int LIST_HEIGHT = 246;
-    static final int EXPANDED_HEIGHT = LIST_HEIGHT + 55;
+    static boolean visible(HoldemState s, boolean inspecting, boolean looking) {
+        return !looking && s.self() >= 0 && !s.paused() && !s.managementDialog()
+                && (inspecting || s.decision().isPresent()) && s.view().result().isEmpty()
+                && s.view().showdown().isEmpty() && s.view().score().isEmpty();
+    }
 
-    record Bounds(int x, int y, float scale, boolean compact) {
-        static Bounds fit(HoldemLayout layout, boolean editing) {
-            int free = layout.width() / 2 - (editing ? layout.editorSpan() / 2 : 127) - 10;
-            float scale = Math.min(1f, Math.min(free / 112f, (layout.bottom() - 34) / (float) EXPANDED_HEIGHT));
-            int left = layout.width() - 8 - Math.round(112 * scale);
-            // 窄高窗口里九行列表会随高度放大，需要同时避让公共框的右侧阴影。
-            if (free < 70 || left < layout.boardRight() + 2) return new Bounds(layout.width() - 102, 30, 1, true);
-            return new Bounds(left, 32, scale, false);
+    record Bounds(int x, int y, float scale) {
+        // 按五张牌预留空间，避免首次翻牌时九宫格跟着移动。默认机位右侧筹码约从屏高 40% 开始。
+        static Bounds fit(HoldemLayout layout) {
+            int w = layout.width(), h = layout.height();
+            int right = w - 8, y = 32;
+            int space = Math.min(right - layout.boardRight() - 4, right - w / 2 - 134);
+            // 最窄窗口把整个框放在齿轮左侧和金额栏上方。
+            if (space < 68) {
+                right = w - 34;
+                y = 6;
+                space = Math.min(right - layout.boardRight() - 4, 66);
+            }
+            float scale = Math.min(1f, Math.min(space / (float) WIDTH, (h * .4f - y - 3) / FULL));
+            return new Bounds(right - Math.round(WIDTH * scale), y, scale);
         }
+
+        int bottom(boolean detail) { return y + Math.round((detail ? FULL : GRID) * scale) + 2; }
     }
 
-    private int expansion(int index, boolean hovering, long now) {
-        if (index < 0 || !hovering) entered = -1;
-        else if (entered < 0 || focus != index) entered = now;
-        focus = index;
-        return entered < 0 ? 0 : (int) Math.min(55, Math.max(0, now - entered - 600) * 55 / 180);
-    }
-
-    void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout, int mx, int my, boolean editing) {
-        if (s.self() < 0 || s.view().result().isPresent() || !s.view().showdown().isEmpty()) return;
-        button = layout.width() - 80;
-        ButtonStyle.SECONDARY.draw(g, font, text(open ? "peek.close" : "peek.open"), button,
-                HoldemLayout.TOOLBAR_Y, 50, true, overButton(button, mx, my));
-        if (!open) return;
+    static void draw(GuiGraphics g, Font font, HoldemState s, HoldemLayout layout) {
         var own = s.view().ownCards();
         var best = evaluate(own, s.view().board(), HoldemFrame.of(s).visibleCards());
-        var b = Bounds.fit(layout, editing);
-        int index = best == null ? -1 : 8 - best.category().ordinal();
-        if (b.compact()) {
-            compact(g, font, layout, b, mx, my, best, own, index);
-            return;
-        }
-        int row = 52 + 22 * index;
-        double px = (mx - b.x()) / b.scale(), py = (my - b.y()) / b.scale();
-        int extra = expansion(index, px >= 6 && px < 106 && py >= row - 10 && py < row + 10, Util.getMillis());
+        var box = Bounds.fit(layout);
         g.pose().pushPose();
-        g.pose().translate(b.x(), b.y(), 0);
-        g.pose().scale(b.scale(), b.scale(), 1);
-        panel(g, 0, 0, 112, LIST_HEIGHT + extra);
-        label(g, font, text("peek.title"), 56, 14, 96, DIM);
-        for (int i = 0; i < 9; i++) {
-            int y = 52 + 22 * i + (i > index ? extra : 0);
-            boolean current = i == index;
-            if (current) g.fill(6, y - 10, 106, y + 10, 0xff23785f);
-            label(g, font, Component.literal("0" + (i + 1)), 21, y - 4, 19, current ? GOLD : DIM);
-            label(g, font, text("best." + name(TYPES[8 - i])), 66, y - 4, 62, current ? GOLD : CREAM);
+        g.pose().translate(box.x(), box.y(), 0);
+        g.pose().scale(box.scale(), box.scale(), 1);
+        panel(g, 0, 0, WIDTH, best == null ? GRID : FULL);
+        g.drawString(font, text("peek.title"), 9, 7, CREAM);
+        label(g, font, text("peek.strong"), 80, 7, 20, DIM);
+        label(g, font, text("peek.weak"), 106, 7, 17, DIM);
+        g.fill(87, 11, 99, 12, TRIM);
+        for (int j = 1; j <= 2; j++) {
+            g.fill(98 - j, 11 - j, 99 - j, 12 - j, TRIM);
+            g.fill(98 - j, 11 + j, 99 - j, 12 + j, TRIM);
         }
-        if (extra > 0) {
-            int y = row + 10;
-            // GuiGraphics 的裁剪坐标不跟随 pose。
-            g.enableScissor(b.x(), b.y() + Math.round(y * b.scale()), layout.width(),
-                    b.y() + Math.round((y + extra) * b.scale()));
-            details(g, font, best, own, y);
-            g.disableScissor();
+        g.fill(8, 17, 112, 18, LINE);
+        for (int i = 0; i < TYPES.length; i++) {
+            var type = TYPES[TYPES.length - 1 - i];
+            boolean current = best != null && type == best.category();
+            int x = 6 + i % 3 * 36, y = 19 + i / 3 * 14;
+            if (current) {
+                g.fill(x, y, x + 36, y + 14, 0xff23785f);
+                g.renderOutline(x, y, 36, 14, GOLD);
+            }
+            label(g, font, text("best." + name(type)), x + 18, y + 3, 32, current ? GOLD : CREAM);
         }
+        if (best != null) details(g, font, best, own);
         g.pose().popPose();
     }
 
-    private void compact(GuiGraphics g, Font font, HoldemLayout layout, Bounds b, int mx, int my,
-                         BestFive best, List<HoldemCard> own, int index) {
-        g.fill(b.x(), b.y(), b.x() + 99, b.y() + 39, INK);
-        boolean hover = false;
-        for (int i = 0; i < 9; i++) {
-            int x = b.x() + i % 3 * 33, y = b.y() + i / 3 * 13;
-            if (i == index) {
-                g.fill(x, y, x + 33, y + 13, JADE);
-                hover = mx >= x && mx < x + 33 && my >= y && my < y + 13;
-            }
-            label(g, font, text("best." + name(TYPES[8 - i])), x + 16, y + 2, 31, i == index ? GOLD : CREAM);
-        }
-        if (expansion(index, hover, Util.getMillis()) > 0) {
-            g.pose().pushPose();
-            g.pose().translate(layout.width() - 104, layout.handY(), 0);
-            g.pose().scale(.85f, .85f, 1);
-            details(g, font, best, own, 0);
-            g.pose().popPose();
-        }
-    }
-
-    private static void details(GuiGraphics g, Font font, BestFive best, List<HoldemCard> own, int y) {
-        g.fill(6, y, 106, y + 55, INK);
+    private static void details(GuiGraphics g, Font font, BestFive best, List<HoldemCard> own) {
+        g.fill(6, 62, 114, 103, INK);
         var used = new ArrayList<String>();
         for (int i = 0; i < 5; i++) {
             var c = best.cards().get(i);
-            int x = 9 + i * 19;
-            card(g, c, x, y + 3, 17);
+            int x = 10 + i * 21;
+            card(g, c, x, 64, 17);
             if (own.contains(c)) {
-                g.fill(x, y + 29, x + 17, y + 30, GOLD);
+                g.fill(x, 90, x + 17, 92, GOLD);
                 used.add(c.id().split("_")[1].toUpperCase(Locale.ROOT));
             }
         }
         String key = name(best.category());
         if (key.equals("straight_flush")) key = "run_flush";
         else if (key.equals("straight") && best.cards().get(4).rank() == HoldemCard.Rank.ACE) key = "wheel";
-        label(g, font, text("peek." + key), 56, y + 32, 94, CREAM);
         var description = used.isEmpty() ? text("peek.board") : text("peek.used", String.join(" / ", used));
-        label(g, font, description, 56, y + 43, 94, GOLD);
+        var rule = text("peek." + key);
+        int divider = 9 + Math.round(102f * font.width(rule) / Math.max(1, font.width(rule) + font.width(description)));
+        label(g, font, rule, (divider + 6) / 2, 94, divider - 11, CREAM);
+        g.fill(divider - 1, 97, divider + 1, 99, TRIM);
+        label(g, font, description, (divider + 114) / 2, 94, 109 - divider, GOLD);
     }
 }
