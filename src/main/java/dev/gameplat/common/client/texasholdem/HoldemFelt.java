@@ -2,12 +2,12 @@ package dev.gameplat.common.client.texasholdem;
 
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.common.world.table.layout.TableLayouts;
+import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemView;
 import dev.gameplat.engine.games.texasholdem.TexasHoldem;
 import net.minecraft.core.Direction;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +32,9 @@ final class HoldemFelt {
         Point local(double right, double inward) {
             return new Point(hand.x + right * cos - inward * sin, hand.z - right * sin - inward * cos);
         }
+
+        Point reserve() { return local(.36, .07); }
+        Point bet() { return local(.32, .39); }
 
         float yaw() {
             return (float) Math.atan2(sin, cos);
@@ -98,7 +101,15 @@ final class HoldemFelt {
         }
     }
 
-    record Pile(Point at, int amount, float travel) {}
+    record Pile(Point at, int amount, float travel) {
+        static int count(int amount) {
+            return amount > 500 ? 3 : amount > 100 ? 2 : 1;
+        }
+
+        static Pile portion(Point at, int amount, int index, int count) {
+            return new Pile(at, amount / count + (index < amount % count ? 1 : 0), 0);
+        }
+    }
 
     /** 一笔筹码只能位于余额、座前、推注途中和退回途中之一。总奖池不包含已退余额。 */
     record Wager(int reserve, int front, List<Pile> moving, int returning, int label, boolean allIn) {
@@ -167,46 +178,36 @@ final class HoldemFelt {
             return new Chips(Math.max(0, center - inFront), awards, pending);
         }
 
-        List<Pile> piles(HoldemState state, HoldemFrame frame) {
-            var result = state.view().result().orElse(null);
-            int index = frame.pool() < 0 ? 0 : frame.pool() + (frame.payout() == 1 ? 1 : 0);
-            // 快速弃牌时收注可能与预分堆重叠。仍在席前或在途的投入不能先按整池再画一遍。
-            if (result == null || index >= result.pools().size() || frame.collected() < 1) return ordinaryPiles();
-            float separation = frame.separation(state, index);
-            // 分筹前按金额画堆，不提前透露有多少赢家。
-            if (separation == 0) return ordinaryPiles();
-            var pot = result.pools().get(index).pot();
-            float travel = frame.pool() == index ? frame.payout() : 0;
-            // 在途筹码已从 center 扣除，起步那一帧则仍在 center 内。
-            int later = center - (travel == 0 ? pot.amount() : 0);
-            var recipients = new ArrayList<Pile>();
-            for (var seat : state.view().seats()) {
-                int won = pot.awards().getOrDefault(seat.seatId(), 0);
-                if (won > 0) recipients.add(new Pile(place(seat.chairIndex()).local(.36, .07), won, travel));
+        /** 数字在退回、分配途中滚动。实物仍整堆移动，不能把数字的中间值当作第二堆筹码。 */
+        int balance(HoldemView.Seat row, HoldemFrame frame) {
+            int seat = row.seatId();
+            int shown = row.balance() - pending.getOrDefault(seat, 0);
+            if (frame.refundSeat() == seat && frame.refunded() < 1) {
+                shown -= frame.refundAmount();
+                shown += rolling(frame.refundAmount(), frame.refunded() * HandResult.REFUND_MILLIS - 670);
             }
-            // 按实椅的余额堆朝向分左右，避免两堆逆向交叉。金额及余数始终按逻辑席取。
-            recipients.sort(Comparator.comparingDouble(pile -> pile.at().x()));
-            var piles = new ArrayList<Pile>();
-            if (later > 0) piles.add(new Pile(POT, later, 0));
-            int count = recipients.size(), left = count / 2;
-            if (count % 2 == 1 && recipients.get(left).at().x() < 0) left++;
-            for (int i = 0; i < count; i++) {
-                var destination = recipients.get(i);
-                // 有后续池时让出正中间的一格。
-                double slot = later == 0 ? i - (count - 1) * .5 : i - left + (i >= left ? 1 : 0);
-                var source = new Point(slot * (.16 + .16 * separation), POT.z());
-                piles.add(new Pile(source.toward(destination.at(), travel), destination.amount(), travel));
+            if (frame.payout() < 1) {
+                shown += rolling(awards.getOrDefault(seat, 0), (frame.payout() - 1) * HandResult.PAYOUT_MILLIS + 1200);
             }
-            return piles;
+            return shown;
         }
 
-        private List<Pile> ordinaryPiles() {
+        private static int rolling(int amount, float age) {
+            float t = Math.max(0, Math.min(1, age / 1200));
+            return Math.round(amount * t * t * (3 - 2 * t));
+        }
+
+        List<Pile> piles(HoldemState state, HoldemFrame frame) {
+            return HoldemPots.at(state, frame, this).piles();
+        }
+
+        List<Pile> ordinaryPiles() {
             if (center == 0) return List.of();
-            int count = center > 500 ? 3 : center > 100 ? 2 : 1;
+            int count = Pile.count(center);
             var piles = new ArrayList<Pile>(count);
             for (int i = 0; i < count; i++) {
                 var at = new Point((i - (count - 1) * .5) * .16, POT.z());
-                piles.add(new Pile(at, center / count + (i < center % count ? 1 : 0), 0));
+                piles.add(Pile.portion(at, center, i, count));
             }
             return piles;
         }

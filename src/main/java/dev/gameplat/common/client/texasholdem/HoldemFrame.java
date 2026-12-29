@@ -32,7 +32,7 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
             int size = state.view().board().size();
             var motion = state.motion();
             int sweepStart = motion.sweepStart();
-            if (motion.sweepEnd() > 0 && !motion.runout() && state.view().seats().stream()
+            if (motion.sweepEnd() > 0 && motion.refundAmount() == 0 && !motion.runout() && state.view().seats().stream()
                     .filter(seat -> !seat.folded()).limit(2).count() == 1) {
                 // 有人刚梭哈就收池时，先让出在途筹码的时间，不能挤掉第一个奖池的分配。
                 sweepStart = Math.min(sweepStart, Math.max(0, HandResult.FOLD_PAYOUT_MILLIS
@@ -68,6 +68,11 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
         return new ShowdownMotion.At(shown, open, state.view().showdown().isEmpty());
     }
 
+    int activePool(HoldemState state) {
+        var result = state.view().result().orElse(null);
+        return result == null ? -1 : result.poolAt(result.displayMillis() - remainingMillis);
+    }
+
     float panelProgress(HoldemState state) {
         return state.view().result().isEmpty() ? 0 : progress(timeline(state).opening(), PANEL_MILLIS);
     }
@@ -82,7 +87,10 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
             long age = elapsed - motion.revealStart();
             return ShowdownMotion.ease((int) Math.min(700, age), 640);
         }
-        return timeline(state).turn(seatId == state.self(), pass);
+        var result = state.view().result().orElseThrow();
+        if (result.revealed()) return 1;
+        return new ShowdownMotion.At(timeline(state).afterBet() - result.refundMillis(), -1, false)
+                .turn(seatId == state.self(), pass);
     }
 
     float separation(HoldemState state, int poolIndex) {

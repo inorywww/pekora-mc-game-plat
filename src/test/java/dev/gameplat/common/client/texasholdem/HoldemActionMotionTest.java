@@ -152,11 +152,14 @@ public class HoldemActionMotionTest {
         var motion = new HoldemMotion(false, 0, -1, 0, Map.of(19, 20, 55, 20), 19, 980,
                 2, false, List.of(shove, fold, refund));
         var result = new HandResult(List.of(new HandResult.Pool(
-                new Pot(40, List.of(19), Map.of(19, 40)), Map.of())), Map.of());
+                new Pot(40, List.of(19), Map.of(19, 40)), Map.of())), Map.of(
+                19, new HandResult.Change(1000, 980, 40, 20, 1020),
+                55, new HandResult.Change(20, 0, 0, -20, 980)));
         var table = player(motion, List.of(new Seat(19, 2, 1020, 0, 0, false),
                 new Seat(55, 7, 980, 0, 0, true)), 1, result);
         var sample = new HoldemFrame.Sample(new HoldemTime(0, Math.toIntExact(result.displayMillis())), 0);
-        assertTrue(motion.sweepEnd() > result.payoutStartMillis(0));
+        assertEquals(2_640, result.payoutStartMillis(0));
+        assertEquals(motion.sweepEnd(), result.payoutStartMillis(0));
         assertEquals(.5f, sample.at(table, 600).fold(55), 0);
         assertEquals(1f, sample.at(table, 1200).fold(55), 0);
         assertEquals(20, Wager.outside(table.view().seats().get(1), sample.at(table, 600)));

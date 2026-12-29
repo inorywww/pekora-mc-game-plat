@@ -172,12 +172,20 @@ public class HoldemFeltTest {
         assertEquals(-.08, before.get(0).at().x(), 1e-6);
         assertEquals(-.16, ready.get(0).at().x(), 1e-6);
         assertEquals(.16, ready.get(1).at().x(), 1e-6);
-        var mid = piles(s, start + HandResult.PAYOUT_MILLIS / 2);
-        assertEquals(ready.get(0).at().toward(place(1).local(.36, .07), .5f), mid.get(0).at());
-        assertEquals(ready.get(1).at().toward(place(3).local(.36, .07), .5f), mid.get(1).at());
+        var mid = piles(s, start + HandResult.PAYOUT_MILLIS * 3 / 4);
+        assertEquals(place(1).local(.32, .39), mid.get(0).at());
+        assertEquals(place(3).local(.32, .39), mid.get(1).at());
         assertEquals(200, mid.get(0).amount());
         assertEquals(201, mid.get(1).amount());
+        var arrival = piles(s, start + HandResult.PAYOUT_MILLIS - 1);
+        assertClose(place(1).reserve(), arrival.get(0).at());
+        assertClose(place(3).reserve(), arrival.get(1).at());
         assertTrue(piles(s, start + HandResult.PAYOUT_MILLIS).isEmpty());
+    }
+
+    private static void assertClose(Point expected, Point actual) {
+        assertEquals(expected.x(), actual.x(), .0001);
+        assertEquals(expected.z(), actual.z(), .0001);
     }
 
     @Test
@@ -188,10 +196,19 @@ public class HoldemFeltTest {
         var s = state(view(1, true, result), UUID.randomUUID(), 12);
         int first = result.payoutStartMillis(0), second = result.payoutStartMillis(1);
         int paid = first + HandResult.PAYOUT_MILLIS, done = second + HandResult.PAYOUT_MILLIS;
+        var idle = pots(s, first - 641);
+        var side = idle.markers().get(1);
+        assertNotEquals(idle.markers().get(0).stack(), side.stack());
+        assertTrue(idle.markers().get(0).active());
+        assertFalse(side.active());
         for (int ms : List.of(first - 1, first, first + 1, paid - 1, paid, second - 1, second, second + 1, done)) {
-            var stacks = piles(s, ms);
+            var table = pots(s, ms);
+            var stacks = table.piles();
             assertEquals(ms < paid ? 240 : ms < done ? 120 : 0, stacks.stream().mapToInt(Pile::amount).sum());
-            if (ms <= second) assertTrue(stacks.contains(new Pile(POT, 120, 0)));
+            assertEquals(side.stack(), table.markers().get(1).stack());
+            assertEquals(ms >= paid, table.markers().get(0).paid());
+            assertEquals(ms >= paid && ms < done, table.markers().get(1).active());
+            if (ms <= second) assertTrue(stacks.contains(new Pile(side.stack(), 120, 0)));
         }
     }
 
@@ -200,8 +217,12 @@ public class HoldemFeltTest {
     }
 
     private static List<Pile> piles(HoldemState state, int ms) {
+        return pots(state, ms).piles();
+    }
+
+    private static HoldemPots pots(HoldemState state, int ms) {
         var frame = sample(state.view().result().orElseThrow()).at(state, ms);
-        return Chips.at(state.view(), frame.pool(), frame.payout(), 0).piles(state, frame);
+        return HoldemPots.at(state, frame, Chips.at(state.view(), frame.pool(), frame.payout(), 0));
     }
 
     private static HoldemView view(int hand, boolean personal, HandResult result) {

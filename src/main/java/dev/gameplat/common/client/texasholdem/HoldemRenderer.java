@@ -23,9 +23,15 @@ import java.util.List;
 
 import static dev.gameplat.common.client.texasholdem.HoldemFelt.CENTER;
 import static dev.gameplat.common.client.texasholdem.HoldemFelt.POT;
+import static dev.gameplat.common.client.texasholdem.HoldemSettlementText.num;
+import static dev.gameplat.common.client.texasholdem.HoldemSettlementText.t;
 
 public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntity> {
-    private record Label(Point at, double height, String text, int color) {}
+    private record Label(Point at, double height, String text, int color, double width, String caption) {
+        Label(Point at, double height, String text, int color) {
+            this(at, height, text, color, Double.MAX_VALUE, "");
+        }
+    }
 
     public HoldemRenderer(BlockEntityRendererProvider.Context context) {}
 
@@ -60,20 +66,27 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         int outside = 0;
         for (var seat : view.seats()) outside += Wager.outside(seat, frame);
         var chips = HoldemFelt.Chips.at(view, frame.pool(), frame.payout(), outside);
-        for (var pile : chips.piles(state, frame)) {
-            mesh.pile(pile.at(), arc(pile.travel()), pile.amount(), true);
+        var table = HoldemPots.at(state, frame, chips);
+        for (var pile : table.piles()) {
+            if (table.markers().isEmpty()) mesh.pile(pile.at(), 0, pile.amount(), true);
+            else mesh.prize(pile.at(), pile.travel(), pile.amount());
+        }
+        for (var marker : table.markers()) {
+            if (marker.active()) mesh.highlight(marker.stack());
+            marker(labels, marker);
         }
         for (var seat : view.seats()) {
             int id = seat.seatId();
             var place = HoldemFelt.place(seat.chairIndex());
+            if (table.eligible().contains(id)) mesh.eligible(place);
             if (view.dealer() == id) {
                 var button = HoldemFelt.dealerAt(view, frame.dealerTravel());
                 double lift = arc(frame.dealerTravel());
                 mesh.dealer(button, lift);
                 labels.add(new Label(button, .105 + lift, HoldemHud.text("dealer").getString(), 0xffffce68));
             }
-            var reserve = place.local(.36, .07);
-            var bet = place.local(.32, .39);
+            var reserve = place.reserve();
+            var bet = place.bet();
             var wager = Wager.at(seat, frame, chips, reserve, bet);
             mesh.pile(reserve, 0, wager.reserve(), false);
             float t = frame.swept() ? frame.collected() : 0;
@@ -87,13 +100,21 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
             }
             if (wager.returning() > 0) {
                 var returning = bet.toward(reserve, frame.refunded());
-                mesh.pile(returning, .17 + arc(frame.refunded()), wager.returning(), false);
-                labels.add(new Label(returning, .39, "↩" + wager.returning(), 0xff99e6ff));
+                mesh.returned(returning, .17 + arc(frame.refunded()), wager.returning());
+                labels.add(new Label(returning, .39, HoldemHud.text("refund").getString() + " "
+                        + num(wager.returning()), 0xff99e6ff));
             }
-            int won = chips.awards().getOrDefault(id, 0);
-            if (won > 0 && frame.payout() >= .94f && frame.timeline(state).opening() < 0) {
-                labels.add(new Label(reserve, id == state.self() ? .174 : .26, "+" + won, 0xff90ffbd));
-            }
+        }
+    }
+
+    private static void marker(List<Label> labels, HoldemPots.Marker pool) {
+        String name = (pool.index() == 0 ? t("main") : t("extra", pool.index())).getString();
+        String amount = num(pool.amount());
+        int color = pool.active() ? 0xffffd366 : pool.paid() ? 0xff99b8af : 0xfffff1cc;
+        if (pool.width() >= .5) {
+            labels.add(new Label(pool.tag(), .048, name + " " + amount, color, pool.width(), ""));
+        } else {
+            labels.add(new Label(pool.tag(), .042, amount, color, pool.width(), name));
         }
     }
 
@@ -172,11 +193,20 @@ public final class HoldemRenderer implements BlockEntityRenderer<TableBlockEntit
         // 方块实体矩阵已相对于相机，直接取平移长度限制近席数字的投影大小。
         var matrix = pose.last().pose();
         double distance = Math.hypot(Math.hypot(matrix.m30(), matrix.m32()), matrix.m31());
-        float scale = (float) Math.min(.013, distance * .0055);
+        int width = mc.font.width(label.text());
+        int heading = mc.font.width(label.caption());
+        // 下行以金额为基线，池名向上排。两行共用字号，并给字底留足高度，避免穿入桌面。
+        double limit = heading > 0 ? .0056 : Math.min(.013, label.height() / 6);
+        float scale = (float) Math.min(label.width() / Math.max(1, Math.max(width, heading)),
+                Math.min(limit, distance * .0055));
         pose.mulPose(Axis.YP.rotationDegrees(-rotation));
         pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
         pose.scale(-scale, -scale, scale);
-        mc.font.drawInBatch(label.text(), -mc.font.width(label.text()) * .5f, -4, label.color(),
+        if (heading > 0) {
+            mc.font.drawInBatch(label.caption(), -heading * .5f, -15, label.color(),
+                    false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0xda102827, LightTexture.FULL_BRIGHT);
+        }
+        mc.font.drawInBatch(label.text(), -width * .5f, -4, label.color(),
                 false, pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0xda102827, LightTexture.FULL_BRIGHT);
         pose.popPose();
     }

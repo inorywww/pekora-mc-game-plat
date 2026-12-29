@@ -2,7 +2,9 @@ package dev.gameplat.common.client.texasholdem;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.gameplat.common.client.texasholdem.HoldemFelt.Place;
 import dev.gameplat.common.client.texasholdem.HoldemFelt.Point;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
@@ -42,9 +44,48 @@ final class HoldemChips {
     }
 
     void pile(Point at, double lift, int amount, boolean gold) {
-        if (amount <= 0) return;
-        int count = layers(amount);
         int color = gold ? 0xebac38 : amount >= 500 ? 0x7663ae : amount >= 100 ? 0xd54942 : 0x3675bb;
+        stack(at, lift, layers(amount), color);
+    }
+
+    static int prizeLayers(int amount, float travel) {
+        // 贴近公共牌的奖池至多三层，移动时沿桌面低滑，给低俯角视线多让一层高度。
+        return Math.min(travel > 0 && travel < 1 ? 2 : 3, layers(amount));
+    }
+
+    static double prizeLift(float travel) {
+        return .010 * Math.sin(Math.PI * travel);
+    }
+
+    void prize(Point at, float travel, int amount) {
+        stack(at, prizeLift(travel), prizeLayers(amount, travel), 0xf0ae36);
+    }
+
+    void returned(Point at, double lift, int amount) {
+        stack(at, lift, layers(amount), 0x3aa58c);
+    }
+
+    void highlight(Point at) {
+        cylinder(at, .002, .112, .001, 0x9e703a, 0xffda65, false);
+        cylinder(at, .003, .094, .001, 0x185b48, 0x185b48, false);
+    }
+
+    void eligible(Place seat) {
+        // 本池可争夺者在两张底牌内侧共用一条金线，不盖住牌面。
+        stripe(seat.local(-.20, .164));
+        stripe(seat.local(.20, .164));
+        stripe(seat.local(.20, .195));
+        stripe(seat.local(-.20, .195));
+    }
+
+    private void stripe(Point at) {
+        out.vertex(frame.pose(), (float) at.x(), .005f, (float) at.z()).color(0xffffd366)
+                .uv(.5f, .5f).overlayCoords(overlay).uv2(LightTexture.FULL_BRIGHT)
+                .normal(frame.normal(), 0, 1, 0).endVertex();
+    }
+
+    private void stack(Point at, double lift, int count, int color) {
+        if (count == 0) return;
         cylinder(new Point(at.x() + .008, at.z() + .008), .001, .081, .001, 0x103e38, 0x103e38, false);
         double y = lift + .003;
         for (int i = 0; i < count; i++) {
