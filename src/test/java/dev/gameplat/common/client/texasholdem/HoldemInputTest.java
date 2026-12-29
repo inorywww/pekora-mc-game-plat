@@ -103,12 +103,12 @@ public class HoldemInputTest {
         var live = state(12, 20, 53);
         input.sync(live);
         input.edit(RAISE);
-        input.select(160);
-        input.amount().focus();
+        input.amount().slide(60.0 / 900);
+        assertTrue(input.amount().dragging());
         input.openMenu();
         input.sync(state(12, 19, 53));
         assertTrue(input.menu());
-        assertFalse(input.amount().focused());
+        assertFalse(input.amount().dragging());
         assertTrue(input.submit(live, RAISE, 160, 400).isEmpty());
         assertTrue(input.back());
         assertFalse(input.menu());
@@ -168,30 +168,43 @@ public class HoldemInputTest {
     }
 
     @Test
-    public void invalidInputCannotReuseThePreviousAmountAndOnlyTheDisplayedTargetCanBeSentOnce() {
+    public void onlyTheDisplayedLegalTargetCanBeSentOnce() {
         var input = new HoldemInput();
         var live = state(12, 20, 53);
         input.sync(live);
         input.edit(RAISE);
         var editor = input.amount();
-        editor.focus();
-        for (String raw : List.of("", "-1", "99", "160.0", "1001", "10000000000000", "160 x")) {
-            editor.replace(raw);
-            assertTrue(editor.preview().isEmpty());
-            assertTrue(input.submit(live, RAISE, 100, 500).isEmpty());
+        editor.pick(160);
+        for (int invalid : List.of(-1, 0, 99, 1001)) {
+            editor.pick(invalid);
+            assertEquals(160, editor.target());
+            assertTrue(input.submit(live, RAISE, invalid, 500).isEmpty());
         }
-        editor.focus();
-        editor.digit(1);
-        editor.digit(6);
-        editor.digit(1);
-        editor.erase();
-        editor.digit(0);
-        assertEquals(new BetOptions.Payment(160, 150, 840), editor.preview().orElseThrow());
+        assertEquals(new BetOptions.Payment(160, 150, 840), editor.preview());
         assertTrue(input.submit(live, RAISE, 100, 500).isEmpty());
         assertTrue(input.submit(live, CALL, 0, 500).isEmpty());
         assertEquals(160, input.submit(live, RAISE, 160, 500).orElseThrow().target());
         input.sync(state(12, 19, 53));
         assertTrue(input.submit(live, RAISE, 160, 1_000).isEmpty());
+    }
+
+    @Test
+    public void betAndRaiseStepByTenWithoutRoundingSliderAmounts() {
+        for (var options : List.of(DECISION.amounts(), new BetOptions(0, 847, 0, 20, 320, true))) {
+            var amount = new HoldemAmount(options);
+            int min = options.minRaiseTo();
+            amount.slide(3.0 / (options.allInTo() - min));
+            assertEquals(min + 3, amount.target());
+            amount.step(1);
+            assertEquals(min + 13, amount.target());
+            amount.step(-1);
+            assertEquals(min + 3, amount.target());
+            amount.step(-1);
+            assertEquals(min, amount.target());
+            amount.pick(options.allInTo() - 4);
+            amount.step(1);
+            assertEquals(options.allInTo(), amount.target());
+        }
     }
 
     @Test
@@ -209,12 +222,12 @@ public class HoldemInputTest {
         amount.slide(1.5);
         assertEquals(1_000, amount.target());
         assertTrue(amount.dragging());
-        amount.blur();
+        amount.endDrag();
         assertFalse(amount.dragging());
-        amount.pick(amount.target() - 1);
-        assertEquals(new BetOptions.Payment(999, 989, 1), amount.preview().orElseThrow());
-        amount.pick(amount.target() + 1);
-        assertEquals(new BetOptions.Payment(1_000, 990, 0), amount.preview().orElseThrow());
+        amount.step(-1);
+        assertEquals(new BetOptions.Payment(990, 980, 10), amount.preview());
+        amount.step(1);
+        assertEquals(new BetOptions.Payment(1_000, 990, 0), amount.preview());
         for (var shortcut : DECISION.amounts().shortcuts()) {
             amount.pick(shortcut.target());
             assertEquals(shortcut.target(), input.target());

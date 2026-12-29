@@ -36,12 +36,14 @@ final class SettlementFixture {
     static final boolean REVIEW = COMPACT || ENABLED && TEST.startsWith("g3wide");
     static final boolean ACTIONS = REVIEW || ENABLED && TEST.startsWith("g3formal");
     static final boolean GUIDE = REVIEW || ENABLED && TEST.startsWith("g2formal");
+    static final boolean AMOUNT_STEP = ENABLED && TEST.startsWith("g2step");
     static final boolean TOOLBAR = ENABLED && TEST.startsWith("g2toolbar");
     static final boolean PAYOUTS = ENABLED && TEST.startsWith("g4formal");
     static final List<String> SCENES = PAYOUTS && TEST.startsWith("g4formalFold") ? List.of("fold")
             : PAYOUTS ? PayoutFixture.SCENES
             : REVIEW ? List.of("room", "four")
             : ACTIONS ? List.of("four", "duel", "eight")
+            : AMOUNT_STEP ? List.of("raise", "side")
             : TOOLBAR ? List.of("side")
             : GUIDE ? List.of("room", "raise", "side", "short") : List.of("split", "fold", "final");
     private static final Map<Integer, ComputerAppearance> BOTS = Map.of(
@@ -73,7 +75,7 @@ final class SettlementFixture {
             if (!has(previous + "-a") || !has(previous + "-b")) return;
         }
         if (scene == SCENES.size()) {
-            if (GUIDE || TOOLBAR || ACTIONS || PAYOUTS) {
+            if (GUIDE || TOOLBAR || AMOUNT_STEP || ACTIONS || PAYOUTS) {
                 LogUtils.getLogger().info("[SETTLE] PASS {}", String.join(", ", SCENES));
                 mark("complete", true);
                 return;

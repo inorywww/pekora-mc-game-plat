@@ -6,7 +6,6 @@ import dev.gameplat.common.client.texasholdem.showdown.ShowdownMotion;
 import dev.gameplat.common.client.input.CardShortcut;
 import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiIcon;
-import dev.gameplat.common.client.ui.UiText;
 import dev.gameplat.common.game.texasholdem.network.HoldemRequest;
 import dev.gameplat.common.game.texasholdem.network.HoldemState;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
@@ -33,7 +32,7 @@ import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.CO
 import static dev.gameplat.common.game.texasholdem.network.HoldemRequest.Kind.RESUME;
 import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*;
 
-/** 仅命中上一帧的合法按钮。滑条和数字框同样绑定当前决定，切换窗口后不可沿用旧确认。 */
+/** 仅命中上一帧的合法按钮。金额滑条同样绑定当前决定，切换窗口后不可沿用旧确认。 */
 public final class HoldemScreen extends TableScreen {
     private record Button(int x, int y, int width, Runnable click) {
         boolean contains(double px, double py) {
@@ -117,7 +116,7 @@ public final class HoldemScreen extends TableScreen {
         look.release(minecraft, button);
         HoldemClient.releaseInspect(~button);
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && input.amount() != null && input.amount().dragging()) {
-            input.amount().blur();
+            input.amount().endDrag();
         }
         return true;
     }
@@ -279,7 +278,6 @@ public final class HoldemScreen extends TableScreen {
         var amount = input.amount();
         var preview = amount.preview();
         int x = layout.editorLeft(), top = layout.actionY(), end = x + layout.editorSpan();
-        // 木框包住整组金额控件，按钮、滑条和数字框仍使用原来的点击坐标。
         panel(g, x - 4, layout.editorTop(), layout.editorSpan() + 8, 95);
         g.fill(x + 5, top - 53, end - 5, top - 52, LINE);
         var shortcuts = a.shortcuts();
@@ -298,35 +296,28 @@ public final class HoldemScreen extends TableScreen {
         help.amountText(layout, s.view().board().isEmpty(), a, preview, hovered, Util.getMillis())
                 .draw(g, font, layout);
         int target = amount.target();
-        boolean valid = preview.isPresent();
-        button(g, x, top - 24, 28, Component.literal("-1"), SECONDARY,
-                valid && target > a.minRaiseTo() ? () -> amount.pick(target - 1) : null);
-        button(g, end - 84, top - 24, 28, Component.literal("+1"), SECONDARY,
-                valid && target < a.allInTo() ? () -> amount.pick(target + 1) : null);
+        button(g, x, top - 24, 28, Component.literal("-" + HoldemAmount.STEP), SECONDARY,
+                target > a.minRaiseTo() ? () -> amount.step(-1) : null);
+        button(g, end - 28, top - 24, 28, Component.literal("+" + HoldemAmount.STEP), SECONDARY,
+                target < a.allInTo() ? () -> amount.step(1) : null);
 
-        int thumb = x + 32 + (int) Math.round(amount.fraction() * (layout.editorSpan() - 120));
-        g.fill(x + 31, top - 17, end - 87, top - 11, INK);
-        g.fill(x + 31, top - 16, thumb, top - 12, MINT);
+        int left = layout.sliderLeft(), span = layout.sliderSpan();
+        int thumb = left + (int) Math.round(amount.fraction() * span);
+        g.fill(left - 1, top - 17, left + span + 1, top - 11, INK);
+        g.fill(left - 1, top - 16, thumb, top - 12, MINT);
         g.fill(thumb - 3, top - 21, thumb + 3, top - 7, GOLD);
-        buttons.add(new Button(x + 29, top - 24, layout.editorSpan() - 114, () -> slide(mouseX)));
-        g.fill(end - 54, top - 24, end, top - 4, INK);
-        if (amount.selected()) g.fill(end - 50, top - 20, end - 4, top - 8, MINT);
-        g.renderOutline(end - 54, top - 24, 54, 20, amount.focused() ? GOLD : LINE);
-        String value = amount.value() + (amount.focused() && !amount.selected() ? "_" : "");
-        int ink = amount.selected() ? (valid ? INK : UiText.RED) : (valid ? CREAM : ERROR);
-        g.drawString(font, value, end - 27 - font.width(value) / 2, top - 18, ink, false);
-        buttons.add(new Button(end - 54, top - 24, 54, amount::focus));
+        buttons.add(new Button(left - 3, top - 24, span + 6, () -> slide(mouseX)));
 
         int split = layout.editorSpan() / 3;
         button(g, x, top, split - 2, text("back"), BACK, input::back);
         boolean all = target == a.allInTo();
-        var submit = !valid ? text("invalid") : text(all ? "all_in" : input.raise() == BET ? "bet_to" : "raise_to", target);
+        var submit = text(all ? "all_in" : input.raise() == BET ? "bet_to" : "raise_to", target);
         button(g, x + split, top, layout.editorSpan() - split, submit, all ? DANGER : PRIMARY,
-                !valid ? null : all ? input::confirmAllIn : () -> bet(input.raise(), target));
+                all ? input::confirmAllIn : () -> bet(input.raise(), target));
     }
 
     private void slide(double x) {
-        input.amount().slide((x - layout.editorLeft() - 32) / (layout.editorSpan() - 120));
+        input.amount().slide((x - layout.sliderLeft()) / layout.sliderSpan());
     }
 
     private HoldemState live() {
@@ -396,41 +387,16 @@ public final class HoldemScreen extends TableScreen {
             else if (s.ready().total() == 0) HoldemClient.fold();
             return true;
         }
-        // 回车只结束输入，任何状态下都不转发给默认按钮。
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            if (input.amount() != null) input.amount().blur();
-            return true;
-        }
-        if (look.openVanillaScreen(minecraft, key, scan)
-                || CardShortcut.keyboard(key, scan) == CardShortcut.RECENTER && HoldemClient.recenter(minecraft)) {
-            return true;
-        }
-        if (live() != null && !input.allIn() && input.amount() != null && input.amount().focused() && type(key)) {
-            buttons.clear();
-            return true;
-        }
-        return false;
-    }
-
-    private boolean type(int key) {
-        var amount = input.amount();
-        if (isSelectAll(key)) amount.focus();
-        else if (isPaste(key)) amount.replace(minecraft.keyboardHandler.getClipboard());
-        else if (key == GLFW.GLFW_KEY_BACKSPACE) amount.erase();
-        else if (key == GLFW.GLFW_KEY_DELETE) amount.replace("");
-        else if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9 && !hasShiftDown()) amount.digit(key - GLFW.GLFW_KEY_0);
-        else if (key >= GLFW.GLFW_KEY_KP_0 && key <= GLFW.GLFW_KEY_KP_9) amount.digit(key - GLFW.GLFW_KEY_KP_0);
-        // 不可把负数、小数等输入静默折算成正整数。
-        else if (key >= GLFW.GLFW_KEY_SPACE && key <= GLFW.GLFW_KEY_GRAVE_ACCENT
-                || key >= GLFW.GLFW_KEY_KP_DECIMAL && key <= GLFW.GLFW_KEY_KP_ADD) amount.replace("?");
-        else return false;
-        return true;
+        // 回车不提交下注或梭哈。
+        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) return true;
+        return look.openVanillaScreen(minecraft, key, scan)
+                || CardShortcut.keyboard(key, scan) == CardShortcut.RECENTER && HoldemClient.recenter(minecraft);
     }
 
     @Override
     protected boolean onClick(double x, double y, int button) {
         if (CardShortcut.mouse(button) == CardShortcut.RECENTER && HoldemClient.recenter(minecraft)) return true;
-        if (input.amount() != null) input.amount().blur();
+        if (input.amount() != null) input.amount().endDrag();
         if (look.consume(minecraft, x, y, button)) return true;
         long now = Util.getMillis();
         var s = live();

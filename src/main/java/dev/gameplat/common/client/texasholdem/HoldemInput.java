@@ -80,7 +80,7 @@ final class HoldemInput {
     void openMenu() {
         if (shown == null || shown.self() < 0 || !shown.canClear() || shown.managementDialog()
                 || shown.view().score().isPresent() || allIn || submitted()) return;
-        if (amount != null) amount.blur();
+        if (amount != null) amount.endDrag();
         menu = true;
     }
 

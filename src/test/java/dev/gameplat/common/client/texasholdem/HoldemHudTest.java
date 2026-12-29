@@ -111,6 +111,9 @@ public class HoldemHudTest {
                 assertTrue(l.handY() + l.cardWidth(true) * 3 / 2 <= height - 8);
                 assertTrue(HoldemLayout.waiting(width, height, 42).handY() + l.cardWidth(false) * 3 / 2 <= height - 50);
                 assertTrue(l.editorLeft() >= 4 && l.editorLeft() + l.editorSpan() <= width - 4);
+                assertTrue(l.sliderSpan() > 0);
+                assertEquals(32, l.sliderLeft() - l.editorLeft());
+                assertEquals(32, l.editorLeft() + l.editorSpan() - l.sliderLeft() - l.sliderSpan());
                 int ring = Math.min((int) Math.ceil(width * .35f), l.ringLimit());
                 int span = l.boardWidth();
                 assertTrue(l.boardLeft() > ring && l.boardLeft() + span <= width - 104);

@@ -8,8 +8,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-import java.util.Optional;
-
 import static dev.gameplat.common.client.texasholdem.HoldemHud.*;
 import static dev.gameplat.common.client.texasholdem.HoldemStyle.*;
 
@@ -146,13 +144,11 @@ final class HoldemHelp {
         }
     }
 
-    AmountText amountText(HoldemLayout layout, boolean preFlop, BetOptions a, Optional<BetOptions.Payment> preview,
+    AmountText amountText(HoldemLayout layout, boolean preFlop, BetOptions a, BetOptions.Payment preview,
                           BetOptions.Shortcut hovered, long now) {
         Component hint = ready(hovered == null ? null : hovered.kind(), now) ? shortcut(hovered, a) : null;
-        // 同一行只绘一种文字。紧凑窗口悬停时临时替换预览，移开即按当前输入恢复。
+        // 同一行只绘一种文字。紧凑窗口悬停时临时替换预览，移开即按当前金额恢复。
         if (hint != null && !shortcutAbove(layout, preFlop)) return new AmountText(hint, MINT, null);
-        var line = preview.map(p -> text("payment", p.target(), p.cost(), p.remaining()))
-                .orElseGet(() -> text("range", a.minRaiseTo(), a.allInTo()));
-        return new AmountText(line, preview.isPresent() ? CREAM : ERROR, hint);
+        return new AmountText(text("payment", preview.target(), preview.cost(), preview.remaining()), CREAM, hint);
     }
 }

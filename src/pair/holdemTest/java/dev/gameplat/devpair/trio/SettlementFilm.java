@@ -38,7 +38,7 @@ public final class SettlementFilm {
     private final long start;
     private long readAt, exitAt;
     private boolean bet, clicked, acknowledged, recording;
-    private int frames;
+    private int frames, amountStep;
     private final ActionFilm actions;
     private final PayoutFilm payouts = SettlementFixture.PAYOUTS ? new PayoutFilm() : null;
     private final GuideFilm guide = SettlementFixture.GUIDE ? new GuideFilm() : null;
@@ -47,7 +47,7 @@ public final class SettlementFilm {
         this.name = name;
         actions = SettlementFixture.ACTIONS && !name.equals("room") ? new ActionFilm() : null;
         start = now;
-        recording = PRIMARY && !SettlementFixture.TOOLBAR;
+        recording = PRIMARY && !SettlementFixture.TOOLBAR && !SettlementFixture.AMOUNT_STEP;
     }
 
     private static double scale(String scene) {
@@ -105,6 +105,26 @@ public final class SettlementFilm {
                         name, millis(lastFrame), lastFrame, lastBytes, frames);
             }
             return pending.get() == 0;
+        }
+        if (SettlementFixture.AMOUNT_STEP) {
+            if (now - start < 1800) return false;
+            if (PRIMARY) {
+                check(mc.screen instanceof HoldemScreen && s.decision().isPresent(), "amount preview only");
+                if (now - start < 1800 + 550L * amountStep) return false;
+                boolean raise = name.equals("raise");
+                String prefix = raise ? "raise" : "bet";
+                switch (amountStep++) {
+                    case 0 -> GuideFilm.click(mc, raise ? 402 : 361, 262);
+                    case 1 -> GuideFilm.click(mc, 462, 238);
+                    case 2 -> GuideFilm.move(mc, 320, 156);
+                    case 3 -> HoldemUi.image(mc, prefix + "-plus");
+                    case 4 -> GuideFilm.click(mc, 178, 238);
+                    case 5 -> HoldemUi.image(mc, prefix + "-minus");
+                }
+                if (amountStep < 6) return false;
+            }
+            exitAt = now;
+            return false;
         }
         if (SettlementFixture.TOOLBAR) {
             if (now - start < 2400) return false;

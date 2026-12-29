@@ -75,11 +75,12 @@ final class HoldemClicks {
         LogUtils.getLogger().info("[H6] PLAN {} seats={} hand={} board={} paid={} call={} stack={} {}",
                 ROLE, v.seats().size(), v.handNumber(), v.board().size(), a.paid(), a.callCost(), a.balance(), action);
         if (action == RAISE) {
+            check(a.minRaiseTo() == 40 && a.allInTo() == 1000, "opening raise range");
             if (!MANUAL && !HoldemFilmSet.ENABLED) exercise(mc, s, span);
             steps.add(() -> click(mc, right, top));
             steps.add(() -> {
-                click(mc, end - 27, actionY - 24);
-                for (char digit : "160".toCharArray()) key(mc, GLFW_KEY_0 + digit - '0');
+                // 开局滑条从 40 到 1000，向右移动全长的 1/8 恰好加到 160。
+                click(mc, end - span + 32 + 248 / 8, actionY - 24);
                 key(mc, GLFW_KEY_ENTER);
             });
             steps.add(() -> {
@@ -170,16 +171,11 @@ final class HoldemClicks {
             mc.screen.mouseDragged(x + 80, actionY - 24, 0, 80, 0);
             mc.screen.mouseReleased(x + 80, actionY - 24, 0);
         });
-        steps.add(() -> click(mc, end - 70, actionY - 24));
-        steps.add(() -> click(mc, end - span + 12, actionY - 24));
-        steps.add(() -> {
-            click(mc, end - 27, actionY - 24);
-            key(mc, GLFW_KEY_1);
-        });
-        steps.add(() -> {
-            HoldemUi.image(mc, "invalid");
-            click(mc, right, actionY);
-        });
+        steps.add(() -> click(mc, end - 14, actionY - 24));
+        steps.add(() -> click(mc, end - span + 14, actionY - 24));
+        steps.add(() -> click(mc, end - span + 14, actionY - 48));
+        steps.add(() -> click(mc, end - span + 14, actionY - 24));
+        steps.add(() -> HoldemUi.image(mc, "minimum"));
         steps.add(() -> click(mc, end - 16, actionY - 48));
         steps.add(() -> {
             mc.screen.mouseClicked(right, actionY, 0);

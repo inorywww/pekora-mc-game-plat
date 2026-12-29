@@ -57,12 +57,9 @@ final class GuideFilm {
                 if (at(ms, 4000, 3)) click(mc, 402, 262);
                 if (at(ms, 5100, 4)) click(mc, 281, 214);
                 if (at(ms, 7250, 5)) click(mc, 359, 214);
-                if (at(ms, 8900, 6)) {
-                    click(mc, 449, 238);
-                    key(mc, GLFW.GLFW_KEY_8);
-                    key(mc, GLFW.GLFW_KEY_0);
-                }
-                if (at(ms, 9800, 7)) click(mc, 390, 262);
+                // 先选最小加注 100，再点已禁用的减额按钮，不能越过下限。
+                if (at(ms, 8900, 6)) click(mc, 203, 214);
+                if (at(ms, 9800, 7)) click(mc, 178, 238);
                 if (at(ms, 10800, 8)) click(mc, 437, 214);
                 if (at(ms, 11900, 9)) click(mc, 390, 262);
                 if (at(ms, 13200, 10)) key(mc, GLFW.GLFW_KEY_ENTER);

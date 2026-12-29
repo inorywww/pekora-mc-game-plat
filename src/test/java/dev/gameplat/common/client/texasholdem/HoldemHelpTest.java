@@ -52,7 +52,7 @@ public class HoldemHelpTest {
         var layout = HoldemLayout.screen(445, 254, 0, true);
         var help = new HoldemHelp();
         var a = new BetOptions(0, 990, 30, 30, 90, true);
-        var preview = Optional.of(a.previewRaiseTo(60));
+        var preview = a.previewRaiseTo(60);
         var idle = help.amountText(layout, false, a, preview, null, 0);
         assertNull(idle.above());
         assertEquals(HoldemHud.text("payment", 60, 60, 930), idle.line());
@@ -65,13 +65,10 @@ public class HoldemHelpTest {
             assertNull(shown.above());
             now += 700;
         }
-        var changed = Optional.of(a.previewRaiseTo(90));
+        var changed = a.previewRaiseTo(90);
         var restored = help.amountText(layout, false, a, changed, null, now);
         assertEquals(HoldemHud.text("payment", 90, 90, 900), restored.line());
         assertNull(restored.above());
-        var invalid = help.amountText(layout, false, a, Optional.empty(), null, now + 1);
-        assertEquals(HoldemHud.text("range", 60, 990), invalid.line());
-        assertEquals(HoldemStyle.ERROR, invalid.color());
     }
 
     @Test
@@ -79,7 +76,7 @@ public class HoldemHelpTest {
         var layout = HoldemLayout.screen(640, 360, 0, true);
         var help = new HoldemHelp();
         var a = decision(10, 990, 60, true).amounts();
-        var preview = Optional.of(a.previewRaiseTo(100));
+        var preview = a.previewRaiseTo(100);
         var half = a.shortcuts().get(1);
         var idle = help.amountText(layout, false, a, preview, half, 0);
         var shown = help.amountText(layout, false, a, preview, half, 600);

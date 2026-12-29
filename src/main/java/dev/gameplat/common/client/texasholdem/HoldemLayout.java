@@ -64,6 +64,9 @@ record HoldemLayout(int width, int height, int hudHeight, boolean expanded, bool
 
     int editorSpan() { return Math.min(312, width - 8); }
     int editorLeft() { return (width - editorSpan()) / 2; }
+    // 两侧各留 28 给按钮、4 给滑块半宽和间隙。绘制、点击、拖动使用同一段行程。
+    int sliderLeft() { return editorLeft() + 32; }
+    int sliderSpan() { return editorSpan() - 64; }
     int editorTop() { return handY() - EDITOR_OFFSET; }
 
     // 等待、按 Alt 查看和本人操作都要给同一个最大金额栏让位，不能从当前底牌反推。
