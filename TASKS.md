@@ -2,12 +2,15 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 3/5 组，完成 46/58 项，T5-A～T5-D 未执行。**2.13 和第 3 组已通过玩家验收。玩家确认第 4 组弃牌获胜直接显示获胜面板，退回、收池、发奖同框连续进行。多人摊牌保留原有退款说明。第 5 组未授权。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 4/5 组，完成 46/58 项。**玩家确认第 4 组和首次下注、加注面板通过。第 5 组 0/12，T5-A～T5-D 未执行。**
+
+- 当前基线 `bcfcc7f`。本轮仅关闭原试玩游戏、登记验收和调整第 5 组计划。主 Agent 负责退出核对和计划，子 Agent 只读核对文档入口。真人验收统一放到最后，在真实服务器游玩。未授权执行第 5 组、发包或操作服务器。
+- [本次玩家验收与退出记录](docs/games/texas_holdem/experience.md#第-4-组与金额面板玩家验收)已归档。`Playground` 全部维度已保存，客户端正常退出。下一步获准后从[第 5 组 5.1](docs/games/texas_holdem/experience.md#第-5-组验证第一次能独立玩完)开始，在隔离环境完成 T5-A～T5-C 和联机恢复，完成回归、修复与候选审查后再安排 T5-D 实服游玩和 5.3 新手反馈。
 
 - 基线 `91b7342`，按玩家反馈只收窄首次下注与加注面板。主 Agent 完成[金额面板收窄复验](docs/games/texas_holdem/experience.md#第-2-组金额面板收窄复验)。外宽 248，德州定向 183 项、独立双端通过。只交付 `run/trio/a/automation-g2step05/screenshots/` 的 `bet-plus.png` 和 `raise-plus.png`。复拍用 `python3 -B .local/holdem-experience/g2/live/step.py 06` 或其他未占用编号。
 - 基线 `8fb8e6e`，玩家确认弃牌获胜修订。德州首次下注和加注均为 ±10，同时取消手输，其他交互不变。主 Agent 完成[金额微调复验](docs/games/texas_holdem/experience.md#第-2-组首次下注和加注微调复验)，子 Agent 调整依赖手输的两个旧测试驱动。德州定向 183 项和隔离双端通过，只交付 `run/trio/a/automation-g2step03/screenshots/` 的 `bet-plus.png`、`raise-plus.png` 两张原图。原试玩世界未操作。
 - 上轮基线 `f3a78e7`，仅改第 4 组弃牌获胜。主 Agent 负责实现、旧档兼容与双端实拍，子 Agent 复核旧档并调整既有计时断言。[第 4 组弃牌获胜同框复验](docs/games/texas_holdem/experience.md#第-4-组弃牌获胜同框复验)核对同框退回 60、收池和发奖 40。第 07 轮双端八例通过，弃牌录像有 337 毫秒采集间隔。代码与测试 `47550e5`。修正弃牌方的提示后，第 08 轮双端复拍通过，常规和隔离全量各 1,848 项通过。玩家确认 `.local/holdem-experience/g4/live/capture08/fold.mp4` 中的弃牌获胜修订，整组验收另记。复核用 `python3 -B .local/holdem-experience/g4/live/fold_only.py 08 --shots`。
-- 玩家要求不关原试玩游戏。原进程没有收到本轮的关停或重启指令。`.local/holdem-experience/g4/play-f3a78e7-01.log` 显示 18:59:33 退出，18:59:34 Playground 全部维度已保存，触发原因未知。未重启。续测只用独立目录，保留原档和所有证据。
+- 上次 `f3a78e7` 试玩期间未发送关停或重启指令。`.local/holdem-experience/g4/play-f3a78e7-01.log` 显示 18:59:33 退出，18:59:34 Playground 全部维度已保存，触发原因未知。其后按玩家要求以 `bcfcc7f` 重启试玩，见上方记录。保留原档和所有证据。
 - 前轮基线 `aed2b6d`，客户端与回归 `cb08866`。[退款落地复验](docs/games/texas_holdem/experience.md#第-4-组退回筹码落地复验)中的多人退款说明沿用，弃牌局改按本轮。旧版对照在 `.local/holdem-experience/g4/live/capture06/highlights.mp4`，第 5.51 秒起为弃牌局。
 - Mac `feature/texas-holdem`，基线 `361051b`，授权记录 `426bd14`。第 4 组 4.1～4.10、4.12 共 11 项完成。[正式实现与联机验证](docs/games/texas_holdem/experience.md#第-4-组正式实现与联机验证)包含服务端时间轴 `3740c07`、桌面 `39c4d68`、同框结算 `93442f1`、双端用例 `bc97bb4`。德州定向 264 项、隔离全量 1,839 项及八个联机牌例通过。两端和本机测试服均已退出，未启动原试玩世界。
 - [第四组静态效果图与复现命令](docs/games/texas_holdem/experience.md#第-4-组静态效果图)以 `1645d9a` 为基线。原图和索引在 `.local/holdem-experience/g4/v1/preview/`，优先核对 03、07、15～18。
