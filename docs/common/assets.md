@@ -184,6 +184,12 @@ PYTHONPATH=.local/phase65/audio-tools python3 -B scripts/assets/sounds/export.py
 - [HoldemChips](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemChips.java) 用原版 `textures/misc/white.png` 着色并绘制堆底阴影。十二边形庄牌半径 0.105 格，筹码半径 0.071 格，每堆上限 7 层，蓝、红、紫区分金额，金色表示收池。金额和庄位用随相机转向的原版文本。
 - [个人界面](../../src/main/java/dev/gameplat/common/client/texasholdem) 以 640×360 GUI 为复拍基准。[HoldemLayout](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemLayout.java) 居中排列底牌、可见操作按钮和金额栏。按钮宽 78，间距 4，隐藏项不占位。顶部手数、轮次、底池和计时文字放大至 1.25 倍，长文按可用宽度收小。已翻牌下方留 8 个 GUI 单位，含阴影、留白和边框。查看和回房时为快捷栏与状态条留位，绘制和点击统一使用同一布局。左上席位环中央留空。多池分配表以 332 GUI 单位为基准宽度，排在同框亮牌下方，按空间等比缩放。[HoldemStyle](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemStyle.java) 统一绘制深绿底、切角木框、金线及按钮状态，头像、计时和右上角 20×20 齿轮复用项目素材，缺图时显示「牌局管理」。金额滑条、输入框和确认层由德州界面绘制。项目原创绘制，沿用项目授权。牌面、原版材质与中英文本可按路径覆盖或撤下后 F3 + T，替换共享牌面时一起查斗地主。几何、坐姿和交互回退按对应提交重建，两端须用同版协议。
 
+### 德州行动反馈
+
+- [HoldemFeedback](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFeedback.java) 在 640×360 GUI 基准下用现有头像与切角面板画右侧记录和中下方通知。最多四行记录、两条通知。[HoldemTableLight](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemTableLight.java) 以原版 `minecraft:textures/misc/white.png` 着色绘制桌沿高亮和相隔 240 毫秒的双波纹。均为项目自绘，不分发原版纹理。修改几何或回退到旧显示时一并核对 HoldemHud、HoldemRenderer 及两端协议。
+- [合成源](../../scripts/assets/sounds/holdem.py) 用固定种子合成 15 个原创非音乐短音效，无外部采样。沿用项目许可。[导出工具](../../scripts/assets/sounds/export.py) 使用 `--game texas_holdem` 生成 `assets/pekora_game_plat/sounds/texas_holdem/*.ogg` 与 [sounds.json](../../src/main/resources/assets/pekora_game_plat/sounds.json) 事件。加 `--check` 校验。规格为 Ogg Vorbis、44.1 kHz、单声道、预加载。资源包按同一路径覆盖，移除覆盖后重新加载即可恢复。正式资源回退时连同合成源、事件和调用方一起回退。
+- [HoldemAudio](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemAudio.java) 通过方块音量播放 11 个公开事件，按桌心距离衰减至 8 格。个人提示按玩家音量播放，包含点击、轮到本人、牌型提升、倒计时警告，个人输赢复用四色牌的 `win` 和 `end`。事件不可用或静音时保留视觉反馈。
+
 ### 德州第七组席位标记
 
 [HoldemRing](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemRing.java) 在座次环（2～4 席 20×20，5～8 席 18×18，按可用空间缩放）和成绩单（14×14）复用玩家、[电脑和女仆头像](../../src/main/java/dev/gameplat/common/client/computer)，实体暂不可见时回退到文字。桌边使用共用的七种原版生物坐姿。原版与女仆素材由运行环境提供，不另行打包。托管、暂离和缺椅状态沿用项目字体与按钮风格，项目原创排版。中英文本覆盖 `lang/zh_cn.json`、`lang/en_us.json` 后按 F3 + T，回退时撤下覆盖，程序绘制与协议一起按提交重建。

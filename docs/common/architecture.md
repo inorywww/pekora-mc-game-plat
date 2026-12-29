@@ -161,13 +161,15 @@ Forge 入口依赖 MC 适配层，适配层依赖纯 Java 引擎。引擎返回�
 
 [HandPresentation](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HandPresentation.java) 根据前后公开投入和锁定的退款计算动画。德州通道从 v2 起在有状态变更时附上阶段已过和时钟剩余的毫秒数，去重仍按状态和整秒。开手与换轮由服务端放行后再开始 45 秒。旧桌档的进行中决定沿用原剩余时间，不补时。下一次决定使用新时限。普通推注不阻塞操作。全下补牌每次只推进一轮。[HoldemFrame](../../src/main/java/dev/gameplat/common/client/texasholdem/HoldemFrame.java) 从最近采样插值，暂停时冻结，归位不补播历史。公开和私人通道使用同一套时间基准，只有本人视图能提供摊牌和分池明细。发牌、收池换轮和全下补牌时，桌档的可选 `Presentation` 保存公开筹码移动、已翻牌数及已过毫秒。旧档无此字段时保持原静态牌面。
 
-[HoldemControlPort](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HoldemControlPort.java) 在决定到达 2 秒目标时按本席取可见牌和合法操作。电脑和女仆使用各自随机源，连续离线 5 秒的真人仅过牌或弃牌，归座由原绑定收回控制权。两类动作和真人共用规则校验。从 v3 起公开包给出席位标记，女仆头像的实体标识仅随在座者个人包发送。提前恢复需要替补时另发确认凭据，与清空分开。
+[HoldemControlPort](../../src/main/java/dev/gameplat/common/game/texasholdem/session/HoldemControlPort.java) 在决定到达 3 秒目标时按本席取可见牌和合法操作。电脑和女仆使用各自随机源，连续离线 5 秒的真人仅过牌或弃牌，归座由原绑定收回控制权。两类动作和真人共用规则校验。从 v3 起公开包给出席位标记，女仆头像的实体标识仅随在座者个人包发送。提前恢复需要替补时另发确认凭据，与清空分开。
 
 [HoldemNbt](../../src/main/java/dev/gameplat/common/game/texasholdem/persistence/HoldemNbt.java) 只在服务端保存本手牌序、席位、筹码、上次行动、加注幅度、展示阶段与剩余时间。读回从退款前投入重建决定或分池，先暂停，逐人确认原椅后恢复。末手结果通知与展示结束回房分开。`ResultNotified` 只表示发过通知。重载终局重新核账，未结束的桌档在挂入世界时查主账和待补，有同号结算或无法核实时保留原档并拦截。
 
 [HoldemAccounting](../../src/main/java/dev/gameplat/common/game/texasholdem/stats/HoldemAccounting.java) 在末手分池后按全真人开局的原绑定提交各席净收益。主世界 `data/pekora_game_plat_texas_holdem_stats.dat` 只存每场 ID 与各玩家净额、累计额、场数和名称。写入失败另存同目录 `pekora_game_plat_texas_holdem_stats_pending.dat`，启动补记后确认主账落盘再移除待补。德州通道 v4 新增查榜请求和回包，只给前十行和请求者本人的汇总。
 
-德州通道 v5 要求双方同步升级。个人包增加阅读时长、在座真人总数、准备人数及本人准备位。准备凭据只在阅读期发给未准备的在座真人，其他人准备不使它失效。服务端先处理超时，再检查当前绑定与凭据，换把后旧请求失效。公开桌面及局外管理不含准备状态或结算倒计时。
+德州通道 **v6** 需要两端同步升级。公开与私人快照均携带本手最近四条公开动作。服务端按已生效的决定记录来源、动作、目标或再付金额及实际扣款。系统行在退款开始或该批最后一张翻到正面时写入。可选存档字段 `RecentActions` 只随当前手保存，缺失时不重构过去的行动。非展示期读回保留文字，不重播旧通知。下注请求另带序号，拒绝时只向发起连接返回该序号及按当前权限重新投影的视图。序号只关联反馈，服务端仍校验身份、决定凭据和合法金额。
+
+德州通道 v5 起个人包增加阅读时长、在座真人总数、准备人数及本人准备位。准备凭据只在阅读期发给未准备的在座真人，其他人准备不使它失效。服务端先处理超时，再检查当前绑定与凭据，换把后旧请求失效。公开桌面及局外管理不含准备状态或结算倒计时。
 
 `RESULT` 桌档用 `ReadySeats` 记录席号。加载后只统计重新入座的真人，保留原计时。无此字段的旧普通局沿用剩余时间直接阅读，旧末把按已展示时间折算入新流程。核账和回房仍分开处理。
 

@@ -2,11 +2,12 @@
 
 ## 当前步骤与交接
 
-2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，完成 1/5 组、20/58 项，T5-A～T5-D 未执行。**第 1 组已正式验收，第 2 组正式实现与联机验证已完成，11/12 项，2.13 继续待验收。第 3 组静态稿及通知交互已确认，本轮授权仅到动态原型。**
+2026-12-29 · [德州扑克新手上手与牌局反馈专项](docs/games/texas_holdem/experience.md#分组与依赖)设计 5/5 组，玩家验收 1/5 组，完成 34/58 项，T5-A～T5-D 未执行。**第 1 组已验收，第 2 组 11/12 项，2.13 待验收。第 3 组正式实现和联机验证 14/14 项，等玩家看实录反馈。授权到第 3 组，未启动第 4 组。**
 
-- Mac `feature/texas-holdem`，第 1 组正式实现 `08d7f9a`，取证记录 `c53536b`。见[玩家验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)与[实录和测试](docs/games/texas_holdem/experience.md#第-1-组正式同框转场复验)。保留 `.local/holdem-experience/g1/live/clips05/`、原始证据和存档。
-- 第 3 组从 `7994b17` 续接，[修订稿](docs/games/texas_holdem/experience.md#第-3-组本把记录修订)已确认。主 Agent 在 `.local/holdem-experience/g3/demo/` 制作独立 Java 17 动态原型与场景断言，分工合成动作音效与编码有声视频。[五个片段](docs/games/texas_holdem/experience.md#第-3-组动态原型)已生成并复核，先看同目录 `holdem-group3.mp4`，等玩家确认。未授权正式接入，首个正式项为 3.1，0/14。
-- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。核对[第 3 组 14 项](docs/games/texas_holdem/experience.md#第-3-组知道谁刚刚做了什么)、[计时边界](docs/games/texas_holdem/experience.md#计时与衔接)与[五组顺序](docs/games/texas_holdem/experience.md#五组建议顺序)。原型经玩家确认并授权后再接入正式实现及实机复验。保留小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
+- Mac `feature/texas-holdem`，从 `2bc3296` 接入第 3 组。服务端和协议 `3af6ed7`、音效 `6749e76`、客户端 `22aa48f`、联机用例 `c35562d`、回执测试 `610c59a`、多人平分简中人数 `d5a7ba0`。隔离构建 1821 项通过，见 `.local/checks/20261229-155521-9b54c505/`。主 Agent 集成与验证，世界表现、界面与联机用例并行。看[三段实机视频与验证](docs/games/texas_holdem/experience.md#第-3-组正式实现与联机验证)，文件在 `.local/holdem-experience/g3/live/clips02/`。保留两轮录制的原始帧、音轨、专用世界和前两组证据，勿动原试玩世界。
+- 先看 `four.mp4` 中快速行动与金额栏、`duel.mp4` 中退款亮牌和 `eight.mp4` 中第七名电脑行动后的时限。按反馈处理第 3 组。未收到反馈不代签。如后续授权第 4 组，从[4.1](docs/games/texas_holdem/experience.md#第-4-组看懂比牌和每一笔筹码)开始，先看静态稿，再单独确认动态原型和正式开发。
+- 恢复先查 `git status -sb -uall`、`git log -1 --oneline`、`git diff HEAD --stat`。复核 `python3 -B scripts/maintenance/verify.py test` 和 `python3 -B scripts/docs/check.py --compare 08b0c80`。联机复拍按记录取新编号，禁用原世界。小批本地提交，不推送、合并、发布或改服。清理前先列范围并确认。
+- 第 1 组实现 `08d7f9a`，取证 `c53536b`，见[玩家验收](docs/games/texas_holdem/experience.md#第-1-组玩家验收)与[实录和测试](docs/games/texas_holdem/experience.md#第-1-组正式同框转场复验)。保留 `.local/holdem-experience/g1/live/clips05/`。
 - **2.13 仍待玩家验收，玩家已明确继续推进第 3 组。** 第 2 组[静态图](docs/games/texas_holdem/experience.md#第-2-组静态效果图)、[动态原型](docs/games/texas_holdem/experience.md#第-2-组动态原型)已确认，计时 `ef25850`、界面 `24bb640`、用例 `f6eebba`。[四场景实录](docs/games/texas_holdem/experience.md#第-2-组正式实现与联机验证)后调整图鉴与齿轮对齐，`b88e997` [单图复验](docs/games/texas_holdem/experience.md#图鉴与齿轮对齐)通过。保留 `.local/holdem-experience/g2/`、原始帧、音轨和各轮世界。待收集首次操作停顿、误点和遮挡反馈。原世界试玩沿用 `./scripts/gradle17 -Pplay -PwithMaid runClient`，保留原存档和女仆依赖。
 
 ## 独立待反馈与暂缓事项
