@@ -76,6 +76,43 @@ public class DoudizhuClientTest {
         assertFalse(input.acceptsClick(auto, refreshed));
     }
 
+    @Test
+    public void heldButtonAllowsCountdownButNotAnotherDecisionOrSelection() {
+        var input = new MatchInput();
+        var turn = follow(40, 5, "SEATED", PLAY, PASS);
+        input.toggle(turn, HAND.get(0));
+        var press = input.press(turn);
+        assertTrue(input.acceptsRelease(press, turn));
+        assertTrue(input.acceptsRelease(press, follow(39, 5, "SEATED", PLAY, PASS)));
+        assertFalse(input.acceptsRelease(press, follow(0, 5, "SEATED", PLAY, PASS)));
+        assertFalse(input.acceptsRelease(press, follow(39, 6, "SEATED", PLAY, PASS)));
+        assertFalse(input.acceptsRelease(press, follow(39, 5, "SEATED", PASS)));
+        assertFalse(input.acceptsRelease(press, follow(39, 5, "AWAY", PLAY, PASS)));
+        input.toggle(turn, HAND.get(1));
+        assertFalse(input.acceptsRelease(press, turn));
+    }
+
+    @Test
+    public void heldMenuAndReturnRequireOriginalAuthorizationAndDialog() {
+        var input = new MatchInput();
+        var view = view("LEAD", -1, 0, 3);
+        input.openMenu();
+        var menu = input.press(view);
+        input.confirm(Management.TAKE_OVER, 2);
+        assertFalse(input.acceptsRelease(menu, view));
+        var confirm = input.press(view);
+        assertTrue(input.acceptsRelease(confirm, view));
+        assertFalse(input.acceptsRelease(confirm, view("LEAD", -1, 0, 4)));
+        input.confirm(Management.CLEAR, -1);
+        assertFalse(input.acceptsRelease(confirm, view));
+        input.closeMenu();
+        assertFalse(input.acceptsRelease(menu, view));
+        var score = view("SETTLED", 0, 0, 5);
+        var close = input.press(score);
+        assertTrue(input.acceptsRelease(close, score));
+        assertFalse(input.acceptsRelease(close, view("LEAD", 0, 1, 5, PLAY)));
+    }
+
     @After
     public void reset() {
         DoudizhuClient.disconnect();

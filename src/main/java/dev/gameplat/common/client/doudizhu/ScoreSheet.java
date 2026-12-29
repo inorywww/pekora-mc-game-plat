@@ -40,7 +40,7 @@ final class ScoreSheet {
             return RETURN.contains((x - centerX) / scale, (y - centerY) / scale);
         }
 
-        void draw(GuiGraphics g, Font font, DoudizhuView view, int mouseX, int mouseY) {
+        void draw(GuiGraphics g, Font font, DoudizhuView view, int mouseX, int mouseY, boolean down) {
             g.pose().pushPose();
             try {
                 g.pose().translate(centerX, centerY, 0);
@@ -48,7 +48,7 @@ final class ScoreSheet {
                 UiMotion.fade(g, opacity, 0, () -> {
                     drawScores(g, font, view);
                     UiButton.PRIMARY.draw(g, font, text("return"), RETURN.x(), RETURN.y(), RETURN.w(), RETURN.h(),
-                            true, onReturn(mouseX, mouseY));
+                            true, onReturn(mouseX, mouseY), down);
                 });
             } finally {
                 g.pose().popPose();

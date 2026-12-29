@@ -10,6 +10,10 @@ import java.util.stream.Stream;
 import static org.junit.Assert.*;
 
 public class HoldemRoomGuideTest {
+    private static boolean click(HoldemRoomGuide guide, GuideLayout layout, double x, double y) {
+        return guide.navigate(layout.target(guide.page(), x, y));
+    }
+
     @Test
     public void allNineExamplesMatchRulesAndTheLessonUsesOneHoleCard() {
         var values = BestFive.Category.values();
@@ -29,11 +33,11 @@ public class HoldemRoomGuideTest {
         var layout = GuideLayout.fit(445, 254, 213, 180);
         for (boolean ranks : new boolean[]{false, true}) {
             guide.open(ranks);
-            assertTrue(guide.click(layout, 269, 45));
-            assertTrue(guide.click(layout, 269, 63));
-            assertFalse(guide.click(layout, 269, 190));
+            assertTrue(click(guide, layout, 269, 45));
+            assertTrue(click(guide, layout, 269, 63));
+            assertFalse(click(guide, layout, 269, 190));
             assertTrue(guide.close());
-            assertFalse(guide.click(layout, 269, 63));
+            assertFalse(click(guide, layout, 269, 63));
         }
     }
 
@@ -43,17 +47,17 @@ public class HoldemRoomGuideTest {
         var layout = GuideLayout.fit(640, 360, 468, 201);
         assertFalse(guide.close());
         guide.open(false);
-        assertFalse(guide.click(layout, 510, 226));
-        assertTrue(guide.click(layout, 397, 303));
-        assertTrue(guide.click(layout, 65, 303));
-        for (int i = 0; i < 4; i++) assertTrue(guide.click(layout, 397, 303));
+        assertFalse(click(guide, layout, 510, 226));
+        assertTrue(click(guide, layout, 397, 303));
+        assertTrue(click(guide, layout, 65, 303));
+        for (int i = 0; i < 4; i++) assertTrue(click(guide, layout, 397, 303));
         assertFalse(guide.close());
         guide.open(false);
-        assertTrue(guide.click(layout, 400, 36));
+        assertTrue(click(guide, layout, 400, 36));
         assertFalse(guide.close());
         guide.open(false);
         guide.open(true);
-        assertTrue(guide.click(layout, 234, 296));
+        assertTrue(click(guide, layout, 234, 296));
         assertFalse(guide.close());
     }
 }

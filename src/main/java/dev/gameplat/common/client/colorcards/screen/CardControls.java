@@ -93,6 +93,11 @@ final class CardControls {
         return true;
     }
 
+    boolean allowRelease(ColorCardsSnapshot snapshot, double x, double y) {
+        return syncInput() && !looking() && !awaitingMove()
+                && presses.allowRelease(snapshot, mode, manage.confirming(), x, y, Util.getMillis());
+    }
+
     void selectionCleared(boolean byMouse) {
         presses.selectionCleared(byMouse);
     }

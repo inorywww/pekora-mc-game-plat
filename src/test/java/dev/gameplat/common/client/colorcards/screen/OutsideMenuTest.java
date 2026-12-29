@@ -55,7 +55,8 @@ public class OutsideMenuTest {
     }
 
     private static Optional<ColorCardsManageRequest> click(OutsideMenu menu, Button button, long ms) {
-        return menu.click(320, 240, button.x() + 1, button.y() + 1, ms);
+        int x = button.x() + 1, y = button.y() + 1;
+        return menu.press(320, 240, x, y, ms).flatMap(press -> menu.release(press, 320, 240, x, y, ms));
     }
 
     private static OutsideMenu open(OutsideManagement view) {
@@ -91,6 +92,33 @@ public class OutsideMenuTest {
         var clear = new OutsideMenu(view(true));
         assertEquals(List.of(CLEAR_MATCH, CANCEL_MANAGE),
                 clear.layout(320, 240).buttons().stream().map(Button::kind).toList());
+    }
+
+    @Test
+    public void releasingOnAnotherSeatOrOffTheConfirmationKeepsTheMenuAndAuthorization() {
+        var view = view(true, new Seat(3, 2, "B"), new Seat(6, 3, "C"));
+        deliver(1, view);
+        var menu = new OutsideMenu(view);
+        menu.presented();
+        var rows = menu.layout(320, 240).buttons();
+        var first = rows.get(0);
+        var other = rows.get(1);
+        var press = menu.press(320, 240, first.x(), first.y(), 1000).orElseThrow();
+        assertNull(menu.pending());
+        assertTrue(menu.release(press, 320, 240, other.x(), other.y(), 1100).isEmpty());
+        assertTrue(menu.release(press, 320, 240, 0, 0, 1200).isEmpty());
+        assertNull(menu.pending());
+        assertTrue(click(menu, first, 1300).isEmpty());
+        assertEquals(first, menu.pending());
+        menu.presented();
+        var box = ColorCardsUiLayout.confirmBox(320, 240);
+        var ok = box.confirmButton();
+        assertTrue(menu.press(320, 240, ok.x(), ok.y(), 1400).isEmpty());
+        var confirm = menu.press(320, 240, ok.x(), ok.y(), 1700).orElseThrow();
+        assertTrue(menu.release(confirm, 320, 240, box.cancelButton().x(), box.cancelButton().y(), 1800).isEmpty());
+        assertEquals(first, menu.pending());
+        assertEquals(view, ClientColorCards.management().orElseThrow());
+        assertEquals(ColorCardsManageRequest.from(view, TAKE_OVER, 3), click(menu, ok, 1900).orElseThrow());
     }
 
     @Test

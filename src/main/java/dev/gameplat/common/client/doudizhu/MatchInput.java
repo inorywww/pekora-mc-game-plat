@@ -11,12 +11,14 @@ import dev.gameplat.engine.games.doudizhu.rules.PlayRules;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import static dev.gameplat.engine.games.doudizhu.round.Action.*;
 
 /** 预选与拖选只改本地状态。是否能出牌始终按当前决策和最新目标判断。 */
 final class MatchInput {
     record Confirmation(Management kind, int seat) {}
+    record Press(DoudizhuView view, boolean menu, Confirmation confirmation, List<PokerCard> selected) {}
     enum Back { HANDLED, DISMISS, VANILLA }
 
     private record Drag(int start, boolean erase, boolean preselect, List<PokerCard> before) {}
@@ -72,12 +74,26 @@ final class MatchInput {
     boolean acceptsClick(DoudizhuView shown, DoudizhuView current) {
         if (!pointer(shown) || !pointer(current)) return false;
         if (shown.equals(current)) return true;
-        if (menu || !shown.timedDecision() || !current.timedDecision()) return false;
+        return !menu && shown.timedDecision() && current.timedDecision() && countdownOnly(shown, current);
+    }
+
+    Press press(DoudizhuView view) {
+        return new Press(view, menu, confirmation, selected());
+    }
+
+    // 按住期间允许同一局面的秒数递减。即使新按钮位置相同，也不能替另一手牌或另一席确认。
+    boolean acceptsRelease(Press press, DoudizhuView current) {
+        return pointer(current) && press.menu() == menu && Objects.equals(press.confirmation(), confirmation)
+                && press.selected().equals(selected) && (press.view().equals(current) || countdownOnly(press.view(), current));
+    }
+
+    private static boolean countdownOnly(DoudizhuView shown, DoudizhuView current) {
         var a = shown.board();
         var b = current.board();
-        return b.seconds() < a.seconds() && PokerTabletop.sameRound(a, b) && shown.self() == current.self()
+        return b.seconds() > 0 && b.seconds() < a.seconds() && PokerTabletop.sameRound(a, b) && shown.self() == current.self()
                 && shown.window() == current.window() && samePermissions(shown, current)
                 && shown.actions().equals(current.actions()) && shown.hand().equals(current.hand())
+                && shown.result().equals(current.result()) && a.paused() == b.paused()
                 && a.phase().equals(b.phase()) && a.target().equals(b.target()) && a.seats().equals(b.seats());
     }
 

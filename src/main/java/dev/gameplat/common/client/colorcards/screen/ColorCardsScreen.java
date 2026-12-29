@@ -136,48 +136,74 @@ public final class ColorCardsScreen extends TableScreen {
         if (!controls.allowMouse(mouseX, mouseY, button)) return true;
         hand.dismissDescription();
         var snapshot = ClientColorCards.current().orElseThrow();
+        clickAt(snapshot, mouseX, mouseY, null);
+        return true;
+    }
+
+    // 只记按下目标和选牌顺序。松开时重取当前局面、有效按钮与最近绘制的布局。
+    private boolean activate(Object pressed, Object target) {
+        if (pressed != null) return pressed.equals(target);
+        var selected = selection.selectedIds();
+        armButton(target, (x, y) -> ClientColorCards.current().ifPresent(current -> {
+            if (!controls.allowRelease(current, x, y)) return;
+            selection.sync(current);
+            if (selected.equals(selection.selectedIds())) clickAt(current, x, y, target);
+        }));
+        return false;
+    }
+
+    private record Page(int from, int to) {}
+
+    private void clickAt(ColorCardsSnapshot snapshot, double mouseX, double mouseY, Object pressed) {
         selection.sync(snapshot);
-
         if (snapshot.settlement().isPresent()) {
-            if (settlement.canReturn(snapshot, mouseX, mouseY)) {
-                closeSettlement();
+            if (settlement.canReturn(snapshot, mouseX, mouseY)
+                    && activate(pressed, ButtonKind.CLOSE_SETTLEMENT)) closeSettlement();
+            return;
+        }
+        if (snapshot.table().isEmpty()) return;
+        var target = manage.target(snapshot, width, height, mouseX, mouseY);
+        if (target != null) {
+            if (activate(pressed, target)) {
+                manage.click(snapshot, width, height, mouseX, mouseY);
+                // 退层后的同一位置可能恰好是下一层按钮，必须等新画面出现。
+                controls.selectionCleared(true);
+                controls.syncInput();
             }
-            return true;
+            return;
         }
-        if (snapshot.table().isEmpty()) return true;
-        if (manage.click(snapshot, width, height, mouseX, mouseY)) {
-            // 退层后的同一位置可能恰好是下一层按钮，必须等新画面出现。
-            controls.selectionCleared(true);
-            controls.syncInput();
-            return true;
-        }
-
-        var preview = selection.evaluate(snapshot);
+        if (manage.open()) return;
         var presented = hand.presented();
-        if (presented == null) return true;
+        if (presented == null) return;
         var handFrame = presented.frame();
         var handLayout = handFrame.layout();
         // 手牌和翻页控件共用局部坐标。按钮与选色盘始终使用屏幕坐标。
         double localX = presented.transform().localX(mouseX);
         double localY = presented.transform().localY(mouseY);
-        if (hand.page(handLayout, localX, localY)) return true;
+        int page = handLayout.pages().page(), next = handLayout.pageAt(localX, localY);
+        if (next != page) {
+            if (activate(pressed, new Page(page, next))) hand.page(handLayout, localX, localY);
+            return;
+        }
 
         var pausedBtn = ColorCardsUiLayout.pausedActionButton(width, handLayout.baseY(), snapshot);
         if (controls.mode() == CardInputMode.POINTER && pausedBtn.isPresent() && pausedBtn.get().contains(mouseX, mouseY)) {
+            if (!activate(pressed, ButtonKind.RESUME_MATCH)) return;
             manage.resume(snapshot, pausedBtn.get());
             if (manage.confirming()) {
                 controls.selectionCleared(true);
                 controls.syncInput();
             }
-            return true;
+            return;
         }
 
         if (!controls.mode().allowsCardAction(snapshot, minecraft.player.getUUID())
-                || ClientColorCards.alreadySubmitted(snapshot)) return true;
+                || ClientColorCards.alreadySubmitted(snapshot)) return;
         var choice = ColorWheel.decision(snapshot);
         if (choice.isPresent()) {
             var decision = choice.get();
             ColorWheel.choice(handLayout.pages().area().wheel(), decision, mouseX, mouseY)
+                    .filter(color -> activate(pressed, color))
                     .map(color -> ColorCardsActionRequest.chooseColor(snapshot.tableId(), decision.token(), color))
                     .flatMap(ClientColorCards::prepare)
                     .ifPresent(request -> {
@@ -185,17 +211,22 @@ public final class ColorCardsScreen extends TableScreen {
                         CardAudio.gesture(CardCue.PRESS);
                         sendAction.accept(request);
                     });
-            return true;
+            return;
         }
-        var buttons = ColorCardsUiLayout.actionButtons(width,
+        var preview = selection.evaluate(snapshot);
+        var actions = ColorCardsUiLayout.actionButtons(width,
                 presented.actionBaseY(CardInputMode.automatic(snapshot)), snapshot, preview);
-        var hitBtn = ColorCardsUiLayout.hitButton(buttons, mouseX, mouseY);
+        var hitBtn = ColorCardsUiLayout.hitButton(actions, mouseX, mouseY);
         if (hitBtn.isPresent()) {
-            handleButtonClick(snapshot, hitBtn.get(), preview);
-            return true;
+            var button = hitBtn.get();
+            if (!button.enabled()) return;
+            if (pressed == null) buttons.press(button, Util.getMillis());
+            if (activate(pressed, button.kind())) handleButtonClick(snapshot, button, preview);
+            return;
         }
 
-        if (CardInputMode.automatic(snapshot)) return true;
+        // 松开位置恰好在手牌上也不能从按钮操作变成选牌。
+        if (pressed != null || CardInputMode.automatic(snapshot)) return;
         handFrame.clickTarget(localX, localY).ifPresent(slot -> {
             if (!selection.toggle(snapshot, slot.card())) {
                 hand.invalid(slot.card().id());
@@ -203,12 +234,9 @@ public final class ColorCardsScreen extends TableScreen {
                 CardAudio.gesture(selection.selectedIds().contains(slot.card().id()) ? CardCue.SELECT : CardCue.DESELECT);
             }
         });
-        return true;
     }
 
     private void handleButtonClick(ColorCardsSnapshot snapshot, Button button, HandSelection.Preview preview) {
-        if (!button.enabled()) return;
-        buttons.press(button, Util.getMillis());
         CardAudio.gesture(button.kind() == ButtonKind.CLEAR_SELECTION ? CardCue.DESELECT : CardCue.PRESS);
         if (button.kind() == ButtonKind.CLEAR_SELECTION) {
             selection.clear();

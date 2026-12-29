@@ -36,17 +36,19 @@ final class MatchHud {
         return Component.translatable("gui.pekora_game_plat.doudizhu." + key.toLowerCase(Locale.ROOT), args);
     }
 
-    static Box gear(GuiGraphics g, Font font, int width, int mouseX, int mouseY) {
+    static Box gear(GuiGraphics g, Font font, int width, int mouseX, int mouseY, boolean down) {
         boolean icon = UiIcon.GEAR.available();
         var box = MatchLayout.gear(width, icon);
+        boolean hovered = box.contains(mouseX, mouseY);
         if (!icon) {
             UiButton.SECONDARY.draw(g, font, text("menu"), box.x(), box.y(), box.w(), box.h(),
-                    true, box.contains(mouseX, mouseY));
+                    true, hovered, down);
             return box;
         }
-        var frame = box.contains(mouseX, mouseY) ? UiFrame.WOOD : UiFrame.COCOA;
-        frame.draw(g, box.x(), box.y(), box.w(), box.h());
-        UiIcon.GEAR.draw(g, box.x() + 4, box.y() + 4, 12);
+        var frame = hovered ? UiFrame.WOOD : UiFrame.COCOA;
+        int offset = hovered && down ? 1 : 0;
+        frame.draw(g, box.x(), box.y() + offset, box.w(), box.h() - offset);
+        UiIcon.GEAR.draw(g, box.x() + 4, box.y() + 4 + offset, 12);
         return box;
     }
 

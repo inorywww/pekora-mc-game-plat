@@ -2,6 +2,8 @@ package dev.gameplat.common.client.input;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -10,6 +12,34 @@ import org.lwjgl.glfw.GLFW;
 public abstract class TableScreen extends Screen {
     private final ScreenPresses presses = new ScreenPresses();
     private long lastLeftClick = Long.MIN_VALUE;
+    private double pressX, pressY;
+
+    @FunctionalInterface
+    protected interface ButtonRelease {
+        void release(double x, double y);
+    }
+
+    /** 松开时由界面重新检查命中、当前决定与操作权限。 */
+    protected final void armButton(Object key, ButtonRelease action) {
+        presses.arm(key, pressX, pressY, action);
+    }
+
+    protected final boolean buttonDown(Object key) { return presses.down(key); }
+    protected final boolean buttonHeld() { return presses.held(); }
+    protected final void slideButton(double dx) { presses.slide(dx); }
+    protected final void cancelButton() { presses.cancel(); }
+
+    public static boolean pressed(double left, double top, double right, double bottom) {
+        return Minecraft.getInstance().screen instanceof TableScreen screen
+                && screen.presses.startedIn(left, top, right, bottom);
+    }
+
+    // 房间滑入、图鉴与结算框使用局部坐标。只换算绘制用的起点，命中仍由界面判断。
+    public static boolean pressed(GuiGraphics graphics, double left, double top, double right, double bottom) {
+        var m = graphics.pose().last().pose();
+        return pressed(m.m30() + left * m.m00(), m.m31() + top * m.m11(),
+                m.m30() + right * m.m00(), m.m31() + bottom * m.m11());
+    }
 
     protected TableScreen(Component title) {
         super(title);
@@ -65,8 +95,11 @@ public abstract class TableScreen extends Screen {
         if (!foreground()) return true;
         long now = Util.getMillis();
         if (!presses.pressButton(button, now)) return true;
-        // 界面可能在本次操作内立即关闭，先记录时间供世界输入过滤跨界面的双击。
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) lastLeftClick = now;
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            lastLeftClick = now;
+            pressX = x;
+            pressY = y;
+        }
         return onClick(x, y, button);
     }
 
@@ -75,6 +108,11 @@ public abstract class TableScreen extends Screen {
     @Override
     public boolean mouseReleased(double x, double y, int button) {
         presses.releaseButton(button);
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && presses.held() && foreground()) {
+            // 长按后松开也可能立即关窗，跨界面连击保护从实际松开时开始。
+            lastLeftClick = Util.getMillis();
+            presses.finish(x, y);
+        }
         return true;
     }
 }

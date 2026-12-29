@@ -94,12 +94,18 @@ public final class OutsideManagementScreen extends TableScreen {
     @Override
     protected boolean onClick(double x, double y, int button) {
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && active()) {
-            menu.click(width, height, x, y, Util.getMillis()).ifPresent(request -> {
-                send.accept(request);
-                minecraft.setScreen(null);
-            });
+            menu.press(width, height, x, y, Util.getMillis()).ifPresent(press ->
+                    armButton(press, (upX, upY) -> release(press, upX, upY)));
         }
         return true;
+    }
+
+    private void release(OutsideMenu.Press press, double x, double y) {
+        if (!active()) return;
+        menu.release(press, width, height, x, y, Util.getMillis()).ifPresent(request -> {
+            send.accept(request);
+            minecraft.setScreen(null);
+        });
     }
 
     @Override

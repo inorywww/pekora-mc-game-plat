@@ -35,9 +35,8 @@ public final class DoudizhuScreen extends TableScreen {
     @FunctionalInterface
     private interface HitTarget { boolean contains(double x, double y); }
 
-    private record Button(HitTarget bounds, Runnable click) {
-        Button(Box box, Runnable click) { this(box::contains, click); }
-    }
+    private enum Control { GEAR, BACK, CANCEL, CONFIRM, RETURN }
+    private record Button(Object key, HitTarget bounds, Runnable click) {}
 
     private final TableInput input = new TableInput();
     private final ScoreSheet scores = new ScoreSheet();
@@ -46,6 +45,7 @@ public final class DoudizhuScreen extends TableScreen {
     private final Manage manage;
     private final List<Button> buttons = new ArrayList<>();
     private DoudizhuView shown;
+    private MatchInput.Press held;
     private long lastClick = Long.MIN_VALUE;
     private int mouseX, mouseY;
     private long warnUntil;
@@ -118,6 +118,8 @@ public final class DoudizhuScreen extends TableScreen {
         buttons.clear();
         if (!foreground()) return;
         shown = DoudizhuClient.visible(minecraft).filter(match::pointer).orElse(null);
+        if (buttonHeld() && (shown == null || !match.acceptsRelease(held, shown))) cancelButton();
+        if (!buttonHeld()) held = null;
         if (shown == null) return;
         mouseX = input.looking() ? -1 : x;
         mouseY = input.looking() ? -1 : y;
@@ -132,7 +134,8 @@ public final class DoudizhuScreen extends TableScreen {
             return;
         }
         if (shown.canClear() || shown.canYield()) {
-            buttons.add(new Button(MatchHud.gear(g, font, width, mouseX, mouseY), match::openMenu));
+            var gear = MatchHud.gear(g, font, width, mouseX, mouseY, buttonDown(Control.GEAR));
+            buttons.add(new Button(Control.GEAR, gear::contains, match::openMenu));
         }
         decisions(g, shown);
         if (Util.getMillis() < warnUntil && match.splitsBomb(shown)) {
@@ -143,7 +146,7 @@ public final class DoudizhuScreen extends TableScreen {
     private void decisions(GuiGraphics g, DoudizhuView view) {
         var layout = new MatchLayout(width, height);
         if (view.canResume()) {
-            button(g, layout.action(1, 0), text("resume"), UiButton.PRIMARY, true,
+            button(g, RESUME, layout.action(1, 0), text("resume"), UiButton.PRIMARY, true,
                     () -> {
                         if (view.needsMaidReplacement()) match.confirm(RESUME_WITH_REPLACEMENT, -1);
                         else manage.send(view, RESUME, -1);
@@ -157,7 +160,7 @@ public final class DoudizhuScreen extends TableScreen {
             var style = index == choices.size() - 1 ? UiButton.PRIMARY : UiButton.SECONDARY;
             var bounds = layout.action(choices.size(), index);
             boolean enabled = !play || match.canPlay(view);
-            button(g, bounds, text(choice.name()), style, enabled,
+            button(g, choice, bounds, text(choice.name()), style, enabled,
                     () -> action.send(view, choice, play ? match.selected() : List.of()));
             if (!enabled && bounds.contains(mouseX, mouseY)) {
                 g.renderTooltip(font, text(match.disabledReason(view)), mouseX, mouseY);
@@ -165,9 +168,9 @@ public final class DoudizhuScreen extends TableScreen {
         }
     }
 
-    private void button(GuiGraphics g, Box box, Component label, UiButton style, boolean enabled, Runnable handler) {
-        style.draw(g, font, label, box.x(), box.y(), box.w(), box.h(), enabled, box.contains(mouseX, mouseY));
-        if (enabled) buttons.add(new Button(box, handler));
+    private void button(GuiGraphics g, Object key, Box box, Component label, UiButton style, boolean enabled, Runnable handler) {
+        style.draw(g, font, label, box.x(), box.y(), box.w(), box.h(), enabled, box.contains(mouseX, mouseY), buttonDown(key));
+        if (enabled) buttons.add(new Button(key, box::contains, handler));
     }
 
     private void menu(GuiGraphics g, DoudizhuView view) {
@@ -177,21 +180,21 @@ public final class DoudizhuScreen extends TableScreen {
         UiText.title(g, font, text("menu"), x, y + 10, 174);
         y += 26;
         for (int seat : view.replacements()) {
-            button(g, new Box(x, y, 174, 20), text("take_over", target(view, seat)), UiButton.PRIMARY, true,
+            button(g, seat, new Box(x, y, 174, 20), text("take_over", target(view, seat)), UiButton.PRIMARY, true,
                     () -> match.confirm(TAKE_OVER, seat));
             y += 24;
         }
         if (view.canYield()) {
-            button(g, new Box(x, y, 174, 20), text("yield"), UiButton.DANGER, true,
+            button(g, YIELD, new Box(x, y, 174, 20), text("yield"), UiButton.DANGER, true,
                     () -> match.confirm(YIELD, -1));
             y += 24;
         }
         if (view.canClear()) {
-            button(g, new Box(x, y, 174, 20), text("clear"), UiButton.DANGER, true,
+            button(g, CLEAR, new Box(x, y, 174, 20), text("clear"), UiButton.DANGER, true,
                     () -> match.confirm(CLEAR, -1));
             y += 24;
         }
-        button(g, new Box(x, y, 174, 20), text("back"), UiButton.SECONDARY, true, () -> back(view));
+        button(g, Control.BACK, new Box(x, y, 174, 20), text("back"), UiButton.SECONDARY, true, () -> back(view));
     }
 
     private String target(DoudizhuView view, int seat) {
@@ -215,9 +218,9 @@ public final class DoudizhuScreen extends TableScreen {
                     label.append("  " + SeatRing.amount(view.board(), id, value)));
             UiText.title(g, font, label, x, y + 57, 256);
         }
-        button(g, new Box(x + 19, y + 76, 104, 20), text("cancel"), UiButton.SECONDARY, true, match::cancel);
+        button(g, Control.CANCEL, new Box(x + 19, y + 76, 104, 20), text("cancel"), UiButton.SECONDARY, true, match::cancel);
         var style = pending.kind() == RESUME_WITH_REPLACEMENT ? UiButton.PRIMARY : UiButton.DANGER;
-        button(g, new Box(x + 133, y + 76, 104, 20), text("confirm"), style, true, () -> {
+        button(g, Control.CONFIRM, new Box(x + 133, y + 76, 104, 20), text("confirm"), style, true, () -> {
             manage.send(view, pending.kind(), pending.seat());
             // 接替挂载可能被保护模组拒绝，等本人视图到达再切换界面。
             if (view.self() < 0) match.cancel();
@@ -227,9 +230,9 @@ public final class DoudizhuScreen extends TableScreen {
 
     private void settlement(GuiGraphics g, DoudizhuView view) {
         scores.frame(view.board(), width, height, Util.getMillis()).ifPresent(frame -> {
-            frame.draw(g, font, view, mouseX, mouseY);
+            frame.draw(g, font, view, mouseX, mouseY, buttonDown(Control.RETURN));
             // 点击只认刚才绘制的那一帧，不能按鼠标事件到达时的动画进度重新计算。
-            buttons.add(new Button(frame::onReturn, () -> back(view)));
+            buttons.add(new Button(Control.RETURN, frame::onReturn, () -> back(view)));
         });
     }
 
@@ -269,23 +272,43 @@ public final class DoudizhuScreen extends TableScreen {
         if (view == null || DoudizhuClient.visible(minecraft).filter(live -> match.acceptsClick(view, live)).isEmpty()) {
             return true;
         }
-        shown = null;
         long now = Util.getMillis();
         boolean repeated = now < lastClick + ScreenPresses.DOUBLE_CLICK_MS
                 && Math.abs(x - lastX) <= 4 && Math.abs(y - lastY) <= 4;
-        lastClick = now;
-        lastX = x;
-        lastY = y;
         for (var entry : buttons) {
             if (entry.bounds().contains(x, y)) {
-                if (!repeated) entry.click().run();
+                if (!repeated) {
+                    held = match.press(view);
+                    var key = entry.key();
+                    armButton(key, (upX, upY) -> release(key, upX, upY));
+                }
                 return true;
             }
         }
+        shown = null;
+        lastClick = now;
+        lastX = x;
+        lastY = y;
         if (match.selectable(view)) {
             new MatchLayout(width, height).hit(view.hand(), match, x, y)
                     .ifPresent(card -> match.startDrag(view, view.hand().indexOf(card)));
         }
         return true;
+    }
+
+    private void release(Object key, double x, double y) {
+        var live = DoudizhuClient.visible(minecraft).orElse(null);
+        if (input.looking() || shown == null || live == null || !match.acceptsRelease(held, shown)
+                || !match.acceptsRelease(held, live) || key == Action.PLAY && !match.canPlay(live)) return;
+        // 使用最后绘制的有效按钮，包含结算放大后的实际边界，不重放按下时的回调。
+        for (var entry : buttons) {
+            if (!key.equals(entry.key()) || !entry.bounds().contains(x, y)) continue;
+            shown = null;
+            lastClick = Util.getMillis();
+            lastX = x;
+            lastY = y;
+            entry.click().run();
+            return;
+        }
     }
 }

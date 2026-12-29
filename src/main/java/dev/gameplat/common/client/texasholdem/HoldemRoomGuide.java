@@ -37,8 +37,10 @@ public final class HoldemRoomGuide {
         return true;
     }
 
-    public boolean click(GuideLayout layout, double x, double y) {
-        switch (layout.target(page, x, y)) {
+    public int page() { return page; }
+
+    public boolean navigate(Target target) {
+        switch (target) {
             case NONE -> { return false; }
             case BACK -> page--;
             case NEXT -> page = page == 4 ? 0 : page + 1;

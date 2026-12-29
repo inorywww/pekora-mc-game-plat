@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.card.CardFaceRenderer;
 import dev.gameplat.common.client.colorcards.hand.HandArea.Wheel;
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiIcon;
 import dev.gameplat.common.game.colorcards.view.ColorCardsSnapshot;
 import dev.gameplat.engine.games.colorcards.card.CardColor;
@@ -96,13 +97,17 @@ final class ColorWheel {
         int dx = color == RED || color == BLUE ? -1 : 1;
         int dy = color == RED || color == YELLOW ? -1 : 1;
         int hole = inner(wheel);
-        // 悬停和展开均只改变图形，点击始终按原始扇区计算。
+        int x = wheel.x() + Math.min(0, dx * wheel.radius());
+        int y = wheel.y() + Math.min(0, dy * wheel.radius());
+        boolean down = hot && TableScreen.pressed(x, y, x + wheel.radius(), y + wheel.radius());
+        // 悬停、按压和展开均只改变图形，点击始终按原始扇区计算。
         g.drawManaged(() -> wedge(g, wheel, dx, dy, radius, hole, hot ? 0xFFFFCE52 : 0xEA492715));
         boolean painted = leaf(color).draw(g, dx < 0 ? wheel.x() - radius : wheel.x(),
                 dy < 0 ? wheel.y() - radius : wheel.y(), radius);
         g.drawManaged(() -> {
             if (!painted) wedge(g, wheel, dx, dy, radius - 1, hole + 1, CardFaceRenderer.fillColor(color));
-            if (!active || hot) wedge(g, wheel, dx, dy, radius - 1, hole + 1, hot ? 0x36FFFFFF : 0x90000000);
+            if (!active || hot) wedge(g, wheel, dx, dy, radius - 1, hole + 1,
+                    down ? 0x49000000 : hot ? 0x36FFFFFF : 0x90000000);
             int d = (radius + hole) / 3;
             symbol(g, color, wheel.x() + dx * d, wheel.y() + dy * d, Math.min(4, radius / 8));
         });

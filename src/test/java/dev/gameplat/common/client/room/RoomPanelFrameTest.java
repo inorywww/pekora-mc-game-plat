@@ -36,6 +36,29 @@ public class RoomPanelFrameTest {
         assertEquals(ACTION, moving.target(room, 400, 212));
         var still = RoomPanelFrame.create(480, 280, room, 1).orElseThrow();
         assertEquals(FILL, still.target(room, 400, 212));
+        var pressed = moving.press(room, 0, 480, 280, 400, 212).orElseThrow();
+        assertNotEquals(pressed, still.press(room, 0, 480, 280, 400, 212).orElseThrow());
+        assertEquals(pressed, still.press(room, 0, 480, 280, 367, 212).orElseThrow());
+    }
+
+    @Test
+    public void guideNavigationAndStartAreBoundToTheirPresentedPageAndRoomVersion() {
+        var room = view(TexasHoldem.GAME, 255, 2, 9);
+        var newer = view(TexasHoldem.GAME, 255, 2, 10);
+        var frame = RoomPanelFrame.create(640, 360, room, 1).orElseThrow();
+        var layout = frame.guide(640, 360);
+        double next = layout.left() + 333 * layout.scale(), y = layout.top() + 277 * layout.scale();
+        var press = frame.press(room, 1, 640, 360, next, y).orElseThrow();
+        assertEquals(press, frame.press(room, 1, 640, 360, next + 3, y + 2).orElseThrow());
+        assertNotEquals(press, frame.press(room, 2, 640, 360, next, y).orElseThrow());
+        assertNotEquals(press, frame.press(room, 1, 640, 360, layout.left() + 42 * layout.scale(), y).orElseThrow());
+        assertTrue(frame.press(room, 1, 640, 360, layout.left() + 4, y).isEmpty());
+        assertTrue(frame.press(newer, 1, 640, 360, next, y).isEmpty());
+        int x = frame.box().left() + 12, start = frame.box().buttonTop() + 5;
+        var down = frame.press(room, 1, 640, 360, x, start).orElseThrow();
+        assertEquals(ACTION, down.target());
+        var changed = RoomPanelFrame.create(640, 360, newer, 1).orElseThrow();
+        assertNotEquals(down, changed.press(newer, 1, 640, 360, x, start).orElseThrow());
     }
 
     @Test

@@ -43,6 +43,41 @@ public class CardPressGuardTest {
     }
 
     @Test
+    public void releaseAllowsCountdownRefreshOnceAndGuardsTheNextDecisionFromReleaseTime() {
+        var play = view(PLAY_TOKEN, 30000);
+        var next = view(PLAY_TOKEN, 28000);
+        guard.presented(play, POINTER, false);
+        assertFalse(guard.allowRelease(play, POINTER, false, 10, 30, 999));
+        assertTrue(guard.allowClick(play, POINTER, false, 10, 30, 1000));
+        guard.presented(next, POINTER, false);
+        assertTrue(guard.allowRelease(next, POINTER, false, 30, 32, 3000));
+        assertFalse(guard.allowRelease(next, POINTER, false, 30, 32, 3001));
+        var color = view(COLOR_TOKEN, 10000);
+        guard.presented(color, POINTER, false);
+        assertFalse(guard.allowClick(color, POINTER, false, 30, 32, 3060));
+        assertTrue(guard.allowClick(color, POINTER, false, 30, 32, 3250));
+    }
+
+    @Test
+    public void releaseRejectsAnInterveningDecisionOrLayerEvenIfTheOldOneReturns() {
+        var before = view(PLAY_TOKEN, 30000);
+        var other = view(COLOR_TOKEN, 10000);
+        guard.presented(before, POINTER, false);
+        assertTrue(guard.allowClick(before, POINTER, false, 10, 20, 200));
+        assertFalse(guard.allowRelease(other, POINTER, false, 10, 20, 220));
+        assertTrue(guard.allowClick(before, POINTER, false, 10, 20, 700));
+        guard.presented(other, POINTER, false);
+        guard.presented(before, POINTER, false);
+        assertFalse(guard.allowRelease(before, POINTER, false, 10, 20, 760));
+        assertTrue(guard.allowClick(before, POINTER, false, 10, 20, 1000));
+        assertFalse(guard.allowRelease(before, POINTER, true, 10, 20, 1010));
+        assertTrue(guard.allowClick(before, POINTER, false, 10, 20, 1200));
+        guard.reset();
+        guard.presented(before, POINTER, false);
+        assertFalse(guard.allowRelease(before, POINTER, false, 10, 20, 1500));
+    }
+
+    @Test
     public void refocusInvalidatesThePreviousFrame() {
         var play = view(PLAY_TOKEN, 2000);
         guard.presented(play, POINTER, false);

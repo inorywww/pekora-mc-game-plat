@@ -9,13 +9,29 @@ import java.util.Optional;
 
 /** 记录真正显示过的房间和按钮位置，避免离席后把旧布局的点击解释成补齐开局。 */
 record RoomPanelFrame(RoomView room, RoomPanelLayout box, int slide) {
-    enum Target { NONE, LEADERBOARD, ACTION, FILL, INTRO, RANKS }
+    enum Target { NONE, LEADERBOARD, ACTION, FILL, INTRO, RANKS, NAVIGATE }
+
+    // 滑入过程中的坐标可以变化，同一次按压对应的房间版本、教学页和按钮不能变。
+    record Press(RoomView room, int page, Target target, GuideLayout.Target navigation) {}
+
+    Optional<Press> press(RoomView current, int page, int width, int height, double x, double y) {
+        if (!room.equals(current)) return Optional.empty();
+        if (hasGuide() && page != 0) {
+            var nav = guide(width, height).target(page, (x - slide) / box.scale(), y / box.scale());
+            if (nav == GuideLayout.Target.PANEL) return Optional.empty();
+            if (nav != GuideLayout.Target.NONE) return Optional.of(new Press(room, page, Target.NAVIGATE, nav));
+        }
+        var action = target(current, x, y);
+        return action == Target.NONE ? Optional.empty()
+                : Optional.of(new Press(room, page, action, GuideLayout.Target.NONE));
+    }
 
     static Optional<RoomPanelFrame> create(int width, int height, RoomView room, float opacity) {
         if (!UiMotion.visible(opacity)) return Optional.empty();
-        return Optional.of(new RoomPanelFrame(room, RoomPanelLayout.fit(width, height, room),
-                Math.round(12 * (1 - opacity))));
+        return Optional.of(new RoomPanelFrame(room, RoomPanelLayout.fit(width, height, room), slide(opacity)));
     }
+
+    static int slide(float opacity) { return Math.round(12 * (1 - opacity)); }
 
     boolean hasGuide() {
         return TexasHoldem.GAME.id().equals(room.game());

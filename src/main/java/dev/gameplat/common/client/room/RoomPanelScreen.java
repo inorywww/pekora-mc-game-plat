@@ -55,7 +55,18 @@ public final class RoomPanelScreen extends TableScreen {
         if (!foreground()) return;
         float progress = UiMotion.progress(openedAt, Util.getMillis());
         presentedRanking = null;
-        var ranking = ClientRoom.current().filter(ClientLeaderboard::openIn);
+        var current = ClientRoom.current();
+        var ranking = current.filter(ClientLeaderboard::openIn);
+        // 滑入时让按压反馈跟随原按钮。房间版本或界面层改变后不能沿用旧按压。
+        if (buttonHeld()) {
+            if (ranking.isPresent()) {
+                if (!buttonDown(ranking.get())) cancelButton();
+            } else if (presented.isEmpty() || !presented.map(RoomPanelFrame::room).equals(current)) {
+                cancelButton();
+            } else {
+                slideButton(RoomPanelFrame.slide(progress) - presented.get().slide());
+            }
+        }
         if (ranking.isPresent()) {
             guide.close();
             presented = Optional.empty();
@@ -64,7 +75,7 @@ public final class RoomPanelScreen extends TableScreen {
                 LeaderboardPanel.draw(graphics, mouseX, mouseY, ranking.get().game(), presentedRanking);
             });
         } else {
-            presented = ClientRoom.current().flatMap(view -> RoomPanel.draw(graphics, view,
+            presented = current.flatMap(view -> RoomPanel.draw(graphics, view,
                     input.looking() ? -1 : mouseX, input.looking() ? -1 : mouseY, progress));
             presented.filter(RoomPanelFrame::hasGuide).ifPresent(frame -> {
                 var box = frame.box();
@@ -112,42 +123,54 @@ public final class RoomPanelScreen extends TableScreen {
 
     @Override
     protected boolean onClick(double x, double y, int button) {
-        if (ClientRoom.current().filter(ClientLeaderboard::openIn).isPresent()) {
+        if (!ClientRoom.expanded()) return true;
+        var room = ClientRoom.current().orElse(null);
+        if (room == null) return true;
+        if (ClientLeaderboard.openIn(room)) {
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && presentedRanking != null && presentedRanking.onBack(x, y)) {
-                onClose();
+                armButton(room, (upX, upY) -> {
+                    if (ClientRoom.expanded() && ClientRoom.current().filter(room::equals)
+                            .filter(ClientLeaderboard::openIn).isPresent() && presentedRanking != null
+                            && presentedRanking.onBack(upX, upY)) onClose();
+                });
             }
             return true;
         }
-        if (input.consume(minecraft, x, y, button) || !ClientRoom.expanded()) return true;
-        // 收到新快照但尚未重绘时，宁可丢弃旧点击，也不能把「开始游戏」变成「补齐并开局」。
-        var frame = presented.orElse(null);
-        if (frame == null) return true;
-        ClientRoom.current().ifPresent(room -> {
-            if (frame.hasGuide() && room.equals(frame.room())
-                    && guide.click(frame.guide(width, height), (x - frame.slide()) / frame.box().scale(),
-                    y / frame.box().scale())) {
-                presented = Optional.empty();
-                return;
-            }
-            var target = frame.target(room, x, y);
-            switch (target) {
-                case INTRO, RANKS -> {
-                    guide.open(target == RoomPanelFrame.Target.RANKS);
-                    presented = Optional.empty();
-                }
-                case LEADERBOARD -> {
-                    presented = Optional.empty();
-                    openedAt = Util.getMillis();
-                    requestLeaderboard.accept(room);
-                }
-                case ACTION, FILL -> {
-                    if (frame.hasGuide()) HoldemRoomGuide.skip();
-                    sendAction.accept(room, target == RoomPanelFrame.Target.FILL);
-                }
-                case NONE -> { }
-            }
-        });
+        if (input.consume(minecraft, x, y, button)) return true;
+        buttonAt(x, y).ifPresent(press -> armButton(press, (upX, upY) -> {
+            if (buttonAt(upX, upY).filter(press::equals).isPresent()) activate(press);
+        }));
         return true;
+    }
+
+    private Optional<RoomPanelFrame.Press> buttonAt(double x, double y) {
+        if (!ClientRoom.expanded() || input.looking()) return Optional.empty();
+        return ClientRoom.current().filter(room -> !ClientLeaderboard.openIn(room))
+                .flatMap(room -> presented.flatMap(frame -> frame.press(room, guide.page(), width, height, x, y)));
+    }
+
+    private void activate(RoomPanelFrame.Press press) {
+        var room = press.room();
+        switch (press.target()) {
+            case INTRO, RANKS -> {
+                guide.open(press.target() == RoomPanelFrame.Target.RANKS);
+                presented = Optional.empty();
+            }
+            case LEADERBOARD -> {
+                presented = Optional.empty();
+                openedAt = Util.getMillis();
+                requestLeaderboard.accept(room);
+            }
+            case ACTION, FILL -> {
+                if (presented.filter(RoomPanelFrame::hasGuide).isPresent()) HoldemRoomGuide.skip();
+                sendAction.accept(room, press.target() == RoomPanelFrame.Target.FILL);
+            }
+            case NAVIGATE -> {
+                guide.navigate(press.navigation());
+                presented = Optional.empty();
+            }
+            case NONE -> { }
+        }
     }
 
     @Override

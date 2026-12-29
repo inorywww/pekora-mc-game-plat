@@ -1,6 +1,7 @@
 package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.hand.CardHandLayout;
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiText;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,12 +16,15 @@ final class HandPageControls {
         int end = area.height() - CardHandLayout.BOTTOM_MARGIN;
         int middle = (layout.baseY() + end) / 2;
         if (pages.page() > 0) {
-            UiFrame.WOOD.draw(g, 0, layout.baseY(), layout.viewportLeft(), end - layout.baseY());
-            arrow(g, layout.viewportLeft() / 2, middle, -1);
+            int down = TableScreen.pressed(g, 0, layout.baseY(), layout.viewportLeft(), end) ? 1 : 0;
+            UiFrame.WOOD.draw(g, 0, layout.baseY() + down, layout.viewportLeft(), end - layout.baseY() - down);
+            arrow(g, layout.viewportLeft() / 2, middle + down, -1);
         }
         if (pages.page() + 1 < pages.count()) {
-            UiFrame.WOOD.draw(g, layout.viewportRight(), layout.baseY(), area.width() - layout.viewportRight(), end - layout.baseY());
-            arrow(g, (layout.viewportRight() + area.width()) / 2, middle, 1);
+            int down = TableScreen.pressed(g, layout.viewportRight(), layout.baseY(), area.width(), end) ? 1 : 0;
+            UiFrame.WOOD.draw(g, layout.viewportRight(), layout.baseY() + down,
+                    area.width() - layout.viewportRight(), end - layout.baseY() - down);
+            arrow(g, (layout.viewportRight() + area.width()) / 2, middle + down, 1);
         }
         int y = area.dotsY();
         for (int i = 0; i < pages.count(); i++) {

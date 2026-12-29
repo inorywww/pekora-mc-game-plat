@@ -2,6 +2,7 @@ package dev.gameplat.common.client.colorcards.screen;
 
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.Button;
 import dev.gameplat.common.client.colorcards.screen.ColorCardsUiLayout.ButtonKind;
+import dev.gameplat.common.client.input.TableScreen;
 import dev.gameplat.common.client.ui.UiButton;
 import dev.gameplat.common.client.ui.UiFrame;
 import dev.gameplat.common.client.ui.UiIcon;
@@ -34,6 +35,7 @@ final class ManagePanel {
     private Button pendingConfirm;
     private Menu menu;
     private long openedAt;
+    private int visibleBottom;
 
     ManagePanel(Consumer<ColorCardsManageRequest> sendManage) {
         this.sendManage = sendManage;
@@ -68,33 +70,42 @@ final class ManagePanel {
         menu = null;
     }
 
-    boolean click(ColorCardsSnapshot snapshot, int width, int height, double mouseX, double mouseY) {
-        if (sync(snapshot)) return true;
+    enum Action { OPEN, CLOSE, DISMISS, SELECT, CONFIRM, CANCEL }
+    record Target(Action action, Button row) {}
+
+    // 按下、松开共用命中逻辑，确认键同时绑定正在确认的那一项。
+    Target target(ColorCardsSnapshot snapshot, int width, int height, double mouseX, double mouseY) {
         if (pendingConfirm != null) {
             var box = ColorCardsUiLayout.confirmBox(width, height);
-            if (box.confirmButton().contains(mouseX, mouseY)) {
-                submitPendingConfirm(snapshot);
-            } else if (box.cancelButton().contains(mouseX, mouseY)) {
-                cancel();
-            }
-            return true;
+            if (box.confirmButton().contains(mouseX, mouseY)) return new Target(Action.CONFIRM, pendingConfirm);
+            if (box.cancelButton().contains(mouseX, mouseY)) return new Target(Action.CANCEL, pendingConfirm);
+            return null;
         }
-
         var gear = ColorCardsUiLayout.gear(width, snapshot);
         if (gear.isPresent() && gear.get().contains(mouseX, mouseY)) {
-            openedAt = Util.getMillis();
-            menu = open() ? null : new Menu(snapshot.tableId(), snapshot.roundId(), snapshot.manage());
-            return true;
+            return new Target(open() ? Action.CLOSE : Action.OPEN, null);
         }
-        if (!open()) return false;
-        var manageHit = ColorCardsUiLayout.hitButton(ColorCardsUiLayout.manageButtons(width, snapshot), mouseX, mouseY);
-        if (manageHit.isPresent()) {
-            pendingConfirm = manageHit.get();
-            return true;
-        }
+        if (!open()) return null;
+        var row = ColorCardsUiLayout.hitButton(ColorCardsUiLayout.manageButtons(width, snapshot), mouseX, mouseY);
+        if (row.isEmpty()) return new Target(Action.DISMISS, null);
+        return mouseY < visibleBottom ? new Target(Action.SELECT, row.get()) : null;
+    }
 
-        // 点击菜单外只关闭当前层，不触发底下的出牌或退出。
-        menu = null;
+    boolean click(ColorCardsSnapshot snapshot, int width, int height, double mouseX, double mouseY) {
+        if (sync(snapshot)) return true;
+        var hit = target(snapshot, width, height, mouseX, mouseY);
+        if (hit == null) return open();
+        switch (hit.action()) {
+            case OPEN -> {
+                openedAt = Util.getMillis();
+                visibleBottom = 0;
+                menu = new Menu(snapshot.tableId(), snapshot.roundId(), snapshot.manage());
+            }
+            case CLOSE, DISMISS -> close();
+            case SELECT -> pendingConfirm = hit.row();
+            case CONFIRM -> submitPendingConfirm(snapshot);
+            case CANCEL -> cancel();
+        }
         return true;
     }
 
@@ -104,6 +115,7 @@ final class ManagePanel {
         ColorCardsUiLayout.gear(width, snapshot).ifPresent(gear -> {
             int x = gear.x(), y = gear.y(), edge = gear.size();
             boolean active = open() || gear.contains(mouseX, mouseY);
+            if (gear.contains(mouseX, mouseY) && TableScreen.pressed(x, y, x + edge, y + edge)) y++;
             (active ? UiFrame.WOOD : UiFrame.COCOA).draw(g, x, y, edge, edge);
             if (!UiIcon.GEAR.draw(g, x + 4, y + 4, 12)) {
                 drawGear(g, x + edge / 2, y + edge / 2, active ? TEXT_GOLD : TEXT_MAIN);
@@ -113,15 +125,21 @@ final class ManagePanel {
         var rows = ColorCardsUiLayout.manageButtons(width, snapshot);
         if (rows.isEmpty()) return;
         var first = rows.get(0);
-        var last = rows.get(rows.size() - 1);
-        float t = UiMotion.progress(openedAt, Util.getMillis());
-        g.enableScissor(first.x() - 4, first.y() - 4, first.x() + first.width() + 4,
-                first.y() - 4 + Math.round((last.y() + last.height() - first.y() + 8) * (.25f + .75f * t)));
+        reveal(rows, UiMotion.progress(openedAt, Util.getMillis()));
+        g.enableScissor(first.x() - 4, first.y() - 4, first.x() + first.width() + 4, visibleBottom);
         try {
             drawMenu(font, g, snapshot, mouseX, mouseY, rows);
         } finally {
             g.disableScissor();
         }
+    }
+
+    // 按下和松开只接受上一帧实际露出的菜单区域。
+    void reveal(List<Button> rows, float progress) {
+        var first = rows.get(0);
+        var last = rows.get(rows.size() - 1);
+        visibleBottom = first.y() - 4 + Math.round((last.y() + last.height() - first.y() + 8)
+                * (.25f + .75f * progress));
     }
 
     private static void drawMenu(Font font, GuiGraphics g, ColorCardsSnapshot snapshot, int mouseX,

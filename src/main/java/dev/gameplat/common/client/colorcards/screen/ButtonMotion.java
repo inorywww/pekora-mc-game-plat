@@ -9,18 +9,18 @@ import net.minecraft.network.chat.Component;
 
 import javax.annotation.Nullable;
 
-/** 只装饰操作行。按下即提交，回弹不阻塞下一次操作，也不放大点击区。 */
+/** 只装饰操作行。按下时只显示反馈，回弹不阻塞下一次操作，也不放大点击区。 */
 final class ButtonMotion {
     record Pose(float scale, float offset, int pulse) {}
 
     private int hoverX = -1;
     private long entered;
-    private int pressedX = -1;
+    private Button pressedButton;
     private long pressed;
     private long released;
 
     void press(Button button, long now) {
-        pressedX = button.x();
+        pressedButton = button;
         pressed = now;
         // 即使切屏丢失松开事件，下一次决策也不会遗留按下状态。
         released = now + 300;
@@ -39,7 +39,7 @@ final class ButtonMotion {
         } else if (hoverX == button.x()) hoverX = -1;
         float focus = hoverX == button.x() ? Math.min(1, (now - entered) / 90f) : 0;
         float down = 0;
-        if (pressedX == button.x() && now < released + 120) {
+        if (button.equals(pressedButton) && now < released + 120) {
             float t = Math.max(0, (now - released) / 120f);
             down = (1 - t) * (float) Math.cos(Math.PI * t);
         }
