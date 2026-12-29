@@ -178,8 +178,19 @@ public class HoldemActionMotionTest {
         var table = player(motion, List.of(new Seat(19, 2, 1020, 0, 0, false),
                 new Seat(55, 7, 980, 0, 0, true)), 1, result);
         var sample = new HoldemFrame.Sample(new HoldemTime(0, Math.toIntExact(result.displayMillis())), 0);
-        assertEquals(2_640, result.payoutStartMillis(0));
-        assertEquals(motion.sweepEnd(), result.payoutStartMillis(0));
+        assertEquals(1_840, result.payoutStartMillis(0));
+        assertTrue(table.motion().foldRefund());
+        assertEquals(table.motion().sweepEnd(), result.payoutStartMillis(0));
+        assertEquals(1_200, table.motion().sweepStart());
+        for (int at : List.of(0, 200, 1199, 1200, 1839, 1840, 2450)) {
+            var f = sample.at(table, at);
+            assertTrue(f.timeline(table).fold());
+            assertNull(HoldemFeed.ending(table, f));
+            assertEquals(List.of(shove, fold, refund), HoldemFeed.at(f).rows());
+            assertEquals(at < 1200, f.refunding());
+            assertEquals(at < 1840, f.pool() < 0);
+            assertEquals(Math.max(0, Math.min(1, (at - 1200) / 640f)), f.collected(), 0);
+        }
         assertEquals(.5f, sample.at(table, 600).fold(55), 0);
         assertEquals(1f, sample.at(table, 1200).fold(55), 0);
         assertEquals(20, Wager.outside(table.view().seats().get(1), sample.at(table, 600)));

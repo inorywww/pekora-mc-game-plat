@@ -19,6 +19,7 @@ import dev.gameplat.engine.control.SeatControl.ComputerRole;
 import dev.gameplat.engine.control.SeatControl.Driver;
 import dev.gameplat.engine.games.texasholdem.HoldemMatch;
 import dev.gameplat.engine.games.texasholdem.HoldemSnapshot;
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.ResultFormat;
 import dev.gameplat.engine.games.texasholdem.ai.HoldemStrategy;
 import dev.gameplat.engine.games.texasholdem.ai.HoldemStrategy.Input;
 import dev.gameplat.engine.games.texasholdem.ai.HoldemStrategy.Intent;
@@ -74,7 +75,7 @@ public final class HoldemSession implements SeatSession {
     public static HoldemSession start(UUID tableId, List<Member> members, Map<UUID, String> names,
                                       ComputerRoster computers, long seed, LongSupplier clock,
                                       Runnable settled, Runnable dirty) {
-        return new HoldemSession(tableId, UUID.randomUUID(), members, names, computers, seed, null, false, false,
+        return new HoldemSession(tableId, UUID.randomUUID(), members, names, computers, seed, null, false, ResultFormat.CURRENT,
                 clock, settled, dirty);
     }
 
@@ -88,7 +89,7 @@ public final class HoldemSession implements SeatSession {
                                         ComputerRoster computers, HoldemSnapshot state, boolean notified,
                                         LongSupplier clock, Runnable settled, Runnable dirty) {
         return new HoldemSession(tableId, roundId, members, names, computers, 0, Objects.requireNonNull(state),
-                notified, false, clock, settled, dirty);
+                notified, ResultFormat.CURRENT, clock, settled, dirty);
     }
 
     /** 只有服务端阻塞的发牌、换轮和全下补牌需要重新定位展示。 */
@@ -104,9 +105,9 @@ public final class HoldemSession implements SeatSession {
     public static HoldemSession restoreResult(UUID tableId, UUID roundId, List<Member> members,
                                               Map<UUID, String> names, ComputerRoster computers,
                                               HoldemSnapshot state, boolean notified, LongSupplier clock,
-                                              Runnable settled, Runnable dirty, int[] seats, boolean legacy) {
+                                              Runnable settled, Runnable dirty, int[] seats, ResultFormat format) {
         var session = new HoldemSession(tableId, roundId, members, names, computers, 0, state, notified,
-                legacy, clock, settled, dirty);
+                format, clock, settled, dirty);
         for (int seat : seats) {
             if (!session.match.readingResult() || computers.isComputer(seat)
                     || !session.presence.containsKey(seat) || !session.ready.add(seat)) {
@@ -117,7 +118,7 @@ public final class HoldemSession implements SeatSession {
     }
 
     private HoldemSession(UUID tableId, UUID roundId, List<Member> members, Map<UUID, String> names,
-                          ComputerRoster computers, long seed, HoldemSnapshot state, boolean notified, boolean legacy,
+                          ComputerRoster computers, long seed, HoldemSnapshot state, boolean notified, ResultFormat format,
                           LongSupplier clock, Runnable settled, Runnable dirty) {
         this.computers = Objects.requireNonNull(computers);
         this.tableId = Objects.requireNonNull(tableId);
@@ -140,7 +141,7 @@ public final class HoldemSession implements SeatSession {
         // 一次服务端事件中，读计时、检查超时、提交和保存始终看到同一刻。
         lastTick = clock.getAsLong();
         match = state == null ? new HoldemMatch(this.members, seed, () -> lastTick)
-                : new HoldemMatch(this.members, state, () -> lastTick, legacy);
+                : new HoldemMatch(this.members, state, () -> lastTick, format);
         if (notified && match.finalScore().isEmpty()) throw new IllegalArgumentException("Premature result");
         presentation = new HandPresentation(match, lastTick, state);
         // 桌档里的通知位只做一致性检查。账本可能尚未落盘，每次重载都按原 ID 重新核账。

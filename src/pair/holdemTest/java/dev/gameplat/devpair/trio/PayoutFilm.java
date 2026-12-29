@@ -18,7 +18,8 @@ import static dev.gameplat.engine.games.texasholdem.betting.BetDecision.Action.*
 /** 两个玩家都验收网络下发的逐席收支。用 A 的帧时钟记录亮牌、分池与准备入口。 */
 final class PayoutFilm {
     private long opened, readAt, lastAction;
-    private boolean submitted, resultSeen, ready;
+    private long resultAt = -1;
+    private boolean submitted, ready;
 
     boolean advance(String name, Minecraft mc, HoldemState s, boolean primary, long ms) {
         check(s != null && !s.paused() && s.view().ownCards().size() == 2, "lost private view");
@@ -38,10 +39,14 @@ final class PayoutFilm {
         var view = s.view();
         if (view.result().isEmpty()) return false;
         var result = view.result().orElseThrow();
-        if (!resultSeen) {
-            resultSeen = true;
+        if (resultAt < 0) {
+            resultAt = ms;
             log(name, "result", ms);
             verify(name, view, result);
+        }
+        if (!primary && name.equals("fold") && ms - resultAt >= 700) {
+            // 主录屏是赢家，另取弃牌者画面，检查称谓和收池提示。image 按名称去重。
+            HoldemUi.image(mc, "fold-other");
         }
         boolean last = name.equals("last");
         if (last ? view.score().isEmpty() : s.ready().total() == 0) return false;
@@ -114,6 +119,7 @@ final class PayoutFilm {
             case "eight" -> net.equals(List.of(520, 200, 0, -200, -400, -40, -40, -40))
                     && amounts.equals(List.of(620, 400, 300, 200));
             case "fold" -> net.equals(List.of(-20, 20)) && changes.get(1).refund() == 60
+                    && result.refundMillis() == 1200 && result.payoutStartMillis(0) == 1840
                     && amounts.equals(List.of(40));
             case "last" -> net.equals(List.of(120, -120)) && amounts.equals(List.of(240));
             default -> throw new IllegalArgumentException(name);

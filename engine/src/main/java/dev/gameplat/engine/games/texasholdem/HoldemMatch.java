@@ -1,6 +1,7 @@
 package dev.gameplat.engine.games.texasholdem;
 
 import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.Phase;
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.ResultFormat;
 import dev.gameplat.engine.games.texasholdem.betting.BetDecision;
 import dev.gameplat.engine.games.texasholdem.betting.BettingEnd;
 import dev.gameplat.engine.games.texasholdem.settlement.MatchScore;
@@ -66,10 +67,10 @@ public final class HoldemMatch {
 
     /** 读回一律暂停。按原牌序还原下注结束前和补牌后的公共牌，不重演玩家动作。 */
     public HoldemMatch(List<Member> members, HoldemSnapshot saved, LongSupplier clockMillis) {
-        this(members, saved, clockMillis, false);
+        this(members, saved, clockMillis, ResultFormat.CURRENT);
     }
 
-    public HoldemMatch(List<Member> members, HoldemSnapshot saved, LongSupplier clockMillis, boolean legacyResult) {
+    public HoldemMatch(List<Member> members, HoldemSnapshot saved, LongSupplier clockMillis, ResultFormat format) {
         this.seats = new HoldemSeats(members, saved.firstDealer());
         this.decks = shuffled(new SecureRandom());
         this.clockMillis = clockMillis;
@@ -91,11 +92,17 @@ public final class HoldemMatch {
             throw new IllegalArgumentException("Inconsistent hand phase");
         }
         long remaining = saved.remainingMillis();
-        if (legacyResult && saved.phase() == Phase.RESULT) {
+        if (format == ResultFormat.LEGACY && saved.phase() == Phase.RESULT) {
             long oldDuration = 6_000 + (result.pools().size() - 1L) * 3_000;
             if (remaining > oldDuration) throw new IllegalArgumentException("Invalid legacy result time");
             // 普通旧局保留余时直接阅读。末把扣去旧版已经展示的时间，避免重新播放。
             if (finalScore != null) remaining = Math.max(0, result.displayMillis() - (oldDuration - remaining));
+        } else if (format == ResultFormat.SEPARATE_REFUND && saved.phase() == Phase.RESULT
+                && result.refundMillis() == HandResult.REFUND_ARRIVAL_MILLIS) {
+            // 只折叠旧版落地后的静止段。退款在途保留原进度，已进入收池、派彩和阅读的余时不变。
+            long landed = result.displayMillis() - HandResult.REFUND_ARRIVAL_MILLIS;
+            long removed = HandResult.REFUND_MILLIS - HandResult.REFUND_ARRIVAL_MILLIS;
+            if (remaining > landed) remaining = Math.max(landed, remaining - removed);
         }
         clock.restore(saved.phase(), remaining, result);
     }

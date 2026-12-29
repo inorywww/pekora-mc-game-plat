@@ -45,6 +45,27 @@ public class HoldemResultTimingTest {
     }
 
     @Test
+    public void shortCallOnRiverKeepsSeparateRefundAndFullReveal() {
+        var match = carried(100, 1900);
+        play(match, 0, CALL);
+        play(match, 1, CHECK);
+        for (int street = 0; street < 2; street++) {
+            play(match, 1, CHECK);
+            play(match, 0, CHECK);
+        }
+        play(match, 1, BET, 140);
+        play(match, 0, ALL_IN, 80);
+        var view = match.viewFor(member(0, 0).playerId());
+        assertEquals(2, view.showdown().size());
+        var result = view.result().orElseThrow();
+        assertEquals(60, result.changes().get(1).refund());
+        assertEquals(2_000, result.refundMillis());
+        assertEquals(-1, result.poolAt(4_499));
+        assertEquals(0, result.poolAt(4_500));
+        assertEquals(200, result.pools().get(0).pot().amount());
+    }
+
+    @Test
     public void splitAndTwoSidePotsDoNotStackTimingCategories() {
         var clock = new Clock();
         var match = carried(deck("hearts_10", "spades_10", "clubs_7", "clubs_4",
@@ -83,7 +104,7 @@ public class HoldemResultTimingTest {
         var match = headsUp(clock);
         assertFalse(match.advanceReady(1));
         play(match, 0, FOLD);
-        clock.millis = 5_219;
+        clock.millis = 4_419;
         assertFalse(match.readingResult());
         assertFalse(match.advanceReady(1));
         clock.millis++;
@@ -103,7 +124,7 @@ public class HoldemResultTimingTest {
         assertEquals(1000, row(restored, 1).balance());
         assertFalse(restored.advanceReady(1));
         play(restored, 1, FOLD);
-        clock.millis += 5_220;
+        clock.millis += 4_420;
         assertFalse(restored.advanceReady(1));
         clock.millis += 12_000;
         assertFalse(restored.readingResult());
@@ -126,7 +147,7 @@ public class HoldemResultTimingTest {
             assertTrue(match.tick());
             play(match, hand % 2, FOLD);
         }
-        assertEquals(3_280, legacy(match, clock, 5_000).resultRemainingMillis());
+        assertEquals(2_480, legacy(match, clock, 5_000).resultRemainingMillis());
         var last = legacy(match, clock, 1_000);
         assertEquals(0, last.resultRemainingMillis());
         assertFalse(last.readingResult());
@@ -140,6 +161,6 @@ public class HoldemResultTimingTest {
         var saved = match.snapshot();
         var old = new HoldemSnapshot(saved.hand(), saved.firstDealer(), saved.deck(), saved.round(),
                 saved.boardSize(), saved.phase(), remaining);
-        return new HoldemMatch(TWO, old, clock, true);
+        return new HoldemMatch(TWO, old, clock, HoldemSnapshot.ResultFormat.LEGACY);
     }
 }

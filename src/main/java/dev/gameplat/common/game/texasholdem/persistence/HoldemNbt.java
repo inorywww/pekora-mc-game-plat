@@ -8,7 +8,9 @@ import dev.gameplat.common.game.texasholdem.session.HoldemSession;
 import dev.gameplat.engine.SnapshotException.Reason;
 import dev.gameplat.engine.SnapshotException;
 import dev.gameplat.engine.games.texasholdem.HoldemCard;
+import dev.gameplat.engine.games.texasholdem.HandResult;
 import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.Phase;
+import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.ResultFormat;
 import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.Round;
 import dev.gameplat.engine.games.texasholdem.HoldemSnapshot.Stake;
 import dev.gameplat.engine.games.texasholdem.HoldemSnapshot;
@@ -45,6 +47,7 @@ public final class HoldemNbt {
         tag.putBoolean("ResultNotified", session.resultNotified());
         tag.putInt("BoardSize", state.boardSize());
         if (state.phase() == Phase.RESULT) {
+            tag.putInt("FoldRefundMs", HandResult.REFUND_ARRIVAL_MILLIS);
             tag.putIntArray("ReadySeats", session.readySeats().stream().mapToInt(Integer::intValue).sorted().toArray());
         }
         if (state.phase() == Phase.DEAL || state.phase() == Phase.SHOWDOWN) {
@@ -167,8 +170,13 @@ public final class HoldemNbt {
             HoldemSession session;
             if (state.phase() == Phase.RESULT) {
                 if (tag.contains("Presentation")) throw invalid("Presentation");
+                var format = legacy ? ResultFormat.LEGACY : ResultFormat.SEPARATE_REFUND;
+                if (!legacy && tag.contains("FoldRefundMs")) {
+                    if (integer(tag, "FoldRefundMs") != HandResult.REFUND_ARRIVAL_MILLIS) throw invalid("FoldRefundMs");
+                    format = ResultFormat.CURRENT;
+                }
                 session = HoldemSession.restoreResult(tableId, id, members, names, roster, state, notified, clock,
-                        settled, dirty, tag.getIntArray("ReadySeats"), legacy);
+                        settled, dirty, tag.getIntArray("ReadySeats"), format);
             } else if (tag.contains("Presentation")) {
                 var progress = tag.getCompound("Presentation");
                 int elapsed = integer(progress, "ElapsedMs");

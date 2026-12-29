@@ -40,7 +40,7 @@ final class HandPresentation {
                     returned = refund;
                 }
             }
-            var saved = new HoldemMotion(false, restored.boardSize(), -1, 0, bets, back, returned);
+            var saved = new HoldemMotion(false, restored.boardSize(), -1, 0, bets, back, returned).forView(previous);
             if (elapsed(now) < saved.sweepEnd()) motion = saved;
             refunded = true;
         }
@@ -74,7 +74,7 @@ final class HandPresentation {
         motion = newDeal ? deal(match, next) : between(next, match);
         if (newDeal) actions.deal(next, motion);
         else actions.advance(spent, decision, action, target, source);
-        motion = motion.withEvents(next.seats().size(), match.runout(), actions.rows());
+        motion = motion.forView(next).withEvents(next.seats().size(), match.runout(), actions.rows());
         flipped = false;
         refunded = false;
         publish(next.board().size(), 0);

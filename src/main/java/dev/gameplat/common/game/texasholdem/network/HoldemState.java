@@ -41,6 +41,7 @@ public record HoldemState(ResourceLocation dimension, BlockPos center, UUID tabl
     public HoldemState {
         center = center.immutable();
         names = Map.copyOf(names);
+        motion = motion.forView(view);
         var occupied = new HashSet<Integer>();
         var seats = new HashSet<Integer>();
         for (var row : view.seats()) {

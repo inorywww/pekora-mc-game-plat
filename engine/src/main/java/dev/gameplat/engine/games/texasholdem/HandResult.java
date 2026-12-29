@@ -13,6 +13,7 @@ import java.util.Map;
 public record HandResult(List<Pool> pools, Map<Integer, Change> changes, int readingMillis, boolean revealed) {
     public static final int FOLD_PAYOUT_MILLIS = 1_610;
     public static final int REFUND_MILLIS = 2_000;
+    public static final int REFUND_ARRIVAL_MILLIS = 1_200;
     public static final int SWEEP_MILLIS = 640;
     public static final int PAYOUT_MILLIS = 1_500;
     public static final int HOLD_MILLIS = 140;
@@ -81,7 +82,12 @@ public record HandResult(List<Pool> pools, Map<Integer, Change> changes, int rea
 
     public int refundMillis() {
         if (!revealed) {
-            for (var change : changes.values()) if (change.refund() > 0) return REFUND_MILLIS;
+            for (var change : changes.values()) {
+                if (change.refund() > 0) {
+                    // 弃牌获胜同框退回，落稳即收池。需要比牌时另留退款说明的阅读时间。
+                    return pools.get(0).pot().eligible().size() == 1 ? REFUND_ARRIVAL_MILLIS : REFUND_MILLIS;
+                }
+            }
         }
         return 0;
     }

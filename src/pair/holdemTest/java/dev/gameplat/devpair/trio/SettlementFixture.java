@@ -38,7 +38,8 @@ final class SettlementFixture {
     static final boolean GUIDE = REVIEW || ENABLED && TEST.startsWith("g2formal");
     static final boolean TOOLBAR = ENABLED && TEST.startsWith("g2toolbar");
     static final boolean PAYOUTS = ENABLED && TEST.startsWith("g4formal");
-    static final List<String> SCENES = PAYOUTS ? PayoutFixture.SCENES
+    static final List<String> SCENES = PAYOUTS && TEST.startsWith("g4formalFold") ? List.of("fold")
+            : PAYOUTS ? PayoutFixture.SCENES
             : REVIEW ? List.of("room", "four")
             : ACTIONS ? List.of("four", "duel", "eight")
             : TOOLBAR ? List.of("side")

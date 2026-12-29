@@ -152,10 +152,10 @@ record HoldemFrame(HoldemMotion motion, int boardSize, long elapsed, long remain
     boolean waitingForRefund() { return refundAmount() > 0 && elapsed < motion.refundStart(); }
     boolean refunding() { return !waitingForRefund() && elapsed < motion.refundEnd(); }
 
-    // 退款页仍完整显示两秒。分出青色筹码后再起飞，落稳和余额到账共用最后一段进度。
+    // 两种退回共用落点。弃牌获胜落稳后直接收池，比牌前保留退款说明。
     private static final int REFUND_HIGHLIGHT = 200;
-    private static final int REFUND_TRAVEL = 800;
     private static final int REFUND_LANDING = 200;
+    private static final int REFUND_TRAVEL = HandResult.REFUND_ARRIVAL_MILLIS - REFUND_HIGHLIGHT - REFUND_LANDING;
 
     float refundTravel() {
         return refundAmount() == 0 ? 1

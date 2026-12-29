@@ -70,12 +70,12 @@ public class HoldemNbtTest {
         assertTrue(session.updatePresence(A, Presence.OFFLINE));
         assertTrue(session.paused());
         var restored = load(HoldemNbt.write(session));
-        assertEquals(17_220, restored.match().resultRemainingMillis());
+        assertEquals(16_420, restored.match().resultRemainingMillis());
         clock.addAndGet(60_000);
         seatBoth(restored);
         assertFalse(restored.tick());
         assertEquals(session.match().viewFor(A).result(), restored.match().viewFor(A).result());
-        clock.addAndGet(17_220);
+        clock.addAndGet(16_420);
         assertTrue(restored.tick());
         assertEquals(2, restored.match().snapshot().hand());
         assertEquals(30, restored.match().viewFor(null).pot());
@@ -86,7 +86,7 @@ public class HoldemNbtTest {
         clock.addAndGet(4_200);
         assertTrue(session.tick());
         assertTrue(session.submit(A, session.token(), FOLD, 0));
-        clock.addAndGet(8_220);
+        clock.addAndGet(7_420);
         assertTrue(session.ready(A, session.token()));
         var tag = HoldemNbt.write(session);
         assertArrayEquals(new int[]{5}, tag.getIntArray("ReadySeats"));
@@ -112,7 +112,9 @@ public class HoldemNbtTest {
         var saved = HoldemNbt.write(session);
         // 上一版已经保存 ReadySeats，展开中还剩 150 毫秒，升级不能重置阅读时间。
         saved.putLong("RemainingMs", 12_150);
-        var restored = load(saved);
+        var previous = saved.copy();
+        previous.remove("FoldRefundMs");
+        var restored = load(previous);
         assertEquals(saved, HoldemNbt.write(restored));
         clock.addAndGet(60_000);
         seatBoth(restored);
@@ -131,6 +133,7 @@ public class HoldemNbtTest {
         assertTrue(session.submit(A, session.token(), FOLD, 0));
         var tag = HoldemNbt.write(session);
         tag.remove("ReadySeats");
+        tag.remove("FoldRefundMs");
         tag.putLong("RemainingMs", 2_345);
         var loaded = load(tag);
         assertTrue(loaded.match().readingResult());
@@ -149,14 +152,15 @@ public class HoldemNbtTest {
         playToFinalResult();
         var tag = HoldemNbt.write(session);
         tag.remove("ReadySeats");
+        tag.remove("FoldRefundMs");
         tag.putLong("RemainingMs", 5_000);
         var loaded = load(tag);
-        assertEquals(3_280, loaded.match().resultRemainingMillis());
+        assertEquals(2_480, loaded.match().resultRemainingMillis());
         var again = load(HoldemNbt.write(loaded));
-        assertEquals(3_280, again.match().resultRemainingMillis());
+        assertEquals(2_480, again.match().resultRemainingMillis());
         seatBoth(again);
         assertFalse(again.ready(A, again.token()));
-        clock.addAndGet(3_280);
+        clock.addAndGet(2_480);
         assertTrue(again.tick());
         assertTrue(again.match().finished());
         assertEquals(session.match().finalScore(), again.match().finalScore());
@@ -170,7 +174,7 @@ public class HoldemNbtTest {
         assertTrue(session.tick());
         assertTrue(session.submit(A, session.token(), FOLD, 0));
         invalid(tag -> tag.putIntArray("ReadySeats", new int[]{5}));
-        clock.addAndGet(5_220);
+        clock.addAndGet(4_420);
         assertFalse(session.tick());
         invalid(tag -> tag.putString("ReadySeats", "5"));
         invalid(tag -> tag.putIntArray("ReadySeats", new int[]{5, 5}));
@@ -241,8 +245,8 @@ public class HoldemNbtTest {
         clock.addAndGet(90_000);
         assertTrue(loaded.updatePresence(B, Presence.SEATED));
         assertTrue(loaded.resume(B));
-        assertEquals(3_280, loaded.match().resultRemainingMillis());
-        clock.addAndGet(3_280);
+        assertEquals(2_480, loaded.match().resultRemainingMillis());
+        clock.addAndGet(2_480);
         assertTrue(loaded.tick());
         assertFalse(loaded.tick());
         assertFalse(loaded.isActive());

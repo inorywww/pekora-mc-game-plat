@@ -1,6 +1,7 @@
 package dev.gameplat.common.game.texasholdem.network;
 
 import dev.gameplat.engine.games.texasholdem.HandResult;
+import dev.gameplat.engine.games.texasholdem.HoldemView;
 
 import java.util.List;
 import java.util.Map;
@@ -8,13 +9,19 @@ import java.util.Map;
 /** 移动和记录只含公开字段。时间原点由服务端切换，客户端按采样定位。 */
 public record HoldemMotion(boolean dealing, int fromBoard, int pusher, int added,
                            Map<Integer, Integer> collecting, int refundSeat, int refundAmount,
-                           int seats, boolean runout, List<HoldemAction> actions) {
+                           int seats, boolean runout, List<HoldemAction> actions, boolean foldRefund) {
     public static final int RUNOUT_CARD_MILLIS = 1_200;
     private static final int RUNOUT_FLOP_MILLIS = 2_500;
 
     public HoldemMotion(boolean dealing, int fromBoard, int pusher, int added,
                         Map<Integer, Integer> collecting, int refundSeat, int refundAmount) {
         this(dealing, fromBoard, pusher, added, collecting, refundSeat, refundAmount, 0, false, List.of());
+    }
+
+    public HoldemMotion(boolean dealing, int fromBoard, int pusher, int added,
+                        Map<Integer, Integer> collecting, int refundSeat, int refundAmount,
+                        int seats, boolean runout, List<HoldemAction> actions) {
+        this(dealing, fromBoard, pusher, added, collecting, refundSeat, refundAmount, seats, runout, actions, false);
     }
 
     public HoldemMotion {
@@ -38,7 +45,15 @@ public record HoldemMotion(boolean dealing, int fromBoard, int pusher, int added
 
     public HoldemMotion withEvents(int count, boolean automatic, List<HoldemAction> recent) {
         return new HoldemMotion(dealing, fromBoard, pusher, added, collecting, refundSeat, refundAmount,
-                count, automatic, recent);
+                count, automatic, recent, foldRefund);
+    }
+
+    /** 只用公开弃牌状态判定，公共端和本人端不依赖底牌、最近四行或新增包字段。 */
+    public HoldemMotion forView(HoldemView view) {
+        if (refundAmount == 0) return this;
+        boolean fold = view.seats().stream().filter(s -> !s.folded()).limit(2).count() == 1;
+        return fold == foldRefund ? this : new HoldemMotion(dealing, fromBoard, pusher, added, collecting,
+                refundSeat, refundAmount, seats, runout, actions, fold);
     }
 
     public int dealStart() { return 1200; }
@@ -55,9 +70,14 @@ public record HoldemMotion(boolean dealing, int fromBoard, int pusher, int added
     }
 
     public int refundStart() { return runout ? Math.max(0, pushEnd() - 900) : 0; }
-    public int refundEnd() { return refundAmount == 0 ? 0 : refundStart() + HandResult.REFUND_MILLIS; }
+    public int refundEnd() {
+        if (refundAmount == 0) return 0;
+        return refundStart() + (foldRefund ? HandResult.REFUND_ARRIVAL_MILLIS : HandResult.REFUND_MILLIS);
+    }
 
     public int sweepStart() {
+        // 秒弃时上一席的梭哈可能仍在推注。按落点收池，客户端同步截短在途推注。
+        if (foldRefund) return refundEnd();
         // 快速跟注后已有上一席的筹码在途。换轮时一起收，不能按最后一席过牌推断为零。
         int start = Math.max(pushEnd(), refundEnd());
         for (var action : actions) {

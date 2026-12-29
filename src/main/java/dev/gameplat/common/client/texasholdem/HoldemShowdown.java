@@ -69,8 +69,8 @@ final class HoldemShowdown {
     }
 
     void draw() {
-        // 全下补牌前的退款和最后一次下注结束后的退款只播其中一次。
-        boolean refund = frame.refunding();
+        // 弃牌获胜从第一帧就展开获胜面板，只有还要比牌时才单独解释退款。
+        boolean refund = !motion.fold() && frame.refunding();
         int pool = frame.activePool(state);
         if (refund || info != null && (motion.fold() || pool >= 0)) {
             new HoldemAwards(this).draw(refund, pool);
@@ -83,6 +83,8 @@ final class HoldemShowdown {
         reveal();
         board(spread);
     }
+
+    float foldTitle() { return start == null ? 1 : ease(start.age - 120, 220); }
 
     float entering() { return start == null ? 1 : ease(start.age - 290, 155); }
 

@@ -84,16 +84,47 @@ public class HoldemProgressTest {
         assertFalse(s.motion().runout());
         assertEquals(1_234, s.time().elapsed());
         assertEquals(40, s.motion().refundAmount());
-        assertEquals(2_000, s.motion().refundEnd());
+        assertEquals(1_200, s.motion().refundEnd());
         assertEquals(Map.of(0, 20, 1, 20), s.motion().collecting());
         assertTrue(s.match().viewFor(B).showdown().isEmpty());
-        advance(s, 1_406, false);
+        advance(s, 606, false);
         assertEquals(List.of(Kind.RAISE, Kind.FOLD, Kind.REFUND), kinds(s));
         s = reload(s);
         assertEquals(0, s.motion().refundAmount());
         assertTrue(s.motion().collecting().isEmpty());
-        assertEquals(2_640, s.time().elapsed());
+        assertEquals(1_840, s.time().elapsed());
         assertEquals(0, s.match().viewFor(A).result().orElseThrow().poolAt(s.time().elapsed()));
+    }
+
+    @Test
+    public void oldFoldRefundSkipsOnlyTheRemovedWaitAndResavesOnce() throws SnapshotException {
+        var s = duel();
+        assertTrue(s.submit(A, s.token(), RAISE, 60));
+        assertTrue(s.submit(B, s.token(), FOLD, 0));
+        var tag = HoldemNbt.write(s);
+        assertEquals(1_200, tag.getInt("FoldRefundMs"));
+        tag.remove("FoldRefundMs");
+        tag.remove("RecentActions"); // 恢复时不依赖最后一行动仍在记录中。
+        for (int old : List.of(0, 500, 1199, 1200, 1680, 2000, 2290, 2640, 4130, 6000)) {
+            tag.putLong("RemainingMs", 17_220 - old);
+            var restored = HoldemNbt.read(TABLE, tag, clock::get, () -> fail(), () -> {});
+            int expected = old <= 1200 ? old : Math.max(1200, old - 800);
+            assertEquals(expected, restored.time().elapsed());
+            assertEquals(16_420 - expected, restored.match().resultRemainingMillis());
+            if (expected < 1840) {
+                assertTrue(restored.motion().foldRefund());
+                assertEquals(1840, restored.motion().sweepEnd());
+            } else assertTrue(restored.motion().collecting().isEmpty());
+            assertEquals(s.match().viewFor(A), restored.match().viewFor(A));
+            var saved = HoldemNbt.write(restored);
+            assertEquals(1_200, saved.getInt("FoldRefundMs"));
+            assertEquals(saved, HoldemNbt.write(HoldemNbt.read(TABLE, saved, clock::get, () -> fail(), () -> {})));
+        }
+        tag.putLong("RemainingMs", 17_221);
+        assertThrows(SnapshotException.class, () -> HoldemNbt.read(TABLE, tag, clock::get, () -> fail(), () -> {}));
+        tag.putLong("RemainingMs", 16_420);
+        tag.putInt("FoldRefundMs", 99);
+        assertThrows(SnapshotException.class, () -> HoldemNbt.read(TABLE, tag, clock::get, () -> fail(), () -> {}));
     }
 
     @Test

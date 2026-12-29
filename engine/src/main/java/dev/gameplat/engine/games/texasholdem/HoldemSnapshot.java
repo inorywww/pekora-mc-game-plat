@@ -8,6 +8,9 @@ public record HoldemSnapshot(int hand, int firstDealer, List<HoldemCard> deck, R
                              int boardSize, Phase phase, long remainingMillis) {
     public enum Phase { DEAL, DECISION, SHOWDOWN, RESULT, FINISHED }
 
+    /** 初版固定阅读、独立退款页和同框退回三种结果时钟。 */
+    public enum ResultFormat { LEGACY, SEPARATE_REFUND, CURRENT }
+
     public record Stake(int opening, int invested, int paid, boolean folded, boolean acted) {
         public Stake {
             if (paid < 0 || paid > invested || invested > opening || folded && invested == opening) {

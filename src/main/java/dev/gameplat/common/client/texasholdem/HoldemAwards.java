@@ -41,12 +41,15 @@ final class HoldemAwards {
     void draw(boolean refund, int index) {
         int h = height(index);
         hud.background(110, 16, h + Math.round((299 - h) * hud.motion.height()));
+        if (hud.motion.fold()) {
+            fold();
+            return;
+        }
         layer(g, hud.entering() * hud.motion.clear(), 0, () -> {
             if (refund) refund();
-            else if (info.fold()) fold();
             else explain(index);
         });
-        if (hud.motion.opening() >= 0 && index >= 0 && !info.fold()) {
+        if (hud.motion.opening() >= 0 && index >= 0) {
             new HoldemComparison(hud, index).assemble();
         }
     }
@@ -75,12 +78,22 @@ final class HoldemAwards {
 
     private void fold() {
         int id = info.comparisons.get(0).winner();
-        title(t("fold_win", info.who(id)));
-        HoldemSettlement.chips(g, 291, 96, 5);
-        HoldemSettlement.chips(g, 315, 99, 3);
-        hud.label(info.poolTitle(0), 373, 81, 88, 1.5f, GOLD);
-        if (hud.frame.pool() < 0) hud.label(t("no_show"), 320, 130, 368, 1.12f, CREAM);
-        else payment(0);
+        // 标题先随原框出现。退款、收池和派彩期间只替换底行，整框到结算时才继续展开。
+        float clear = hud.motion.clear();
+        layer(g, hud.foldTitle() * clear, 0, () -> title(t("fold_win", info.who(id))));
+        float body = hud.entering() * clear;
+        layer(g, body, 0, () -> {
+            HoldemSettlement.chips(g, 291, 96, 5);
+            HoldemSettlement.chips(g, 315, 99, 3);
+            hud.label(info.poolTitle(0), 373, 81, 88, 1.5f, GOLD);
+        });
+        int paid = age - info.result.payoutStartMillis(0);
+        if (paid < 0) {
+            var note = t(id == hud.state.self() ? "no_show" : "alone");
+            layer(g, body * ease(-paid, 120), 0, () -> hud.label(note, 320, 130, 368, 1.12f, CREAM));
+        } else {
+            layer(g, body * ease(paid, 120), 0, () -> payment(0));
+        }
     }
 
     private void explain(int index) {

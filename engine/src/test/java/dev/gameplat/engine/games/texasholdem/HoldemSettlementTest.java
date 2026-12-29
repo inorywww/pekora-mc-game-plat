@@ -235,11 +235,11 @@ public class HoldemSettlementTest {
         assertEquals(new Change(60, 40, 50, 30, 1030), result.changes().get(37));
         assertTrue(result.pools().get(0).winningHands().isEmpty());
         assertEquals(12_000, result.readingMillis());
-        assertEquals(2_000, result.refundMillis());
-        assertEquals(-1, result.poolAt(2_639));
-        assertEquals(0, result.poolAt(2_640));
-        assertEquals(2_640, result.payoutStartMillis(0));
-        assertEquals(17_220, result.displayMillis());
+        assertEquals(1_200, result.refundMillis());
+        assertEquals(-1, result.poolAt(1_839));
+        assertEquals(0, result.poolAt(1_840));
+        assertEquals(1_840, result.payoutStartMillis(0));
+        assertEquals(16_420, result.displayMillis());
         assertPublicOnly(match);
     }
 
@@ -285,7 +285,7 @@ public class HoldemSettlementTest {
             play(match, (hand - 1) % 2, FOLD);
             assertEquals(hand == 4, match.finalScore().isPresent());
             assertEquals(hand == 4 ? 0 : 12_000, view(match, 1).result().orElseThrow().readingMillis());
-            clock.millis += hand == 4 ? 4_280 : 17_220;
+            clock.millis += hand == 4 ? 3_480 : 16_420;
             assertTrue(match.tick());
             assertEquals(hand == 4, match.finished());
         }
